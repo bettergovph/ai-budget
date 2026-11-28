@@ -20,7 +20,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { LINKED_YEARS, decodeMpbContracts, rankLineContractors, type MpbContractsFile } from "../src/lib/hgab-contractors";
+import { MPB_BOARD_YEARS, decodeMpbContracts, rankLineContractors, type MpbContractsFile } from "../src/lib/hgab-contractors";
 import {
   MPB_BOARD_COLS, MPB_BOARD_SETS, type LeaderPerson, type MpbBoardRow, type MpbBoardSet, type MpbBoardsFile,
 } from "../src/lib/hgab-leaderboard";
@@ -49,7 +49,7 @@ interface DistrictsFile {
 
 const readJson = <T,>(p: string): T => JSON.parse(readFileSync(p, "utf8")) as T;
 const sha = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
-const [FROM, TO] = LINKED_YEARS;
+const [FROM, TO] = MPB_BOARD_YEARS;
 /** A row as written: the links and the district's person are attached when the file is read (decodeMpbBoards). */
 type Row = Omit<MpbBoardRow, "href" | "page" | "person">;
 

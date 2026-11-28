@@ -1,6 +1,6 @@
 /**
  * `contractors/` (DPWH contractors, npm run build:hgab-contractors), for verify-hgab.ts. Recomputed on its own path
- * from DPWH's contract list (data/dpwh-contracts/contracts.parquet), the GAA links (gaa-2020-2026/links.parquet), the
+ * from DPWH's contract list (data/dpwh-contracts/contracts.parquet), the GAA links (gaa-2016-2026/links.parquet), the
  * GAA extract and the multi-purpose map's lines, not from the builder's memory. The shard hash is the page's own
  * (src/lib/hgab-contractors.ts), so a Python/TypeScript disagreement fails here.
  */
@@ -30,7 +30,7 @@ export async function verifyContractors(c: DuckDBConnection, check: Check, o: Op
   const shardFiles = Array.from({ length: CONTRACTOR_SHARDS }, (_, s) => resolve(dir, "c", `${String(s).padStart(2, "0")}.json`));
   const files = ["index.json", "summary.json", "mpb-links.json", "contractors.csv"].map((f) => resolve(dir, f));
   const parquet = resolve(o.contracts, "contracts.parquet");
-  const links = resolve(o.contracts, "gaa-2020-2026", "links.parquet");
+  const links = resolve(o.contracts, "gaa-2016-2026", "links.parquet");
   const present = [...files, ...shardFiles, parquet, links].every((f) => existsSync(f));
   check(`index, summary, map links, CSV and ${CONTRACTOR_SHARDS} contract files present, with the contract list and links`, present, dir);
   if (!present) return;
@@ -91,49 +91,71 @@ export async function verifyContractors(c: DuckDBConnection, check: Check, o: Op
   const flagged = ix.list.filter((x) => x.revoked).map((x) => x.key).sort();
   check("contractors marked revoked are exactly those DPWH's list tags [REVOKED]", JSON.stringify(revoked) === JSON.stringify(flagged), `${revoked.join(",")} vs ${flagged.join(",")}`);
 
-  // 5. Budget lines: the links file, and each line's amount from the GAA extract.
+  // 5. Budget lines: the links file, and each line's amount from the GAA: the site's extract for FY2020–FY2026, the GAA
+  // history release's files for FY2016–FY2018 (read again here, as the map reads them: one line per code), and for
+  // FY2019 the builder's reading of DBM's technical GAA (history_lines.py; it reconciles to the document's DPWH total).
   const extract = resolve(o.gaa, "full_extract.csv");
+  const history = resolve(o.gaa, "..", "gaa-history", "parquet");
+  const lines2019 = resolve(o.contracts, "gaa-2016-2019-lines.csv");
+  const gaaLines = `
+      SELECT CAST(year AS INTEGER) fy, prexc_fpap_id pap, count(DISTINCT operunit) units, CAST(ROUND(SUM(CAST(amt AS DOUBLE)) * 1000) AS BIGINT) php
+      FROM read_csv('${q(extract)}', all_varchar = true)
+      WHERE uacs_exp_cd = '6' AND CAST(amt AS DOUBLE) > 0 AND CAST(year AS INTEGER) BETWEEN ${LINKED_YEARS[0]} AND ${LINKED_YEARS[1]} GROUP BY 1, 2
+    UNION ALL
+      SELECT fy, fpap_code, 1, SUM(amount) FROM read_parquet([${[2016, 2017, 2018].map((y) => `'${q(resolve(history, `gaa-${y}.parquet`))}'`).join(", ")}], union_by_name = true)
+      WHERE department_id = '18' AND fy BETWEEN ${LINKED_YEARS[0]} AND ${LINKED_YEARS[1]} GROUP BY 1, 2 HAVING SUM(amount) > 0
+    UNION ALL
+      SELECT CAST(year AS INTEGER), prexc_fpap_id, 1, CAST(ROUND(SUM(CAST(amt AS DOUBLE)) * 1000) AS BIGINT)
+      FROM read_csv('${q(lines2019)}', all_varchar = true) WHERE year = '2019' GROUP BY 1, 2`;
   // Sole contractor: one distinct license number (or name) among the parties, as the builder counts them.
-  const [lk, lkContracts, lkSole] = (await c.runAndReadAll(`SELECT count(*), count(DISTINCT contract_id),
-      count(*) FILTER (WHERE len(list_distinct(list_transform(string_split_regex(trim(contractor), '\\s+/\\s+'),
-        p -> coalesce(nullif(regexp_extract(p, '((OECO_)?\\d+)\\)\\s*$', 1), ''), trim(p))))) = 1)
+  // A few old contracts carry a line but name no contractor (FY2016); they are on no contractor's page.
+  const [lk, lkContracts, lkSole, lkNone] = (await c.runAndReadAll(`SELECT count(*), count(DISTINCT contract_id) FILTER (WHERE trim(coalesce(contractor, '')) <> ''),
+      count(*) FILTER (WHERE trim(coalesce(contractor, '')) <> '' AND len(list_distinct(list_transform(string_split_regex(trim(contractor), '\\s+/\\s+'),
+        p -> coalesce(nullif(regexp_extract(p, '((OECO_)?\\d+)\\)\\s*$', 1), ''), trim(p))))) = 1),
+      count(DISTINCT contract_id) FILTER (WHERE trim(coalesce(contractor, '')) = '')
       FROM read_parquet('${q(links)}')`)).getRows()[0].map(num);
+  check(`linked contracts naming no contractor: ${lkNone}, as the summary counts them`, lkNone === S.totals.linked_contracts_without_contractor);
   const shardLinked = new Set<string>();
   for (const f of shards) for (const rows of Object.values(f.contractors)) for (const r of rows) if ((r[10] as unknown[]).length) shardLinked.add(String(r[0]));
   check("every linked contract shows its budget lines on its contractors' pages", shardLinked.size === lkContracts, `${shardLinked.size} vs ${lkContracts}`);
   check("sole-contractor contracts carry exactly the links file's lines", linkPairs === lkSole, `${linkPairs} vs ${lkSole}`);
-  const [bad] = (await c.runAndReadAll(`WITH g AS (
-      SELECT CAST(year AS INTEGER) fy, prexc_fpap_id pap, CAST(ROUND(SUM(CAST(amt AS DOUBLE)) * 1000) AS BIGINT) php
-      FROM read_csv('${q(extract)}', all_varchar = true) WHERE uacs_exp_cd = '6' AND CAST(amt AS DOUBLE) > 0 GROUP BY 1, 2)
+  const [bad] = (await c.runAndReadAll(`WITH g AS (${gaaLines})
     SELECT count(*) FROM read_parquet('${q(links)}') l
     LEFT JOIN g ON g.fy = l.fiscal_year AND g.pap = split_part(l.line_id, ':', 3)
     -- a code split over two offices carries ':<office>' and its own share, so only its presence is checked
     WHERE g.php IS NULL OR (l.line_id NOT LIKE 'gaa:%:%:%' AND g.php <> l.gaa_php)`)).getRows()[0].map(num);
-  check(`${lk.toLocaleString("en-US")} links: each budget line and its amount are the GAA extract's`, bad === 0, `${bad} differ`);
-  const [lines] = (await c.runAndReadAll(`SELECT count(*) FROM (SELECT DISTINCT year, prexc_fpap_id, operunit FROM read_csv('${q(extract)}', all_varchar = true)
-      WHERE uacs_exp_cd = '6' AND CAST(amt AS DOUBLE) > 0 AND CAST(year AS INTEGER) BETWEEN ${LINKED_YEARS[0]} AND ${LINKED_YEARS[1]})`)).getRows()[0].map(num);
+  check(`${lk.toLocaleString("en-US")} links: each budget line and its amount are the GAA's`, bad === 0, `${bad} differ`);
+  // a code split over several offices is a line per office
+  const [lines] = (await c.runAndReadAll(`SELECT sum(units) FROM (${gaaLines})`)).getRows()[0].map(num);
+  const [years] = (await c.runAndReadAll(`SELECT count(DISTINCT fy) FROM (${gaaLines})`)).getRows()[0].map(num);
+  check(`the GAA lines cover every year from ${LINKED_YEARS[0]} to ${LINKED_YEARS[1]}`, years === LINKED_YEARS[1] - LINKED_YEARS[0] + 1
+    && S.gaa_links.years.length === years, `${years} years in the GAA, ${S.gaa_links.years.length} in the match table`);
   const counted = S.gaa_links.years.reduce((a, y) => a + y.lines, 0);
   check(`the match table counts every GAA capital-outlay line, ${LINKED_YEARS[0]}–${LINKED_YEARS[1]}`, counted === lines,
     `${counted} vs ${lines}`);
   check("each year's lines are one-to-one, in a cluster or unmatched, with nothing else",
     S.gaa_links.years.every((y) => y.one_to_one.lines + y.bundle.lines + y.none.lines === y.lines));
 
-  // 6. The map's contracts: real map lines, FY2020–FY2026, each with a contract its contractors' pages list.
+  // 6. The map's contracts: real map lines in the linked years, each with a contract its contractors' pages list.
   const map = decodeMpbContracts(readJson<MpbContractsFile>(files[2]));
   const mpb = decodeMpbLines(readJson<MpbLinesFile>(resolve(o.out, "mpb-years", "lines.json")));
   const mpbIds = new Map(mpb.lines.map((l) => [l.id, l.fy]));
   const offMap = [...map.keys()].filter((id) => { const fy = mpbIds.get(id); return fy == null || fy < LINKED_YEARS[0] || fy > LINKED_YEARS[1]; });
   check(`map contracts: ${map.size.toLocaleString("en-US")} lines, each a FY${LINKED_YEARS[0]}–FY${LINKED_YEARS[1]} map line`, offMap.length === 0 && map.size === S.totals.map_lines_with_contract,
     offMap.slice(0, 3).join(", "));
-  const notShown = [...map.values()].filter((v) => !seen.has(v.contractId) || v.contractors.some((x) => !ix.byKey.has(x.key))).length;
+  // a contract naming no contractor is on no contractor's page; it is counted against the links file instead
+  const named = [...map.values()].filter((v) => v.contractors.length);
+  const unnamed = map.size - named.length;
+  check(`map contracts naming no contractor (${unnamed}) are among the linked contracts DPWH lists with none`, unnamed <= lkNone);
+  const notShown = named.filter((v) => !seen.has(v.contractId) || v.contractors.some((x) => !ix.byKey.has(x.key))).length;
   check("each map contract and its contractors exist in the contractor files", notShown === 0, `${notShown} missing`);
-  const wrongOffice = [...map.values()].filter((v) => v.office !== (officeOf.get(v.contractId) || null)).length;
+  const wrongOffice = named.filter((v) => v.office !== (officeOf.get(v.contractId) || null)).length;
   check("each map contract carries the office that awarded it, as the contract list has it", wrongOffice === 0, `${wrongOffice} differ`);
   // The map's "Top contractors" over every line: each contracted line counted once per contractor on its contract.
   const top = rankLineContractors(mpb.lines, map);
   const perLine = [...map.values()].reduce((a, v) => a + v.contractors.length, 0);
   check(`top contractors over every map line: ${top.rows.length.toLocaleString("en-US")} contractors, each contracted line once per contractor`,
-    top.eligible === S.totals.map_lines_fy2020_2026 && top.withContract === map.size
+    top.eligible === S.totals.map_lines_in_linked_years && top.withContract === named.length
       && top.rows.reduce((a, r) => a + r.lines, 0) === perLine && top.rows.every((r) => r.contracts <= r.lines && r.jvLines <= r.lines),
     `eligible ${top.eligible}, with a contract ${top.withContract}, lines ${top.rows.reduce((a, r) => a + r.lines, 0)} vs ${perLine}`);
 
@@ -187,19 +209,19 @@ export async function verifyContractors(c: DuckDBConnection, check: Check, o: Op
   const [dlN, dlPhp] = (await c.runAndReadAll(`SELECT count(*), sum(contract_php) FROM read_parquet('${pqOf("dpwh-contracts-2016-2026")}')`)).getRows()[0].map(num);
   const badUrls = await count(`SELECT count(*) FROM (
       SELECT contract_id, dpwh_url FROM read_parquet('${pqOf("dpwh-contracts-2016-2026")}')
-      UNION ALL SELECT contract_id, dpwh_url FROM read_parquet('${pqOf("gaa-2020-2026-dpwh-line-contracts")}'))
+      UNION ALL SELECT contract_id, dpwh_url FROM read_parquet('${pqOf("gaa-2016-2026-dpwh-line-contracts")}'))
     WHERE dpwh_url <> 'https://transparency.dpwh.gov.ph/?project=' || contract_id`);
   check("the tables are the published data: every contract, the links, every line, every contractor; each DPWH link is the contract's",
     dlN === S.source.contracts && Math.abs(dlPhp - (await count(`SELECT sum(budget) FROM read_parquet('${q(parquet)}')`))) < 1
-      && byKey.get("gaa-2020-2026-dpwh-line-contracts")?.rows === lk && byKey.get("gaa-2020-2026-dpwh-lines")?.rows === lines
+      && byKey.get("gaa-2016-2026-dpwh-line-contracts")?.rows === lk && byKey.get("gaa-2016-2026-dpwh-lines")?.rows === lines
       && byKey.get("dpwh-contractors-2016-2026")?.rows === ix.list.length && badUrls === 0
       && M.totals.contracts === S.source.contracts && M.totals.contractors === ix.list.length && M.totals.gaa_lines === lines,
     `${dlN} contracts, ${badUrls} links wrong`);
-  const qaFile = JSON.parse(readFileSync(resolve(o.contracts, "gaa-2020-2026", "qa.json"), "utf8")) as { strata: Record<string, { fetched: number; confirmed: number }> };
+  const qaFile = JSON.parse(readFileSync(resolve(o.contracts, "gaa-2016-2026", "qa.json"), "utf8")) as { strata: Record<string, { fetched: number; confirmed: number }> };
   check("the accuracy figures are the sample check's", M.accuracy.sampled === Object.values(qaFile.strata).reduce((a, v) => a + v.fetched, 0)
     && M.accuracy.confirmed === Object.values(qaFile.strata).reduce((a, v) => a + v.confirmed, 0));
   const inZip = JSON.parse(execFileSync("python3", ["-I", "-c", "import json,sys,zipfile;print(json.dumps(zipfile.ZipFile(sys.argv[1]).namelist()))", resolve(dl, M.zip.file)], { encoding: "utf8" })) as string[];
-  const wantZip = [M.readme.file, M.accuracy_sample.file, ...M.files.map((f) => f.parquet.file)].map((f) => `dpwh-contractors-gaa-2020-2026/${f}`).sort();
+  const wantZip = [M.readme.file, M.accuracy_sample.file, ...M.files.map((f) => f.parquet.file)].map((f) => `dpwh-contractors-gaa-2016-2026/${f}`).sort();
   check("the zip holds the README, the accuracy sample and every Parquet file", JSON.stringify([...inZip].sort()) === JSON.stringify(wantZip), inZip.join(", "));
   const missingSite = M.site_data.filter((d) => !d.path.includes("NN") && !existsSync(resolve(o.out, "..", "..", d.path))).map((d) => d.path);
   check("the site files the manifest lists exist; its notice uses no banned words",

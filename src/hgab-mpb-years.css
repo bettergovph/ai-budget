@@ -397,3 +397,11 @@
 .hgab-mpbm-contractors tr.is-picked:hover { background: var(--accent-soft); }
 /* A 2027 line the Senate committee report cuts to ₱0 (on the House bill and NEP views). */
 .hgab-mpbm-tag.is-senate-cut { background: var(--ink, #141414); color: #fff; }
+
+/* "Updated …" in the hero and "Changes to this page" (src/components/PageChanges.tsx), as on the Districts pages */
+.hgab-mpbm-updated { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.hgab-mpbm-changes { max-width: 900px; margin: 24px 0 8px; scroll-margin-top: calc(var(--hgab-masthead-h, 0px) + 16px); }
+.hgab-mpbm-changes h2 { margin: 0 0 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.hgab-mpbm-changes ul { margin: 0; padding: 0; list-style: none; }
+.hgab-mpbm-changes li { font-family: var(--font-body); font-size: 12.5px; line-height: 1.55; color: var(--ink-3); }
+.hgab-mpbm-changes time { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--ink-2, var(--ink-3)); margin-right: 6px; }

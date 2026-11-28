@@ -1,11 +1,13 @@
 /**
  * DPWH contractors (`/hgab/2027/contractors`): every contractor in DPWH's contract list, FY2016 to FY2026, with its
- * figures, and each contract's enacted-budget (GAA) line where we found one, FY2020 to FY2026.
+ * figures, and each contract's enacted-budget (GAA) line where we found one, FY2016 to FY2026.
  *
  * Data: `contractors/` (scripts/dpwh-contracts/build_site.py; docs/dpwh-contracts.md). The figures are DPWH's own
  * list, counted as listed. Only the link from a contract to a budget line is ours: matched by title, office and
  * amount. Pure: the page, the map, the Worker's SEO code and the verifier import it.
  */
+
+import type { PageChange } from './page-changes';
 
 const BASE = 'hgab/2027/contractors';
 export const CONTRACTORS_ROOT = '/hgab/2027/contractors';
@@ -35,10 +37,25 @@ export const contractorDownloadPath = (f: Pick<ContractorDownloadFile, 'file' | 
   `${CONTRACTORS_DOWNLOADS_DIR}/${f.file}?v=${f.sha256.slice(0, 12)}`;
 /** Each contractor's contracts sit in one of this many files, by a hash of its key (build_site.py `shard_of`). */
 export const CONTRACTOR_SHARDS = 64;
-/** The enacted budgets whose lines are matched to contracts. */
-export const LINKED_YEARS = [2020, 2026] as const;
+/** The enacted budgets whose lines are matched to contracts: from 2016, the first year of DPWH's list (2026-11-28; before, FY2020). */
+export const LINKED_YEARS = [2016, 2026] as const;
+/** The multi-purpose building boards' budgets (Jason, 2026-11-03: "enacted budgets 2020 to 2026 only"), apart from the linked years. */
+export const MPB_BOARD_YEARS = [2020, 2026] as const;
 
 export const contractorPath = (key: string) => `${CONTRACTORS_ROOT}/${encodeURIComponent(key)}`;
+
+/** Changes to the contractor pages' figures, newest first (AGENTS.md: never change a published figure silently). */
+export const CONTRACTORS_CHANGES: readonly PageChange[] = [
+  {
+    date: '2026-11-28',
+    text:
+      'Budget lines from 2016 to 2019 are now matched to DPWH contracts too, by the same rules as 2020 to 2026: ' +
+      'DPWH’s list starts in 2016. 3,254 of the 6,728 contractors now show more budget lines. The share with a ' +
+      'contract now counts 2016 to 2025: 149,270 of 217,803 lines (69%), carrying ₱3.91 trillion. It read 105,003 of ' +
+      '146,157 lines (72%) for 2020 to 2025, carrying ₱3.14 trillion. Contracts and contract amounts did not change.',
+  },
+];
+export const CONTRACTORS_CHANGES_ID = 'changes';
 
 /** DPWH's own page for a contract on its transparency portal, the source of our list (Jason, 2026-11-03). */
 export const DPWH_PORTAL = 'https://transparency.dpwh.gov.ph';
@@ -125,8 +142,10 @@ export interface ContractorSummary {
   source: { api: string; downloaded_from: string; downloaded_to: string; contracts: number; api_summary: Record<string, number> };
   totals: {
     contractors: number; contracts_with_contractor: number; contracts_without_contractor: number; amount_php: number;
-    joint_venture_contracts: number; revoked_contractors: number; map_lines_with_contract: number; map_lines_fy2020_2026: number;
-    years: [number, number];
+    joint_venture_contracts: number; revoked_contractors: number; map_lines_with_contract: number; map_lines_in_linked_years: number;
+    /** Contracts that carry a budget line but name no contractor in DPWH's list (on no contractor's page). */
+    linked_contracts_without_contractor: number;
+    linked_years: [number, number]; years: [number, number];
   };
   gaa_links: {
     years: Array<{
@@ -387,7 +406,7 @@ export const LINE_CONTRACTOR_SORTS: Record<LineContractorSort, string> = {
 
 /**
  * Rank the contractors of `lines` (those in the matched years with a contract). `eligible` counts the lines in the
- * matched years; `withContract` those with a contract.
+ * matched years; `withContract` those with a contract that names a contractor.
  */
 export function rankLineContractors(
   lines: ReadonlyArray<{ id: string; fy: number; gaa: number | null; office: string | null }>,
@@ -401,7 +420,8 @@ export function rankLineContractors(
     if (l.fy < LINKED_YEARS[0] || l.fy > LINKED_YEARS[1]) continue;
     eligible++;
     const c = contracts.get(l.id);
-    if (!c) continue;
+    // a contract naming no contractor (a few FY2016 ones) has no one to rank
+    if (!c || !c.contractors.length) continue;
     withContract++;
     for (const x of c.contractors) {
       let r = acc.get(x.key);

@@ -13,6 +13,8 @@ import { createContext, Fragment, lazy, Suspense, useCallback, useContext, useEf
 import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { Caveats, DisclaimerNotice, HgabDetails, HgabError, HgabHero, HgabLoading } from '../components/HgabBits';
+import { PageChanges } from '../components/PageChanges';
+import { longDate, type PageChange } from '../lib/page-changes';
 import { GaaHeader } from '../components/GaaBits';
 import type { MapFit, MapFocus, MapPick } from '../components/MpbMap';
 import { SHADE_COLORS, MARK_COLORS } from '../components/mpb-map-style';
@@ -43,7 +45,7 @@ import '../hgab-mpb-years.css';
 
 const MpbMap = lazy(() => import('../components/MpbMap'));
 
-/** The DPWH contract matched to each FY2020–FY2026 line, by line id (contractors/mpb-links.json); null without the file. */
+/** The DPWH contract matched to each FY2016–FY2026 line, by line id (contractors/mpb-links.json); null without the file. */
 const ContractsCtx = createContext<Map<string, LineContract> | null>(null);
 
 /** "Contractor: A and B · contract 23AE0052 (completed)", for a line with a matched contract. */
@@ -52,7 +54,7 @@ function LineContractText({ l }: { l: MpbLine }) {
   if (!c) return null;
   return (
     <span title={METHOD_LABELS[c.method]}>
-      Contractor:{' '}
+      {c.contractors.length ? <>Contractor:{' '}</> : <>DPWH’s list names no contractor </>}
       {c.contractors.map((x, i) => (
         <Fragment key={x.key}>{i ? ' and ' : ''}<Link to={contractorPath(x.key)}>{x.name}</Link></Fragment>
       ))}{' '}
@@ -71,6 +73,18 @@ function LineTitle({ l }: { l: MpbLine }) {
 }
 
 const PAGE = 100;
+/** Changes to this page's figures, newest first (AGENTS.md: never change a published figure silently). */
+const PAGE_CHANGES: readonly PageChange[] = [
+  {
+    date: '2026-11-28',
+    text:
+      'Lines from 2016 to 2019 now show the DPWH contract we matched to them, as lines from 2020 did: DPWH’s list ' +
+      'starts in 2016. With every year shown, Top contractors now ranks 55,706 lines (₱465.6 billion) held by 4,923 ' +
+      'contractors. It ranked 39,436 lines (₱397.8 billion) held by 4,385. Six 2016 lines carry a contract that names ' +
+      'no contractor in DPWH’s list. The lines, places and budget totals did not change.',
+  },
+];
+const CHANGES_ID = 'changes';
 const GAA_YEARS = MPB_YEARS.filter((y) => y < 2027);
 const FIRST = GAA_YEARS[0];
 const LAST_GAA = GAA_YEARS[GAA_YEARS.length - 1];
@@ -263,6 +277,7 @@ function Loaded({ data, summary, districts, contracts }: {
             A line is one project as a budget lists it, so a building funded over several years has a line in each. Rings sit at the
             centre of the place, not at the building. Marks that would cover each other are set side by side; where there is no
             room, they form a dark group. Amounts are allocations, not spending. {asOfText({ built_at: summary.built_at })}.
+            {PAGE_CHANGES[0] && <> <a className="hgab-mpbm-updated" href={`#${CHANGES_ID}`}>Updated {longDate(PAGE_CHANGES[0].date)}</a>.</>}
           </>
         }
       />
@@ -367,7 +382,7 @@ function Loaded({ data, summary, districts, contracts }: {
               'The 2019 lines are read line by line from DBM’s detailed GAA for DPWH. They add up to the total it publishes.',
               'A ring is the centre of the barangay, town, city or province a title names, not the building. GPS points are as published, and some are wrong.',
               ...(contracts ? [
-                'From 2020, a line shows the DPWH contract we matched to it by title, office and amount. Check the contract.',
+                `From ${LINKED_YEARS[0]}, a line shows the DPWH contract we matched to it by title, office and amount. Check the contract.`,
                 'A contract ID opens DPWH’s own record of it on DPWH’s transparency portal.',
               ] : []),
               'A line placed by its DPWH office shows the office’s area, not the building. Lines with no place in the title and no office area are listed, not mapped.',
@@ -380,6 +395,7 @@ function Loaded({ data, summary, districts, contracts }: {
           <MethodDetails summary={summary} data={data} />
         </section>
 
+        <PageChanges changes={PAGE_CHANGES} id={CHANGES_ID} className="hgab-mpbm-changes" />
         <DisclaimerNotice compact offices contractors={Boolean(contracts)} />
       </main>
       <SiteFooter />

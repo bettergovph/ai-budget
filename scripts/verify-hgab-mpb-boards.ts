@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { LINKED_YEARS, decodeContractorIndex, decodeMpbContracts, type ContractorIndexFile, type MpbContractsFile } from "../src/lib/hgab-contractors";
+import { MPB_BOARD_YEARS, decodeContractorIndex, decodeMpbContracts, type ContractorIndexFile, type MpbContractsFile } from "../src/lib/hgab-contractors";
 import { DISCLAIMER_MPB, MPB_CARD_DISCLAIMER } from "../src/lib/hgab-disclaimers";
 import {
   BOARD_ALIASES, BOARDS, MPB_BOARD_SETS, decodeMpbBoards, type LeaderPerson, type LeaderboardData, type MpbBoardRow, type MpbBoardSet,
@@ -36,7 +36,7 @@ export function verifyMpbBoards(check: Check, o: Opts): void {
   const raw = readJson<MpbBoardsFile>(path);
   const B = decodeMpbBoards(raw);
   check("schema 1, enacted budgets 2020 to 2026, built from the current map lines, contracts and districts.json",
-    B.schema === 1 && B.years[0] === LINKED_YEARS[0] && B.years[1] === LINKED_YEARS[1]
+    B.schema === 1 && B.years[0] === MPB_BOARD_YEARS[0] && B.years[1] === MPB_BOARD_YEARS[1]
       && Object.entries(inputs).every(([k, p]) => B.sources[k] === sha(p)),
     Object.entries(inputs).filter(([k, p]) => B.sources[k] !== sha(p)).map(([k]) => `${k} changed since the build`).join(", "));
 
