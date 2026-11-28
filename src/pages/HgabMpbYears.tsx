@@ -79,8 +79,8 @@ const PAGE_CHANGES: readonly PageChange[] = [
     date: '2026-11-28',
     text:
       'Lines from 2016 to 2019 now show the DPWH contract we matched to them, as lines from 2020 did: DPWH’s list ' +
-      'starts in 2016. With every year shown, Top contractors now ranks 55,706 lines (₱465.6 billion) held by 4,923 ' +
-      'contractors. It ranked 39,436 lines (₱397.8 billion) held by 4,385. Six 2016 lines carry a contract that names ' +
+      'starts in 2016. With every year shown, Top contractors now ranks 55,706 lines (₱465.6 billion) held by 4,926 ' +
+      'contractors. It ranked 39,436 lines (₱397.8 billion) held by 4,386. Six 2016 lines carry a contract that names ' +
       'no contractor in DPWH’s list. The lines, places and budget totals did not change.',
   },
 ];

@@ -223,7 +223,8 @@ function IndexPage({ index, summary }: { index: ContractorIndex; summary: Contra
           <MatchTable summary={summary} />
           <Caveats
             items={[
-              'Most budget lines with no contract are lump sums: right-of-way payments, foreign-assisted projects and repair funds.',
+              'Many budget lines with no contract are lump sums: right-of-way payments, foreign-assisted projects and repair funds.',
+              `Lines from ${LINKED_YEARS[0]} and ${LINKED_YEARS[0] + 1} match less often: fewer of their titles agree with DPWH’s list.`,
               `Many ${LINKED_YEARS[1]} contracts are still for procurement, with no contractor yet.`,
               'A contract can carry several budget lines. DPWH lists these as clusters.',
               `Each contract’s year is DPWH’s. Its list starts in ${LINKED_YEARS[0]}, so earlier budget lines are not matched.`,
