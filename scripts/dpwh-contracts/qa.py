@@ -1,6 +1,8 @@
 """Measure how often match.py's links are right, on a sample. For each sampled link, fetch that one contract's detail
 from the API and look for a component whose title is the GAA line's title (DPWH writes components as
 "<type of work> - <title as in the GAA>"). Writes OUT/qa.json. A few hundred requests; the full detail is not fetched.
+The FY2016–FY2019 links (read from DBM's history files, FY2019 all under the Central Office) are sampled apart from
+FY2020–FY2026's, so each period has its own figures; FY2020–FY2026's sample is the one taken before they were added.
 
     python qa.py OUT [--per 40]
 """
@@ -16,9 +18,10 @@ K = pd.read_csv(out / 'links.csv', dtype={'contract_id': str})
 
 
 def stratum(r):
+    period = '' if r.fiscal_year >= 2020 else 'FY2016–FY2019 · '
     if r.method != 'one_to_one':
-        return r.method
-    return f"one_to_one, {r.searched}, {'sole candidate' if r.candidates == 1 else 'several candidates'}"
+        return period + r.method
+    return f"{period}one_to_one, {r.searched}, {'sole candidate' if r.candidates == 1 else 'several candidates'}"
 
 
 K['stratum'] = K.apply(stratum, axis=1)
