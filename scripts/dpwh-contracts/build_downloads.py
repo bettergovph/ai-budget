@@ -259,7 +259,7 @@ lines_md = [
     '',
     f"- FY2016–FY2025: {linked:,} of {sum(y['lines'] for y in first5):,} lines matched. FY2026 is low: many of its contracts are still for procurement.",
     '- FY2016–FY2017 are lower: fewer of their titles agree closely enough with the contract list’s, and FY2016’s lines '
-    'carry no region, so a line is searched at its own office only.',
+    'carry no region, so a line not found at its own office is not searched across its region.',
     f"- Sample check (`match-accuracy-sample.json`): {confirmed} of {fetched} links confirmed by the contracts’ own component "
     'titles, which DPWH writes as “<type of work> - <title as in the GAA>”. By hand, about 1 in 100 one-to-one links is wrong '
     f'for FY2020–FY2026; {HAND_2016_2019}',
