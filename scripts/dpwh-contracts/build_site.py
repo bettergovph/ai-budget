@@ -9,7 +9,7 @@ OUT_DIR (data/hgab/2027/contractors, published with upload:hgab --only=contracto
   index.json       every contractor with its figures (cols + rows, offices and regions as dictionaries)
   c/NN.json        each contractor's contracts, in 64 files by a hash of its key (src/lib/hgab-contractors.ts)
   mpb-links.json   the contract, contractors and awarding office of each multi-purpose building line on the map,
-                   FY2020–FY2026
+                   FY2016–FY2026 (the years match.py links)
   contractors.csv  the index as a spreadsheet
   summary.json     sources, totals, the builder's checks and each output's SHA-256
 """
@@ -21,6 +21,7 @@ import duckdb
 
 CONTRACTS, LINKS_DIR, MPB_CSV, OUT = sys.argv[1], Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
 YEARS = list(range(2016, 2027))
+LINKED = (2016, 2026)  # the GAA years match.py links to contracts: DPWH's list starts in 2016
 SHARDS = 64
 STATUSES = ['Completed', 'On-Going', 'Not Yet Started', 'Terminated', 'For Procurement']
 METHODS = ['one_to_one', 'bundle']
@@ -83,7 +84,7 @@ L = con.sql(f"""select contract_id, line_id, fiscal_year, gaa_title, gaa_php, me
   from read_parquet('{LINKS_DIR / 'links.parquet'}') order by contract_id, line_id""").fetchall()
 match_summary = json.loads((LINKS_DIR / 'summary.json').read_text())
 mpb_ids = {r['line_id'] for r in csv.DictReader(open(MPB_CSV, encoding='utf-8-sig'))
-           if 2020 <= int(r['fiscal_year']) <= 2026}
+           if LINKED[0] <= int(r['fiscal_year']) <= LINKED[1]}
 
 lines_of = defaultdict(list)
 for cid, lid, fy, title, gphp, method in L:
@@ -206,7 +207,7 @@ w = csv.writer(buf)
 w.writerow(['contractor', 'license_id', 'marked_revoked_in_dpwh_list', 'contracts', 'contract_amount_php',
             'joint_venture_contracts', 'joint_venture_amount_php', 'completed', 'ongoing', 'not_yet_started', 'terminated',
             'first_year', 'last_year', *[f'amount_{y}_php' for y in YEARS], 'dpwh_offices', 'main_office',
-            'main_office_amount_php', 'regions', 'contracts_linked_to_gaa_lines', 'gaa_lines_linked_2020_2026',
+            'main_office_amount_php', 'regions', 'contracts_linked_to_gaa_lines', 'gaa_lines_linked',
             'gaa_lines_amount_php', 'other_names', 'page'])
 for r in rows:
     d = dict(zip(COLS, r))
@@ -226,12 +227,15 @@ for sh in shards.values():
         for r in cs:
             unique_amount[r[0]] = r[4]
 linked_contracts = {cid for cid, *_ in L}
+# a few old contracts carry a budget line but name no contractor in DPWH's list (FY2016: 6); the map shows them as such
+no_contractor = {r[0] for r in C if not parties(r[2])}
+linked_without_contractor = linked_contracts - set(contract_parties)
 checks = {
     'every_contract_with_a_contractor_is_listed': len(unique_amount) == with_contractor,
     'contract_amounts_add_up': abs(sum(unique_amount.values()) - amount_with_contractor) < 1,
     'index_counts_equal_shards': sum(r[4] for r in rows) == shard_contracts,
     'keys_unique': len({r[0] for r in rows}) == len(rows),
-    'every_linked_contract_has_a_contractor': linked_contracts <= set(contract_parties),
+    'linked_contracts_without_a_contractor_are_those_dpwh_lists_without_one': linked_without_contractor <= no_contractor,
     'map_lines_are_map_lines': {r[0] for r in mpb_rows} <= mpb_ids,
 }
 outputs = {p.name if p.parent == OUT else f'c/{p.name}': hashlib.sha256(p.read_bytes()).hexdigest()
@@ -246,7 +250,8 @@ summary = dict(
                 amount_php=round(amount_with_contractor, 2),
                 joint_venture_contracts=sum(1 for k in contract_parties.values() if len(k) > 1),
                 revoked_contractors=sum(1 for r in rows if r[3]), map_lines_with_contract=len(by_line),
-                map_lines_fy2020_2026=len(mpb_ids), years=[YEARS[0], YEARS[-1]]),
+                linked_contracts_without_contractor=len(linked_without_contractor),
+                map_lines_in_linked_years=len(mpb_ids), linked_years=list(LINKED), years=[YEARS[0], YEARS[-1]]),
     gaa_links=dict(years=match_summary['years'], rules=match_summary['rules'], built_at=match_summary['built_at']),
     shards=SHARDS, checks=checks, outputs=outputs)
 (OUT / 'summary.json').write_text(json.dumps(summary, indent=1, ensure_ascii=False) + '\n')

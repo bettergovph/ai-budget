@@ -6,7 +6,7 @@
  *   amount, contracts or budget lines matched, for all years or one; the whole table as CSV.
  *
  *   Contractor: its figures, its amount by year, its DPWH offices and joint-venture partners, then every contract
- *   (searchable, by year, CSV) with the budget line we matched to it, FY2020 to FY2026.
+ *   (searchable, by year, CSV) with the budget line we matched to it, FY2016 to FY2026.
  *
  * Data: `contractors/` (npm run build:hgab-contractors; contract in src/lib/hgab-contractors.ts). Every figure is
  * DPWH's list, counted as listed; only the contract-to-line link is ours, and the page says so wherever it shows one.
@@ -17,11 +17,14 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import SiteFooter from '../components/SiteFooter';
 import DpwhContractLink from '../components/DpwhContractLink';
 import { Caveats, DisclaimerNotice, HgabError, HgabHeader, HgabHero, HgabLoading } from '../components/HgabBits';
+import { PageChanges } from '../components/PageChanges';
+import { longDate } from '../lib/page-changes';
 import { datasetPath, loadContractorDownloads, loadContractorIndex, loadContractorShard } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
 import { billions, count, fullPeso } from '../lib/hgab-history-view';
 import {
-  AMOUNT_NOTE, CONTRACTORS_CSV_NAME, CONTRACTORS_ROOT, CONTRACTORS_TITLE, DPWH_LINK_NOTE, JV_NOTE, LINKED_YEARS, MATCH_NOTE, METHOD_LABELS,
+  AMOUNT_NOTE, CONTRACTORS_CHANGES, CONTRACTORS_CHANGES_ID, CONTRACTORS_CSV_NAME, CONTRACTORS_ROOT, CONTRACTORS_TITLE, DPWH_LINK_NOTE, JV_NOTE,
+  LINKED_YEARS, MATCH_NOTE, METHOD_LABELS,
   REVOKED_NOTE, SORT_LABELS, STATUS_LABELS, amountIn, contractorPath, contractorsCsvPath, contractsCsv, contractsIn,
   contractorDownloadPath, decodeContracts, filterContractors, officeTotals, partnerTotals, sortContractors,
   type Contractor, type ContractorDownloads, type ContractorIndex, type ContractorSort, type ContractorSummary, type ContractRow,
@@ -66,6 +69,20 @@ function useTyped(value: string, commit: (v: string) => void): [string, (v: stri
   }, [text, value, commit]);
   return [text, (v: string) => setTyped({ base: value, text: v })];
 }
+
+/** "As of …": when the files were built, DPWH's list and the budgets matched, and the latest change to these pages. */
+function AsOf({ summary }: { summary: ContractorSummary }) {
+  const latest = CONTRACTORS_CHANGES[0];
+  return (
+    <p className="hgab-ctr-asof">
+      As of {longDate(summary.built_at)} · DPWH’s contract list of {asOf(summary.source.downloaded_to)} · budget lines matched for{' '}
+      {LINKED_YEARS[0]} to {LINKED_YEARS[1]}
+      {latest && <> · <a href={`#${CONTRACTORS_CHANGES_ID}`}>Updated {longDate(latest.date)}</a></>}
+    </p>
+  );
+}
+
+const Changes = () => <PageChanges changes={CONTRACTORS_CHANGES} id={CONTRACTORS_CHANGES_ID} className="hgab-ctr-changes" />;
 
 function Crumb({ name }: { name?: string }) {
   return (
@@ -135,6 +152,7 @@ function IndexPage({ index, summary }: { index: ContractorIndex; summary: Contra
         note={<>{AMOUNT_NOTE} {JV_NOTE} DPWH’s list as of {asOf(summary.source.downloaded_to)}.</>}
       />
       <main className="nep-main hgab-ctr-main">
+        <AsOf summary={summary} />
         <section className="hgab-ctr-section" aria-labelledby="hgab-ctr-list-h" style={{ marginTop: 8 }}>
           <div className="hgab-ctr-head">
             <div>
@@ -205,10 +223,11 @@ function IndexPage({ index, summary }: { index: ContractorIndex; summary: Contra
           <MatchTable summary={summary} />
           <Caveats
             items={[
-              'Most budget lines with no contract are lump sums: right-of-way payments, foreign-assisted projects and repair funds.',
+              'Many budget lines with no contract are lump sums: right-of-way payments, foreign-assisted projects and repair funds.',
+              `Lines from ${LINKED_YEARS[0]} and ${LINKED_YEARS[0] + 1} match less often: fewer of their titles agree with DPWH’s list.`,
               `Many ${LINKED_YEARS[1]} contracts are still for procurement, with no contractor yet.`,
               'A contract can carry several budget lines. DPWH lists these as clusters.',
-              'Each contract’s year is DPWH’s. Contracts from before 2020 are listed but not matched to budget lines.',
+              `Each contract’s year is DPWH’s. Its list starts in ${LINKED_YEARS[0]}, so earlier budget lines are not matched.`,
               `${count(t.contracts_without_contractor)} contracts in DPWH’s list name no contractor yet; they are left out.`,
               JV_NOTE,
             ]}
@@ -217,6 +236,7 @@ function IndexPage({ index, summary }: { index: ContractorIndex; summary: Contra
 
         <Downloads />
 
+        <Changes />
         <DisclaimerNotice compact contractors="only" className="hgab-ctr-notice" />
       </main>
       <SiteFooter />
@@ -388,6 +408,7 @@ function ContractorPage({ ckey, index, summary }: { ckey: string; index: Contrac
         note={<>{note.map((x, i) => <span key={i}>{x}</span>)}</>}
       />
       <main className="nep-main hgab-ctr-main">
+        <AsOf summary={summary} />
         <Figures c={c} />
         <ByYear c={c} index={index} />
         {err && <p className="hgab-ctr-more" role="status">The contracts did not load ({err}).</p>}
@@ -401,6 +422,7 @@ function ContractorPage({ ckey, index, summary }: { ckey: string; index: Contrac
             <Contracts c={c} rows={rows} index={index} />
           </>
         )}
+        <Changes />
         <DisclaimerNotice compact contractors="only" className="hgab-ctr-notice" />
       </main>
       <SiteFooter />

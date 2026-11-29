@@ -1,7 +1,7 @@
 """The contractor data as downloads, with a manifest for developers: data/hgab/2027/contractors/downloads/.
 
     python build_downloads.py WORK_DIR SITE_DIR GAA_CSV
-      WORK_DIR  data/dpwh-contracts (fetch.py, match.py, qa.py)
+      WORK_DIR  data/dpwh-contracts (fetch.py, history_lines.py, match.py, qa.py)
       SITE_DIR  data/hgab/2027/contractors (build_site.py; the downloads go in its downloads/)
 
 Jason (2026-11-03): "upload me the manifest.json for our published data so we can make it easy for fellow developers to
@@ -20,6 +20,9 @@ OUT = SITE / 'downloads'
 ASSETS = 'https://budget-assets.bettergov.ph'
 BASE = f'{ASSETS}/hgab/2027/contractors/downloads'
 PORTAL = 'https://transparency.dpwh.gov.ph/?project='
+# docs/dpwh-contracts.md, "FY2016 to FY2019": the hand check of the links those years added
+HAND_2016_2019 = ('FY2016–FY2019, 140 links checked by hand (2026-11-28): 136 right, 1 wrong, 2 swapped between two '
+                  'buildings in one barangay and 1 doubtful, about 3 in 100.')
 REPO = Path(__file__).resolve().parents[2]
 OUT.mkdir(parents=True, exist_ok=True)
 for f in OUT.iterdir():
@@ -27,8 +30,8 @@ for f in OUT.iterdir():
 
 con = duckdb.connect()
 meta = json.loads((WORK / 'contracts.meta.json').read_text())
-match = json.loads((WORK / 'gaa-2020-2026' / 'summary.json').read_text())
-qa = json.loads((WORK / 'gaa-2020-2026' / 'qa.json').read_text())
+match = json.loads((WORK / 'gaa-2016-2026' / 'summary.json').read_text())
+qa = json.loads((WORK / 'gaa-2016-2026' / 'qa.json').read_text())
 site = json.loads((SITE / 'summary.json').read_text())
 q = lambda s: s.replace("'", "''")
 
@@ -82,22 +85,22 @@ k_csv, k_pq, k_cols, k_rows = write('dpwh-contractors-2016-2026', f"""
     types={{'license_id': 'VARCHAR', 'other_names': 'VARCHAR', 'marked_revoked_in_dpwh_list': 'VARCHAR'}})""")
 
 # 3. Each GAA line and the contract matched to it
-links = WORK / 'gaa-2020-2026' / 'links.parquet'
-l_csv, l_pq, l_cols, l_rows = write('gaa-2020-2026-dpwh-line-contracts', f"""
+links = WORK / 'gaa-2016-2026' / 'links.parquet'
+l_csv, l_pq, l_cols, l_rows = write('gaa-2016-2026-dpwh-line-contracts', f"""
   select fiscal_year, line_id, gaa_title, gaa_office, gaa_php, contract_id, '{PORTAL}' || contract_id dpwh_url,
     contractor, contractor_names, contractor_pcab_ids, contract_php, contract_description, contract_office,
     contract_region, status, progress progress_percent, cast(start_date as date) start_date,
     cast(completion_date as date) completion_date, source_of_funds, method, searched, title_score, amount_ratio, candidates
   from read_parquet('{q(str(links))}') order by fiscal_year, line_id, contract_id""")
 
-# 4. Every DPWH capital-outlay line of the GAA, FY2020–FY2026, matched or not
-lines = WORK / 'gaa-2020-2026' / 'lines.parquet'
-g_csv, g_pq, g_cols, g_rows = write('gaa-2020-2026-dpwh-lines', f"""
+# 4. Every DPWH capital-outlay line of the GAA, FY2016–FY2026, matched or not
+lines = WORK / 'gaa-2016-2026' / 'lines.parquet'
+g_csv, g_pq, g_cols, g_rows = write('gaa-2016-2026-dpwh-lines', f"""
   select * from read_parquet('{q(str(lines))}') order by fiscal_year, line_id""")
 
 # 5. The accuracy sample, as qa.py wrote it
 acc = OUT / 'match-accuracy-sample.json'
-shutil.copyfile(WORK / 'gaa-2020-2026' / 'qa.json', acc)
+shutil.copyfile(WORK / 'gaa-2016-2026' / 'qa.json', acc)
 
 COLUMNS = {
     'dpwh-contracts-2016-2026': {
@@ -144,17 +147,19 @@ COLUMNS = {
         'dpwh_offices': 'DPWH offices that awarded its contracts.',
         'main_office': 'The office with the largest amount.', 'main_office_amount_php': 'That office’s amount.',
         'regions': 'Regions with a contract.',
-        'contracts_linked_to_gaa_lines': 'Contracts matched to a GAA line, FY2020–FY2026.',
-        'gaa_lines_linked_2020_2026': 'GAA lines those contracts carry.',
+        'contracts_linked_to_gaa_lines': 'Contracts matched to a GAA line, FY2016–FY2026.',
+        'gaa_lines_linked': 'GAA lines those contracts carry, FY2016–FY2026.',
         'gaa_lines_amount_php': 'Those lines’ GAA amount.',
         'other_names': 'Other names its contracts list, up to five.',
         'page': 'Its page on budget.bettergov.ph.',
     },
-    'gaa-2020-2026-dpwh-line-contracts': {
+    'gaa-2016-2026-dpwh-line-contracts': {
         'fiscal_year': 'GAA year of the line.',
         'line_id': '"gaa:<year>:<UACS code>" (":<office>" added for the 2 codes split over two offices); the same IDs as '
                    'the multi-purpose buildings map.',
-        'gaa_title': 'The line’s title in the GAA.', 'gaa_office': 'The office the GAA lists for the line.',
+        'gaa_title': 'The line’s title in the GAA.',
+        'gaa_office': 'The office the GAA lists for the line (FY2016–FY2018: the office of its largest row; FY2019: '
+                      'Central Office, as the technical GAA prints every project).',
         'gaa_php': 'The line’s GAA amount, pesos.',
         'contract_id': 'The DPWH contract matched to the line.', 'dpwh_url': 'DPWH’s own page for that contract.',
         'contractor': 'Contractor(s), as listed.', 'contractor_names': 'Contractor names, "; " between partners.',
@@ -170,10 +175,11 @@ COLUMNS = {
         'amount_ratio': 'Contract amount over the line’s (over the lines’ together for a cluster), 0.5 to 1.02.',
         'candidates': 'Contracts that qualified for the line; 1 means it was the only one.',
     },
-    'gaa-2020-2026-dpwh-lines': {
+    'gaa-2016-2026-dpwh-lines': {
         'fiscal_year': 'GAA year.', 'line_id': 'Line ID, as in the line-contracts table.',
         'pap': 'UACS program, activity or project code.', 'gaa_title': 'Title in the GAA.',
-        'gaa_office': 'The office the GAA lists.', 'region': 'Region of the GAA operating unit.',
+        'gaa_office': 'The office the GAA lists.',
+        'region': 'Region of the GAA operating unit (empty for FY2016 and FY2019, whose sources give none).',
         'gaa_php': 'GAA amount, pesos (capital outlays).',
         'match': 'one_to_one, bundle or none: whether a contract was matched, and how.',
         'contracts': 'Contracts matched (0 or 1).', 'contract_ids': 'The contract ID, if any.',
@@ -182,7 +188,7 @@ COLUMNS = {
     },
 }
 for key, cols in [('dpwh-contracts-2016-2026', c_cols), ('dpwh-contractors-2016-2026', k_cols),
-                  ('gaa-2020-2026-dpwh-line-contracts', l_cols), ('gaa-2020-2026-dpwh-lines', g_cols)]:
+                  ('gaa-2016-2026-dpwh-line-contracts', l_cols), ('gaa-2016-2026-dpwh-lines', g_cols)]:
     assert list(COLUMNS[key]) == cols, (key, set(cols) ^ set(COLUMNS[key]))
 
 files = [
@@ -192,15 +198,15 @@ files = [
     dict(key='dpwh-contractors-2016-2026', title='Every DPWH contractor, with its figures',
          about='One row per contractor (by license number): contracts, amounts by year, joint ventures, offices, GAA lines matched.',
          rows=k_rows, csv=k_csv, parquet=k_pq, columns=COLUMNS['dpwh-contractors-2016-2026']),
-    dict(key='gaa-2020-2026-dpwh-line-contracts', title='GAA lines and the contracts matched to them, FY2020–FY2026',
+    dict(key='gaa-2016-2026-dpwh-line-contracts', title='GAA lines and the contracts matched to them, FY2016–FY2026',
          about='One row per GAA line and matched contract, with how it was matched. Our match, not DPWH’s record.',
-         rows=l_rows, csv=l_csv, parquet=l_pq, columns=COLUMNS['gaa-2020-2026-dpwh-line-contracts']),
-    dict(key='gaa-2020-2026-dpwh-lines', title='Every DPWH GAA line, FY2020–FY2026, matched or not',
+         rows=l_rows, csv=l_csv, parquet=l_pq, columns=COLUMNS['gaa-2016-2026-dpwh-line-contracts']),
+    dict(key='gaa-2016-2026-dpwh-lines', title='Every DPWH GAA line, FY2016–FY2026, matched or not',
          about='One row per DPWH capital-outlay line of the GAA, with its match status, contract and contractor.',
-         rows=g_rows, csv=g_csv, parquet=g_pq, columns=COLUMNS['gaa-2020-2026-dpwh-lines']),
+         rows=g_rows, csv=g_csv, parquet=g_pq, columns=COLUMNS['gaa-2016-2026-dpwh-lines']),
 ]
 years = match['years']
-first5 = [y for y in years if y['fy'] < 2026]
+first5 = [y for y in years if y['fy'] < 2026]   # FY2016–FY2025: FY2026 is mostly still for procurement
 linked = sum(y['one_to_one']['lines'] + y['bundle']['lines'] for y in first5)
 qa_strata = qa['strata']
 confirmed = sum(v['confirmed'] for v in qa_strata.values())
@@ -237,6 +243,8 @@ lines_md = [
     f"- DPWH’s contract list, from {meta['source']} (BetterGov’s cached proxy over DPWH’s transparency portal, "
     f"repo bettergovph/api.dpwh), downloaded {meta['downloaded_to'][:10]}: {meta['contracts']:,} contracts, FY2016–FY2026.",
     '- The GAA for FY2020–FY2026, DPWH (department 18): every capital-outlay line with an amount, from the site’s GAA extract.',
+    '- The GAA for FY2016–FY2019, DPWH: the GAA history release (DBM’s files; one line per project code) for FY2016–FY2018, '
+    'and DBM’s technical GAA for FY2019, where every project is under the Central Office (`history_lines.py`).',
     '',
     '## How lines were matched to contracts',
     '',
@@ -249,9 +257,12 @@ lines_md = [
     '',
     '## Results and accuracy',
     '',
-    f"- FY2020–FY2025: {linked:,} of {sum(y['lines'] for y in first5):,} lines matched. FY2026 is low: many of its contracts are still for procurement.",
+    f"- FY2016–FY2025: {linked:,} of {sum(y['lines'] for y in first5):,} lines matched. FY2026 is low: many of its contracts are still for procurement.",
+    '- FY2016–FY2017 are lower: fewer of their titles agree closely enough with the contract list’s, and FY2016’s lines '
+    'carry no region, so a line not found at its own office is not searched across its region.',
     f"- Sample check (`match-accuracy-sample.json`): {confirmed} of {fetched} links confirmed by the contracts’ own component "
-    'titles, which DPWH writes as “<type of work> - <title as in the GAA>”. By hand, about 1 in 100 one-to-one links is wrong.',
+    'titles, which DPWH writes as “<type of work> - <title as in the GAA>”. By hand, about 1 in 100 one-to-one links is wrong '
+    f'for FY2020–FY2026; {HAND_2016_2019}',
     '',
     '| Year | GAA lines | Matched | In clusters | Share of the amount | Contracts funded |',
     '| --- | ---: | ---: | ---: | ---: | ---: |',
@@ -279,10 +290,10 @@ lines_md = [
     *[f"- {d['url']}: {d['about']}" for d in site_data],
 ]
 readme.write_text('\n'.join(lines_md) + '\n', encoding='utf-8')
-zpath = OUT / 'dpwh-contractors-gaa-2020-2026.zip'
+zpath = OUT / 'dpwh-contractors-gaa-2016-2026.zip'
 with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
     for p in [readme, acc, *[OUT / f['parquet']['file'] for f in files]]:
-        z.write(p, f'dpwh-contractors-gaa-2020-2026/{p.name}')
+        z.write(p, f'dpwh-contractors-gaa-2016-2026/{p.name}')
 manifest = dict(
     schema=1,
     built_at=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
@@ -299,6 +310,8 @@ manifest = dict(
              contracts=meta['contracts'], api_summary=meta['api_summary']),
         dict(name='GAA FY2020–FY2026, DPWH capital outlays', file='data/18/full_extract.csv (the site’s GAA extract)',
              explorer='https://budget.bettergov.ph/gaa'),
+        dict(name='GAA FY2016–FY2019, DPWH', file='data/gaa-history (the GAA history release; FY2019 from DBM’s technical GAA text)',
+             built_by='scripts/dpwh-contracts/history_lines.py', explorer='https://budget.bettergov.ph/gaa'),
     ],
     method=dict(match=match['rules'], kinds={'one_to_one': 'one contract for the line', 'bundle': 'one contract for several lines'},
                 same_year='a line is compared only with contracts funded from the same year’s GAA',
@@ -310,7 +323,8 @@ manifest = dict(
                 by_year=years),
     accuracy=dict(sampled=fetched, confirmed=confirmed, by_kind=qa_strata,
                   note='Confirmed = a component title of the fetched contract equals the line’s (ratio ≥ 90). Most of the rest '
-                       'are the same project worded differently; by hand about 1 in 100 one-to-one links is wrong.'),
+                       'are the same project worded differently; by hand about 1 in 100 one-to-one links is wrong for '
+                       'FY2020–FY2026. ' + HAND_2016_2019),
     readme=ref(readme),
     zip=ref(zpath),
     accuracy_sample=ref(acc),

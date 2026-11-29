@@ -737,7 +737,7 @@ with range requests.</p>
       <td><code>hgab/2027/explorer/downloads/manifest.json</code> — a zip of every CSV, two Parquet tables
       (the lines; the lines against the NEP) and a README of the columns</td>
       <td><a href="${SITE}/hgab/2027/explorer#downloads">/hgab/2027/explorer</a></td></tr>
-  <tr><td>DPWH contractors, 2016–2026: DPWH's contract list, and the GAA lines (FY2020–2026) its contracts carry</td>
+  <tr><td>DPWH contractors, 2016–2026: DPWH's contract list, and the GAA lines (FY2016–2026) its contracts carry</td>
       <td><code>hgab/2027/contractors/downloads/manifest.json</code> — contracts, contractors, GAA lines and
       line-to-contract links, each as CSV and Parquet, plus a README</td>
       <td><a href="${SITE}/hgab/2027/contractors#downloads">/hgab/2027/contractors</a></td></tr>
@@ -936,6 +936,27 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <h2 id="changelog">What's new</h2>
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
+
+<h3>28 November 2026</h3>
+<ul>
+  <li><b>DPWH contracts from 2016.</b> GAA lines from 2016 to 2019 are now matched to DPWH contracts too, by the same
+      rules as 2020 to 2026, since DPWH's contract list starts in 2016. On
+      <a href="${SITE}/hgab/2027/contractors">/hgab/2027/contractors</a>, 3,254 of the 6,728 contractors show more budget
+      lines, and the share of DPWH lines with a contract now counts 2016 to 2025: 149,270 of 217,803 lines (69%,
+      ₱3.91 trillion), where 2020 to 2025 read 105,003 of 146,157 (72%, ₱3.14 trillion). On the
+      <a href="${SITE}/gaa/multi-purpose/map">multi-purpose buildings map</a>, 2016 to 2019 lines show their contract,
+      and Top contractors over every year ranks 55,706 lines (₱465.6 billion) where it ranked 39,436 (₱397.8 billion).
+      The 2020 to 2026 links did not change, nor did contracts, contract amounts or the roads pages. A hand check of
+      140 links from 2016 to 2019 found about 3 in 100 wrong. Changed data files in
+      <code>hgab/2027/contractors/</code>: <code>index.json</code>, <code>c/NN.json</code>, <code>mpb-links.json</code>,
+      <code>summary.json</code> (<code>totals.map_lines_fy2020_2026</code> is now
+      <code>map_lines_in_linked_years</code>, with <code>linked_years</code> and
+      <code>linked_contracts_without_contractor</code>) and <code>contractors.csv</code> (the column
+      <code>gaa_lines_linked_2020_2026</code> is now <code>gaa_lines_linked</code>). In <code>downloads/</code>,
+      <code>gaa-2016-2026-dpwh-line-contracts</code>, <code>gaa-2016-2026-dpwh-lines</code> and
+      <code>dpwh-contractors-gaa-2016-2026.zip</code> replace the 2020–2026 files; start from
+      <code>manifest.json</code>. The API did not change.</li>
+</ul>
 
 <h3>26 November 2026</h3>
 <ul>

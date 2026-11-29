@@ -1,7 +1,8 @@
-"""Link DPWH GAA project lines (capital outlays, FY2020–FY2026) to DPWH contracts, to name the contractor.
+"""Link DPWH GAA project lines (capital outlays, FY2016–FY2026) to DPWH contracts, to name the contractor.
 
-Inputs: the GAA extract (data/18/full_extract.csv) and the contract list (fetch.py → contracts.parquet). Only list
-fields are used: title, office, amount, fund source. A contract's fund source names its GAA year ("Regular Infra - GAA
+Inputs: the GAA lines (the site's extract, data/18/full_extract.csv, for FY2020–FY2026, read together with
+history_lines.py's FY2016–FY2019) and the contract list (fetch.py → contracts.parquet). Only list fields are used:
+title, office, amount, fund source. A contract's fund source names its GAA year ("Regular Infra - GAA
 2023 SSP"), so a line is compared only with contracts funded from the same year's GAA.
 
   one_to_one  one contract for the line: titles agree (token set ≥ 90) and the contract is 50–102% of the line
@@ -17,7 +18,7 @@ District office lines are compared with that office's contracts first, then the 
 Office lines name no implementing office, so they are compared with every contract of the year. Except in a bundle, each
 contract links to one line. Pairs are taken best first: title score, then how close the amount is to a typical award (97%).
 
-    python match.py GAA_CSV CONTRACTS_PARQUET OUT_DIR
+    python match.py GAA_CSV[,GAA_CSV…] CONTRACTS_PARQUET OUT_DIR    (FROM, TO: the years; default 2016 to 2026)
 """
 import json, os, re, sys, unicodedata
 from datetime import datetime, timezone
@@ -26,7 +27,9 @@ import duckdb, numpy as np, pandas as pd
 from rapidfuzz import fuzz, process
 
 GAA_CSV, CONTRACTS, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3])
-YEARS = range(int(os.environ.get('FROM', 2020)), int(os.environ.get('TO', 2026)) + 1)
+YEARS = range(int(os.environ.get('FROM', 2016)), int(os.environ.get('TO', 2026)) + 1)
+# several GAA files read as one table, columns by name (history_lines.py writes only the ones used here)
+GAA_SRC = 'read_csv([' + ', '.join(f"'{f}'" for f in GAA_CSV.split(',')) + '], all_varchar=true, union_by_name=true)'
 TITLE_MIN, REGION_TITLE_MIN = 90, 95
 RATIO_MIN, RATIO_MAX, RATIO_TYPICAL = 0.5, 1.02, 0.97
 OUT.mkdir(parents=True, exist_ok=True)
@@ -91,7 +94,7 @@ con = duckdb.connect()
 G = con.sql(f"""
   select try_cast(year as int) fy, prexc_fpap_id pap, operunit, any_value(dsc) title, any_value(uacs_oper_dsc) office,
          any_value(uacs_reg_id) region_code, round(sum(try_cast(amt as double)) * 1000)::bigint gaa_php
-  from read_csv('{GAA_CSV}', all_varchar=true)
+  from {GAA_SRC}
   where uacs_exp_cd = '6' and try_cast(amt as double) > 0 and try_cast(year as int) between {YEARS[0]} and {YEARS[-1]}
   group by all order by fy, pap, operunit""").df()
 multi = G.groupby(['fy', 'pap']).operunit.transform('nunique') > 1
@@ -252,7 +255,7 @@ for fy in YEARS:
         row[m] = dict(lines=len(s), gaa_php=int(s.gaa_php.sum()))
     years.append(row)
 src = con.sql(f"""select try_cast(year as int) fy, round(sum(try_cast(amt as double)) * 1000)::bigint php
-  from read_csv('{GAA_CSV}', all_varchar=true) where uacs_exp_cd = '6' and try_cast(amt as double) > 0
+  from {GAA_SRC} where uacs_exp_cd = '6' and try_cast(amt as double) > 0
   group by 1""").df().set_index('fy').php
 checks = {
     'gaa_totals_equal_source': all(y['gaa_php'] == int(src[y['fy']]) for y in years),

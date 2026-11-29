@@ -581,7 +581,7 @@ export function pageMeta(pathname: string): PageMeta {
       title: `DPWH Contractors, FY 2016–2026: Every Contract and the Budget Line It Carries · ${SITE}`,
       description:
         "Every contractor in DPWH's contract list from FY 2016 to FY 2026: contracts, contract amounts, joint ventures, " +
-        "DPWH offices and years, with each contract matched to its line in the enacted budget from FY 2020. Search, rank " +
+        "DPWH offices and years, with each contract matched to its line in the enacted budget from FY 2016. Search, rank " +
         "and download every contractor.",
     };
   }
@@ -590,7 +590,7 @@ export function pageMeta(pathname: string): PageMeta {
       title: `DPWH Contractor: Contracts, FY 2016–2026 · ${SITE}`,
       description:
         "One contractor's DPWH contracts from FY 2016 to FY 2026, as DPWH's contract list publishes them: amounts, status, " +
-        "offices, joint-venture partners, and the enacted-budget line we matched to each contract from FY 2020.",
+        "offices, joint-venture partners, and the enacted-budget line we matched to each contract from FY 2016.",
     };
   }
   // Multi-purpose buildings (the budget-history page, "Budget by year" in its menu), before the dataset pattern.

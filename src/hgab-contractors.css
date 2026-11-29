@@ -142,3 +142,12 @@ a.hgab-ctr-id:hover { color: var(--ink); }
 .hgab-ctr-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 32px; }
 
 .hgab-ctr-notice { margin-top: 36px; }
+
+/* "As of" and "Changes to this page" (src/components/PageChanges.tsx), as on the Districts pages */
+.hgab-ctr-asof { margin: 0 0 12px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-mute); }
+.hgab-ctr-asof a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.hgab-ctr-changes { max-width: 900px; margin: 24px 0 8px; scroll-margin-top: calc(var(--hgab-masthead-h, 0px) + 16px); }
+.hgab-ctr-changes h2 { margin: 0 0 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.hgab-ctr-changes ul { margin: 0; padding: 0; list-style: none; }
+.hgab-ctr-changes li { font-family: var(--font-body); font-size: 12.5px; line-height: 1.55; color: var(--ink-3); }
+.hgab-ctr-changes time { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--ink-2, var(--ink-3)); margin-right: 6px; }

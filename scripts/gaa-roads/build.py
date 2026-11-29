@@ -17,7 +17,7 @@ Which lines (part_of):
 Lines with road words in their titles under other codes are not counted; they are tallied per budget (ROAD_WORDS).
 
 Where each line goes, first that works:
-  1. the DPWH contract matched to the line (FY2020–FY2026, data/dpwh-contracts/gaa-2020-2026/links.parquet): the
+  1. the DPWH contract matched to the line (FY2020–FY2026, data/dpwh-contracts/gaa-2016-2026/links.parquet): the
      contract's point in DPWH's list, when it lies in the Philippines and on land;
   2. GPS printed in the title (as the multi-purpose map reads it);
   3. the place the title names (the multi-purpose map's reading; 2027: the source's location lens);
@@ -513,12 +513,14 @@ def main():
         rc = t19['recon'].get(pap)
         ensure(rc and rc['ok'], f'FY2019 {pap}: the lines do not add up to the heading the document prints ({rc})')
 
-    # The matched contracts' points (FY2020–FY2026).
-    links = data_contracts / 'gaa-2020-2026/links.parquet'
+    # The matched contracts' points (FY2020–FY2026; the links reach back to FY2016 since 2026-11-28, the roads pages
+    # keep their years).
+    links = data_contracts / 'gaa-2016-2026/links.parquet'
     contracts_file = data_contracts / 'contracts.parquet'
     contract = {lid: (cid, method, lat, lng, who) for lid, cid, method, lat, lng, who in con.sql(f"""
         SELECT k.line_id, k.contract_id, k.method, c.latitude, c.longitude, k.contractor_names FROM read_parquet('{links}') k
-        LEFT JOIN read_parquet('{contracts_file}') c ON c.contractId = k.contract_id""").fetchall()}
+        LEFT JOIN read_parquet('{contracts_file}') c ON c.contractId = k.contract_id
+        WHERE k.fiscal_year BETWEEN {CONTRACTS_FROM} AND {CONTRACTS_TO}""").fetchall()}
     log(f'contracts: {len(contract):,} FY{CONTRACTS_FROM}–FY{CONTRACTS_TO} lines linked to a DPWH contract')
 
     label_office = {}
