@@ -29,6 +29,7 @@ import {
 } from '../lib/hgab-contractors';
 import MpbContractors from '../components/MpbContractors';
 import { SenateReviewBanner } from '../components/SenateBits';
+import { senateRecordPath } from '../lib/senate';
 import DpwhContractLink from '../components/DpwhContractLink';
 import {
   CLASS_LABELS, FLAG_TEXT, LEVEL_LABELS, LEVEL_SHORT, MPB_CSV_NAME, MPB_MAP_TITLE, MPB_YEARS, NO_FILTERS, PAP_RULE_FROM,
@@ -36,7 +37,7 @@ import {
   mpbCsvPath, onlyRepeats, repeatGroups,
   lineSource, officeShort, shadeBreaks, shadeClass, sortLines,
   type MpbData, type MpbFilters, type MpbGroup, type MpbLevel, type MpbLine, type MpbSelection, type MpbSort, type MpbSummary,
-  type RepeatMode, type Stage2027,
+  type MpbSenateStatus, type RepeatMode, type Stage2027,
 } from '../lib/hgab-mpb-years';
 import type { FeatureCollection } from 'geojson';
 import '../nep2027.css';
@@ -94,6 +95,30 @@ const yearLabel = (fy: number, stage: Stage2027) => (fy < 2027 ? String(fy) : `2
 const yearShort = (fy: number, stage: Stage2027) => (fy < 2027 ? String(fy) : `2027 ${stage === 'house' ? 'House' : STAGE_NAME[stage]}`);
 /** A 2027 House bill line the Senate committee report cuts to ₱0. */
 const senateCut = (l: MpbLine) => l.fy === 2027 && l.senateStatus === 'cut';
+/**
+ * What the Senate committee report did to a 2027 House bill line, as a tag (Jason, 2026-11-30: "We need to have the labels
+ * such as removed, renamed, etc... so the distinction is clearer"). On the Senate view every line it keeps says how; on the
+ * House bill and NEP views, a line it removes says so.
+ */
+const SENATE_TAG: Record<MpbSenateStatus, { label: string; title: string }> = {
+  unchanged: { label: 'Unchanged', title: 'The Senate committee report does not list this line, so it keeps its House bill title and amount.' },
+  renamed: { label: 'Renamed', title: 'Same amount; the Senate committee report changes its title (adds stations or coordinates, or corrects it). Its page shows the new title.' },
+  reduced: { label: 'Reduced', title: 'The Senate committee report gives it less than the House bill.' },
+  raised: { label: 'Raised', title: 'The Senate committee report gives it more than the House bill.' },
+  cut: { label: 'Removed by the Senate', title: 'The Senate committee report cuts this line to ₱0.' },
+};
+function SenateTag({ l, stage }: { l: MpbLine; stage: Stage2027 }) {
+  const st = l.fy === 2027 ? l.senateStatus : undefined;
+  if (!st || (stage !== 'senate' && st !== 'cut')) return null;
+  const t = SENATE_TAG[st];
+  const from = (st === 'reduced' || st === 'raised') && l.house != null ? ` from ${fullPeso(l.house)}` : '';
+  const where = l.senatePage ? ` Listed on page ${l.senatePage} of the report’s Annex A-4.` : '';
+  return (
+    <Link className={`hgab-mpbm-tag is-senate is-senate-${st}`} to={senateRecordPath('dpwh', l.id)} title={`${t.title}${where} Open its Senate committee report page.`}>
+      {t.label}{from}
+    </Link>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // URL state
@@ -211,6 +236,15 @@ function Loaded({ data, summary, districts, contracts }: {
   const mapLines = useMemo(
     () => (view.f.repeat ? onlyRepeats(data, baseLines, view.stage, view.f.repeat) : baseLines),
     [data, baseLines, view.stage, view.f.repeat],
+  );
+  // On the Senate view, the House bill lines the report removes (cut to ₱0): not on the map, but a picked place or
+  // district lists them apart, so a kept line and a removed one at the same place read differently. Not with the
+  // repeats or contractor filters, which pick among the view's own lines.
+  const removedLines = useMemo(
+    () => (view.stage !== 'senate' || !view.years.has(2027) || view.f.repeat || who
+      ? []
+      : filterLines(data, { years: new Set([2027]), stage: 'house' }, { ...view.f, district: -1, place: -1 }).filter(senateCut)),
+    [data, view.stage, view.years, view.f, who],
   );
   const listLines = useMemo(
     () => mapLines.filter((l) => (view.f.district < 0 || l.district === view.f.district) && (view.f.place < 0 || l.place === view.f.place)),
@@ -345,6 +379,7 @@ function Loaded({ data, summary, districts, contracts }: {
             pick={pick}
             sel={sel}
             mapLines={mapLines}
+            removedLines={removedLines}
             onClose={() => { setPick(null); setFocus(null); }}
             onList={(f) => { setView({ f }); document.getElementById('hgab-mpbm-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
             onShow={showOnMap}
@@ -500,11 +535,13 @@ function MapKey({ breaks, lines, marks }: { breaks: number[]; lines: number; mar
 // What was clicked
 // ---------------------------------------------------------------------------
 
-function PickPanel({ data, pick, sel, mapLines, onClose, onList, onShow }: {
+function PickPanel({ data, pick, sel, mapLines, removedLines, onClose, onList, onShow }: {
   data: MpbData;
   pick: MapPick;
   sel: MpbSelection;
   mapLines: MpbLine[];
+  /** The Senate view's removed House bill lines (empty on other views). */
+  removedLines: MpbLine[];
   onClose: () => void;
   onList: (f: Partial<MpbFilters>) => void;
   onShow: (l: MpbLine) => void;
@@ -518,11 +555,13 @@ function PickPanel({ data, pick, sel, mapLines, onClose, onList, onShow }: {
   }
   let head: ReactNode;
   let lines: MpbLine[];
+  let removed: MpbLine[];
   let listFilter: Partial<MpbFilters> | null = null;
   if (pick.kind === 'district') {
     const di = data.districtIndex.get(pick.id) ?? -1;
     const d = data.districts[di];
     lines = mapLines.filter((l) => l.district === di);
+    removed = removedLines.filter((l) => l.district === di);
     listFilter = { district: di, place: -1 };
     head = (
       <>
@@ -542,6 +581,8 @@ function PickPanel({ data, pick, sel, mapLines, onClose, onList, onShow }: {
     } else {
       lines = mapLines.filter((l) => l.place === pick.place && l.level !== 'gps');
     }
+    // Removed lines at the same place, GPS-placed or not: the kept line clicked may stand beside one the report removed.
+    removed = p ? removedLines.filter((l) => l.place === pick.place) : [];
     listFilter = p ? { place: p.i, district: -1 } : null;
     head = (
       <>
@@ -579,6 +620,19 @@ function PickPanel({ data, pick, sel, mapLines, onClose, onList, onShow }: {
             {byYear.get(fy)!.length > 40 && <p className="hgab-mpbm-more">And {count(byYear.get(fy)!.length - 40)} more in the list.</p>}
           </section>
         ))}
+        {removed.length > 0 && (
+          <section className="hgab-mpbm-removed">
+            <h4>Removed by the Senate <span>{count(removed.length)}</span></h4>
+            <p className="hgab-mpbm-more">
+              2027 House bill {removed.length === 1 ? 'line' : 'lines'} here that the Senate committee report cuts to ₱0
+              ({billions(removed.reduce((a, l) => a + (l.house ?? 0), 0))} in the House bill). {removed.length === 1 ? 'It is' : 'They are'} not on the Senate map.
+            </p>
+            <ul>
+              {removed.slice(0, 40).map((l) => <PanelLine key={l.i} data={data} l={l} stage="house" onShow={onShow} />)}
+            </ul>
+            {removed.length > 40 && <p className="hgab-mpbm-more">And {count(removed.length - 40)} more: switch to the House bill view to list them.</p>}
+          </section>
+        )}
       </div>
     </aside>
   );
@@ -593,7 +647,7 @@ function PanelLine({ data, l, stage, onShow }: { data: MpbData; l: MpbLine; stag
         <strong>{fullPeso(lineAmount(l, stage))}</strong>
         {l.office && <> · {officeShort(l.office)}</>}
         {l.cls && l.cls !== 'paired' && <> · {CLASS_LABELS[l.cls]}</>}
-        {stage !== 'senate' && senateCut(l) && <> · Cut by the Senate</>}
+        <SenateTag l={l} stage={stage} />
         {l.pts && <> · <button type="button" className="hgab-mpbm-linkbtn" onClick={() => onShow(l)}>{l.pts[0][1].toFixed(5)}, {l.pts[0][0].toFixed(5)}</button></>}
       </p>
       {flags.length > 0 && <p className="hgab-mpbm-flag">{flags.map((f) => FLAG_TEXT[f]).join(' ')}</p>}
@@ -733,7 +787,7 @@ function GroupRow({ data, g, stage, onShow, onList }: {
                 const c = contracts?.get(l.id);
                 return (
                   <tr key={l.i}>
-                    <td className="hgab-mpbm-yr">{yearLabel(l.fy, stage)}</td>
+                    <td className="hgab-mpbm-yr">{yearLabel(l.fy, stage)}<SenateTag l={l} stage={stage} /></td>
                     <td><LineTitle l={l} /></td>
                     <td>{officeShort(l.office) ?? '—'}</td>
                     <td title={c ? METHOD_LABELS[c.method] : undefined}>{c ? <DpwhContractLink id={c.contractId} /> : '—'}</td>
@@ -864,7 +918,7 @@ function ListRow({ data, l, stage, onShow }: { data: MpbData; l: MpbLine; stage:
     <tr>
       <td className="hgab-mpbm-yr">
         {yearLabel(l.fy, stage)}{l.cls === 'house_only' && stage !== 'nep' && <span className="hgab-mpbm-tag">House bill only</span>}
-        {stage !== 'senate' && senateCut(l) && <span className="hgab-mpbm-tag is-senate-cut" title="The Senate committee report cuts this line to ₱0">Cut by the Senate</span>}
+        <SenateTag l={l} stage={stage} />
       </td>
       <td>
         <span className="hgab-mpbm-title"><LineTitle l={l} /></span>

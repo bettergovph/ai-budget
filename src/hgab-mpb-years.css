@@ -395,8 +395,26 @@
 .hgab-mpbm-contractors td:last-child { white-space: nowrap; }
 .hgab-mpbm-contractors tr.is-picked { background: var(--accent-soft); }
 .hgab-mpbm-contractors tr.is-picked:hover { background: var(--accent-soft); }
-/* A 2027 line the Senate committee report cuts to ₱0 (on the House bill and NEP views). */
-.hgab-mpbm-tag.is-senate-cut { background: var(--ink, #141414); color: #fff; }
+/* What the Senate committee report did to a 2027 line: every status on the Senate view, a removal on the others. Each
+   links to the line's Senate committee report page. */
+.hgab-mpbm-tag.is-senate {
+  display: table;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hgab-mpbm-meta .hgab-mpbm-tag.is-senate { display: inline-block; margin: 0 0 0 6px; vertical-align: 1px; }
+.hgab-mpbm-tag.is-senate:hover { text-decoration: underline; }
+.hgab-mpbm-tag.is-senate-unchanged { color: var(--ink-3); }
+.hgab-mpbm-tag.is-senate-renamed { color: var(--accent-deep); }
+.hgab-mpbm-tag.is-senate-reduced,
+.hgab-mpbm-tag.is-senate-raised { color: var(--ink); font-weight: 600; }
+.hgab-mpbm-tag.is-senate-cut { background: var(--ink, #141414); border-color: var(--ink, #141414); color: #fff; }
+/* The Senate view's panel: House bill lines at the picked place that the report removes. */
+.hgab-mpbm-panel-body section.hgab-mpbm-removed { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--rule); }
 
 /* "Updated …" in the hero and "Changes to this page" (src/components/PageChanges.tsx), as on the Districts pages */
 .hgab-mpbm-updated { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

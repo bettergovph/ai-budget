@@ -39,7 +39,7 @@ const PANEL_ROWS: ReadonlyArray<{ status: SenateOfficeStatus; group: string; lab
   { status: 'reduced', group: 'decreased', label: 'Reduced', sub: 'less in the report' },
   { status: 'raised', group: 'increased', label: 'Raised', sub: 'more in the report' },
   { status: 'renamed', group: 'scope_review', label: 'Renamed', sub: 'same amount; name or stations corrected' },
-  { status: 'unchanged', group: 'unchanged', label: 'Kept as is', sub: 'not in the report, so unchanged' },
+  { status: 'unchanged', group: 'unchanged', label: 'Unchanged', sub: 'not in the report' },
 ];
 
 /** "−₱1.2B", "+₱30.0M", "₱688.8M"; "—" when the group is empty. */
@@ -73,7 +73,7 @@ export function SenateOfficePanel({ office, withName = false }: { office: Office
     const moved = r.status === 'cut' ? -t.house_php : r.status === 'reduced' || r.status === 'raised' ? t.senate_php - t.house_php : null;
     return {
       ...r, rows: t.rows,
-      // Cut, reduced and raised show what the report moves; renamed and kept as is, what it gives.
+      // Cut, reduced and raised show what the report moves; renamed and unchanged, what it gives.
       text: moved != null ? amount(moved < 0 ? '−' : '+', t.rows, moved) : amount('', t.rows, t.senate_php),
       title: `${r.label}: ${t.rows.toLocaleString()} ${t.rows === 1 ? 'project' : 'projects'}, House bill ${fmt.php(t.house_php, { unit: 'full' })} → Senate ${fmt.php(t.senate_php, { unit: 'full' })}`,
       moved: moved == null ? 0 : Math.abs(moved),
