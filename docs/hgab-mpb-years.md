@@ -168,8 +168,23 @@ shows the House bill and the NEP only.
 
 - **2027 stage:** House bill · NEP · Senate (`?stage=senate`; `Stage2027`, `lineAmount`). The Senate bar is
   `--hgab-hy-senate`; picking it shows the compact "Under citizen review" banner.
-- **On the House bill and NEP views,** a 2027 line the report cuts carries a "Cut by the Senate" tag in the list and in the
-  map's panel.
+- **What the report did to each line, as a tag** (2026-11-30, Jason: "We need to have the labels such as removed,
+  renamed, etc... so the distinction is clearer"). `SenateTag` in `HgabMpbYears.tsx`, in the list, the picked-place
+  panel and the repeats rows; each tag links to the line's Senate committee report page (`senateRecordPath`), where a
+  renamed line shows its new title:
+  - on the Senate view, every line it keeps: "Unchanged" (not listed in the report, so its House bill title and amount
+    stand), "Renamed" (same amount, new title), "Reduced from ₱…", "Raised from ₱…";
+  - on the House bill and NEP views, a line it cuts: "Removed by the Senate" (was "Cut by the Senate").
+  - "Unchanged" was "Kept as is" in the first draft (Jason, 2026-11-30: "unchanged sounds good"); the Senate district
+    pages' status tables and card cells use the same words, "Unchanged" and "Renamed" (`SENATE_STATUS_WORDS`, was "Kept,
+    renamed"; `SenateDistrictBits.tsx`).
+  - On the Senate view, a picked place or district also lists, under "Removed by the Senate", the House bill lines there
+    that the report cuts to ₱0, which are not on the Senate map (`removedLines`; not with the repeats or contractor
+    filters).
+  - Example: Barangay Poblacion, Banate, Iloilo. The report lists one line there, the ₱25.5M multi-purpose building
+    (house-reading:14231), renamed with coordinates 11.003200, 122.817776. It does not list the two ₱25M evacuation
+    center lines (14227, without coordinates, and 14228, with 11.0032, 122.8178), so both keep their House bill amount:
+    "Unchanged", not removed.
 - **The placement table** gains a "2027 Senate committee report" row; the build's own totals (lines placed by name, the
   ₱0 items, the Maguindanao flag) leave it out.
 - **The CSV of the lines on screen** gains `senate_php` and `senate_status` after `house_bill_php` (the build's lines.csv

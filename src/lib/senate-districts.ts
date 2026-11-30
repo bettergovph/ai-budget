@@ -30,8 +30,8 @@ export const senateDistrictsHref = (view: SenateDistrictView = 'overview') => (v
 export const SENATE_OFFICE_STATUSES = ['unchanged', 'renamed', 'cut', 'reduced', 'raised'] as const;
 export type SenateOfficeStatus = (typeof SENATE_OFFICE_STATUSES)[number];
 export const SENATE_STATUS_WORDS: Record<SenateOfficeStatus, { label: string; plain: string }> = {
-  unchanged: { label: 'Kept as is', plain: 'not listed in the report, so unchanged' },
-  renamed: { label: 'Kept, renamed', plain: 'same amount; the report adds stations, coordinates or a corrected name' },
+  unchanged: { label: 'Unchanged', plain: 'not listed in the report, so its House bill title and amount stand' },
+  renamed: { label: 'Renamed', plain: 'same amount; the report adds stations, coordinates or a corrected name' },
   raised: { label: 'Raised', plain: 'the report gives it more' },
   reduced: { label: 'Reduced', plain: 'the report gives it less' },
   cut: { label: 'Cut to ₱0', plain: 'the report removes it' },
