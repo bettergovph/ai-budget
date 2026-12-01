@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Columns } from '../components/SchoolsCharts';
-import { SchoolsChrome, Stat, Status } from '../components/SchoolsBits';
+import { PreviewNotice, SchoolsChrome, Stat, Status } from '../components/SchoolsBits';
 import { php } from '../lib/format';
 import {
   SCHOOLS_API, SCHOOLS_API_VERSION, num, pct, rooms, schoolPath,
@@ -53,18 +53,16 @@ export default function SchoolsProposed2027() {
   }, [d, query, region, overlap, sort]);
 
   return (
-    <SchoolsChrome wide>
-      <header className="sch-head">
-        <div>
-          <p className="nep-eyebrow">FY 2027 Proposed School Building Program · LGU Modality</p>
-          <h1 className="sch-h1">2027 Proposed Classroom List</h1>
-          <p className="sch-lead">
-            Analysis of the 2027 proposed LGU-implemented School Building Program list (ED Karol &amp; Sen. Bam)
-            cross-checked against DepEd SY 2023–2024 classroom shortages, FY 2026 SBP allocations, and FY 2027 DPWH
-            lines.
-          </p>
-        </div>
+    <SchoolsChrome>
+      <header className="nep-hero">
+        <p className="nep-eyebrow">FY 2027 Proposed School Building Program · LGU Modality</p>
+        <h1 className="nep-h1">2027 Proposed Classroom List</h1>
+        <p className="sch-muted sch-lede">
+          Analysis of the 2027 proposed LGU-implemented School Building Program list (ED Karol &amp; Sen. Bam)
+          cross-checked against DepEd SY 2023–2024 classroom shortages, FY 2026 SBP allocations, and FY 2027 DPWH lines.
+        </p>
       </header>
+      <PreviewNotice />
 
       <Status loading={api.loading} error={api.error} />
 
@@ -93,71 +91,67 @@ export default function SchoolsProposed2027() {
             />
           </section>
 
-          <section className="sch-card">
-            <h2 className="sch-h2">Regional distribution</h2>
-            <p className="sch-note">
-              All {num(s.projects)} projects are costed at ₱3.50M per classroom across {d.regions.length} regions.
-              &ldquo;Gap filled&rdquo; counts classrooms up to each school&rsquo;s remaining unfunded shortage after FY
-              2026 SBP allocations.
-            </p>
+          <h2 className="sch-h2">Regional distribution</h2>
+          <p className="sch-muted sch-lede">
+            All {num(s.projects)} projects are costed at ₱3.50M per classroom across {d.regions.length} regions.
+            &ldquo;Gap filled&rdquo; counts classrooms up to each school&rsquo;s remaining unfunded shortage after FY
+            2026 SBP allocations.
+          </p>
+          <div className="sch-chartbox">
             <Columns
               data={d.regions.map((r) => ({
                 key: r.region,
-                label: r.region_key ?? r.region,
-                sub: php(r.amount_php),
+                label: r.region_key === 'MIMAROPA' ? '4B' : (r.region_key ?? r.region),
                 value: r.classrooms,
               }))}
               color="#2563eb"
               format={(v) => num(v)}
               title="Proposed 2027 classrooms by region"
             />
-            <div className="sch-table-wrap">
-              <table className="sch-table">
-                <thead>
-                  <tr>
-                    <th>Region</th>
-                    <th className="num">Schools</th>
-                    <th className="num">Proposed CL</th>
-                    <th className="num">Amount</th>
-                    <th className="num">SY 23–24 Shortage</th>
-                    <th className="num">2026 SBP CL</th>
-                    <th className="num">Gap Filled</th>
+          </div>
+          <div className="sch-tablewrap" style={{ marginTop: 14 }}>
+            <table className="sch-table">
+              <thead>
+                <tr>
+                  <th>Region</th>
+                  <th className="num">Schools</th>
+                  <th className="num">Proposed CL</th>
+                  <th className="num">Amount</th>
+                  <th className="num">SY 23–24 Shortage</th>
+                  <th className="num">2026 SBP CL</th>
+                  <th className="num">Gap Filled</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.regions.map((r) => (
+                  <tr key={r.region}>
+                    <td>{r.region}</td>
+                    <td className="num">{num(r.projects)}</td>
+                    <td className="num">{num(r.classrooms)}</td>
+                    <td className="num">{php(r.amount_php)}</td>
+                    <td className="num">{num(r.shortage)}</td>
+                    <td className="num">{num(r.sbp2026_classrooms)}</td>
+                    <td className="num">{num(r.gap_filled)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {d.regions.map((r) => (
-                    <tr key={r.region}>
-                      <td>{r.region}</td>
-                      <td className="num">{num(r.projects)}</td>
-                      <td className="num">{num(r.classrooms)}</td>
-                      <td className="num">{php(r.amount_php)}</td>
-                      <td className="num">{num(r.shortage)}</td>
-                      <td className="num">{num(r.sbp2026_classrooms)}</td>
-                      <td className="num">{num(r.gap_filled)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-          <section className="sch-card">
-            <h2 className="sch-h2">All proposed projects ({num(filtered.length)} shown)</h2>
-            <div className="sch-filters">
+          <h2 className="sch-h2">All proposed projects ({num(filtered.length)} shown)</h2>
+          <div className="sch-filters">
+            <label className="sch-field">
+              <span>Search</span>
               <input
                 type="search"
-                className="sch-input"
-                placeholder="Search School ID, school, province, district…"
+                placeholder="School ID, name, province, district…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search proposed projects"
               />
-              <select
-                className="sch-select"
-                value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                aria-label="Filter by region"
-              >
+            </label>
+            <label className="sch-field">
+              <span>Region</span>
+              <select value={region} onChange={(e) => setRegion(e.target.value)}>
                 <option value="all">All regions ({d.regions.length})</option>
                 {d.regions.map((r) => (
                   <option key={r.region} value={r.region}>
@@ -165,73 +159,67 @@ export default function SchoolsProposed2027() {
                   </option>
                 ))}
               </select>
-              <select
-                className="sch-select"
-                value={overlap}
-                onChange={(e) => setOverlap(e.target.value as OverlapFilter)}
-                aria-label="Filter by overlap"
-              >
+            </label>
+            <label className="sch-field">
+              <span>Overlap</span>
+              <select value={overlap} onChange={(e) => setOverlap(e.target.value as OverlapFilter)}>
                 <option value="all">All schools ({s.projects})</option>
                 <option value="clean">No 2026 SBP / 2027 DPWH overlap</option>
                 <option value="sbp2026">Also in FY 2026 SBP ({s.sbp2026_overlap_schools})</option>
                 <option value="dpwh2027">Also in FY 2027 DPWH ({s.dpwh2027_overlap_schools})</option>
               </select>
-              <select
-                className="sch-select"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                aria-label="Sort projects"
-              >
-                <option value="page">Sort: PDF order</option>
-                <option value="classrooms">Sort: Proposed classrooms</option>
-                <option value="shortage">Sort: SY 23–24 shortage</option>
-                <option value="sbp2026">Sort: 2026 SBP classrooms</option>
+            </label>
+            <label className="sch-field">
+              <span>Sort</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+                <option value="page">PDF order</option>
+                <option value="classrooms">Proposed classrooms</option>
+                <option value="shortage">SY 23–24 shortage</option>
+                <option value="sbp2026">2026 SBP classrooms</option>
               </select>
-            </div>
+            </label>
+          </div>
 
-            <div className="sch-table-wrap">
-              <table className="sch-table">
-                <thead>
-                  <tr>
-                    <th>School ID</th>
-                    <th>Project &amp; Location</th>
-                    <th className="num">Proposed CL</th>
-                    <th className="num">Amount</th>
-                    <th className="num">SY 23–24 Short</th>
-                    <th className="num">2026 SBP CL</th>
-                    <th className="num">2027 DPWH</th>
+          <div className="sch-tablewrap">
+            <table className="sch-table">
+              <thead>
+                <tr>
+                  <th>School ID</th>
+                  <th style={{ minWidth: 260 }}>Project &amp; Location</th>
+                  <th className="num">Proposed CL</th>
+                  <th className="num">Amount</th>
+                  <th className="num">SY 23–24 Short</th>
+                  <th className="num">2026 SBP CL</th>
+                  <th className="num">2027 DPWH</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr key={r.project_id}>
+                    <td>
+                      <Link to={schoolPath(r.school_id)}>{r.school_id}</Link>
+                    </td>
+                    <td>
+                      <Link to={schoolPath(r.school_id)}>
+                        <strong>{r.school_name ?? r.project_name}</strong>
+                      </Link>
+                      <span className="sch-sub">{r.project_name}</span>
+                      <span className="sch-sub">
+                        {r.district} · {r.region} (p. {r.page})
+                      </span>
+                    </td>
+                    <td className="num">{num(r.classrooms)}</td>
+                    <td className="num">{php(r.amount_php)}</td>
+                    <td className="num">{r.shortage == null ? '—' : num(r.shortage)}</td>
+                    <td className="num">{r.sbp2026_classrooms > 0 ? num(r.sbp2026_classrooms) : '—'}</td>
+                    <td className="num">
+                      {r.y27_dpwh_house_php && r.y27_dpwh_house_php > 0 ? php(r.y27_dpwh_house_php) : '—'}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((r) => (
-                    <tr key={r.project_id}>
-                      <td>
-                        <Link to={schoolPath(r.school_id)}>{r.school_id}</Link>
-                      </td>
-                      <td>
-                        <div>
-                          <Link to={schoolPath(r.school_id)}>
-                            <strong>{r.school_name ?? r.project_name}</strong>
-                          </Link>
-                        </div>
-                        <div className="sch-sub">{r.project_name}</div>
-                        <div className="sch-sub">
-                          {r.district} · {r.region} (p. {r.page})
-                        </div>
-                      </td>
-                      <td className="num">{num(r.classrooms)}</td>
-                      <td className="num">{php(r.amount_php)}</td>
-                      <td className="num">{r.shortage == null ? '—' : num(r.shortage)}</td>
-                      <td className="num">{r.sbp2026_classrooms > 0 ? num(r.sbp2026_classrooms) : '—'}</td>
-                      <td className="num">
-                        {r.y27_dpwh_house_php && r.y27_dpwh_house_php > 0 ? php(r.y27_dpwh_house_php) : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </SchoolsChrome>
