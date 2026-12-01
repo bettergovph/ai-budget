@@ -69,6 +69,8 @@
     "build:index": "tsx scripts/build-national-index.ts",
     "build:parquet": "tsx scripts/convert-to-parquet.ts",
     "build:sqlite": "tsx scripts/convert-to-sqlite.ts",
+    "d1:pull": "tsx scripts/d1-pull.ts",
+    "d1:snapshot": "tsx scripts/d1-snapshot.ts",
     "dump:sql": "tsx scripts/dump-sqlite-to-sql.ts",
     "upload:r2": "tsx scripts/upload-to-r2.ts",
     "upload:nep2027": "tsx scripts/upload-nep-2027-to-r2.ts",
