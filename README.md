@@ -13,13 +13,14 @@ The application is built with React, TypeScript, and Vite. It runs on Cloudflare
 - Node.js `^20.19.0` or `>=22.12.0`
 - npm
 - A local copy of the [BetterGov.PH GAA dataset on Hugging Face](https://huggingface.co/datasets/bettergovph/gaa) only when rebuilding datasets
-- Wrangler authentication only when working with D1 or deploying
+- Wrangler authentication only when working with production D1 or deploying (the local D1 comes from `npm run d1:pull`, no account needed)
 
 ## Quick start
 
 ```bash
 npm install
 cp .env.example .env.local
+npm run d1:pull   # local D1 data for the /api pages, see "Local D1 data" below
 npm run dev
 ```
 
@@ -27,11 +28,74 @@ Open the URL printed by Vite. The example environment points the browser at the 
 
 To serve data from `public/data` instead, leave `VITE_DATA_BASE_URL` unset. In this repository `public/data` may be a symlink to the ignored local `data/` directory.
 
+## Local D1 data
+
+The dev server runs the Worker with a **local** copy of the `budget` D1 database. Every page that calls `/api/*` (department pages, the FY2027 NEP, the House bill, hearings, schools, the public API at `/api/v1`, `/mcp`) needs that copy to have data, or it returns HTTP 500. You don't need a Cloudflare account: a public snapshot is published on the data host.
+
+```bash
+npm run d1:pull              # download (~210 MB) and install the latest snapshot (~1.8 GB on disk)
+npm run d1:pull -- --status  # is my local D1 the latest snapshot? changes nothing
+npm run dev
+```
+
+Stop `npm run dev` before pulling: the dev server keeps the database open. `d1:pull` downloads into `.wrangler/d1-snapshot/`, checks the SHA-256 checksums from the manifest, and replaces `.wrangler/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`, the file both `wrangler d1 execute budget --local` and the Vite dev server read. Add `--backup` to keep your old copy as `<file>.bak`. It needs Node 20.19+ and nothing else.
+
+Check that it worked (38 departments):
+
+```bash
+npx wrangler d1 execute budget --local --command "SELECT count(*) AS n FROM departments"
+```
+
+### Downloading it yourself
+
+The latest snapshot is described by **<https://budget-assets.bettergov.ph/d1/manifest.json>**: `url` is the file to download (a gzipped SQLite database, named `budget-YYYYMMDD.sqlite.gz`), and `gzip_sha256`, `sqlite_sha256` and `tables` (row counts per table) let you check it. The manifest may be cached for up to 5 minutes; add `?t=<anything>` for a fresh copy.
+
+```bash
+URL=$(curl -s "https://budget-assets.bettergov.ph/d1/manifest.json?t=$(date +%s)" | node -p "JSON.parse(require('fs').readFileSync(0)).url")
+curl -fLO "$URL"
+npm run d1:pull -- --file="$(basename "$URL")"     # install the file you downloaded
+```
+
+Or install it by hand: run `npx wrangler d1 execute budget --local --command "SELECT 1"` once so wrangler creates the local database file, then unpack the snapshot over it and delete its `-wal` and `-shm` files:
+
+```bash
+F=$(ls .wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite | grep -v metadata.sqlite)
+gunzip -c budget-YYYYMMDD.sqlite.gz > "$F" && rm -f "$F-wal" "$F-shm"
+```
+
+It is an ordinary SQLite file, so you can also open it outside the app (`sqlite3`, DuckDB, Datasette, pandas) without installing it.
+
+### What's in it
+
+Every table in production D1, with the same schema and indexes:
+
+- **With data:** the GAA FY2020–2026 tables (`departments`, `agencies`, `fpaps`, `operating_units`, `objects`, `expenses`, `fund_subcategories`, `yearly_totals`, `gaa_*`), the budget cycle (`budget_cycle_*`), the FY2027 NEP (`nep_*`), the FY2027 House bill (`hgab_*`), the House budget hearings (`hearings`, `hearing_topics`) and the schools directory (`schools`, `schools_*`). All of it is already public through `/api/v1`.
+- **Empty (schema only):** the tables that hold volunteers' accounts and work: the project reviewer (`review_*`) and the school field reports (`school_reports`, `school_report_revisions`). Those pages load locally but show no reviews or reports. Signing in to review also needs Clerk keys, which the snapshot doesn't provide.
+
+The manifest's `created_at` says when it was taken. A snapshot is a copy, so pages may lag production by days; check numbers you publish against the live site or `/api/v1`.
+
+### Publishing a new snapshot (maintainers)
+
+```bash
+npm run d1:snapshot              # build into .wrangler/d1-snapshot/ and run the checks; uploads nothing
+npm run d1:snapshot -- --upload  # build and publish d1/budget-YYYYMMDD.sqlite.gz + d1/manifest.json to R2
+```
+
+`d1:snapshot` never exports production D1 (`wrangler d1 export` blocks the database while it runs). It copies **your local D1**, so load your local D1 with the same imports as production first. Then it re-reads `hearings` and `hearing_topics` from production with `SELECT`s (only the transcriptions pipeline writes those, straight to production), takes the private tables' schema from production without their rows, and stops if:
+
+- a table is in neither `PUBLIC_TABLES` nor `PRIVATE_TABLES` in `scripts/d1-snapshot.ts` (add every new D1 table to one of them),
+- a private table has rows, or
+- a public table has a column that looks personal (`email`, `member`, `login`, `clerk`, `phone`, `token`, …).
+
+It needs `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` (D1 read) and, for `--upload`, the R2 variables from `.env.example`; values missing from the environment are read from `.env`. `--no-remote` skips the production reads. It needs Node 22.5+ (`node:sqlite`). The dated file is uploaded before the manifest, so the manifest never points to a missing file. Re-publish after each D1 reload.
+
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the Vite development server |
+| `npm run d1:pull` | Download the public D1 snapshot and install it as your local D1 (`-- --status` to check, `-- --file=<path>` for a file you downloaded); see [Local D1 data](#local-d1-data) |
+| `npm run d1:snapshot` | Maintainers: build the public D1 snapshot from your local D1 (`-- --upload` publishes it to R2) |
 | `npm run build` | Type-check and create a production build |
 | `npm run preview` | Build and preview the application through Wrangler |
 | `npm run lint` | Run ESLint |
