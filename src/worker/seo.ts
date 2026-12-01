@@ -28,6 +28,7 @@ import { CONTRACTORS_ROOT } from "../lib/hgab-contractors";
 import { PARTIES_ROOT } from "../lib/hgab-parties";
 import { PARTY_DATA_ROOT } from "../lib/hgab-congress-seats";
 import { CITIZEN_REPORTS_ROOT } from "../lib/citizen-reports";
+import { INFRA_ROOT } from "../lib/infrastructure";
 import { INDICATORS, INDICATORS_ROOT } from "../lib/indicators";
 import { MPB_POPULATION_ROOT } from "../lib/mpb-population";
 import { RED_FLAGS_ROOT } from "../lib/hgab-redflags";
@@ -158,6 +159,7 @@ const STATIC_SITEMAP_PATHS = [
   "/2027/browse",
   "/2027/search",
   "/2027/methodology",
+  INFRA_ROOT,
   "/gaa",
   ...Array.from({ length: 27 }, (_, i) => `/gaa/${2000 + i}`),
   "/explore",

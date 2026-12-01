@@ -25,6 +25,7 @@ import { HOWTO_ROOT, HOWTO_SHOT_HEIGHT, HOWTO_SHOT_WIDTH, HOWTO_STEPS, HOWTO_TIT
 import { MPB_MAP_ROOT, MPB_MAP_TITLE } from "./hgab-mpb-years";
 import { FLOOD_COMPARE_ROOT, MPB_COMPARE_ROOT } from "./mpb-compare";
 import { ROADS_BOARDS_ROOT, ROADS_ROOT } from "./gaa-roads";
+import { INFRA_ROOT } from "./infrastructure";
 import { CONTRACTORS_ROOT } from "./hgab-contractors";
 import { PARTIES_ROOT } from "./hgab-parties";
 import { PARTY_DATA_ROOT } from "./hgab-congress-seats";
@@ -708,6 +709,14 @@ export function pageMeta(pathname: string): PageMeta {
     };
   }
 
+  if (p === INFRA_ROOT) {
+    return {
+      title: `Infrastructure: DPWH projects, roads and bridges, flood control, multi-purpose buildings and schools · ${SITE}`,
+      description:
+        "DPWH projects in the 2027 Senate committee report, House bill and NEP, and the roads and bridges, " +
+        "multi-purpose buildings, flood control and school facilities in the national budget over the years.",
+    };
+  }
   if (p === "/gaa") {
     return {
       title: `Philippine GAA Explorer, FY 2000–2026 · ${SITE}`,

@@ -1,0 +1,93 @@
+/* /infrastructure: the section hub (pages/Infrastructure.tsx). */
+.infra-main { display: flex; flex-direction: column; gap: 40px; }
+.infra-h2 {
+  margin: 0 0 14px;
+  font-family: var(--font-hero);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.infra-dpwh {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.infra-dpwh-others { display: grid; gap: 16px; }
+
+.infra-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule, #d9dde3);
+  border-radius: 4px;
+  background: var(--paper, #fff);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .12s, box-shadow .12s;
+}
+.infra-card:hover, .infra-card:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.08);
+}
+.infra-eyebrow {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.infra-card-note { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.infra-more { margin-top: auto; font-weight: 600; color: var(--accent); }
+
+/* The Senate list: the one to start with. */
+.infra-card-main {
+  padding: 26px 28px;
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+  color: #fff;
+}
+.infra-card-main .infra-eyebrow { color: rgb(255 255 255 / 0.75); }
+.infra-card-main .infra-card-note { color: rgb(255 255 255 / 0.9); font-size: 16px; }
+.infra-card-title {
+  font-family: var(--font-hero);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.infra-cta {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: 10px 16px;
+  border-radius: 3px;
+  background: #fff;
+  color: var(--accent-deep);
+  font-weight: 700;
+}
+.infra-card-main:hover, .infra-card-main:focus-visible { border-color: var(--accent-deep); box-shadow: 0 6px 20px rgb(15 23 42 / 0.2); }
+.infra-card-main:hover .infra-cta { background: var(--paper-2); }
+
+.infra-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.infra-topic {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule, #d9dde3);
+  border-radius: 4px;
+}
+.infra-topic-title { margin: 0; font-family: var(--font-hero); font-size: 19px; font-weight: 700; }
+.infra-topic-title a { color: var(--ink); text-decoration: none; }
+.infra-topic-title a:hover { color: var(--accent); }
+.infra-topic-links { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; }
+.infra-topic-links a { color: var(--accent); }
+
+@media (max-width: 860px) {
+  .infra-dpwh { grid-template-columns: 1fr; }
+  .infra-card-title { font-size: 22px; }
+}
