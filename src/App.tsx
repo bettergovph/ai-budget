@@ -67,6 +67,7 @@ const HgabLetter = lazy(() => import('./pages/HgabLetter'));
 const HgabHistory = lazy(() => import('./pages/HgabHistory'));
 const HgabMpbYears = lazy(() => import('./pages/HgabMpbYears'));
 const GaaRoads = lazy(() => import('./pages/GaaRoads'));
+const Infrastructure = lazy(() => import('./pages/Infrastructure'));
 const GaaRoadsBoards = lazy(() => import('./pages/GaaRoadsBoards'));
 const HgabMpbCompare = lazy(() => import('./pages/HgabMpbCompare'));
 const HgabContractors = lazy(() => import('./pages/HgabContractors'));
@@ -144,6 +145,8 @@ export default function App() {
           <Route path="/review/:id" element={<ShortLink />} />
           <Route path="/gaa" element={<National />} />
           {/* Roads and bridges, FY2015 GAA to the 2027 House bill, and its leaderboards (src/lib/gaa-roads.ts). */}
+          {/* The Infrastructure hub (lib/infrastructure.ts): DPWH projects, then the topics below. */}
+          <Route path="/infrastructure" element={<Infrastructure />} />
           <Route path="/gaa/roads" element={<GaaRoads />} />
           <Route path="/gaa/roads/leaderboards" element={<GaaRoadsBoards />} />
           {/* Multi-purpose buildings (GAA dropdown): the budget by year, with flood control, BIP, SIPAG, school and health facilities; every line on a map. */}

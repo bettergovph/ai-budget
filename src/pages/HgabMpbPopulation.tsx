@@ -12,7 +12,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { SenateReviewBanner } from '../components/SenateBits';
 import { DisclaimerNotice, HgabError, HgabHero, HgabLoading } from '../components/HgabBits';
-import { GaaHeader } from '../components/GaaBits';
+import { InfraHeader } from '../components/InfraBits';
 import { cached, getJson, loadHgabGeo, type HgabGeo } from '../lib/hgab';
 import MpbPopulationMap from '../components/MpbPopulationMap';
 import { dataUrl } from '../lib/data-url';
@@ -221,9 +221,9 @@ export default function HgabMpbPopulation() {
 
   return (
     <>
-      <GaaHeader crumb="Multi-purpose buildings per person" />
+      <InfraHeader crumb="Multi-purpose buildings per person" />
       <HgabHero
-        section="gaa"
+        section="infra"
         compact
         crumb={<><Link to={HISTORY_ROOT}>{HISTORY_TITLE}</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">Per person</span></>}
         title={<>Multi-purpose buildings per person: {b.label}, {big(b.php)} in {projects(b.lines)}</>}

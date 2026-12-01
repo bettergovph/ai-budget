@@ -15,7 +15,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { Feature, FeatureCollection } from 'geojson';
 import SiteFooter from '../components/SiteFooter';
 import { Caveats, DisclaimerNotice, HgabError, HgabLoading } from '../components/HgabBits';
-import { GaaHeader, GaaPageHead } from '../components/GaaBits';
+import { InfraHeader, InfraPageHead } from '../components/InfraBits';
 import DpwhContractLink from '../components/DpwhContractLink';
 import type { RoadsMapFocus } from '../components/RoadsMap';
 import { loadRoadsBudget, loadRoadsSummary, REGION_LABELS, REGION_ORDER, type RegionKey } from '../lib/hgab';
@@ -190,8 +190,8 @@ function Roads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummar
 
   return (
     <>
-      <GaaHeader crumb={ROADS_TITLE} />
-      <GaaPageHead
+      <InfraHeader crumb={ROADS_TITLE} />
+      <InfraPageHead
         trail={[{ label: ROADS_TITLE }]}
         title={<>Roads and bridges in every budget, {first} to the 2027 House bill</>}
         dek={

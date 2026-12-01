@@ -244,12 +244,17 @@
   gap: 6px;
 }
 
-/* ---- Laptop widths: the seven tabs need about 1,440px at 18px each side.
+/* ---- Laptop widths: the tabs need about 1,440px at 18px each side.
    Up to 1500px, tighten them so they keep one row down to a 1366px screen
    with a scrollbar; narrower windows wrap, as before. ---- */
 @media (min-width: 1025px) and (max-width: 1500px) {
   .primary-nav { margin-left: -10px; }
   .primary-nav-link { padding-left: 10px; padding-right: 10px; }
+}
+/* Nine tabs since "Infrastructure" (2026-12-01): below 1200px, tighter still so they keep one row down to 1100px. */
+@media (min-width: 1025px) and (max-width: 1199px) {
+  .primary-nav { margin-left: -6px; }
+  .primary-nav-link { padding-left: 6px; padding-right: 6px; font-size: 15px; }
 }
 
 /* ---- Tablet (≤ 1024px): tighten padding ---- */
