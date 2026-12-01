@@ -9,6 +9,7 @@
 export const SCHOOLS_ROOT = '/schools';
 export const SCHOOLS_LIST = '/schools/list';
 export const SCHOOLS_SHORTAGE = '/schools/shortage';
+export const SCHOOLS_PROPOSED_2027 = '/schools/2027';
 export const SCHOOLS_ABOUT = '/schools/about';
 export const schoolPath = (id: string) => `/schools/${encodeURIComponent(id)}`;
 /** A school's page opened at its review (field report) form. */
@@ -19,7 +20,7 @@ export const SCHOOLS_API = '/api/schools';
  * Bump when the shape of a cached answer (points, areas, analysis) changes: the Worker caches them for an hour by
  * address, so a new address is how a new shape reaches readers at once.
  */
-export const SCHOOLS_API_VERSION = '9';
+export const SCHOOLS_API_VERSION = '11';
 
 // ---------------------------------------------------------------------------
 // API shapes
@@ -148,6 +149,56 @@ export interface SchoolProject {
   src_school_name: string | null;
   /** True when this school is only a review candidate for the project, not its ID-linked school. */
   candidate?: boolean;
+}
+/** A 2027 proposed LGU classroom project (ED Karol / Sen. Bam list) joined with registry, shortage, and 2026 SBP. */
+export interface Proposed2027Row {
+  project_id: string;
+  school_id: string;
+  school_name: string | null;
+  region: string;
+  region_key: string | null;
+  province: string;
+  district: string;
+  division: string | null;
+  project_name: string;
+  storeys: number | null;
+  classrooms: number;
+  modality: string | null;
+  amount_php: number;
+  page: number;
+  shortage: number | null;
+  instructional_classrooms: number | null;
+  sbp2026_classrooms: number;
+  sbp2026_budget_php: number;
+  y27_dpwh_house_php: number | null;
+}
+export interface Proposed2027Region {
+  region: string;
+  region_key: string | null;
+  projects: number;
+  classrooms: number;
+  amount_php: number;
+  shortage: number;
+  sbp2026_classrooms: number;
+  gap_filled: number;
+  excess_after_2027: number;
+}
+export interface Proposed2027File {
+  summary: {
+    projects: number;
+    schools: number;
+    classrooms: number;
+    amount_php: number;
+    schools_with_shortage: number;
+    shortage_at_schools: number;
+    sbp2026_overlap_schools: number;
+    sbp2026_classrooms_at_schools: number;
+    dpwh2027_overlap_schools: number;
+    gap_filled: number;
+    excess_after_2027: number;
+  };
+  regions: Proposed2027Region[];
+  rows: Proposed2027Row[];
 }
 /** A DPWH contract linked to the school (build_dpwh_links.py): DPWH's own figures, and how the link was made. */
 export interface DpwhProject {
@@ -681,7 +732,7 @@ export const OFFICIAL_SOURCES: SchoolSource[] = [
 export const DATA_SOURCES: SchoolSource[] = [
   {
     key: 'sbp', who: 'DepEd', title: 'FY 2026 School Building Program (SBP) Masterlist', url: null,
-    note: '5,652 projects across all implementation modalities: DPWH, PSIP III, DepEd LCS/LMS, and provincial, city and municipal LGUs. As of 20 August 2026.',
+    note: '9,350 projects across all implementation modalities: DPWH, PSIP III, PSIP IV, DepEd LCS/LMS, and provincial, city and municipal LGUs. As of 21 November 2026.',
   },
   {
     key: 'shortage', who: 'DepEd', title: 'School-level classroom shortage, SY 2023–2024', url: null,

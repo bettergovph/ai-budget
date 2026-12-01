@@ -20,7 +20,7 @@ import { fail, login, memberFor, message, missingTable, reply, type ReviewEnv } 
 import {
   BEFF_FPAP_ID, LEVEL_INDEX, SCHOOL_ID_RE, SECTOR_OF, readSchoolReport,
   type AnalysisFile, type AnalysisProvince, type ShortageLevel,
-  type AreaRow, type DpwhProject, type Line2027, type ListSort, type ReportTally, type SchoolProject, type ShortageFilter,
+  type AreaRow, type DpwhProject, type Line2027, type ListSort, type Proposed2027File, type Proposed2027Region, type Proposed2027Row, type ReportTally, type SchoolProject, type ShortageFilter,
 } from "../lib/schools";
 
 export const SCHOOLS_API = "/api/schools";
@@ -492,6 +492,87 @@ async function withdraw(request: Request, env: ReviewEnv, url: URL, id: string):
   return reply({ data: { report_id: id, school_id: row.school_id }, reports: await tallyFor(env, row.school_id) });
 }
 
+async function proposed2027(env: ReviewEnv): Promise<Response> {
+  const empty: Proposed2027File = {
+    summary: {
+      projects: 0, schools: 0, classrooms: 0, amount_php: 0,
+      schools_with_shortage: 0, shortage_at_schools: 0, sbp2026_overlap_schools: 0,
+      sbp2026_classrooms_at_schools: 0, dpwh2027_overlap_schools: 0, gap_filled: 0, excess_after_2027: 0,
+    },
+    regions: [],
+    rows: [],
+  };
+  let rows: Proposed2027Row[] = [];
+  try {
+    const res = await env.DB.prepare(
+      `SELECT p.project_id, p.school_id, s.school_name, p.region, s.region_key, p.province, p.district,
+              s.division, p.project_name, p.storeys, p.classrooms, p.modality, p.amount_php, p.page,
+              ${SHR} AS shortage, s.instructional_classrooms,
+              COALESCE(sbp.funded, 0) + COALESCE(sbp.bidding, 0) AS sbp2026_classrooms,
+              COALESCE(sbp.budget, 0) AS sbp2026_budget_php,
+              y.house_php AS y27_dpwh_house_php
+       FROM schools_sbp_proposed_2027 p
+       LEFT JOIN schools s ON s.school_id = p.school_id
+       LEFT JOIN schools_shortage_2023 sh ON sh.school_id = p.school_id
+       LEFT JOIN (${SBP_BY_SCHOOL}) sbp ON sbp.school_id = p.school_id
+       LEFT JOIN (${Y27_BY_SCHOOL}) y ON y.school_id = p.school_id
+       ORDER BY p.page, p.project_id`,
+    ).all<Proposed2027Row>();
+    rows = res.results ?? [];
+  } catch (e) {
+    if (missingTable(e)) return reply(empty);
+    throw e;
+  }
+
+  const byRegion = new Map<string, Proposed2027Region>();
+  let schoolsShort = 0, shortageTotal = 0, sbpOverlap = 0, sbpClTotal = 0, dpwhOverlap = 0, gapFilledTotal = 0, excessTotal = 0;
+  for (const r of rows) {
+    const sh = r.shortage ?? 0;
+    const sbpCl = r.sbp2026_classrooms ?? 0;
+    const remGap = Math.max(0, sh - sbpCl);
+    const filled = Math.min(remGap, r.classrooms);
+    const excess = Math.max(0, r.classrooms - remGap);
+    if (sh > 0) schoolsShort++;
+    shortageTotal += sh;
+    if (sbpCl > 0) sbpOverlap++;
+    sbpClTotal += sbpCl;
+    if ((r.y27_dpwh_house_php ?? 0) > 0) dpwhOverlap++;
+    gapFilledTotal += filled;
+    excessTotal += excess;
+
+    const reg = byRegion.get(r.region) ?? {
+      region: r.region, region_key: r.region_key, projects: 0, classrooms: 0, amount_php: 0,
+      shortage: 0, sbp2026_classrooms: 0, gap_filled: 0, excess_after_2027: 0,
+    };
+    reg.projects += 1;
+    reg.classrooms += r.classrooms;
+    reg.amount_php += r.amount_php;
+    reg.shortage += sh;
+    reg.sbp2026_classrooms += sbpCl;
+    reg.gap_filled += filled;
+    reg.excess_after_2027 += excess;
+    byRegion.set(r.region, reg);
+  }
+
+  return reply({
+    summary: {
+      projects: rows.length,
+      schools: new Set(rows.map((r) => r.school_id)).size,
+      classrooms: rows.reduce((a, r) => a + r.classrooms, 0),
+      amount_php: rows.reduce((a, r) => a + r.amount_php, 0),
+      schools_with_shortage: schoolsShort,
+      shortage_at_schools: shortageTotal,
+      sbp2026_overlap_schools: sbpOverlap,
+      sbp2026_classrooms_at_schools: sbpClTotal,
+      dpwh2027_overlap_schools: dpwhOverlap,
+      gap_filled: gapFilledTotal,
+      excess_after_2027: excessTotal,
+    },
+    regions: [...byRegion.values()].sort((a, b) => b.amount_php - a.amount_php),
+    rows,
+  } satisfies Proposed2027File);
+}
+
 export async function handleSchools(request: Request, env: ReviewEnv, url: URL, ctx?: ExecutionContext): Promise<Response> {
   const path = url.pathname.slice(SCHOOLS_API.length).replace(/\/+$/, "");
   try {
@@ -499,6 +580,7 @@ export async function handleSchools(request: Request, env: ReviewEnv, url: URL, 
       if (path === "/points") return await cached(request, ctx, () => points(env));
       if (path === "/areas") return await cached(request, ctx, () => areas(env, url));
       if (path === "/analysis") return await cached(request, ctx, () => analysis(env));
+      if (path === "/proposed-2027") return await cached(request, ctx, () => proposed2027(env));
       if (path === "/list") return await list(env, url);
       if (path === "/reports/mine") return await mine(request, env, url);
       const m = /^\/school\/([^/]+)$/.exec(path);

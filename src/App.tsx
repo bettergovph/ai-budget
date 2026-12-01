@@ -14,7 +14,7 @@ import { MPB_POPULATION_ROOT } from './lib/mpb-population';
 import { MPB_DOCS_ROOT } from './lib/mpb-documents';
 import { FLOOD_COMPARE_ROOT, MPB_COMPARE_ROOT } from './lib/mpb-compare';
 import { PARTY_DATA_ROOT } from './lib/hgab-congress-seats';
-import { SCHOOLS_ABOUT, SCHOOLS_LIST, SCHOOLS_OVERVIEW, SCHOOLS_ROOT, SCHOOLS_SHORTAGE } from './lib/schools';
+import { SCHOOLS_ABOUT, SCHOOLS_LIST, SCHOOLS_OVERVIEW, SCHOOLS_PROPOSED_2027, SCHOOLS_ROOT, SCHOOLS_SHORTAGE } from './lib/schools';
 import TermsGate from './components/TermsGate';
 
 const National = lazy(() => import('./pages/National'));
@@ -83,6 +83,7 @@ const SchoolsList = lazy(() => import('./pages/SchoolsList'));
 const SchoolsShortage = lazy(() => import('./pages/SchoolsShortage'));
 const SchoolsAbout = lazy(() => import('./pages/SchoolsAbout'));
 const SchoolsOverview = lazy(() => import('./pages/SchoolsOverview'));
+const SchoolsProposed2027 = lazy(() => import('./pages/SchoolsProposed2027'));
 const SchoolPage = lazy(() => import('./pages/School'));
 
 /**
@@ -167,6 +168,7 @@ export default function App() {
           <Route path={SCHOOLS_SHORTAGE} element={<SchoolsShortage />} />
           <Route path={SCHOOLS_ABOUT} element={<SchoolsAbout />} />
           <Route path={SCHOOLS_OVERVIEW} element={<SchoolsOverview />} />
+          <Route path={SCHOOLS_PROPOSED_2027} element={<SchoolsProposed2027 />} />
           <Route path="/schools/:id" element={<SchoolPage />} />
           <Route path="/indicators" element={<Indicators />} />
           <Route path="/indicators/places/:area" element={<IndicatorPlace />} />
