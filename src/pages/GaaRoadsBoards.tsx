@@ -11,7 +11,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { Caveats, DisclaimerNotice, HgabError, HgabLoading } from '../components/HgabBits';
-import { GaaHeader, GaaPageHead } from '../components/GaaBits';
+import { InfraHeader, InfraPageHead } from '../components/InfraBits';
 import { loadRoadsBoards, REGION_LABELS, REGION_ORDER, type RegionKey } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
 import { bn as bnShort, count, fullPeso } from '../lib/hgab-history-view';
@@ -79,8 +79,8 @@ function Boards({ boards, repeats }: { boards: RoadsBoardsFile; repeats: RoadsRe
 
   return (
     <>
-      <GaaHeader crumb={ROADS_TITLE} />
-      <GaaPageHead
+      <InfraHeader crumb={ROADS_TITLE} />
+      <InfraPageHead
         trail={[{ label: ROADS_TITLE, to: ROADS_ROOT }, { label: 'Leaderboards' }]}
         title={<>{ROADS_BOARDS_TITLE}, FY {first}–{last}</>}
         dek={

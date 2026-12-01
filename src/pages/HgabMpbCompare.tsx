@@ -15,7 +15,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, typ
 import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { DisclaimerNotice, HgabError, HgabHero, HgabLoading } from '../components/HgabBits';
-import { GaaHeader } from '../components/GaaBits';
+import { InfraHeader } from '../components/InfraBits';
 import { REGION_LABELS, REGION_ORDER, loadFloodCompare, loadMpbCompare, type HgabGeo } from '../lib/hgab';
 import { HISTORY_ROOT, HISTORY_TITLE, listHref } from '../lib/hgab-history';
 import { MPB_MAP_ROOT, type MpbData } from '../lib/hgab-mpb-years';
@@ -65,9 +65,9 @@ export default function HgabMpbCompare({ topic: key = 'mpb' }: { topic?: Compare
   const crumbHome = key === 'flood' ? null : <><Link to={HISTORY_ROOT}>{HISTORY_TITLE}</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span></>;
   return (
     <>
-      <GaaHeader crumb={topic.title} />
+      <InfraHeader crumb={topic.title} />
       <HgabHero
-        section="gaa"
+        section="infra"
         compact
         crumb={<>{crumbHome}<span className="hgab-crumb-here">{key === 'flood' ? topic.title : 'NEP, House bill and Senate'}</span></>}
         title={key === 'flood'

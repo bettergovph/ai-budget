@@ -15,7 +15,7 @@ import SiteFooter from '../components/SiteFooter';
 import { Caveats, DisclaimerNotice, HgabDetails, HgabError, HgabHero, HgabLoading } from '../components/HgabBits';
 import { PageChanges } from '../components/PageChanges';
 import { longDate, type PageChange } from '../lib/page-changes';
-import { GaaHeader } from '../components/GaaBits';
+import { InfraHeader } from '../components/InfraBits';
 import type { MapFit, MapFocus, MapPick } from '../components/MpbMap';
 import { SHADE_COLORS, MARK_COLORS } from '../components/mpb-map-style';
 import { loadMpbYears, REGION_LABELS, REGION_ORDER, type RegionKey } from '../lib/hgab';
@@ -299,9 +299,9 @@ function Loaded({ data, summary, districts, contracts }: {
 
   return (
     <>
-      <GaaHeader crumb={MPB_MAP_TITLE} />
+      <InfraHeader crumb={MPB_MAP_TITLE} />
       <HgabHero
-        section="gaa"
+        section="infra"
         compact
         crumb={<><Link to={HISTORY_ROOT}>{HISTORY_TITLE}</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">Map</span></>}
         title={<>{count(gaaLines)} multi-purpose building lines in the {FIRST} to {LAST_GAA} enacted budgets, and {count(house.lines)} in the 2027 House bill{senateStat ? <>; the Senate committee report keeps {count(senateStat.lines)}</> : null}</>}

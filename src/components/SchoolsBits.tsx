@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { GaaHeader } from './GaaBits';
+import { InfraHeader } from './InfraBits';
 import SiteFooter from './SiteFooter';
 import {
   ALLOCATION_STATUS, DATA_NOTE, DATA_SOURCES, NO_SHORTAGE_DATA, OFFICIAL_SOURCES, SCHOOLS_ABOUT, SHORTAGE_LEVELS, UNRATED, levelInfo, statusInfo,
@@ -17,7 +17,7 @@ import '../schools.css';
 export function SchoolsChrome({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <div className="sch-page">
-      <GaaHeader crumb="Schools" />
+      <InfraHeader crumb="Schools" />
       <main className={`nep-main sch-main${wide ? ' sch-main-wide' : ''}`}>
         {children}
         <SourcesNote />

@@ -27,6 +27,7 @@ import {
 } from '../lib/hgab';
 import { DATASET_SHORT, DISTRICT_VIEWS, PLAIN, PROGRAM_NAV, districtsView, hubViews } from '../lib/hgab-ui';
 import { INDICATORS_ROOT } from '../lib/indicators';
+import { INFRA_ROOT, INFRA_TITLE } from '../lib/infrastructure';
 import { CONTRACTORS_ROOT } from '../lib/hgab-contractors';
 import { PARTIES_ROOT } from '../lib/hgab-parties';
 import { PARTY_DATA_ROOT } from '../lib/hgab-congress-seats';
@@ -231,7 +232,8 @@ export function SectionMenu({
   currentKey,
 }: {
   label: string;
-  items: ReadonlyArray<{ key: string; label: string; to: string }>;
+  /** `badge`: a short tag after the label that marks the item to start with (Infrastructure's "Main list"). */
+  items: ReadonlyArray<{ key: string; label: string; to: string; badge?: string }>;
   active: boolean;
   /** The item being shown when this section is open, else null. */
   currentKey: string | null;
@@ -310,8 +312,9 @@ export function SectionMenu({
         {items.map((v) => {
           const on = currentKey === v.key;
           return (
-            <Link key={v.key} to={v.to} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}>
+            <Link key={v.key} to={v.to} className={[on ? 'active' : '', v.badge ? 'is-main' : ''].join(' ').trim() || undefined} aria-current={on ? 'page' : undefined}>
               {v.label}
+              {v.badge && <span className="hgab-subnav-badge">{v.badge}</span>}
             </Link>
           );
         })}
@@ -348,12 +351,12 @@ export function HgabHero({
    * navy band. The landing pages (overview, explainer) keep the full band.
    */
   compact?: boolean;
-  /** The section the breadcrumb starts from: the House bill, or the GAA (pages that moved there, lib/moved-pages.ts). */
-  section?: 'hgab' | 'gaa';
+  /** The section the breadcrumb starts from: the House bill, or Infrastructure (pages that moved there, lib/moved-pages.ts). */
+  section?: 'hgab' | 'infra';
 }) {
   const trail = (
     <span className="hgab-crumb" aria-label="Breadcrumb">
-      {section === 'gaa' ? <Link to="/gaa">GAA 2000–2026</Link> : (
+      {section === 'infra' ? <Link to={INFRA_ROOT}>{INFRA_TITLE}</Link> : (
         <>
           <span>FY2027</span>
           <span className="hgab-crumb-sep" aria-hidden="true">·</span>

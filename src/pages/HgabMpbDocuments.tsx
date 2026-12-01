@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { Caveats, DisclaimerNotice, HgabError, HgabHero, HgabLoading } from '../components/HgabBits';
-import { GaaHeader } from '../components/GaaBits';
+import { InfraHeader } from '../components/InfraBits';
 import { cached, getJson, REGION_LABELS, type RegionKey } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
 import { HISTORY_ROOT, HISTORY_TITLE } from '../lib/hgab-history';
@@ -76,9 +76,9 @@ function Page({ summary: s, projects }: { summary: MpbDocsSummary; projects: Mpb
 
   return (
     <>
-      <GaaHeader crumb={MPB_DOCS_TITLE} />
+      <InfraHeader crumb={MPB_DOCS_TITLE} />
       <HgabHero
-        section="gaa"
+        section="infra"
         compact
         crumb={<><Link to={HISTORY_ROOT}>{HISTORY_TITLE}</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">What the documents say</span></>}
         title={MPB_DOCS_TITLE}

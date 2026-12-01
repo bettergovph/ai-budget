@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CHANGES_LIST_ROOT } from '../lib/hgab-changes-list';
 import { CITIZEN_REPORTS_ROOT } from '../lib/citizen-reports';
-import { SCHOOLS_ROOT } from '../lib/schools';
+import { INFRA_ROOT, INFRA_TITLE, isInfraPath } from '../lib/infrastructure';
 import { INDICATORS_ROOT } from '../lib/indicators';
 
 
@@ -47,6 +47,7 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
   // an effect, since a different pathname simply no longer matches.
   const [openAt, setOpenAt] = useState<string | null>(null);
   const menuOpen = openAt === location.pathname;
+  const infra = isInfraPath(location.pathname);
   const setMenuOpen = (next: boolean | ((open: boolean) => boolean)) => {
     const value = typeof next === 'function' ? next(menuOpen) : next;
     setOpenAt(value ? location.pathname : null);
@@ -74,8 +75,8 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
   const gaaYear = /^\/gaa\/(\d{4})(?:\/|$)/.exec(location.pathname)?.[1];
   const coverage = location.pathname.startsWith('/learn') || location.pathname.startsWith('/glossary')
     || location.pathname.startsWith(CITIZEN_REPORTS_ROOT) || location.pathname.startsWith(INDICATORS_ROOT)
-    || location.pathname.startsWith('/schools')
-    ? null // the guide, the glossary, the citizen reports and the schools span several documents; a fiscal-year tag would mislead
+    || location.pathname.startsWith('/schools') || isActivePath(location.pathname, INFRA_ROOT)
+    ? null // the guide, the glossary, the citizen reports, the schools and the Infrastructure hub span several documents; a fiscal-year tag would mislead
     : gaaYear
     ? `FY ${gaaYear}`
     : /^\/gaa\/(?:roads|multi-purpose|flood-control)(?:\/|$)/.test(location.pathname)
@@ -204,10 +205,19 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             >
               Senate CR 2027
             </Link>
+            {/* Jason (2026-12-01): "another link called "Infrastructure"", before the GAA: DPWH projects (Senate first),
+                roads and bridges, multi-purpose buildings, flood control and schools (lib/infrastructure.ts). */}
+            <Link
+              to={INFRA_ROOT}
+              title="DPWH projects in the 2027 budget, roads and bridges, multi-purpose buildings, flood control and schools"
+              className={`primary-nav-link ${infra ? 'active' : ''}`}
+            >
+              {INFRA_TITLE}
+            </Link>
             <Link
               to="/gaa"
               title="General Appropriations Acts, 2000–2026"
-              className={`primary-nav-link ${isActivePath(location.pathname, '/gaa') || location.pathname.startsWith('/d/') || isActivePath(location.pathname, SCHOOLS_ROOT) ? 'active' : ''}`}
+              className={`primary-nav-link ${!infra && (isActivePath(location.pathname, '/gaa') || location.pathname.startsWith('/d/')) ? 'active' : ''}`}
             >
               GAA 2000–2026
             </Link>
@@ -279,6 +289,9 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
           </Link>
           <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
             Senate CR 2027 <span className="drawer-link-arrow">→</span>
+          </Link>
+          <Link className="drawer-link" to={INFRA_ROOT} onClick={() => setMenuOpen(false)}>
+            {INFRA_TITLE} <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/gaa" onClick={() => setMenuOpen(false)}>
             GAA 2000–2026 <span className="drawer-link-arrow">→</span>
