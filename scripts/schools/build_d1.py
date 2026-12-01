@@ -5,6 +5,10 @@ and its field dictionary into `schools_*` tables.
     npm run build:schools-d1 -- [extract.xlsx] [field_dictionary.csv] [shortage.csv]
     npx wrangler d1 execute budget --local --file=data/schools/d1-import.sql
 
+The output ends with scripts/schools/nov21-sbp-2026.sql and nov21-meta.sql (the
+Nov 21, 2026 SBP list, PR #125), so the loaded schools_sbp_projects_2026 has
+9,350 projects, not the workbook's 5,652.
+
 One wide registry row per school becomes one row per *source* that was
 attached to it, so a school with no safe ID match simply has no row in that
 source's table (the workbook's rule "blank is not zero" holds by construction):
@@ -56,6 +60,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT_DIR = os.path.join(ROOT, "data", "schools")
 SCHEMA_PATH = os.path.join(HERE, "schema.sql")
 MAX_STATEMENT = 95_000  # D1 limit is 100 KB per statement
+FOLLOW_UPS = ["nov21-sbp-2026.sql", "nov21-meta.sql"]  # appended to d1-import.sql, in order
 
 XLSX = sys.argv[1] if len(sys.argv) > 1 else "/data/schools-src/school_shortage_allocation_join_extract.xlsx"
 DICT_CSV = sys.argv[2] if len(sys.argv) > 2 else "/data/schools-src/field_dictionary.csv"
@@ -757,8 +762,15 @@ GROUP BY school_id;"""
                     fail(f"{name}: one row is larger than a statement")
             if batch:
                 f.write(head + ",\n".join(batch) + ";\n"); n_statements += 1
+        # The Nov 21, 2026 SBP list (PR #125) replaces the workbook's Aug 20 projects and adds 32 schools.
+        # Without it a rebuild silently goes back to 5,652 projects. schools_sbp_proposed_2027 is not
+        # rebuilt here (not in `tables`), so proposed-2027.sql is not needed.
+        for extra in FOLLOW_UPS:
+            with open(os.path.join(HERE, extra)) as g:
+                f.write(f"\n-- appended from scripts/schools/{extra}\n" + g.read())
 
     print(json.dumps(meta["rows"], indent=1))
+    print(f"appended {', '.join(FOLLOW_UPS)}: the Nov 21 SBP sync (9,350 projects) replaces the {len(projects):,} above")
     print(json.dumps(meta["checks"], indent=1))
     print(f"wrote {out_path} ({os.path.getsize(out_path) / 1e6:.1f} MB, {n_statements} INSERT statements) and {SCHEMA_PATH}")
 

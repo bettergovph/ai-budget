@@ -38,7 +38,7 @@
     "build:hgab-review-dataset": "tsx scripts/build-hgab-review-dataset.ts",
     "build:hgab-redflag-registry": "bash scripts/hgab-review/run.sh",
     "db:hgab-reviews": "wrangler d1 execute budget --local --file=scripts/hgab-review/reviews-schema.sql",
-    "db:schools-nov21": "wrangler d1 execute budget --local --file=scripts/schools/nov21-sbp-2026.sql",
+    "db:schools-nov21": "wrangler d1 execute budget --local --file=scripts/schools/nov21-sbp-2026.sql && wrangler d1 execute budget --local --file=scripts/schools/nov21-meta.sql",
     "db:schools-2027": "wrangler d1 execute budget --local --file=scripts/schools/proposed-2027.sql",
     "sync:hgab-auto-reviews": "tsx scripts/hgab-review/sync-auto-reviews.ts",
     "build:hgab-mpb-years": "bash scripts/hgab-mpb-years/run.sh",
