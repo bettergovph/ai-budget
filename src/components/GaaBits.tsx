@@ -16,7 +16,7 @@ import { MPB_MAP_ROOT } from '../lib/hgab-mpb-years';
 import { FLOOD_COMPARE_ROOT, MPB_COMPARE_ROOT } from '../lib/mpb-compare';
 import { MPB_POPULATION_ROOT } from '../lib/mpb-population';
 import { MPB_DOCS_ROOT } from '../lib/mpb-documents';
-import { SCHOOLS_ABOUT, SCHOOLS_LIST, SCHOOLS_OVERVIEW, SCHOOLS_ROOT, SCHOOLS_SHORTAGE } from '../lib/schools';
+import { SCHOOLS_ABOUT, SCHOOLS_LIST, SCHOOLS_OVERVIEW, SCHOOLS_PROPOSED_2027, SCHOOLS_ROOT, SCHOOLS_SHORTAGE } from '../lib/schools';
 import '../hgab.css';
 
 /**
@@ -59,6 +59,7 @@ const GAA_TOPICS: ReadonlyArray<{
       { key: 'map', label: 'Map', to: SCHOOLS_ROOT },
       { key: 'list', label: 'List', to: SCHOOLS_LIST },
       { key: 'shortage', label: 'Shortages vs classrooms', to: SCHOOLS_SHORTAGE },
+      { key: '2027', label: '2027 LGU proposal', to: SCHOOLS_PROPOSED_2027 },
       { key: 'about', label: 'About the data', to: SCHOOLS_ABOUT },
     ],
   },
