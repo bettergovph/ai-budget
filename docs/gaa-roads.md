@@ -7,8 +7,8 @@ and links to where each line is printed. This file records the decisions and wha
 build.
 
 **Under the GAA since 2026-11-23** (Jason: "These are no longer hgab but rather should be in the GAA"): the page is
-`/gaa/roads`, its leaderboards `/gaa/roads/leaderboards`, both under a "Roads and bridges" dropdown in the GAA tabs
-(`GAA_TOPICS` in src/components/GaaBits.tsx). The data moved from `data/hgab/2027/roads/` to `data/gaa/roads/` (R2
+`/gaa/roads`, its leaderboards `/gaa/roads/leaderboards`, both under a "Roads and bridges" dropdown in the Infrastructure tabs
+(`INFRA_TOPICS` in src/lib/infrastructure-topics.ts; the GAA tabs until 2026-12-01). The data moved from `data/hgab/2027/roads/` to `data/gaa/roads/` (R2
 prefix `gaa/roads/`); the build still reads its inputs from `data/hgab/2027/`.
 
 ## Decisions (Jason, 2026-11-07)
