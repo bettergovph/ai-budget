@@ -46,7 +46,7 @@ export function LateNote({ what }: { what: 'overview' | 'automatic' | 'documents
     <p className="rr-latebox">
       <b>Late documents</b> ({longDate(late.received)}):{' '}
       {what === 'documents'
-        ? <>the House bill’s documents here include {n(files.reduce((s, p) => s + p.late_files, 0))} files from DPWH’s amendment workbooks, on {n(files.length)} projects, which came after members had started reviewing.</>
+        ? <>the House bill’s documents here include the files of DPWH’s amendment workbooks, which came after members had started reviewing: {n(files.reduce((s, p) => s + p.late_files, 0))} on {n(files.length)} projects (a folder shared by several projects counts on each).</>
         : what === 'automatic'
           ? <>{n(t.auto_before - t.auto_after)} projects no longer meet the rule since DPWH’s amendment workbooks and their files, which came late, were counted ({n(t.auto_before)} of the {n(t.projects)} projects they reach met it before, {n(t.auto_after)} now).</>
           : <>DPWH’s amendment workbooks and lump-sum request, {n(t.rows)} rows with justifications and {n(t.published)} supporting files, reached the team after members had started reviewing. They reach {n(t.projects)} projects ({pesoShort(t.budget_php)}).</>}

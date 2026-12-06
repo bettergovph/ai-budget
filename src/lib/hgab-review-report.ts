@@ -324,7 +324,7 @@ export function flagTallies(flags: readonly ReviewIndexFlag[], all: readonly Rev
  */
 export const DOC_FROM = ['either', 'senate', 'nep'] as const;
 export type DocFrom = (typeof DOC_FROM)[number];
-export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies)', nep: 'NEP (DPWH Transparency)' };
+export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies, amendments)', nep: 'NEP (DPWH Transparency)' };
 export const DOC_FROM_SHORT: Record<DocFrom, string> = { either: 'Either', senate: 'House bill', nep: 'NEP' };
 export const DOC_FROM_NOTE: Record<DocFrom, string> = {
   either: 'Found in the Senate copies or on DPWH Transparency.',

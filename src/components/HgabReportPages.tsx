@@ -674,7 +674,7 @@ const NEP_NOTES = ['proposal_documents_via_nep_counterpart', 'proposal_types_wit
  * shown only where the project has some), and the NEP's DPWH Transparency files.
  */
 const DOC_SECTIONS = [
-  { src: 'copies', kind: 'senate', label: DOC_FROM_LABEL.senate, note: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.', none: 'the Senate copies' },
+  { src: 'copies', kind: 'senate', label: 'House bill (Senate copies)', note: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.', none: 'the Senate copies' },
   { src: 'late', kind: 'late', label: 'House bill (DPWH amendment documents, came late)', note: 'Files of DPWH’s amendment workbooks, which reached the team after the review began (see the late update above); signatures redacted.', none: 'the amendment workbooks' },
   { src: 'nep', kind: 'proposal', label: DOC_FROM_LABEL.nep, note: DOC_FROM_NOTE.nep, none: 'DPWH Transparency' },
 ] as const;
