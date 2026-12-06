@@ -168,14 +168,13 @@ export function LatePage() {
         </p>
         <div className="rr-table-wrap">
           <table className="rr-table">
-            <thead><tr><th scope="col">Row</th><th scope="col">Title</th><th scope="col" className="num">Amount</th><th scope="col">Notes</th><th scope="col" className="num">Files</th></tr></thead>
+            <thead><tr><th scope="col">Row</th><th scope="col">Title</th><th scope="col" className="num">Amount</th><th scope="col" className="num">Files</th></tr></thead>
             <tbody>
               {unmatched.map((r) => (
                 <tr key={latePlace(r)}>
                   <td>{latePlace(r)}</td>
                   <th scope="row">{r.title}{r.section && <small className="rr-sub">{r.section}</small>}</th>
                   <td className="num">{r.amount_php != null ? pesoFull(Math.round(r.amount_php)) : ''}</td>
-                  <td>{[r.remarks, r.docs_note && `Supporting documents: ${r.docs_note}`].filter(Boolean).join(' · ') || <span className="rr-muted">—</span>}</td>
                   <td className="num">{r.files.length ? <LateFileLinks row={r} /> : <span className="rr-muted">—</span>}</td>
                 </tr>
               ))}
