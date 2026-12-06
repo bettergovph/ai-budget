@@ -27,7 +27,12 @@ import { download } from '../lib/hgab-review-export';
 import {
   AutomaticPage, ConditionPage, DocumentsPage, FlagsPage, NotFound, Overview, ProjectPage, ProjectsPage, QuestionsPage, RegionsPage,
 } from '../components/HgabReportPages';
+import { LatePage } from '../components/HgabReportLate';
+import { LATE_REPORT_CHANGES } from '../lib/hgab-late-documents';
 import '../hgab-review-report.css';
+
+/** The report's change log: its own (the late update, named only here) and the project list's, newest first. */
+const REPORT_CHANGES = [...LATE_REPORT_CHANGES, ...REVIEW_DATA_CHANGES].sort((a, b) => b.date.localeCompare(a.date));
 
 const loadIndex = () => cached('review-index', () => getJson<ReviewIndex>(dataUrl(`hgab/2027/${REVIEW_INDEX_PATH}`), 'Failed to load the project list'));
 
@@ -110,7 +115,7 @@ export default function HgabReviewReport() {
             {/* The stamp locks in what a printed or shared page shows (the maintainer, 2026-11-18). */}
             <p className="rr-stamp" role="status">
               <b>Partial and unofficial</b> as of {readAt ? <time dateTime={readAt}>{stamp(readAt)}</time> : '…'} (Philippine time)
-              {REVIEW_DATA_CHANGES[0] && <> · <a href="#changes">Updated {longDate(REVIEW_DATA_CHANGES[0].date)}</a></>}
+              {REPORT_CHANGES[0] && <> · <a href="#changes">Updated {longDate(REPORT_CHANGES[0].date)}</a></>}
               {reviews.state !== 'loading' && <span className="rr-noprint"> · <button type="button" className="rr-link" onClick={reload}>Refresh</button></span>}
             </p>
             <p>
@@ -147,9 +152,10 @@ export default function HgabReviewReport() {
                 <Route path="questions" element={<QuestionsPage />} />
                 <Route path="projects" element={<ProjectsPage />} />
                 <Route path="project/:hgabId" element={<ProjectPage />} />
+                <Route path="late" element={<LatePage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
-              <PageChanges changes={REVIEW_DATA_CHANGES} className="rr-changes" title="Changes to this report" />
+              <PageChanges changes={REPORT_CHANGES} className="rr-changes" title="Changes to this report" />
             </ReportDataContext.Provider>
           )}
         </main>

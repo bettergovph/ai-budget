@@ -949,3 +949,4 @@ textarea.rf-input { resize: vertical; }
 .rv-changes ul { margin: 0; padding: 0; list-style: none; }
 .rv-changes li { margin-bottom: 6px; color: var(--ink-3); font-size: 12.5px; line-height: 1.5; }
 .rv-changes time { margin-right: 6px; color: var(--ink-2); font-weight: 600; }
+.rv-src.is-late { background: #e6ecf3; color: #2f4a68; }

@@ -64,10 +64,15 @@ export interface ReviewProject {
   /** Automatic review (review.json `auto`): the rules it met and its provisional score; null when not auto-reviewed. */
   auto: { rules: string[]; score: number } | null;
   /**
-   * The key documents (bitmask, as `docs`) and files in each source: the House bill's (Senate copies) and the NEP's
-   * (DPWH Transparency). Null in a review.json built before 2026-11-18.
+   * The key documents (bitmask, as `docs`) and files in each source: the House bill's (Senate copies, and since
+   * 2026-12-06 DPWH's amendment documents) and the NEP's (DPWH Transparency). The House bill's, apart: `copies` the
+   * Senate copies, `late` the amendment documents (the late documents, src/lib/hgab-late-documents.ts, which only the
+   * team's report names; zero before 2026-12-06). Null in a review.json built before 2026-11-18.
    */
-  bySource?: { senate: { docs: number; files: number }; nep: { docs: number; files: number } } | null;
+  bySource?: {
+    senate: { docs: number; files: number }; nep: { docs: number; files: number };
+    copies: { docs: number; files: number }; late: { docs: number; files: number };
+  } | null;
   /**
    * Its documents haven't been checked: a House bill line outside research.bettergov.ph's document check (review.json
    * `unchecked`; foreign-assisted projects and small facility lines, since 2026-11-24). Its `docs` and `files` read 0
@@ -98,11 +103,16 @@ export function decodeIndex(ix: ReviewIndex, senate?: ReviewSenateIndex | null):
   const removed = senate ? new Map(senate.removed) : null;
   const ins = ix.flags.findIndex((f) => f.code === INSERTION_FLAG);
   const unchecked = new Set(ix.unchecked?.rows ?? []);
-  return ix.rows.map(([hgabId, projectId, title, oi, ri, pi, amount, flags, docs, files, from, sDocs, pDocs, sFiles, pFiles]) => {
+  return ix.rows.map(([hgabId, projectId, title, oi, ri, pi, amount, flags, docs, files, from, sDocs, pDocs, sFiles, pFiles, lDocs, lFiles]) => {
     const { seq, page } = parseHgabId(hgabId) ?? { seq: 0, page: 0 };
     const a = ix.auto?.rows[hgabId];
     const auto = a ? { rules: a.r.map((i) => ix.auto!.rules[i]?.code).filter(Boolean), score: a.s } : null;
-    const bySource = sDocs == null || pDocs == null ? null : { senate: { docs: sDocs, files: sFiles ?? 0 }, nep: { docs: pDocs, files: pFiles ?? 0 } };
+    const late = { docs: lDocs ?? 0, files: lFiles ?? 0 };
+    const bySource = sDocs == null || pDocs == null ? null
+      : {
+        senate: { docs: sDocs | late.docs, files: (sFiles ?? 0) + late.files }, nep: { docs: pDocs, files: pFiles ?? 0 },
+        copies: { docs: sDocs, files: sFiles ?? 0 }, late,
+      };
     const senateStatus: ReviewSenateStatus | null = removed ? (removed.has(hgabId) ? 'removed' : 'kept') : null;
     return {
       hgabId, seq, page, projectId, title, office: ix.offices[oi], region: ix.regions[ri], program: ix.programs[pi], amount, flags, docs, files,
@@ -155,7 +165,7 @@ export const SOURCE_GROUP_LABEL: Record<SourceGroup, string> = {
   none: 'No file found',
 };
 export const SOURCE_GROUP_NOTE: Record<SourceGroup, string> = {
-  senate: 'Senate copies of DPWH’s documents only; nearly all are House insertions',
+  senate: 'DPWH’s documents for the House bill only (Senate copies, amendment documents); nearly all are House insertions',
   nep: 'DPWH Transparency documents only (the NEP proposal’s)',
   both: 'Senate copies and DPWH Transparency documents',
   none: 'No file found; most are auto-reviewed',
@@ -175,8 +185,14 @@ export const PROGRESS_GROUP_NOTE: Record<ProgressGroup, string> = {
 /** The flag that marks a House insertion (our comparison), for the progress groups and their filter steps. */
 export const INSERTION_FLAG = 'house-bill-only-our-comparison';
 
-/** The group from a review.json row's sources bitmask (1 Senate copies, 2 DPWH Transparency). */
-export const sourceGroup = (mask: number): SourceGroup => (mask === 3 ? 'both' : mask === 1 ? 'senate' : mask === 2 ? 'nep' : 'none');
+/**
+ * The group from a review.json row's sources bitmask (1 Senate copies, 2 DPWH Transparency, 4 DPWH's amendment
+ * documents). The amendment documents are the House bill's, so they count with the Senate copies.
+ */
+export const sourceGroup = (mask: number): SourceGroup => {
+  const m = (mask & 3) | (mask & 4 ? 1 : 0);
+  return m === 3 ? 'both' : m === 1 ? 'senate' : m === 2 ? 'nep' : 'none';
+};
 
 /**
  * Where a project's review stands, from every member's reviews (`ReviewStatusIndex`). Ordered as work goes: what still
@@ -634,7 +650,7 @@ export function pesoShort(v: number): string {
 }
 export const pesoFull = (v: number) => `₱${v.toLocaleString('en-US')}`;
 
-export const SOURCE_LABEL = { senate: 'Senate copy', proposal: 'DPWH Transparency' } as const;
+export const SOURCE_LABEL = { senate: 'Senate copy', proposal: 'DPWH Transparency', late: 'DPWH amendment' } as const;
 /** How a file was tied to the project, in plain words, for the file list. */
 export const LINK_LABEL: Record<LinkMethod, string> = {
   research: 'Matched by research.bettergov.ph',
@@ -642,6 +658,7 @@ export const LINK_LABEL: Record<LinkMethod, string> = {
   tracker: 'Listed for this project by DPWH Region IV-A',
   reviewed: 'Checked by reading its program of work',
   proposal: 'DPWH Transparency record paired with this project',
+  late: 'In the folder DPWH’s amendment workbook gives for this project',
 };
 /** A project's detail `notes`, in plain words (the reviewer's overview and the report's project page). */
 export const DETAIL_NOTE_TEXT: Record<string, (d: ReviewDetail, files: DetailFile[]) => string | null> = {

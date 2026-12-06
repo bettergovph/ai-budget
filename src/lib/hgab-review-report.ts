@@ -31,6 +31,7 @@ export const REPORT_PAGES = [
   { slug: 'regions', label: 'By region', note: 'Final status by House insertion, region and DPWH office.' },
   { slug: 'questions', label: 'Questions', note: 'How members answered the team’s 16 questions.' },
   { slug: 'projects', label: 'Projects', note: 'Every project, with filters: final status, region, documents, search.' },
+  { slug: 'late', label: 'Late documents', note: 'DPWH’s amendment workbooks and lump-sum request, which came after the review began, and what they changed.' },
 ] as const;
 export type ReportSlug = (typeof REPORT_PAGES)[number]['slug'];
 export const reportPath = (slug: ReportSlug = '') => (slug ? `${REPORT_ROOT}/${slug}` : REPORT_ROOT);
@@ -327,7 +328,7 @@ export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source'
 export const DOC_FROM_SHORT: Record<DocFrom, string> = { either: 'Either', senate: 'House bill', nep: 'NEP' };
 export const DOC_FROM_NOTE: Record<DocFrom, string> = {
   either: 'Found in the Senate copies or on DPWH Transparency.',
-  senate: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.',
+  senate: 'What DPWH gave the Senate for the House bill’s projects, and the files of its amendment workbooks, which came late; signatures redacted.',
   nep: 'What DPWH published for the NEP proposal on DPWH Transparency, some through the project’s NEP counterpart.',
 };
 /** A project's key documents (bitmask) and files from one source, or both. Zero for a source when review.json predates it. */

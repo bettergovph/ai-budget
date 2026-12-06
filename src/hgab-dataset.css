@@ -786,3 +786,4 @@ pre.hgab-rec-json { max-height: 60vh; overflow: auto; white-space: pre; word-bre
   .hgab-rec-docs-list { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 280px; }
   .hgab-rec-docs-view iframe { min-height: 70vh; }
 }
+.hgab-rec-docs-src.is-late { background: #e6ecf3; color: #2f4a68; }
