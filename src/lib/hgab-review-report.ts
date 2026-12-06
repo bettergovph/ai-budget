@@ -332,6 +332,15 @@ export const DOC_FROM_NOTE: Record<DocFrom, string> = {
   senate: 'What DPWH gave the Senate for the House bill’s projects, and the files of its amendment workbooks, which came late; signatures redacted.',
   nep: 'What DPWH published for the NEP proposal on DPWH Transparency, some through the project’s NEP counterpart.',
 };
+/**
+ * The same sources as the Senate executive report labels them (src/pages/SenateReport.tsx). Its figures are frozen in
+ * senate/2027/report.json (built 2026-11-27, before DPWH's late amendment documents), so its House bill column is the
+ * Senate copies only; and the late update is named only in the House bill review report (the maintainer, 2026-12-06).
+ */
+export const SENATE_REPORT_DOC_FROM_LABEL: Record<DocFrom, string> = { ...DOC_FROM_LABEL, senate: 'House bill (Senate copies)' };
+export const SENATE_REPORT_DOC_FROM_NOTE: Record<DocFrom, string> = {
+  ...DOC_FROM_NOTE, senate: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.',
+};
 /** A project's key documents (bitmask) and files from one source, or both. Zero for a source when review.json predates it. */
 export function docsFrom(p: Pick<ReviewProject, 'docs' | 'files' | 'bySource'>, from: DocFrom): { docs: number; files: number } {
   if (from === 'either') return { docs: p.docs, files: p.files };
