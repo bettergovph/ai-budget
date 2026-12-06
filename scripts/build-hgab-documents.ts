@@ -10,10 +10,16 @@
  *   supporting-documents-file-links.jsonl   R2: every Senate-provided file
  *   r4a-tracker.xlsx                        R2: Region IV-A's own folder-code list (inside the Senate files)
  *   data/hgab/2027/dpwh/projects.parquet    our DPWH rows (House bill third reading; api.id = Proposal code)
+ *   late/                                   the late documents: DPWH's amendment workbooks and lump-sum request
+ *                                           (the provenance explorer's update_oo2_dpwh/, pinned) and the manifest of
+ *                                           their redacted files on R2 (late/uploads.json, upload-files.ts); see
+ *                                           src/lib/hgab-late-documents.ts and scripts/hgab-late-documents/late.ts
  * Writes data/hgab/2027/documents/
  *   projects.parquet   one row per House bill row (DocumentProject, src/lib/hgab-documents.ts), sorted by project_id
  *   files.parquet      one row per file tied to a row (DocumentFile), sorted by project_id
  *   manifest.json      sources with SHA-256, counts, and every reconciliation below
+ *   late.json          the late documents for the team's report: every row of the four lists, the projects they reach
+ *                      and each project's documents and automatic review before and after (LateIndex)
  *
  * Fails unless: every research row ties to exactly one of our rows (merged duplicates add up to the peso);
  * recomputing the missing-document flags from the research links alone reproduces flags.json on every row, and the
@@ -21,6 +27,8 @@
  * matches its published SHA-256; and no folder or file is tied to two rows.
  *
  *   npm run build:hgab-documents -- --fetch
+ *   npm run build:hgab-documents -- --fetch-late     only the late documents' upstream snapshot (sources/late/)
+ *   npm run build:hgab-documents -- --late-plan      accept a planned upload manifest (keys only): a preview, never publish
  */
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import ExcelJS from "exceljs";
@@ -29,11 +37,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import {
-  AMOUNT_FLAG_RE, AUTO_REVIEW, FROM_PROPOSAL, FROM_SENATE, ourRegionName, uncoveredId, COMPLETE_AT, HOUSE_ONLY_TRACES, OUR_NEP_FLAGS, autoRules, autoScore, DETAIL_SHARD_ROWS, DOCUMENTS_DIR, DOCUMENTS_SCHEMA, FOLDER_CODE_RE, FOLDER_REVIEWS, NAMED_TYPES,
+  AMOUNT_FLAG_RE, AUTO_REVIEW, FROM_LATE, FROM_PROPOSAL, FROM_SENATE, ourRegionName, uncoveredId, COMPLETE_AT, HOUSE_ONLY_TRACES, OUR_NEP_FLAGS, autoRules, autoScore, DETAIL_SHARD_ROWS, DOCUMENTS_DIR, DOCUMENTS_SCHEMA, FOLDER_CODE_RE, FOLDER_REVIEWS, NAMED_TYPES,
   PROPOSAL_TYPE_MAP, REVIEW_INDEX_PATH, detailShardPath, flagCode, flagFamily, missingCode, parseHgabId, senateFileType,
   type DetailFile, type DocumentFile, type DocumentProject, type JoinMethod, type LinkMethod, type NamedType, type ProposalLink,
   type ReviewDetailShard, type ReviewFlag, type ReviewIndex, type ReviewIndexOffice, type ReviewIndexRow,
 } from "../src/lib/hgab-documents";
+import { LATE_INDEX_PATH, LATE_LISTS, LATE_RECEIVED, LATE_SCHEMA, LATE_SOURCE, lateSourceUrl, type LateIndex, type LateProject } from "../src/lib/hgab-late-documents";
+import { readLate, type LateRead } from "./hgab-late-documents/late";
 
 const RESEARCH = "https://research.bettergov.ph/static/nep-preview";
 export const SOURCES = {
@@ -49,11 +59,11 @@ export const SOURCES = {
 /** The in-depth file's shards we read. */
 const SHARD_KEYS = ["projects", "hgabPowResults"] as const;
 
-interface Args { out: string; fetch: boolean }
+interface Args { out: string; fetch: boolean; fetchLate: boolean; latePlan: boolean }
 function parseArgs(): Args {
   const argv = process.argv.slice(2);
   const get = (k: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-  return { out: resolve(get("out") ?? "data/hgab/2027"), fetch: argv.includes("--fetch") };
+  return { out: resolve(get("out") ?? "data/hgab/2027"), fetch: argv.includes("--fetch"), fetchLate: argv.includes("--fetch-late"), latePlan: argv.includes("--late-plan") };
 }
 
 const log = (s: string) => process.stdout.write(`${s}\n`);
@@ -111,6 +121,14 @@ function fetchSources(dir: string): void {
   for (const s of Object.values(SOURCES)) curl(s.url, resolve(dir, s.file));
   const inDepth = readJson<InDepth>(resolve(dir, SOURCES.inDepth.file));
   for (const k of SHARD_KEYS) for (const s of inDepth.arrayShards[k]) curl(`${RESEARCH}/${s.path}`, resolve(dir, "shards", basename(s.path)));
+  fetchLate(dir);
+}
+/** The late documents, at the pinned commit (uploads.json is ours: upload-files.ts writes it). */
+function fetchLate(dir: string): void {
+  for (const f of LATE_SOURCE.files) {
+    mkdirSync(resolve(dir, "late", f, ".."), { recursive: true });
+    curl(lateSourceUrl(f), resolve(dir, "late", f));
+  }
 }
 function readShards<T>(dir: string, inDepth: InDepth, key: (typeof SHARD_KEYS)[number]): T[] {
   return inDepth.arrayShards[key].flatMap((s) => {
@@ -338,6 +356,7 @@ async function main(): Promise<void> {
   const args = parseArgs();
   const dir = resolve(args.out, DOCUMENTS_DIR), src = resolve(dir, "sources");
   if (args.fetch) fetchSources(src);
+  else if (args.fetchLate) fetchLate(src);
   for (const s of Object.values(SOURCES)) ensure(existsSync(resolve(src, s.file)), `${s.file} not in ${src}; run with --fetch`);
   const projectsPath = resolve(args.out, "dpwh/projects.parquet");
   ensure(existsSync(projectsPath), `${projectsPath} not found`);
@@ -422,6 +441,19 @@ async function main(): Promise<void> {
     }
   }
 
+  // The late documents: DPWH's amendment workbooks' files, redacted, on the projects their rows reach.
+  const L = readLate(resolve(src, "late"), new Map(cov.projects.map((r) => [r.hgabId, { hgab_id: r.hgabId, title: r.title, amount: r.amountPesos }])), args.latePlan);
+  for (const [hgabId, fs] of L.filesByProject) {
+    ensure(joined.has(hgabId), `late documents: ${hgabId} is outside the research rows`);
+    for (const f of fs) {
+      files.push({
+        hgab_id: hgabId, project_id: projectId(hgabId), source: "late", folder_code: `${f.list}/${f.folder}`, file_link_id: null,
+        doc_type: f.doc_type, source_type: f.doc_type, name: f.name, url: f.url, path: f.key, bytes: f.bytes, sha256: f.sha256,
+        archived: false, link_method: "late",
+      });
+    }
+  }
+
   // Per row.
   const filesByRow = new Map<string, DocumentFile[]>();
   for (const f of files) filesByRow.set(f.hgab_id, [...(filesByRow.get(f.hgab_id) ?? []), f]);
@@ -437,11 +469,13 @@ async function main(): Promise<void> {
     const upstreamNamed = byNamedOrder([...proposalNamed, ...r.senateDocumentTypes]);
     const rowFiles = filesByRow.get(r.hgabId) ?? [];
     const senate = rowFiles.filter((x) => x.source === "senate");
+    const late = rowFiles.filter((x) => x.source === "late");
+    const lateNamed = byNamedOrder(late.map((x) => x.doc_type));
     // A row that lost a folder on review counts only the Senate files it still has; otherwise the research site's
     // Senate types stand (170 rows have types but no file list).
     const lostFolder = F.tracker.reviewed_moved.some((d) => d.from === r.hgabId);
-    const named = byNamedOrder([...proposalNamed, ...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type)]);
-    namedBySource.set(r.hgabId, { senate: byNamedOrder([...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type)]), proposal: byNamedOrder(proposalNamed) });
+    const named = byNamedOrder([...proposalNamed, ...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type), ...lateNamed]);
+    namedBySource.set(r.hgabId, { senate: byNamedOrder([...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type)]), proposal: byNamedOrder(proposalNamed), late: lateNamed });
     const missingUpstream = missingOf(upstreamNamed);
     if (missingUpstream.join("|") !== f.missingDocumentFlags.join("|")) parityMisses.push(r.hgabId);
     const prop = P.links.get(r.hgabId);
@@ -457,9 +491,10 @@ async function main(): Promise<void> {
       hgab_id: r.hgabId, project_id: j.row.id, join_method: j.method, page, seq, title: r.title, office: r.office, region: j.row.region, region_upstream: r.region,
       amount_php: r.amountPesos, project_amount_php: j.row.amount,
       proposal_types: r.proposalDocumentTypes, proposal_sources: r.proposalDocumentSources, proposal_file_records: r.proposalMatchedFileRecords,
-      proposal_code: prop?.rec.code ?? null, proposal_link: prop?.how ?? null, proposal_files: rowFiles.length - senate.length,
+      proposal_code: prop?.rec.code ?? null, proposal_link: prop?.how ?? null, proposal_files: rowFiles.length - senate.length - late.length,
       senate_types: uniq(senate.map((x) => x.doc_type)).sort(), senate_folders: uniq(senate.map((x) => x.folder_code)).sort(),
       senate_files: senate.length, senate_matched_without_files: r.senateHgabDocumentsMatched && r.senateDocuments.length === 0,
+      late_files: late.length, late_types: lateNamed,
       named_present: named, named_present_upstream: upstreamNamed,
       complete: named.length >= COMPLETE_AT, complete_upstream: upstreamNamed.length >= COMPLETE_AT,
       missing_flags: missingOf(named), missing_flags_upstream: missingUpstream,
@@ -488,7 +523,7 @@ async function main(): Promise<void> {
     region: "VARCHAR", region_upstream: "VARCHAR", amount_php: "BIGINT", project_amount_php: "BIGINT", proposal_types: "VARCHAR[]", proposal_sources: "VARCHAR[]",
     proposal_file_records: "INTEGER", proposal_code: "VARCHAR", proposal_link: "VARCHAR", proposal_files: "INTEGER",
     senate_types: "VARCHAR[]", senate_folders: "VARCHAR[]", senate_files: "INTEGER",
-    senate_matched_without_files: "BOOLEAN", named_present: "VARCHAR[]", named_present_upstream: "VARCHAR[]", complete: "BOOLEAN",
+    senate_matched_without_files: "BOOLEAN", late_files: "INTEGER", late_types: "VARCHAR[]", named_present: "VARCHAR[]", named_present_upstream: "VARCHAR[]", complete: "BOOLEAN",
     complete_upstream: "BOOLEAN", missing_flags: "VARCHAR[]", missing_flags_upstream: "VARCHAR[]",
     review_flags: "STRUCT(code VARCHAR, label VARCHAR, value BIGINT, evidence VARCHAR[])[]", flags_overview_match: "BOOLEAN",
     detailed_queue_match: "BOOLEAN", notes: "VARCHAR[]",
@@ -502,16 +537,19 @@ async function main(): Promise<void> {
   const reviewer = writeReviewer(args.out, projects, files, joined, namedBySource, uncovered, {
     coverage: cov.generatedAtUtc, flags: flags.generatedAtUtc, in_depth: inDepth.generatedAtUtc,
   });
+  const late = writeLate(args.out, L, reviewer.rowsById, reviewer.autoById);
 
   const count = <T,>(xs: T[], k: (x: T) => string) => { const m: Record<string, number> = {}; for (const x of xs) m[k(x)] = (m[k(x)] ?? 0) + 1; return m; };
   const folderLinks = [...F.links.values()];
   const senateFiles = files.filter((f) => f.source === "senate");
+  const lateFiles = files.filter((f) => f.source === "late");
   const rowsWith = (pred: (f: DocumentFile) => boolean) => new Set(files.filter(pred).map((f) => f.hgab_id)).size;
   const manifest = {
     schema: DOCUMENTS_SCHEMA,
     built_at: new Date().toISOString(),
     sources: {
       ...Object.fromEntries(Object.entries(SOURCES).map(([k, s]) => [k, { url: s.url, file: `sources/${s.file}`, sha256: sha256(resolve(src, s.file)) }])),
+      late: { repo: LATE_SOURCE.repo, commit: LATE_SOURCE.commit, files: L.sources },
       shards: SHARD_KEYS.flatMap((k) => inDepth.arrayShards[k].map((s) => ({ url: `${RESEARCH}/${s.path}`, file: `sources/shards/${basename(s.path)}`, sha256: s.sha256 }))),
     },
     source_generated_at: { coverage: cov.generatedAtUtc, flags: flags.generatedAtUtc, in_depth: inDepth.generatedAtUtc },
@@ -540,8 +578,9 @@ async function main(): Promise<void> {
       rows_types_without_files: P.unlinked,
       paired_record_types_differ: P.typesDiffer,
       paired_but_research_lists_none: P.pairedButNotListed,
-      files: files.length - senateFiles.length,
+      files: files.length - senateFiles.length - lateFiles.length,
     },
+    late,
     documents: {
       complete_upstream: projects.filter((p) => p.complete_upstream).length,
       complete: projects.filter((p) => p.complete).length,
@@ -560,14 +599,15 @@ async function main(): Promise<void> {
   };
   writeFileSync(resolve(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   log(JSON.stringify({ join: manifest.join_methods, files: manifest.files, senate: manifest.senate, proposal: manifest.proposal, documents: { complete_upstream: manifest.documents.complete_upstream, complete: manifest.documents.complete } }, null, 2));
-  log(`wrote ${dir}/projects.parquet (${projects.length}), files.parquet (${files.length}), manifest.json`);
+  log(`late documents: ${JSON.stringify(late)}`);
+  log(`wrote ${dir}/projects.parquet (${projects.length}), files.parquet (${files.length}), manifest.json, late.json`);
 }
 
 // --- 5. The reviewer's files ---------------------------------------------------------------------------------------
 
 /** review.json (every row, compact) and detail/<NN>.json (files and flag evidence per row), for the Review screen. */
 /** A row's key documents found in each source: Senate copies (the House bill's) and DPWH Transparency (the NEP's). */
-interface NamedBySource { senate: readonly string[]; proposal: readonly string[] }
+interface NamedBySource { senate: readonly string[]; proposal: readonly string[]; late: readonly string[] }
 const namedMask = (types: readonly string[]) => NAMED_TYPES.reduce((m, t, i) => (types.includes(t) ? m | (1 << i) : m), 0);
 
 function writeReviewer(
@@ -637,11 +677,13 @@ function writeReviewer(
     uniq([...p.review_flags.map((f) => flagAt(f.code)), ...ourNep(p).map(flagAt), ...p.missing_flags.map((l) => flagAt(flagCode(l).code))]),
     namedMask(p.named_present),
     filesBy.get(p.hgab_id)?.length ?? 0,
-    (p.senate_files > 0 ? FROM_SENATE : 0) | (p.proposal_files > 0 ? FROM_PROPOSAL : 0),
+    (p.senate_files > 0 ? FROM_SENATE : 0) | (p.proposal_files > 0 ? FROM_PROPOSAL : 0) | (p.late_files > 0 ? FROM_LATE : 0),
     namedMask(namedBySource.get(p.hgab_id)!.senate), namedMask(namedBySource.get(p.hgab_id)!.proposal), p.senate_files, p.proposal_files,
+    // The late documents, kept apart (only the team's report says where they came from; 2026-12-06).
+    namedMask(namedBySource.get(p.hgab_id)!.late), p.late_files,
   ] as ReviewIndexRow).concat(uncovered.map((u): ReviewIndexRow => [
     u.hgab_id, u.row.id, u.row.title, officeAt(u.row.office), regionAt(u.row.region), programAt(u.row.program), u.row.amount,
-    uncoveredNep(u).map(flagAt), 0, 0, 0, 0, 0, 0, 0,
+    uncoveredNep(u).map(flagAt), 0, 0, 0, 0, 0, 0, 0, 0, 0,
   ])).sort((a, b) => parseHgabId(a[0])!.seq - parseHgabId(b[0])!.seq);
   const unchecked = new Set(uncovered.map((u) => u.hgab_id));
   // Automatic review (AUTO_REVIEW): every rule each row meets, and its score.
@@ -691,7 +733,11 @@ function writeReviewer(
   rmSync(resolve(out, DOCUMENTS_DIR, "detail"), { recursive: true, force: true });
   mkdirSync(resolve(out, DOCUMENTS_DIR, "detail"), { recursive: true });
   for (const [path, shard] of shards) writeFileSync(resolve(out, path), JSON.stringify(shard));
+  // For the late documents' before and after (writeLate).
+  const rowsById = new Map(rows.map((r) => [r[0], r]));
+  const autoById = new Set(Object.keys(autoRows));
   return {
+    rowsById, autoById,
     auto_review: {
       method: AUTO_REVIEW.method,
       projects: Object.keys(index.auto!.rows).length,
@@ -712,6 +758,49 @@ function writeReviewer(
     index: { file: REVIEW_INDEX_PATH.replace(`${DOCUMENTS_DIR}/`, ""), rows: rows.length, bytes: statSync(resolve(out, REVIEW_INDEX_PATH)).size },
     detail: { shards: shards.size, rows_per_shard: DETAIL_SHARD_ROWS, bytes: [...shards.keys()].reduce((s, k) => s + statSync(resolve(out, k)).size, 0) },
   };
+}
+
+// --- 6. The late documents, for the team's report ------------------------------------------------------------------
+
+/**
+ * documents/late.json (LateIndex): every row of the four lists, the projects they reach, and each project's key
+ * documents, files and automatic review without the late files (`before`) and with them (`after`, as review.json has it).
+ */
+function writeLate(out: string, L: LateRead, rowsById: ReadonlyMap<string, ReviewIndexRow>, autoById: ReadonlySet<string>) {
+  const projects: LateProject[] = [];
+  const at = new Map<string, number[]>();
+  L.rows.forEach((r, i) => { for (const id of r.hgab_ids) at.set(id, [...(at.get(id) ?? []), i]); });
+  for (const [hgabId, idx] of [...at].sort((a, b) => parseHgabId(a[0])!.seq - parseHgabId(b[0])!.seq)) {
+    const r = rowsById.get(hgabId);
+    ensure(r, `late documents: ${hgabId} is not in review.json`);
+    const lateDocs = r[15] ?? 0, lateFiles = r[16] ?? 0;
+    // Without the late files: the other sources' key documents (the research site's types included) and files.
+    const beforeDocs = (r[11] ?? 0) | (r[12] ?? 0), beforeFiles = r[9] - lateFiles;
+    projects.push({
+      hgab_id: hgabId, rows: idx, late_files: L.filesByProject.get(hgabId)?.length ?? 0, late_docs: lateDocs,
+      before: { docs: beforeDocs, files: beforeFiles, auto: autoRules({ docs: beforeDocs, files: beforeFiles }).length > 0 },
+      after: { docs: r[8], files: r[9], auto: autoById.has(hgabId) },
+    });
+  }
+  const filesIn = (rs: LateIndex["rows"]) => uniq(rs.flatMap((r) => r.files.map((f) => `${r.list === "oo1" ? "oo1" : "oo2"}|${f.path}|${f.url}`)));
+  const index: LateIndex = {
+    schema: LATE_SCHEMA, built_at: new Date().toISOString(), received: LATE_RECEIVED,
+    source: { repo: LATE_SOURCE.repo, commit: LATE_SOURCE.commit, files: L.sources },
+    lists: LATE_LISTS.map(({ key }) => {
+      const rs = L.rows.filter((r) => r.list === key);
+      const fs = filesIn(rs);
+      return { key, ...L.counts[key], projects: uniq(rs.flatMap((r) => r.hgab_ids)).length, files: fs.length, published: fs.filter((f) => !f.endsWith("|null")).length };
+    }),
+    rows: L.rows,
+    projects,
+    totals: {
+      rows: L.rows.length, projects: projects.length, files: filesIn(L.rows).length, published: filesIn(L.rows).filter((f) => !f.endsWith("|null")).length,
+      auto_before: projects.filter((p) => p.before.auto).length, auto_after: projects.filter((p) => p.after.auto).length,
+      budget_php: projects.reduce((s, p) => s + rowsById.get(p.hgab_id)![6], 0),
+    },
+  };
+  writeFileSync(resolve(out, LATE_INDEX_PATH), JSON.stringify(index));
+  return { lists: index.lists, totals: index.totals, files_tied: [...L.filesByProject.values()].reduce((s, f) => s + f.length, 0) };
 }
 
 async function writeParquet<T extends object>(c: DuckDBConnection, out: string, rows: T[], columns: Record<keyof T & string, string>): Promise<void> {

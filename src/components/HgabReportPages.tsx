@@ -23,6 +23,7 @@ import {
 import { fetchSenateStatus, senatePath, type SenateCopyStatus } from '../lib/hgab-review-api';
 import { useReport } from '../lib/hgab-report-data';
 import { Card, GroupBar, PageHead, Pill, ProjectLinks, ProjectTable, ReviewEntry, StatusTable } from './HgabReportParts';
+import { LateNote, LateProjectBox } from './HgabReportLate';
 
 const MEMBER_GROUPS: readonly ProjectGroup[] = ['needs_immediate_attention', 'needs_attention', 'satisfactory', 'none'];
 const total = (c: GroupCounts, gs: readonly ProjectGroup[]) => gs.reduce((s, g) => s + c[g].projects, 0);
@@ -43,6 +44,7 @@ export function Overview() {
     <>
       <PageHead title="Overview">
         <p>The DPWH projects in the FY2027 House bill (HB 10858): the red flags applied to every project, the documents found for each, and what members found when they reviewed them.</p>
+        <LateNote what="overview" />
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
@@ -105,6 +107,7 @@ export function AutomaticPage() {
     <>
       <PageHead title="Automatic red flags">
         <p>What we applied to every project before anyone read it. A project a rule marks shows as “{PROJECT_GROUP_LABEL.auto}” until a member reviews it; the member’s final status then takes over.</p>
+        <LateNote what="automatic" />
       </PageHead>
       {!auto ? <section className="rr-sec"><p className="rr-muted">This build of the project list has no automatic review.</p></section> : auto.rules.map((r) => {
         const ps = all.filter((p) => p.auto?.rules.includes(r.code));
@@ -271,6 +274,8 @@ interface DocumentsManifest {
   files: { total: number; rows_with_any: number };
   senate: { files_in_index: number; files_tied: number; rows_matched_without_files: number };
   proposal: { files: number; rows_types_without_files: number };
+  /** The late documents (since 2026-12-06): files tied to projects, a file counted once per project. */
+  late?: { files_tied: number };
 }
 /** documents/downloads/manifest.json (build:hgab-review-dataset): the public dataset. */
 interface DatasetManifest {
@@ -308,11 +313,12 @@ export function DocumentsPage() {
     <>
       <PageHead title="Documents">
         <p>The documents found for each DPWH project in the House bill, from two sources kept apart here: the <b>House bill</b>’s (the Senate copies, what DPWH gave the Senate for the House bill’s projects, with signatures redacted) and the <b>NEP</b>’s (DPWH Transparency, what DPWH published for the NEP proposal). Five of them are the key documents the team checks first.</p>
+        <LateNote what="documents" />
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
           <Card label="Documents found" value={n(docs?.files.total ?? by.either.files)}
-            note={`${n(docs?.senate.files_tied ?? by.senate.files)} House bill (Senate copies) · ${n(docs?.proposal.files ?? by.nep.files)} NEP (DPWH Transparency)`} />
+            note={`${n(docs?.senate.files_tied ?? by.senate.files)} House bill (Senate copies)${docs?.late ? ` · ${n(docs.late.files_tied)} House bill (DPWH amendment, came late)` : ''} · ${n(docs?.proposal.files ?? by.nep.files)} NEP (DPWH Transparency)`} />
           <Card label="Senate copies open" value={dataset ? n(dataset.totals.senate_copies_redacted) : '…'}
             note={dataset ? `of ${n(dataset.totals.senate_copies)}: redacted, as of ${dataset.as_of}; the rest stay closed` : undefined} />
           <Card label="Projects with a file" value={n(by.either.withFile)}
@@ -663,6 +669,15 @@ const loadShard = (seq: number) => {
 /** Which detail notes belong to which source, for the project page's two document sections. */
 const SENATE_NOTES = ['senate_matched_without_files', 'senate_folder_moved_from_another_row', 'senate_folder_moved_to_another_row', 'several_senate_folders'];
 const NEP_NOTES = ['proposal_documents_via_nep_counterpart', 'proposal_types_without_files'];
+/**
+ * The project page's document sections: the House bill's Senate copies, its amendment documents (the late documents,
+ * shown only where the project has some), and the NEP's DPWH Transparency files.
+ */
+const DOC_SECTIONS = [
+  { src: 'copies', kind: 'senate', label: 'House bill (Senate copies)', note: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.', none: 'the Senate copies' },
+  { src: 'late', kind: 'late', label: 'House bill (DPWH amendment documents, came late)', note: 'Files of DPWH’s amendment workbooks, which reached the team after the review began (see the late update above); signatures redacted.', none: 'the amendment workbooks' },
+  { src: 'nep', kind: 'proposal', label: DOC_FROM_LABEL.nep, note: DOC_FROM_NOTE.nep, none: 'DPWH Transparency' },
+] as const;
 const fileOrder = (files: readonly DetailFile[]) => {
   const rank = (t: string) => { const i = (NAMED_TYPES as readonly string[]).indexOf(t); return i < 0 ? 99 : i; };
   return [...files].sort((a, b) => rank(a[2]) - rank(b[2]) || Number(a[7]) - Number(b[7]) || a[0].localeCompare(b[0]) || a[4].localeCompare(b[4]));
@@ -731,6 +746,8 @@ export function ProjectPage() {
         )}
       </section>
 
+      <LateProjectBox hgabId={hgabId} />
+
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">Members’ reviews {r?.reviews.length ? <span className="rr-muted">({n(r.reviews.length)})</span> : null}</h3>
         {r?.reviews.length ? r.reviews.map((c) => <ReviewEntry key={c.review.case_id} c={c} />) : <p className="rr-muted">No member has reviewed this project yet.</p>}
@@ -767,17 +784,16 @@ export function ProjectPage() {
           : <p className="rr-note">{DETAIL_NOTE_TEXT.documents_not_checked(null as never, [])}</p>)}
         {detail?.id === hgabId && detail.error && <p className="rr-error">{detail.error}</p>}
         {!d && !(detail?.id === hgabId && detail.error) && p.files > 0 && <p className="rr-muted" role="status">Loading the documents…</p>}
-        {!p.unchecked && (['senate', 'nep'] as const).map((src) => {
-          const kind = src === 'senate' ? 'senate' : 'proposal';
+        {!p.unchecked && DOC_SECTIONS.filter((x) => x.src !== 'late' || (p.bySource?.late.files ?? 0) > 0).map(({ src, kind, label, note, none }) => {
           const mask = p.bySource?.[src].docs ?? null;
           const list = files.filter((f) => f[0] === kind);
-          const notes = d ? d.notes.filter((k) => (src === 'senate' ? SENATE_NOTES : NEP_NOTES).includes(k)).map((k) => DETAIL_NOTE_TEXT[k]?.(d, d.files)).filter(Boolean) : [];
+          const notes = d ? d.notes.filter((k) => (src === 'copies' ? SENATE_NOTES : src === 'nep' ? NEP_NOTES : []).includes(k)).map((k) => DETAIL_NOTE_TEXT[k]?.(d, d.files)).filter(Boolean) : [];
           return (
             <div key={src} className="rr-docsrc">
-              <h4 className="rr-h4">{DOC_FROM_LABEL[src]} <span className="rr-muted">· {n(list.length || (p.bySource?.[src].files ?? 0))} file{(list.length || p.bySource?.[src].files) === 1 ? '' : 's'}</span></h4>
-              <p className="rr-note">{DOC_FROM_NOTE[src]}</p>
+              <h4 className="rr-h4">{label} <span className="rr-muted">· {n(list.length || (p.bySource?.[src].files ?? 0))} file{(list.length || p.bySource?.[src].files) === 1 ? '' : 's'}</span></h4>
+              <p className="rr-note">{note}</p>
               {mask != null && (
-                <ul className="rr-keydocs" aria-label={`The 5 key documents, ${DOC_FROM_LABEL[src]}`}>
+                <ul className="rr-keydocs" aria-label={`The 5 key documents, ${label}`}>
                   {NAMED_TYPES.map((t, i) => (
                     <li key={t} className={hasDoc(mask, i) ? 'is-on' : ''} title={NAMED_MEANING[t]}>
                       <span aria-hidden="true">{hasDoc(mask, i) ? '✓' : '✗'}</span> {NAMED_SHORT[t]}<span className="rr-sr">{hasDoc(mask, i) ? ' found' : ' not found'}</span>
@@ -794,7 +810,8 @@ export function ProjectPage() {
                       {list.map((f) => {
                         const path = f[0] === 'senate' ? senatePath(f[5]) : null;
                         const status = path ? st?.[path] : undefined;
-                        const open = f[0] === 'proposal' || status === 'available';
+                        // DPWH Transparency's files and the late ones (redacted before upload) open as they are.
+                        const open = f[0] === 'proposal' || f[0] === 'late' || status === 'available';
                         return (
                           <tr key={f[5]}>
                             <td>{f[2] === 'Other' ? <span className="rr-muted">Other</span> : NAMED_SHORT[f[2]]}{f[7] && <small className="rr-muted"> · earlier copy</small>}</td>
@@ -810,7 +827,7 @@ export function ProjectPage() {
                     </tbody>
                   </table>
                 </div>
-              ) : d && <p className="rr-muted">No file from {src === 'senate' ? 'the Senate copies' : 'DPWH Transparency'} for this project.</p>}
+              ) : d && <p className="rr-muted">No file from {none} for this project.</p>}
             </div>
           );
         })}

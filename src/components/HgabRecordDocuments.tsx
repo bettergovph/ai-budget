@@ -19,7 +19,7 @@ import { NAMED_MEANING, NAMED_SHORT, REVIEW_ROOT, SOURCE_LABEL } from '../lib/hg
 import { documentHref, fetchSenateStatus, senatePath, type SenateCopyStatus } from '../lib/hgab-review-api';
 import { heldBackRegion } from '../lib/senate-copies-held-back';
 
-interface DocFile { hgabId: string; source: 'senate' | 'proposal'; kind: string; name: string; url: string; archived: boolean }
+interface DocFile { hgabId: string; source: 'senate' | 'proposal' | 'late'; kind: string; name: string; url: string; archived: boolean }
 type Kind = (typeof NAMED_TYPES)[number] | 'Other';
 
 const FILES_PARQUET = `${HGAB_BASE}/${REVIEW_INDEX_PATH.replace(/review\.json$/, 'files.parquet')}`;
@@ -35,7 +35,7 @@ function useProjectFiles(projectId: string) {
     const u = dataUrl(FILES_PARQUET);
     const url = u.startsWith('http') ? u : `${window.location.origin}${u}`;
     const sql = `SELECT hgab_id, source, doc_type, name, url, archived FROM read_parquet(${sqlStr(url)}) WHERE project_id = ${sqlStr(projectId)}`;
-    runQuery<{ hgab_id: string; source: 'senate' | 'proposal'; doc_type: string; name: string; url: string; archived: boolean }>(sql)
+    runQuery<{ hgab_id: string; source: 'senate' | 'proposal' | 'late'; doc_type: string; name: string; url: string; archived: boolean }>(sql)
       .then(async (res) => {
         const files = res.rows.map((r) => ({ hgabId: r.hgab_id, source: r.source, kind: kindOf(r.doc_type), name: r.name, url: r.url, archived: !!r.archived }))
           .sort((a, b) => rank(a.kind as Kind) - rank(b.kind as Kind) || Number(a.archived) - Number(b.archived) || a.source.localeCompare(b.source) || a.name.localeCompare(b.name));

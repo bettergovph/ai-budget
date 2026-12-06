@@ -75,8 +75,8 @@ ensure(senate.size > 30_000, `The Senate file list has only ${senate.size} files
 
 const db = await DuckDBInstance.create(":memory:");
 const con = await db.connect();
-type FileRow = { hgab_id: string; source: string; folder_code: string | null; file_link_id: number | null; doc_type: string; source_type: string | null; name: string; url: string; archived: boolean; link_method: string };
-const files = (await (await con.run(`SELECT hgab_id, source, folder_code, file_link_id, doc_type, source_type, name, url, archived, link_method FROM '${resolve(ROOT, "files.parquet")}' ORDER BY hgab_id, source DESC, doc_type, name`)).getRowObjectsJS()) as unknown as FileRow[];
+type FileRow = { hgab_id: string; source: string; folder_code: string | null; file_link_id: number | null; doc_type: string; source_type: string | null; name: string; url: string; archived: boolean; link_method: string; bytes: number | bigint | null; sha256: string | null };
+const files = (await (await con.run(`SELECT hgab_id, source, folder_code, file_link_id, doc_type, source_type, name, url, archived, link_method, bytes, sha256 FROM '${resolve(ROOT, "files.parquet")}' ORDER BY hgab_id, source DESC, doc_type, name`)).getRowObjectsJS()) as unknown as FileRow[];
 
 // --- Documents ------------------------------------------------------------------------------------------------------
 
@@ -84,14 +84,16 @@ const files = (await (await con.run(`SELECT hgab_id, source, folder_code, file_l
 const senateKey = (url: string) => decodeURIComponent(new URL(url).pathname.slice(1));
 const docs: Record<string, Cell>[] = files.map((f) => {
   const isSenate = f.source === "senate";
-  const s = isSenate ? senate.get(senateKey(f.url)) : undefined;
+  // DPWH's amendment documents (since 2026-12-06): redacted by us before they were published, size and SHA-256 as served.
+  const isAmendment = f.source === "late";
+  const s = isSenate ? senate.get(senateKey(f.url)) : isAmendment ? { redacted: true, bytes: f.bytes == null ? null : Number(f.bytes), sha256: f.sha256 } : undefined;
   if (isSenate && !s) console.warn(`  not in the Senate file list: ${f.url}`);
-  const redacted = isSenate ? !!s?.redacted : null;
+  const redacted = isSenate || isAmendment ? !!s?.redacted : null;
   // A region held back by hand (src/lib/senate-copies-held-back.ts) gets no links yet, redacted or not, as in the reviewer.
   const held = isSenate && !!heldBackRegion(senateKey(f.url).slice(SENATE_PREFIX.length));
   return {
     hgab_id: f.hgab_id,
-    source: isSenate ? "senate_copy" : "dpwh_transparency",
+    source: isSenate ? "senate_copy" : isAmendment ? "dpwh_amendment" : "dpwh_transparency",
     folder_code: f.folder_code,
     document_type: f.doc_type,
     label_in_source: f.source_type,
@@ -127,10 +129,10 @@ for (const [hgabId, , , , , , , flagIdx] of ix.rows) {
 
 // --- Projects -------------------------------------------------------------------------------------------------------
 
-const byProject = new Map<string, { senate: number; redacted: number; dpwh: number }>();
+const byProject = new Map<string, { senate: number; redacted: number; dpwh: number; amendment: number }>();
 for (const d of docs) {
-  const c = byProject.get(d.hgab_id as string) ?? { senate: 0, redacted: 0, dpwh: 0 };
-  if (d.source === "senate_copy") { c.senate++; if (d.redacted) c.redacted++; } else c.dpwh++;
+  const c = byProject.get(d.hgab_id as string) ?? { senate: 0, redacted: 0, dpwh: 0, amendment: 0 };
+  if (d.source === "senate_copy") { c.senate++; if (d.redacted) c.redacted++; } else if (d.source === "dpwh_amendment") c.amendment++; else c.dpwh++;
   byProject.set(d.hgab_id as string, c);
 }
 const flagsByProject = new Map<string, Set<string>>();
@@ -151,7 +153,7 @@ const projects: Record<string, Cell>[] = ix.rows.map(([hgabId, projectId, title,
   const doc = (i: number) => (checked ? has(mask, i) : null);
   const office = ix.offices[oi];
   const id = parseHgabId(hgabId);
-  const c = byProject.get(hgabId) ?? { senate: 0, redacted: 0, dpwh: 0 };
+  const c = byProject.get(hgabId) ?? { senate: 0, redacted: 0, dpwh: 0, amendment: 0 };
   return {
     hgab_id: hgabId,
     bill_pdf_page: id?.page ?? null,
@@ -177,6 +179,7 @@ const projects: Record<string, Cell>[] = ix.rows.map(([hgabId, projectId, title,
     senate_files: c.senate,
     senate_files_redacted: c.redacted,
     dpwh_transparency_files: c.dpwh,
+    dpwh_amendment_files: c.amendment,
     dpwh_proposal_code: d?.proposal_code ?? null,
     house_bill_pdf: d ? `${ASSETS}/hgab/2027/pdf/${d.bill_doc}.pdf#page=${d.bill_page}` : null,
     project_page: `${SITE}/hgab/2027/dpwh/p/${encodeURIComponent(projectId)}`,
@@ -217,6 +220,7 @@ const tables: Table[] = [
       { name: "senate_files", type: "INTEGER", about: "Documents DPWH gave the Senate for this project (Senate copies)." },
       { name: "senate_files_redacted", type: "INTEGER", about: "Of those, how many have had signatures redacted (the ones with a link in the documents file)." },
       { name: "dpwh_transparency_files", type: "INTEGER", about: "Documents DPWH published for its NEP proposal, on DPWH Transparency." },
+      { name: "dpwh_amendment_files", type: "INTEGER", about: "Files of DPWH's amendment workbooks (OO1, OO2) for this project, signatures redacted." },
       { name: "dpwh_proposal_code", type: "VARCHAR", about: "DPWH Transparency proposal code paired with the project (2027DPWH-Proposal-…)." },
       { name: "house_bill_pdf", type: "VARCHAR", about: "The House bill page that prints the project." },
       { name: "project_page", type: "VARCHAR", about: "The project's page on budget.bettergov.ph: NEP and House bill side by side." },
@@ -226,21 +230,21 @@ const tables: Table[] = [
   {
     key: `${STEM}-documents`,
     title: "Documents for each project",
-    about: "Every document tied to a project: the Senate copies (documents DPWH gave the Senate for the House bill) and DPWH Transparency files (DPWH's documents for its NEP proposals). A file can be tied to more than one project.",
+    about: "Every document tied to a project: the Senate copies (documents DPWH gave the Senate for the House bill), the files of DPWH's amendment workbooks (OO1, OO2), and DPWH Transparency files (DPWH's documents for its NEP proposals). A file can be tied to more than one project.",
     rows: docs,
     columns: [
       { name: "hgab_id", type: "VARCHAR", about: "The project (projects file)." },
-      { name: "source", type: "VARCHAR", about: "senate_copy or dpwh_transparency." },
-      { name: "folder_code", type: "VARCHAR", about: "The folder: 2027DPWH-HGAB-… for Senate copies (DPWH's numbering, not the bill row), 2027DPWH-Proposal-… for DPWH Transparency." },
+      { name: "source", type: "VARCHAR", about: "senate_copy, dpwh_amendment or dpwh_transparency." },
+      { name: "folder_code", type: "VARCHAR", about: "The folder: 2027DPWH-HGAB-… for Senate copies (DPWH's numbering, not the bill row), <workbook>/folder-<Drive id> for amendment files, 2027DPWH-Proposal-… for DPWH Transparency." },
       { name: "document_type", type: "VARCHAR", about: "POW, BP 202, Development Council, Geotagged photos, Certificate of Implementability, or Other." },
       { name: "label_in_source", type: "VARCHAR", about: "The type as the source labels it." },
       { name: "file_name", type: "VARCHAR", about: "File name." },
       { name: "earlier_copy", type: "BOOLEAN", about: "true for an earlier copy kept beside the current one." },
       { name: "matched_by", type: "VARCHAR", about: `How the file was tied to the project: ${Object.entries(LINK_LABEL).map(([k, v]) => `${k} (${v.charAt(0).toLowerCase()}${v.slice(1)})`).join("; ")}. tracker is the weakest. Matches can be wrong.` },
-      { name: "redacted", type: "BOOLEAN", about: "Senate copies: true once signatures and handwriting are redacted. Empty for DPWH Transparency files." },
+      { name: "redacted", type: "BOOLEAN", about: "Senate copies and amendment files: true once signatures and handwriting are redacted (amendment files are published only redacted). Empty for DPWH Transparency files." },
       { name: "url", type: "VARCHAR", about: "Where to get the file. Senate copies have one only once redacted (and their region isn't held back while it is checked)." },
-      { name: "bytes", type: "BIGINT", about: "Senate copies: size of the file served today." },
-      { name: "sha256", type: "VARCHAR", about: "Senate copies: SHA-256 of the file served today." },
+      { name: "bytes", type: "BIGINT", about: "Senate copies and amendment files: size of the file served today." },
+      { name: "sha256", type: "VARCHAR", about: "Senate copies and amendment files: SHA-256 of the file served today." },
       { name: "senate_file_id", type: "INTEGER", about: "Senate copies: the file's id in the Senate file list." },
     ],
   },
@@ -309,7 +313,8 @@ for (const t of tables) {
 
 const builtAt = new Date().toISOString();
 const asOf = builtAt.slice(0, 10);
-const redactedSenate = docs.filter((d) => d.redacted).length, allSenate = docs.filter((d) => d.source === "senate_copy").length;
+const redactedSenate = docs.filter((d) => d.source === "senate_copy" && d.redacted).length, allSenate = docs.filter((d) => d.source === "senate_copy").length;
+const amendmentDocs = docs.filter((d) => d.source === "dpwh_amendment").length;
 const srcManifest = JSON.parse(readFileSync(resolve(ROOT, "manifest.json"), "utf8")) as { built_at: string; sources: Record<string, { url: string; sha256: string } | unknown> };
 const fmt = (n: number) => n.toLocaleString("en-US");
 const mb = (b: number) => `${(b / 1e6).toFixed(1)} MB`;
@@ -323,7 +328,7 @@ const readme = [
   "## What's here",
   "",
   `- ${fmt(projects.length)} DPWH projects in the House bill (HB 10858, third reading, Vol. I-C), ₱${fmt(sumBill)} in all.`,
-  `- ${fmt(docs.length)} documents tied to them: ${fmt(allSenate)} Senate copies (${fmt(redactedSenate)} redacted, with a link) and ${fmt(docs.length - allSenate)} DPWH Transparency files.`,
+  `- ${fmt(docs.length)} documents tied to them: ${fmt(allSenate)} Senate copies (${fmt(redactedSenate)} redacted, with a link), ${fmt(amendmentDocs)} files of DPWH's amendment workbooks (redacted) and ${fmt(docs.length - allSenate - amendmentDocs)} DPWH Transparency files.`,
   `- ${fmt(flags.length)} red flags.`,
   "",
   "Not here: volunteers' reviews of the projects, which are not published. Join the three files on `hgab_id`.",
@@ -334,6 +339,7 @@ const readme = [
   "- research.bettergov.ph (nep-preview): document coverage, red flags and DPWH Transparency records for every House bill DPWH row.",
   "- The documents DPWH gave the Senate for the House bill (\"Senate copies\"), listed in supporting-documents-file-links.jsonl on budget-assets.bettergov.ph.",
   "- DPWH Transparency (s3.infrawatch.ph): DPWH's documents for its NEP proposals.",
+  "- DPWH's amendment workbooks OO1 and OO2 and their supporting files, tied to House bill lines by the BetterGov provenance explorer (github.com/csiiiv/budget_provenance_explorer_2027); files at budget-assets.bettergov.ph/hgab/2027/dpwh/late-documents/, signatures redacted.",
   `- Documents and flags as built ${srcManifest.built_at.slice(0, 10)}; Senate redaction status as of ${asOf}.`,
   "",
   "## Conventions",
@@ -377,7 +383,7 @@ const manifest = {
     documents_build: { built_at: srcManifest.built_at, sources: srcManifest.sources },
     senate_file_list: { url: LINKS_URL, read_from: links.source, sha256: sha256(links.text), files: senate.size },
   },
-  totals: { projects: projects.length, amount_php: sumBill, documents: docs.length, senate_copies: allSenate, senate_copies_redacted: redactedSenate, red_flags: flags.length },
+  totals: { projects: projects.length, amount_php: sumBill, documents: docs.length, senate_copies: allSenate, senate_copies_redacted: redactedSenate, amendment_files: amendmentDocs, red_flags: flags.length },
   files: [
     ...written.map((w) => ({ key: w.key, title: w.title, rows: w.rows, csv: w.csv, parquet: w.parquet, columns: w.columns.map((c) => ({ name: c.name, type: c.type })) })),
     { key: "readme", ...fileInfo("README.md") },

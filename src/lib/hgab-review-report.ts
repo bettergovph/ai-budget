@@ -28,6 +28,8 @@ export const REPORT_PAGES = [
   { slug: 'automatic', label: 'Automatic red flags', note: 'The rule applied to every project before anyone read it, and the projects it marked.' },
   { slug: 'flags', label: 'Red flags', note: 'Each red flag on the projects, with its projects.' },
   { slug: 'documents', label: 'Documents', note: 'The documents found for each project, from the House bill (Senate copies) and the NEP (DPWH Transparency).' },
+  // The late documents (Jason, 2026-12-06: below Documents, named "Addtl Documents").
+  { slug: 'late', label: 'Addtl Documents', note: 'DPWH’s amendment workbooks and lump-sum request, which came after the review began, and what they changed.' },
   { slug: 'regions', label: 'By region', note: 'Final status by House insertion, region and DPWH office.' },
   { slug: 'questions', label: 'Questions', note: 'How members answered the team’s 16 questions.' },
   { slug: 'projects', label: 'Projects', note: 'Every project, with filters: final status, region, documents, search.' },
@@ -323,11 +325,11 @@ export function flagTallies(flags: readonly ReviewIndexFlag[], all: readonly Rev
  */
 export const DOC_FROM = ['either', 'senate', 'nep'] as const;
 export type DocFrom = (typeof DOC_FROM)[number];
-export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies)', nep: 'NEP (DPWH Transparency)' };
+export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies, amendments)', nep: 'NEP (DPWH Transparency)' };
 export const DOC_FROM_SHORT: Record<DocFrom, string> = { either: 'Either', senate: 'House bill', nep: 'NEP' };
 export const DOC_FROM_NOTE: Record<DocFrom, string> = {
   either: 'Found in the Senate copies or on DPWH Transparency.',
-  senate: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.',
+  senate: 'What DPWH gave the Senate for the House bill’s projects, and the files of its amendment workbooks, which came late; signatures redacted.',
   nep: 'What DPWH published for the NEP proposal on DPWH Transparency, some through the project’s NEP counterpart.',
 };
 /** A project's key documents (bitmask) and files from one source, or both. Zero for a source when review.json predates it. */

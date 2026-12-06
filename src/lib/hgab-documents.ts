@@ -70,12 +70,14 @@ export const FOLDER_CODE_RE = /2027DPWH-HGAB-(\d+)/;
  *                  when its file types are exactly the ones the research site lists for the row
  *   reviewed       Senate folder where the coverage file and the tracker disagree, settled by reading the folder's
  *                  POW (FOLDER_REVIEWS)
+ *   late           a file of DPWH's amendment workbooks (src/lib/hgab-late-documents.ts), from the folder of a workbook
+ *                  row the provenance explorer ties to the project; redacted and published on R2 by us
  *
  * Not used: folder-code sequence. DPWH numbers folders in long runs that keep the bill's order, but a folder placed
  * between two tied folders lands on a neighbouring project in 11 of 59 cases the POW scan can check. Nor the POW
  * scan's relaxed title matches: 12254's says Milagrosa, its POW says Makiling.
  */
-export const LINK_METHODS = ["research", "pow_title", "tracker", "reviewed", "proposal"] as const;
+export const LINK_METHODS = ["research", "pow_title", "tracker", "reviewed", "proposal", "late"] as const;
 export type LinkMethod = (typeof LINK_METHODS)[number];
 
 /**
@@ -174,7 +176,10 @@ export interface DocumentProject {
   senate_files: number;
   /** Senate-matched upstream but with no file list it could tie to the row. */
   senate_matched_without_files: boolean;
-  /** Named types present after adding our links, Proposal or Senate. */
+  /** Files of DPWH's amendment workbooks (the late documents) tied to the row, and the named types among them. */
+  late_files: number;
+  late_types: string[];
+  /** Named types present after adding our links, Proposal or Senate, and the late documents. */
   named_present: NamedType[];
   named_present_upstream: NamedType[];
   complete: boolean;
@@ -189,12 +194,14 @@ export interface DocumentProject {
 
 /**
  * One row of documents/files.parquet: a file tied to a row. Senate files are on budget-assets.bettergov.ph with
- * size and SHA-256; Proposal files are DPWH Transparency links on s3.infrawatch.ph, with their portal type.
+ * size and SHA-256; Proposal files are DPWH Transparency links on s3.infrawatch.ph, with their portal type; late files
+ * (DPWH's amendment workbooks' folders) are on budget-assets.bettergov.ph too, redacted, with the redacted copy's size
+ * and SHA-256, `path` their R2 key and `folder_code` "<list>/<Drive folder>".
  */
 export interface DocumentFile {
   hgab_id: string;
   project_id: string;
-  source: "senate" | "proposal";
+  source: "senate" | "proposal" | "late";
   /** Senate folder code (digits of 2027DPWH-HGAB-<code>) or the Proposal code (2027DPWH-Proposal-<n>). */
   folder_code: string;
   file_link_id: number | null;
@@ -351,8 +358,11 @@ export interface ReviewIndexAuto {
   rows: Record<string, { r: number[]; s: number }>;
 }
 
-/** Where a project's files come from (review.json row element 10): Senate copies, DPWH Transparency (the NEP proposal). */
-export const FROM_SENATE = 1, FROM_PROPOSAL = 2;
+/**
+ * Where a project's files come from (review.json row element 10): Senate copies, DPWH Transparency (the NEP proposal),
+ * and DPWH's amendment workbooks (the late documents, since 2026-12-06).
+ */
+export const FROM_SENATE = 1, FROM_PROPOSAL = 2, FROM_LATE = 4;
 
 /**
  * One row of review.json `rows`, positional to keep the file small:
@@ -361,9 +371,10 @@ export const FROM_SENATE = 1, FROM_PROPOSAL = 2;
  *  (FROM_SENATE | FROM_PROPOSAL; absent in files built before it), then by source (absent in files built before
  *  2026-11-18): the named-type bitmask in the Senate copies (the House bill's documents), the same in DPWH
  *  Transparency (the NEP proposal's; the research site's types, with or without files), Senate files, DPWH
- *  Transparency files. The two bitmasks together make the first; the two counts, the files.]
+ *  Transparency files; then (absent in files built before 2026-12-06) the named-type bitmask and the files of DPWH's
+ *  amendment workbooks (the late documents). The three bitmasks together make the first; the three counts, the files.]
  */
-export type ReviewIndexRow = [string, string, string, number, number, number, number, number[], number, number, number?, number?, number?, number?, number?];
+export type ReviewIndexRow = [string, string, string, number, number, number, number, number[], number, number, number?, number?, number?, number?, number?, number?, number?];
 export interface ReviewIndex {
   schema: number;
   built_at: string;
@@ -384,7 +395,7 @@ export interface ReviewIndex {
 }
 
 /** One file in a detail shard: [source, link_method, doc_type, source_type, name, url, bytes | null, archived, folder code]. */
-export type DetailFile = ["senate" | "proposal", LinkMethod, NamedType | "Other", string, string, string, number | null, boolean, string];
+export type DetailFile = ["senate" | "proposal" | "late", LinkMethod, NamedType | "Other", string, string, string, number | null, boolean, string];
 export interface ReviewDetail {
   page: number;
   /** The House bill PDF and page of our row (dpwh/projects.parquet hgab3_doc / hgab3_page), for "see it in the bill". */
