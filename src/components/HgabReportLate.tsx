@@ -68,6 +68,8 @@ export function LatePage() {
   const reviewed = late.projects.filter((p) => rowById.get(p.hgab_id)?.reviews.length);
   const without = reviewed.filter((p) => rowById.get(p.hgab_id)!.reviews.every((c) => reviewedWithoutLate(c.updated_at)));
   const unmatched = late.rows.filter((r) => r.match === 'none');
+  // Long PDFs still waiting for their redaction, each file once (OO2A's folders are OO2's).
+  const awaiting = new Set(late.rows.flatMap((r) => r.files.filter((f) => f.status === 'awaiting_redaction').map((f) => `${r.list === 'oo1' ? 'oo1' : 'oo2'}|${f.path}`))).size;
   const csv = () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://budget.bettergov.ph';
     const rows = lateCsvRows(late, (id) => {
@@ -99,7 +101,7 @@ export function LatePage() {
         <div className="rr-cards is-4">
           <Card label="Rows" value={n(t.rows)} note={`in ${LATE_LISTS.length} lists, with their justifications`} />
           <Card label="Projects reached" value={n(t.projects)} note={pesoShort(t.budget_php)} />
-          <Card label="Files" value={n(t.files)} note={`${n(t.published)} PDFs published, signatures redacted`} />
+          <Card label="Files" value={n(t.files)} note={`${n(t.published)} PDFs published, signatures redacted; ${n(awaiting)} awaiting redaction`} />
           <Card label="Automatic red flags" value={`${n(t.auto_before)} → ${n(t.auto_after)}`} note="of these projects, before and after" />
         </div>
         <h3 className="rr-h3">The lists</h3>
@@ -206,7 +208,8 @@ export function LatePage() {
           The workbooks’ rows, their ties to House bill lines and the lump-sum request’s lines come from the BetterGov provenance explorer
           (<a href={`${LATE_SOURCE.repo}/tree/${LATE_SOURCE.commit}/${LATE_SOURCE.dir}`} target="_blank" rel="noopener noreferrer">update_oo2_dpwh at {LATE_SOURCE.commit.slice(0, 7)}</a>),
           checked against our House bill rows; we read each tie by a reworded title ourselves. The files come from its shared archives; PDFs
-          were published once their signatures were redacted, the same way as the Senate copies. Other files (images, Word files, maps) are
+          were published once their signatures were redacted, the same way as the Senate copies. PDFs of more than 19 pages ({n(awaiting)}) are
+          waiting for their redaction: until then they aren’t published or counted as documents. Other files (images, Word files, maps) are
           listed but not published. Data built {stamp(late.built_at)}.
         </p>
       </section>
@@ -219,7 +222,7 @@ function LateFileLinks({ row }: { row: LateRow }) {
   return (
     <details className="rr-files">
       <summary>{fileCount(row.files.length)}{pub.length < row.files.length ? ` (${n(pub.length)} published)` : ''}</summary>
-      <ul>{row.files.map((f) => <li key={f.path}>{f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.name}</a> : <span className="rr-muted">{f.name} (not published)</span>}</li>)}</ul>
+      <ul>{row.files.map((f) => <li key={f.path}>{f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.name}</a> : <span className="rr-muted">{f.name} ({f.status === 'awaiting_redaction' ? 'awaiting redaction' : 'not published'})</span>}</li>)}</ul>
     </details>
   );
 }

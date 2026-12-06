@@ -13,7 +13,8 @@
  *
  * Only redacted PDFs are published (application/pdf, metadata redacted=true and the original's SHA-256; a PDF whose name
  * lacks ".pdf" gets it). Anything else (images, Word files, KML/KMZ, drawings, ZIPs) stays unpublished, listed with the
- * reason: nothing redacted it. Objects already on R2 with the same MD5 are skipped, so a re-run is cheap. Env:
+ * reason: nothing redacted it. PDFs of more than 19 pages without a redacted copy yet are held back too (AWAITING_REDACTION):
+ * on 2026-12-06 Z.ai's credits ran out before the long-file pass, so only the short ones were published. Objects already on R2 with the same MD5 are skipped, so a re-run is cheap. Env:
  * R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET (~/projects/ai-reports/.env).
  */
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -22,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { resolve } from "node:path";
 import { DOCUMENTS_DIR } from "../../src/lib/hgab-documents";
 import { LATE_FILES_PREFIX, lateFileKey } from "../../src/lib/hgab-late-documents";
-import { LATE_UPLOADS_FILE, type LateUpload, type LateUploads } from "./late";
+import { AWAITING_REDACTION, LATE_UPLOADS_FILE, NOT_A_PDF, type LateUpload, type LateUploads } from "./late";
 
 const argv = process.argv.slice(2);
 const get = (k: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -55,11 +56,14 @@ const plan: (LateUpload & { local: string | null })[] = [...want.values()].map((
   ensure(existsSync(original) && statSync(original).size === bytes, `${list}/${path} is missing from ${ROOT} or has another size`);
   const m = mapBy.get(`${list}|${path.replace(/^\.\//, "")}`) ?? mapBy.get(`${list}|${path}`);
   ensure(m, `${list}/${path} is not in redact/map.json`);
-  if (!m.pdf) return { list, path, bytes, sha256: hash("sha256", original), key: null, redacted_sha256: null, redacted_bytes: null, pages: null, reason: "Not a PDF: the redaction reads PDFs only, so it isn't published.", local: null };
+  if (!m.pdf) return { list, path, bytes, sha256: hash("sha256", original), key: null, redacted_sha256: null, redacted_bytes: null, pages: null, reason: NOT_A_PDF, local: null };
   ensure(m.sha256 === hash("sha256", original), `${list}/${path} changed since redact/map.json`);
   const local = resolve(ROOT, "redact", m.band!, "redacted", `${m.sha256}.pdf`);
   const key = lateFileKey(list, /\.pdf$/i.test(path) ? path : `${path}.pdf`);
   if (PLAN) return { list, path, bytes, sha256: m.sha256!, key, redacted_sha256: null, redacted_bytes: null, pages: m.pages ?? null, reason: null, local: null };
+  // PDFs over 19 pages wait for their redaction (the maintainer, 2026-12-06: Z.ai credits ran out; publish the short
+  // ones, hold the long ones). A short PDF without its redacted copy is an error.
+  if (!existsSync(local) && m.band === "large") return { list, path, bytes, sha256: m.sha256!, key: null, redacted_sha256: null, redacted_bytes: null, pages: m.pages ?? null, reason: AWAITING_REDACTION, local: null };
   ensure(existsSync(local), `${list}/${path}: no redacted copy at ${local}`);
   return { list, path, bytes, sha256: m.sha256!, key, redacted_sha256: hash("sha256", local), redacted_bytes: statSync(local).size, pages: m.pages ?? null, reason: null, local };
 });

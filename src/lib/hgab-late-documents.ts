@@ -107,8 +107,14 @@ export interface LateFile {
   name: string;
   /** Its path in the Drive archive (downloads/folder-<Drive id>/…), as the upstream inventory gives it. */
   path: string;
-  /** Its address on budget-assets, redacted; null when it isn't published (not a PDF, so not redacted). */
+  /** Its address on budget-assets, redacted; null when it isn't published. */
   url: string | null;
+  /**
+   * published; awaiting_redaction (a PDF of more than 19 pages: on 2026-12-06 the redaction model's credits ran out
+   * before the long files, so they wait, and don't count as documents yet); not_pdf (images, Word files, maps: nothing
+   * redacts them, so they stay unpublished).
+   */
+  status: 'published' | 'awaiting_redaction' | 'not_pdf';
   bytes: number;
   pages: number | null;
   /** Named type, or "Other": upstream's reading of the file where it has one, else the Senate copies' name rule. */
@@ -198,10 +204,11 @@ export const LATE_REPORT_CHANGES = [
     text:
       'Added: the late documents. DPWH’s amendment workbooks OO1 and OO2 (with its supplement OO2A, “deleted in the Senate version”), ' +
       'their justifications and supporting files, and its priority lump-sum request reached the team on December 4, 2026, after members ' +
-      'had started reviewing. Their 189 rows reach 117 House bill projects (₱20.4B). The files, 654 PDFs with signatures redacted, are ' +
-      'counted as documents of the 85 projects whose folders came with files: 28 of them no longer meet the automatic rule (none of the ' +
-      'five key documents and no file), so the automatic red flags went from 2,119 projects to 2,091. Members’ reviews stand as they were ' +
-      'given; the Addtl Documents page and each project’s page say which were saved before the files were in the reviewer.',
+      'had started reviewing. Their 189 rows reach 117 House bill projects (₱20.4B). The files published so far, 530 PDFs with signatures ' +
+      'redacted, are counted as documents of the 85 projects whose folders came with files: 28 of them no longer meet the automatic rule ' +
+      '(none of the five key documents and no file), so the automatic red flags went from 2,119 projects to 2,091. 124 longer PDFs (more ' +
+      'than 19 pages) are waiting for their redaction and aren’t published or counted yet. Members’ reviews stand as they were given; the ' +
+      'Addtl Documents page and each project’s page say which were saved before the files were in the reviewer.',
   },
 ] as const;
 

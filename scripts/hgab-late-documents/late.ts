@@ -96,6 +96,9 @@ export interface LateUpload {
 /** `plan`: written before the redaction ended (keys only); the build accepts it only with --late-plan. */
 export interface LateUploads { built_at: string; prefix: string; plan?: boolean; files: LateUpload[] }
 export const LATE_UPLOADS_FILE = "uploads.json";
+/** Why a file isn't published (LateUpload.reason): not a PDF, so nothing redacts it; or a long PDF still waiting for it. */
+export const NOT_A_PDF = "Not a PDF: the redaction reads PDFs only, so it isn't published.";
+export const AWAITING_REDACTION = "A PDF of more than 19 pages, awaiting its signature redaction.";
 
 /** Upstream's document type ids, as our named types. */
 const UPSTREAM_TYPE: Record<string, NamedType> = {
@@ -138,7 +141,8 @@ export function readLate(dir: string, lines: ReadonlyMap<string, OurLine>, allow
     ensure(u, `${list} ${f.path} is in no upload: run upload-files.ts`);
     ensure(u.bytes === f.bytes, `${list} ${f.path}: ${f.bytes} bytes upstream, ${u.bytes} uploaded from`);
     ensure((u.key == null) !== (u.reason == null), `${list} ${f.path}: an upload has a key or a reason, not both or neither`);
-    return { name: f.path.split("/").pop()!, path: f.path, url: u.key ? lateFileUrl(u.key) : null, bytes: f.bytes, pages: u.pages, doc_type: typeOf(list, f) };
+    const status = u.key ? "published" : u.reason === AWAITING_REDACTION ? "awaiting_redaction" : "not_pdf";
+    return { name: f.path.split("/").pop()!, path: f.path, url: u.key ? lateFileUrl(u.key) : null, status, bytes: f.bytes, pages: u.pages, doc_type: typeOf(list, f) };
   });
 
   const rows: LateRow[] = [];
