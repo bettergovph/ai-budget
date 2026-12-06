@@ -58,3 +58,18 @@ test("a review saved before the files were in the reviewer was given without the
   assert.equal(reviewedWithoutLate("2026-11-22T10:21:41.622Z"), true);
   assert.equal(reviewedWithoutLate(new Date(Date.parse(LATE_IN_REVIEWER_AT) + 1000).toISOString()), false);
 });
+
+test("the Addtl Documents CSV: a line per row and project, every project with its links", { skip: !process.env.LATE_JSON && "set LATE_JSON to a built late.json" }, async () => {
+  const { readFileSync } = await import("node:fs");
+  const { LATE_CSV_COLUMNS, lateCsvRows } = await import("../src/lib/hgab-late-documents");
+  const late = JSON.parse(readFileSync(process.env.LATE_JSON!, "utf8"));
+  const rows = lateCsvRows(late, (id) => ({ title: `t ${id}`, region: "r", office: "o", amount: 1, projectId: `house-reading:${id}`, status: "s", reviews: [] }),
+    { report: (id) => `R/${id}`, reviewer: (id) => `V/${id}`, page: (pid) => `P/${pid}` });
+  const col = (name: string) => LATE_CSV_COLUMNS.indexOf(name as never);
+  assert.ok(rows.every((r) => r.length === LATE_CSV_COLUMNS.length));
+  const ids = new Set(rows.map((r) => r[col("House bill row")]).filter(Boolean));
+  assert.equal(ids.size, late.totals.projects, "every project the update reaches is in the CSV");
+  assert.ok(rows.filter((r) => r[col("House bill row")]).every((r) => r[col("Report page")] === `R/${r[col("House bill row")]}` && r[col("Project page (NEP and House bill)")].startsWith("P/")));
+  // Every row of every list is there at least once.
+  assert.equal(new Set(rows.map((r) => `${r[0]}|${r[1]}|${r[2]}|${r[3]}`)).size, late.totals.rows);
+});

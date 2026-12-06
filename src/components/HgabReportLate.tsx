@@ -5,15 +5,17 @@
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HGAB_BASE, cached, getJson } from '../lib/hgab';
+import { HGAB_BASE, cached, getJson, recordPath } from '../lib/hgab';
+import { toCsv } from '../lib/hgab-redflags-team';
+import { download } from '../lib/hgab-review-export';
 import { dataUrl } from '../lib/data-url';
 import { NAMED_TYPES } from '../lib/hgab-documents';
 import {
-  LATE_INDEX_PATH, LATE_IN_REVIEWER_AT, LATE_LISTS, LATE_LIST_NOUN, LATE_MATCH_LABEL, LATE_SOURCE, latePlace, reviewedWithoutLate,
+  LATE_CSV_COLUMNS, LATE_INDEX_PATH, LATE_IN_REVIEWER_AT, lateCsvRows, LATE_LISTS, LATE_LIST_NOUN, LATE_MATCH_LABEL, LATE_SOURCE, latePlace, reviewedWithoutLate,
   type LateIndex, type LateProject, type LateRow,
 } from '../lib/hgab-late-documents';
-import { NAMED_SHORT, docCount, hasDoc, pesoFull, pesoShort } from '../lib/hgab-review';
-import { n, projectPath, reportPath, stamp } from '../lib/hgab-review-report';
+import { NAMED_SHORT, REVIEW_ROOT, docCount, hasDoc, pesoFull, pesoShort } from '../lib/hgab-review';
+import { PROJECT_GROUP_LABEL, n, projectPath, reportPath, stamp } from '../lib/hgab-review-report';
 import { longDate } from '../lib/page-changes';
 import { useReport } from '../lib/hgab-report-data';
 import { Card, PageHead, Pill } from './HgabReportParts';
@@ -66,6 +68,17 @@ export function LatePage() {
   const reviewed = late.projects.filter((p) => rowById.get(p.hgab_id)?.reviews.length);
   const without = reviewed.filter((p) => rowById.get(p.hgab_id)!.reviews.every((c) => reviewedWithoutLate(c.updated_at)));
   const unmatched = late.rows.filter((r) => r.match === 'none');
+  const csv = () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://budget.bettergov.ph';
+    const rows = lateCsvRows(late, (id) => {
+      const p = byId.get(id);
+      return p ? {
+        title: p.title, region: p.region, office: p.office.name, amount: p.amount, projectId: p.projectId,
+        status: PROJECT_GROUP_LABEL[groupOf(id)], reviews: rowById.get(id)?.reviews ?? [],
+      } : null;
+    }, { report: (id) => `${origin}${projectPath(id)}`, reviewer: (id) => `${origin}${REVIEW_ROOT}?p=${id}`, page: (pid) => `${origin}${recordPath('dpwh', pid)}` });
+    download(`bettergov-house-bill-2027-addtl-documents-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(LATE_CSV_COLUMNS, rows), 'text/csv;charset=utf-8');
+  };
   const sum = (k: 'rows' | 'matched' | 'same_as_row' | 'unmatched' | 'projects' | 'files' | 'published') => late.lists.reduce((s, l) => s + l[k], 0);
   return (
     <>
@@ -76,6 +89,10 @@ export function LatePage() {
           files as documents of the projects they belong to, with signatures redacted, and applied the automatic rule again. Members’ reviews
           stand as they were given. The project reviewer and the project pages list these files as “DPWH amendment” documents; only this report
           says they came late.
+        </p>
+        <p className="rr-noprint">
+          <button type="button" className="rr-btn" onClick={csv}>Download as CSV</button>{' '}
+          <small className="rr-muted">Every row of the four lists with its justification, the House bill project it reaches, what changed, its final status and links to the project.</small>
         </p>
       </PageHead>
       <section className="rr-sec">

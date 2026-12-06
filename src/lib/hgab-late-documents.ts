@@ -204,3 +204,55 @@ export const LATE_REPORT_CHANGES = [
       'given; the Addtl Documents page and each project’s page say which were saved before the files were in the reviewer.',
   },
 ] as const;
+
+// --- The page's CSV ------------------------------------------------------------------------------------------------------
+
+/**
+ * The Addtl Documents page as CSV (Jason, 2026-12-06: "download as csv … with a direct project link"): one line per row of
+ * a list and House bill project it reaches (a lump-sum request gives one line per line it itemizes; an OO2A repeat, the
+ * project of the row it repeats), and one line for a row with no House bill line. The workbooks' own remarks are left
+ * out, as on the page.
+ */
+export const LATE_CSV_COLUMNS = [
+  'List', 'Sheet', 'Row', 'Item', 'Section', 'Title as DPWH wrote it', 'Replacing', 'Amount asked (PHP)', 'Justification', 'Tie to the House bill',
+  'Repeats', 'House bill row', 'House bill project', 'Region', 'DPWH office', 'House bill amount (PHP)', 'Files in the folder', 'Files published',
+  'Late files on the project', 'Key documents before', 'Key documents after', 'Automatic red flag before', 'Automatic red flag after',
+  'Final status', 'Members’ reviews', 'Reviews saved before the files', 'Received', 'Report page', 'Project reviewer', 'Project page (NEP and House bill)',
+] as const;
+
+/** What the CSV needs of a project and its reviews (from the report's data). */
+export interface LateCsvProject { title: string; region: string; office: string; amount: number; projectId: string; status: string; reviews: readonly { updated_at: string }[] }
+
+export function lateCsvRows(late: LateIndex, project: (hgabId: string) => LateCsvProject | null, links: { report: (hgabId: string) => string; reviewer: (hgabId: string) => string; page: (projectId: string) => string }): string[][] {
+  const byId = new Map(late.projects.map((p) => [p.hgab_id, p]));
+  const rowKey = (r: LateRow) => (r.sheet ? `${r.list}:${r.sheet}:${r.row}` : null);
+  const target = new Map(late.rows.filter((r) => r.sheet).map((r) => [rowKey(r)!, r]));
+  const yes = (b: boolean) => (b ? 'yes' : 'no');
+  const keyDocs = (mask: number) => String(NAMED_TYPES_COUNT(mask));
+  const out: string[][] = [];
+  for (const r of late.rows) {
+    const ids = r.match === 'same_as_row' ? target.get(r.same_as!)?.hgab_ids ?? [] : r.hgab_ids;
+    const base = [
+      LATE_LIST_SHORT[r.list], r.sheet ?? '', r.row == null ? '' : String(r.row), r.item ?? '', r.section ?? '', r.title, r.from ?? '',
+      r.amount_php == null ? '' : String(Math.round(r.amount_php)), r.justification ?? '', LATE_MATCH_LABEL[r.match],
+      r.same_as ? r.same_as.replace(/^oo2:(.+):(\d+)$/, 'OO2 · $1 row $2') : '',
+    ];
+    const files = [String(r.files.length), String(r.files.filter((f) => f.url).length)];
+    if (!ids.length) {
+      out.push([...base, '', '', '', '', '', ...files, '', '', '', '', '', '', '', '', late.received, '', '', '']);
+      continue;
+    }
+    for (const id of ids) {
+      const p = byId.get(id), x = project(id);
+      const before = x ? x.reviews.filter((c) => reviewedWithoutLate(c.updated_at)).length : 0;
+      out.push([
+        ...base, id, x?.title ?? '', x?.region ?? '', x?.office ?? '', x ? String(x.amount) : '', ...files,
+        p ? String(p.late_files) : '', p ? keyDocs(p.before.docs) : '', p ? keyDocs(p.after.docs) : '', p ? yes(p.before.auto) : '', p ? yes(p.after.auto) : '',
+        x?.status ?? '', x ? String(x.reviews.length) : '', x ? String(before) : '', late.received,
+        links.report(id), links.reviewer(id), x ? links.page(x.projectId) : '',
+      ]);
+    }
+  }
+  return out;
+}
+const NAMED_TYPES_COUNT = (mask: number) => [0, 1, 2, 3, 4].reduce((n, i) => n + ((mask >> i) & 1), 0);
