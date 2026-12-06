@@ -211,3 +211,28 @@ test("House bill lines outside the research site's document check: in, with thei
   assert.deepEqual(t.byCount, [1, 0, 0, 0, 0, 0], "an unchecked project isn't counted as 0 of 5");
   assert.equal(t.sources.none, 1);
 });
+
+test("the report reads every live review in pages, newest first, each once", async () => {
+  const { reportRows } = await import("../src/worker/hgab-reviews");
+  type Row = import("../src/worker/hgab-reviews").ReportRow;
+  // 1,203 reviews, many saved in the same millisecond (ties broken by case_id), as D1 would order them.
+  const all: Row[] = Array.from({ length: 1203 }, (_, i) => ({
+    case_id: `case-${String(i).padStart(5, "0")}`, hgab_id: "HB10858-3-0001-000001", member_id: `m${i % 7}`, status: "in_progress" as never, rev: 1,
+    created_at: "2026-11-20T00:00:00.000Z", updated_at: `2026-11-${String(20 + (i % 3)).padStart(2, "0")}T00:00:00.000Z`, payload: "{}", display_name: null,
+  })).sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.case_id.localeCompare(a.case_id));
+  const calls: number[] = [];
+  const page = async (after: { updated_at: string; case_id: string } | null, limit: number) => {
+    const rest = after ? all.filter((r) => r.updated_at < after.updated_at || (r.updated_at === after.updated_at && r.case_id < after.case_id)) : all;
+    calls.push(Math.min(limit, rest.length));
+    return rest.slice(0, limit);
+  };
+  const got: Row[] = [];
+  for await (const r of reportRows(page, 500)) got.push(r);
+  assert.deepEqual(got.map((r) => r.case_id), all.map((r) => r.case_id));
+  assert.deepEqual(calls, [500, 500, 203]);
+  // An exact multiple of the page ends with one empty read; a row seen twice (saved again mid-read) is sent once.
+  const twice = async (after: { updated_at: string; case_id: string } | null, limit: number) => (after ? [] : [all[0], all[0], all[1]].slice(0, limit));
+  const out: string[] = [];
+  for await (const r of reportRows(twice, 3)) out.push(r.case_id);
+  assert.deepEqual(out, [all[0].case_id, all[1].case_id]);
+});
