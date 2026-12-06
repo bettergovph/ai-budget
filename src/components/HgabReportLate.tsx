@@ -1,5 +1,5 @@
 /**
- * The late documents in the team's report (src/lib/hgab-late-documents.ts): the "Late documents" page, the late-update
+ * The late documents in the team's report (src/lib/hgab-late-documents.ts): the "Addtl Documents" page (slug late), the late-update
  * box on each project the update reaches, and the short notes on the overview, automatic and documents pages. Only the
  * report says the update came late (the maintainer, 2026-12-06); the reviewer lists the files without a word on it.
  */
@@ -44,13 +44,13 @@ export function LateNote({ what }: { what: 'overview' | 'automatic' | 'documents
   const files = late.projects.filter((p) => p.late_files > 0);
   return (
     <p className="rr-latebox">
-      <b>Late documents</b> ({longDate(late.received)}):{' '}
+      <b>Addtl Documents</b> ({longDate(late.received)}):{' '}
       {what === 'documents'
         ? <>the House bill’s documents here include the files of DPWH’s amendment workbooks, which came after members had started reviewing: {n(files.reduce((s, p) => s + p.late_files, 0))} on {n(files.length)} projects (a folder shared by several projects counts on each).</>
         : what === 'automatic'
           ? <>{n(t.auto_before - t.auto_after)} projects no longer meet the rule since DPWH’s amendment workbooks and their files, which came late, were counted ({n(t.auto_before)} of the {n(t.projects)} projects they reach met it before, {n(t.auto_after)} now).</>
           : <>DPWH’s amendment workbooks and lump-sum request, {n(t.rows)} rows with justifications and {n(t.published)} supporting files, reached the team after members had started reviewing. They reach {n(t.projects)} projects ({pesoShort(t.budget_php)}).</>}
-      {' '}<Link to={reportPath('late')}>Late documents</Link>
+      {' '}<Link to={reportPath('late')}>Addtl Documents</Link>
     </p>
   );
 }
@@ -60,8 +60,8 @@ export function LateNote({ what }: { what: 'overview' | 'automatic' | 'documents
 export function LatePage() {
   const late = useLate();
   const { byId, rowById, groupOf } = useReport();
-  if (late === null) return <><PageHead title="Late documents" /><section className="rr-sec"><p className="rr-muted" role="status">Loading…</p></section></>;
-  if (late === 'missing') return <><PageHead title="Late documents" /><section className="rr-sec"><p className="rr-muted">This build of the project list has no late documents.</p></section></>;
+  if (late === null) return <><PageHead title="Addtl Documents" /><section className="rr-sec"><p className="rr-muted" role="status">Loading…</p></section></>;
+  if (late === 'missing') return <><PageHead title="Addtl Documents" /><section className="rr-sec"><p className="rr-muted">This build of the project list has no late documents.</p></section></>;
   const t = late.totals;
   const reviewed = late.projects.filter((p) => rowById.get(p.hgab_id)?.reviews.length);
   const without = reviewed.filter((p) => rowById.get(p.hgab_id)!.reviews.every((c) => reviewedWithoutLate(c.updated_at)));
@@ -69,7 +69,7 @@ export function LatePage() {
   const sum = (k: 'rows' | 'matched' | 'same_as_row' | 'unmatched' | 'projects' | 'files' | 'published') => late.lists.reduce((s, l) => s + l[k], 0);
   return (
     <>
-      <PageHead title="Late documents">
+      <PageHead title="Addtl Documents">
         <p>
           DPWH’s amendment workbooks (OO1, and OO2 with its supplement OO2A), their justifications and supporting files, and its priority
           lump-sum request reached the team on {longDate(late.received)}, after members had started reviewing (November 13). We counted the

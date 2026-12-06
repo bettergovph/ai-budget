@@ -28,10 +28,11 @@ export const REPORT_PAGES = [
   { slug: 'automatic', label: 'Automatic red flags', note: 'The rule applied to every project before anyone read it, and the projects it marked.' },
   { slug: 'flags', label: 'Red flags', note: 'Each red flag on the projects, with its projects.' },
   { slug: 'documents', label: 'Documents', note: 'The documents found for each project, from the House bill (Senate copies) and the NEP (DPWH Transparency).' },
+  // The late documents (Jason, 2026-12-06: below Documents, named "Addtl Documents").
+  { slug: 'late', label: 'Addtl Documents', note: 'DPWH’s amendment workbooks and lump-sum request, which came after the review began, and what they changed.' },
   { slug: 'regions', label: 'By region', note: 'Final status by House insertion, region and DPWH office.' },
   { slug: 'questions', label: 'Questions', note: 'How members answered the team’s 16 questions.' },
   { slug: 'projects', label: 'Projects', note: 'Every project, with filters: final status, region, documents, search.' },
-  { slug: 'late', label: 'Late documents', note: 'DPWH’s amendment workbooks and lump-sum request, which came after the review began, and what they changed.' },
 ] as const;
 export type ReportSlug = (typeof REPORT_PAGES)[number]['slug'];
 export const reportPath = (slug: ReportSlug = '') => (slug ? `${REPORT_ROOT}/${slug}` : REPORT_ROOT);

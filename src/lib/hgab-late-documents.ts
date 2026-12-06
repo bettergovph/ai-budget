@@ -201,6 +201,6 @@ export const LATE_REPORT_CHANGES = [
       'had started reviewing. Their 189 rows reach 117 House bill projects (₱20.4B). The files, 654 PDFs with signatures redacted, are ' +
       'counted as documents of the 85 projects whose folders came with files: 28 of them no longer meet the automatic rule (none of the ' +
       'five key documents and no file), so the automatic red flags went from 2,119 projects to 2,091. Members’ reviews stand as they were ' +
-      'given; the Late documents page and each project’s page say which were saved before the files were in the reviewer.',
+      'given; the Addtl Documents page and each project’s page say which were saved before the files were in the reviewer.',
   },
 ] as const;
