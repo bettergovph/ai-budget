@@ -138,29 +138,87 @@ async function mine(env: ReviewEnv, memberId: string) {
   return reply({ meta: { reviews: rows.length }, member: member.results?.[0], data: rows.map((r) => upgradeCaseReview(JSON.parse(r.payload) as CaseReview)) });
 }
 
+/** One row of the report's query: a live review and the name its member gave. */
+export interface ReportRow { case_id: string; hgab_id: string; member_id: string; status: ReviewStatus; rev: number; created_at: string; updated_at: string; payload: string; display_name: string | null }
+/**
+ * Rows per D1 read for the report. D1 refuses a result over 50 MB, and on 2026-12-06 the live reviews were 7,459 rows
+ * and 59 MB of payload in one query, so the report stopped loading. Payloads run about 8 KB (the largest 21 KB): 500
+ * rows is about 4 MB, well under the limit.
+ */
+export const REPORT_PAGE_ROWS = 500;
+const REPORT_SELECT = `SELECT c.case_id, c.hgab_id, c.member_id, c.status, c.rev, c.created_at, c.updated_at, c.payload, m.display_name
+       FROM review_cases c JOIN review_members m ON m.member_id = c.member_id
+       WHERE c.kind = 'review' AND c.withdrawn_at IS NULL`;
+/** Where the next page starts: after the last row read, newest first (updated_at, then case_id to break ties). */
+export type ReportCursor = { updated_at: string; case_id: string } | null;
+
+/**
+ * Every live review, a page at a time (keyset paging on updated_at, case_id; never OFFSET, which rescans). A review
+ * saved while the pages are read can move to the front and be missed, or show twice; the twice is dropped here, and
+ * Refresh picks up the missed one.
+ */
+export async function* reportRows(page: (after: ReportCursor, limit: number) => Promise<ReportRow[]>, limit = REPORT_PAGE_ROWS): AsyncGenerator<ReportRow> {
+  const seen = new Set<string>();
+  let after: ReportCursor = null;
+  for (;;) {
+    const rows = await page(after, limit);
+    for (const r of rows) {
+      if (seen.has(r.case_id)) continue;
+      seen.add(r.case_id);
+      yield r;
+    }
+    if (rows.length < limit) return;
+    const last = rows[rows.length - 1];
+    after = { updated_at: last.updated_at, case_id: last.case_id };
+  }
+}
+const reportPage = (env: ReviewEnv) => async (after: ReportCursor, limit: number) => {
+  const q = after
+    ? env.DB.prepare(`${REPORT_SELECT} AND (c.updated_at < ?1 OR (c.updated_at = ?1 AND c.case_id < ?2)) ORDER BY c.updated_at DESC, c.case_id DESC LIMIT ?3`)
+      .bind(after.updated_at, after.case_id, limit)
+    : env.DB.prepare(`${REPORT_SELECT} ORDER BY c.updated_at DESC, c.case_id DESC LIMIT ?1`).bind(limit);
+  return (await q.all<ReportRow>()).results ?? [];
+};
+export const reportCase = (r: ReportRow): ReportCase => ({
+  hgab_id: r.hgab_id, member_id: r.member_id, member_name: r.display_name?.trim() || null, status: r.status, revisions: r.rev,
+  created_at: r.created_at, updated_at: r.updated_at, review: upgradeCaseReview(JSON.parse(r.payload) as CaseReview),
+});
+
 /**
  * Every member's live reviews, for the team's report. Open to anyone for now, with no sign-in (Jason, 2026-11-17); the
  * page is linked from nowhere and noindex. Members show by the name they gave, never by email.
+ *
+ * Read in pages (REPORT_PAGE_ROWS) and streamed out as they come, so neither D1's 50 MB result limit nor the Worker's
+ * memory holds them all at once. The body is the same JSON as before ({ data, auto, meta }), with meta last, since it
+ * counts what was sent. The first page and the automatic reviews are read before the response starts, so a missing
+ * table or a failed read still answers with its status; a failure later cuts the body short, and the page says it
+ * couldn't read the reviews.
  */
 async function report(env: ReviewEnv) {
-  const [{ results }, auto] = await Promise.all([
-    env.DB.prepare(
-      `SELECT c.case_id, c.hgab_id, c.member_id, c.status, c.rev, c.created_at, c.updated_at, c.payload, m.display_name
-       FROM review_cases c JOIN review_members m ON m.member_id = c.member_id
-       WHERE c.kind = 'review' AND c.withdrawn_at IS NULL ORDER BY c.updated_at DESC`,
-    ).all<{ case_id: string; hgab_id: string; member_id: string; status: ReviewStatus; rev: number; created_at: string; updated_at: string; payload: string; display_name: string | null }>(),
-    autoReviews(env),
-  ]);
-  const data: ReportCase[] = (results ?? []).map((r) => ({
-    hgab_id: r.hgab_id, member_id: r.member_id, member_name: r.display_name?.trim() || null, status: r.status, revisions: r.rev,
-    created_at: r.created_at, updated_at: r.updated_at, review: upgradeCaseReview(JSON.parse(r.payload) as CaseReview),
-  }));
+  const generatedAt = new Date().toISOString();
+  const rows = reportRows(reportPage(env));
+  const [first, auto] = await Promise.all([rows.next(), autoReviews(env)]);
   const autoRows: ReportAuto[] = auto.map((a) => ({ hgab_id: a.hgab_id, score: a.score, method: a.method }));
-  return reply({
-    meta: { generated_at: new Date().toISOString(), reviews: data.length, members: new Set(data.map((d) => d.member_id)).size, auto: autoRows.length },
-    data,
-    auto: autoRows,
-  });
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const out = writable.getWriter();
+  const enc = new TextEncoder();
+  void (async () => {
+    try {
+      const members = new Set<string>();
+      let n = 0;
+      await out.write(enc.encode('{"data":['));
+      for (let r = first; !r.done; r = await rows.next()) {
+        members.add(r.value.member_id);
+        await out.write(enc.encode(`${n++ ? "," : ""}${JSON.stringify(reportCase(r.value))}`));
+      }
+      const meta = { generated_at: generatedAt, reviews: n, members: members.size, auto: autoRows.length };
+      await out.write(enc.encode(`],"auto":${JSON.stringify(autoRows)},"meta":${JSON.stringify(meta)}}`));
+      await out.close();
+    } catch (e) {
+      await out.abort(e);
+    }
+  })();
+  return new Response(readable, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
 interface CaseRow { case_id: string; hgab_id: string; member_id: string; kind: string; rev: number; withdrawn_at: string | null }
