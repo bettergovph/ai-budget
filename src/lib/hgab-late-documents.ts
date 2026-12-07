@@ -179,9 +179,10 @@ export const lateFileUrl = (key: string) => `${LATE_FILES_HOST}/${key.split('/')
 
 /**
  * When the late files went into the project reviewer (documents/review.json and detail/ re-published with them): a
- * member's review last saved before this moment was given without them. Set to the upload's time when publishing.
+ * member's review last saved before this moment was given without them. The upload (upload:hgab --only=documents/…)
+ * finished 2026-12-06 18:16:46Z; D1's review_auto was synced at 18:17Z (28 withdrawn).
  */
-export const LATE_IN_REVIEWER_AT = '2026-12-06T16:00:00Z';
+export const LATE_IN_REVIEWER_AT = '2026-12-06T18:16:46Z';
 export const reviewedWithoutLate = (updatedAt: string) => updatedAt < LATE_IN_REVIEWER_AT;
 
 export const LATE_LIST_LABEL = Object.fromEntries(LATE_LISTS.map((l) => [l.key, l.label])) as Record<LateListKey, string>;
