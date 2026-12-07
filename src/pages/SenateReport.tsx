@@ -13,7 +13,7 @@ import { cached, getJson, type DatasetKey } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
 import { NAMED_TYPES } from '../lib/hgab-documents';
 import { NAMED_MEANING, REVIEW_ROOT } from '../lib/hgab-review';
-import { DOC_FROM, DOC_FROM_LABEL, DOC_FROM_NOTE, DOC_LEVEL_LABEL, type DocFrom } from '../lib/hgab-review-report';
+import { DOC_FROM, DOC_LEVEL_LABEL, SENATE_REPORT_DOC_FROM_LABEL as DOC_FROM_LABEL, SENATE_REPORT_DOC_FROM_NOTE as DOC_FROM_NOTE, type DocFrom } from '../lib/hgab-review-report';
 import {
   SENATE_BASE, SENATE_DATA_ROOT, SENATE_EXPLORER_ROOT, SENATE_PROVISIONS_ROOT, SENATE_REPORT_ROOT, SENATE_ROOT, nameCase, senateListPath,
   senatePdfUrl, senateProgramPath, senateRecordPath,

@@ -73,3 +73,9 @@ test("the Addtl Documents CSV: a line per row and project, every project with it
   // Every row of every list is there at least once.
   assert.equal(new Set(rows.map((r) => `${r[0]}|${r[1]}|${r[2]}|${r[3]}`)).size, late.totals.rows);
 });
+
+test("the Senate executive report keeps its own document labels: no amendments, no late", async () => {
+  const { SENATE_REPORT_DOC_FROM_LABEL, SENATE_REPORT_DOC_FROM_NOTE } = await import("../src/lib/hgab-review-report");
+  for (const t of [...Object.values(SENATE_REPORT_DOC_FROM_LABEL), ...Object.values(SENATE_REPORT_DOC_FROM_NOTE)]) assert.doesNotMatch(t, /amendment|\blate\b/i, t);
+  assert.equal(SENATE_REPORT_DOC_FROM_LABEL.senate, "House bill (Senate copies)");
+});
