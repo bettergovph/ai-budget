@@ -1,4 +1,5 @@
-"""The Senate committee report version of every House bill project in our four program datasets.
+"""The Senate version ($SENATE_VERSION: committee report, second reading, ...) of every House bill project in our
+four program datasets.
 
 For each program (dpwh, fmr, nia, hfep) writes <out>/<program>_senate.csv: one row per House bill project
 in data/hgab/2027/<program>/projects.parquet (keyed by our `id`), plus one row per Senate insertion.
@@ -23,13 +24,10 @@ sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(_
 from pairs import rename_pairs  # noqa: E402
 from regions import canon_region  # noqa: E402
 
-# Printed committee-report totals of the four annexes (pesos), and the House totals they start from.
-EXPECT = {
-    "dpwh": (587_075_661_000, 520_876_384_250),   # Annex A-4, "OPERATIONS" (the projects; GAS/STO are in Annex A)
-    "fmr": (19_628_100_000, 16_000_000_000),      # Annex A-1
-    "nia": (17_999_305_000, 17_748_181_000),      # Annex A-3, grand total
-    "hfep": (10_021_659_000, 15_513_059_000),     # Annex A HFEP CO line; Annex A-2 lists the +5,491,400,000
-}
+from versions import get as version  # noqa: E402
+
+# Printed totals of the four annexes (pesos), House bill and Senate, for the version being built ($SENATE_VERSION).
+EXPECT = version()["expect"]
 
 
 def status(hb, sv, renamed):

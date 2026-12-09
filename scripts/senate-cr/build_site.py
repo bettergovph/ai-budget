@@ -1,14 +1,17 @@
-"""The data the /senate/2027 pages read, from the parsed and mapped committee report.
+"""The data the /senate/2027 pages read for one Senate version ($SENATE_VERSION, versions.py), from its parsed and
+mapped PDFs.
 
-Writes <out> (data/senate/2027, published to R2 senate/2027/):
+Writes <out> (data/senate/2027/<version key>, published to R2 senate/2027/<version key>/):
   overview.json            whole-bill totals, the four programs, counts, the report's documents
   departments.json         the General Summary by department and agency, House vs Senate (pesos)
   lines/<dept id>.json     Annex A rows of one department: what the Senate changed, line by line
   <program>/projects.parquet  every House project + Senate insertions: NEP, House, Senate, status
   <program>/summary.json   totals by status, region and program line; largest cuts, raises, additions
   provisions.json          Annex B: amendments to special and general provisions
-  pdf/                     the report's PDFs, for page links
+  ../pdf/<doc key>.pdf      the version's PDFs, for page links (one folder for every version: the keys differ)
 (explorer/<dept id>.json, the Senate amount of every House explorer line, is build_explorer_senate.py's.)
+Every project row carries `listed`: whether the version's annex prints it at all. A House project it doesn't
+print is untouched: in none of the version's files, so at its House bill amount.
 
 Usage: build_site.py <senate-cr out dir> <data/hgab/2027> <out dir>
 """
@@ -28,19 +31,13 @@ import duckdb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pairs import near as near_house, restore_pairs, score as name_score  # noqa: E402
 from regions import canon_region  # noqa: E402
+from versions import doc, get as version, public, pdf_path  # noqa: E402
 
-PDFS = [  # key, title, file name prefix in the report's zip
-    ("senate-cr-general-summary", "General Summary", "General Summary"),
-    ("senate-cr-annex-a", "Annex A: Line-by-line amendments", "Annex A - Line"),
-    ("senate-cr-annex-a1", "Annex A-1: DA farm-to-market roads", "Annex A-1"),
-    ("senate-cr-annex-a2", "Annex A-2: DOH Health Facilities Enhancement Program", "Annex A-2"),
-    ("senate-cr-annex-a3", "Annex A-3: NIA projects", "Annex A-3"),
-    ("senate-cr-annex-a4", "Annex A-4: DPWH programs and projects", "Annex A-4"),
-    ("senate-cr-annex-a5", "Annex A-5: TIEZA and Tourism Promotions Board", "Annex A-5"),
-    ("senate-cr-annex-b", "Annex B: Special and general provisions", "Annex B"),
-]
-PROGRAM_PDF = {"dpwh": "senate-cr-annex-a4", "fmr": "senate-cr-annex-a1", "nia": "senate-cr-annex-a3",
-               "hfep": "senate-cr-annex-a2"}
+VERSION = version()
+PROGRAM_PDF = {k: doc(VERSION, k)["key"] for k in ("dpwh", "fmr", "nia", "hfep")}
+# Senate insertions have no House id: the committee report's are senate-<program>-<n> (live addresses), later
+# versions' senate-<version>-<program>-<n>.
+ID_PREFIX = "senate-" if VERSION["key"] == "cr" else f"senate-{VERSION['key']}-"
 PROGRAMS = [("dpwh", "DPWH projects", "Department of Public Works and Highways"),
             ("fmr", "Farm-to-market roads", "Department of Agriculture"),
             ("hfep", "Health facilities", "Department of Health"),
@@ -60,7 +57,8 @@ def k(v):
 
 def main(src, hgab, out):
     os.makedirs(f"{out}/lines", exist_ok=True)
-    os.makedirs(f"{out}/pdf", exist_ok=True)
+    pdf_dir = os.path.join(os.path.dirname(os.path.abspath(out)), "pdf")
+    os.makedirs(pdf_dir, exist_ok=True)
     built = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     ex_index = json.load(open(f"{hgab}/explorer/index.json"))
     ex_id = {d["roman"]: d["id"] for d in ex_index["departments"]}
@@ -68,13 +66,13 @@ def main(src, hgab, out):
     # House bill): no NEP figure for it, rather than a zero that would read as an addition.
     ex_nep = {d["roman"]: (d["nep"] if d["roman"] != "XLIII" else None) for d in ex_index["departments"]}
 
-    # The report's PDFs, renamed for links.
+    # The version's PDFs, renamed for links.
     docs = []
-    for key, title, prefix in PDFS:
-        f = next(x for x in sorted(os.listdir(f"{src}/pdf")) if x.startswith(prefix))
-        shutil.copyfile(f"{src}/pdf/{f}", f"{out}/pdf/{key}.pdf")
-        sha = hashlib.sha256(open(f"{out}/pdf/{key}.pdf", "rb").read()).hexdigest()
-        docs.append({"key": key, "title": title, "file": f, "sha256": sha})
+    for d in VERSION["docs"]:
+        f = os.path.basename(pdf_path(VERSION, d["role"]))
+        shutil.copyfile(f"{src}/pdf/{f}", f"{pdf_dir}/{d['key']}.pdf")
+        sha = hashlib.sha256(open(f"{pdf_dir}/{d['key']}.pdf", "rb").read()).hexdigest()
+        docs.append({"key": d["key"], "title": d["title"], "file": f, "sha256": sha})
 
     # General Summary -> departments.json
     gs = json.load(open(f"{src}/general_summary.json"))
@@ -147,7 +145,8 @@ def main(src, hgab, out):
             senate = int(r["senate_php"] or 0)
             title = r["senate_title"] or r["hb_title"]
             recs.append({
-                "id": r["id"] or f"senate-{key}-{i}", "house_id": r["id"] or None, "status": r["status"],
+                "id": r["id"] or f"{ID_PREFIX}{key}-{i}", "house_id": r["id"] or None, "status": r["status"],
+                "listed": bool(r["senate_pdf_page"]),
                 "title": title, "hb_title": r["hb_title"] or None,
                 "renamed": bool(r["hb_title"]) and re.sub(r"\W", "", title.lower()) != re.sub(r"\W", "", r["hb_title"].lower()),
                 "region": r["region"] or None, "office": r["office"] or None, "program": r["program"] or None,
@@ -171,7 +170,7 @@ def main(src, hgab, out):
         for r in con.execute(f"""select id, title, region, office, program, pap, nep_php, nep_doc, nep_page
                                  from '{hgab}/{key}/projects.parquet' where hgab3_php is null and nep_php is not null""").fetchall():
             recs.append({
-                "id": r[0], "house_id": None, "status": "nep_only", "title": r[1], "hb_title": None, "renamed": False,
+                "id": r[0], "house_id": None, "status": "nep_only", "listed": False, "title": r[1], "hb_title": None, "renamed": False,
                 "region": r[2], "office": r[3], "program": r[4], "pap": r[5], "nep_php": r[6], "house_php": None,
                 "senate_php": 0, "change_php": 0, "replaces_id": None, "house_doc": None, "house_page": None,
                 "nep_doc": r[7], "nep_page": r[8],
@@ -227,7 +226,7 @@ def main(src, hgab, out):
         for x in recs:
             x["search_text"] = " ".join(v for v in (x["search_text"], (x["region"] or "").lower()) if v)
         con.execute("create or replace temp table t as select * from read_json_auto(?)", [_tmp_json(out, key, recs)])
-        con.execute(f"""copy (select id, house_id, status, title, hb_title, renamed, region, office, program, pap,
+        con.execute(f"""copy (select id, house_id, status, listed::boolean listed, title, hb_title, renamed, region, office, program, pap,
                                nep_php::bigint nep_php, house_php::bigint house_php, senate_php::bigint senate_php,
                                change_php::bigint change_php, replaces_id::varchar replaces_id, house_doc::varchar house_doc,
                                house_page::integer house_page, nep_doc::varchar nep_doc, nep_page::integer nep_page,
@@ -304,8 +303,8 @@ def main(src, hgab, out):
         a_status[r["status"]] += 1
     overview = {
         "fiscal_year": 2027, "built_at": built,
-        "report": {"title": "Committee Report on House Bill No. 10858 (FY 2027 General Appropriations Bill)",
-                   "committee": "Senate Committee on Finance", "prepared": "LBRMO, 2026-11-19"},
+        "report": {"title": VERSION["title"], "committee": "Senate Committee on Finance", "prepared": VERSION["prepared"]},
+        "version": public(VERSION),
         "totals": totals, "programs": programs,
         "departments_changed": sum(1 for d in depts if d["roman"] and (d["increase"] or d["decrease"])),
         "departments": len([d for d in depts if d["roman"]]),
@@ -318,8 +317,8 @@ def main(src, hgab, out):
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                             cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip()
     json.dump({"fiscal_year": 2027, "built_at": built, "source_commit": commit or "unknown",
-               "source": "Senate Committee on Finance, Committee Report on HB 10858 (FY 2027 GAB)",
-               "documents": docs, "pipeline": "npm run build:senate-cr (scripts/senate-cr/)"},
+               "version": VERSION["key"], "source": VERSION["source"],
+               "documents": docs, "pipeline": "npm run build:senate (scripts/senate-cr/)"},
               open(f"{out}/manifest.json", "w"), indent=1)
     print(f"overview, {len(depts)} departments, {sum(len(v) for v in by_dept.values())} Annex A rows, "
           f"{len(prov)} provisions, programs: " + ", ".join(f"{p['key']} {p['house_php']:,} -> {p['senate_php']:,}" for p in programs),

@@ -13,6 +13,13 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from versions import get as version  # noqa: E402
+
+VERSION = version()
+# The dataset's file stem (build_downloads.py): senate-2027 for the committee report, senate-2027-<key> after it.
+STEM = "senate-2027" if VERSION["key"] == "cr" else f"senate-2027-{VERSION['key']}"
+
 
 def i(v):
     return None if v is None or pd.isna(v) else int(v)
@@ -117,10 +124,10 @@ def documents(ix, dp):
 
 def main(site, hgab):
     d = f"{site}/downloads"
-    p = pd.read_parquet(f"{d}/senate-2027-projects.parquet")
-    g = pd.read_parquet(f"{d}/senate-2027-general-summary.parquet")
-    a = pd.read_parquet(f"{d}/senate-2027-annex-a.parquet")
-    prov = pd.read_parquet(f"{d}/senate-2027-provisions.parquet")
+    p = pd.read_parquet(f"{d}/{STEM}-projects.parquet")
+    g = pd.read_parquet(f"{d}/{STEM}-general-summary.parquet")
+    a = pd.read_parquet(f"{d}/{STEM}-annex-a.parquet")
+    prov = pd.read_parquet(f"{d}/{STEM}-provisions.parquet")
     index = json.load(open(f"{d}/index.json"))
     out = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "dataset_built_at": index["built_at"],
            "source_commit": index["source_commit"]}
@@ -208,7 +215,9 @@ def main(site, hgab):
                         "unchecked": r[0] in unchecked} for r in ix["rows"]])
     # One row per Senate project: three projects are printed twice in the House bill (two reviewer rows each), and a
     # second row would count their budget twice.
-    m = dp.merge(rv.drop_duplicates("house_id"), on="house_id", how="inner", validate="one_to_one")
+    # House projects only: the Senate's own insertions (second reading on) have no House bill line, so no review.
+    hp = dp[dp.house_id.notna()]
+    m = hp.merge(rv.drop_duplicates("house_id"), on="house_id", how="inner", validate="one_to_one")
     m["removed"] = m.status == "cut"
     # The red-flag profile reads the projects whose documents were checked (296 lines outside research.bettergov.ph's
     # document check read "no documents" because nobody looked).
@@ -221,7 +230,13 @@ def main(site, hgab):
                 "no_key_document": round(float((x.docs == 0).mean()) * 100, 1),
                 "all_five_documents": round(float((x.docs == 5).mean()) * 100, 1)}
     out["dpwh_flags"] = {"removed": profile(mc[mc.removed]), "kept": profile(mc[~mc.removed]), "in_reviewer": len(mc), "projects": len(dp)}
-    out["dpwh_documents"] = documents(ix, dp)
+    out["dpwh_documents"] = documents(ix, hp)
+    # Projects the Senate inserts in DPWH (none in the committee report; the second reading's): count, budget, largest.
+    ins = dp[dp.house_id.isna()].sort_values("senate_php", ascending=False)
+    out["dpwh_senate_inserted"] = {
+        "n": len(ins), "senate": i(ins.senate_php.sum()), "restored_n": int((ins.status == "restored").sum()),
+        "largest": [{"title": r.title, "office": r.office, "region": r.region, "senate": i(r.senate_php), "status": r.status,
+                     "page": i(r.senate_page), "id": r.id} for r in ins.head(25).itertuples()]}
 
     # Offices that lose the largest part of their House bill DPWH budget (district engineering offices only).
     house_by = m.groupby("deo").house_php.sum()
