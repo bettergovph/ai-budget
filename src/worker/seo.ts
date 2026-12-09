@@ -18,6 +18,7 @@ import {
   type HearingSeoRow,
   type PageMeta,
 } from "../lib/seo";
+import { SENATE_VERSIONS, senateVersionPath } from "../lib/senate-versions";
 import { BOARDS, LEADERBOARD_ROOT } from "../lib/hgab-leaderboard";
 import { CHANGES_LIST_ROOT } from "../lib/hgab-changes-list";
 import { LETTER_ROOT } from "../lib/hgab-letter";
@@ -185,12 +186,10 @@ const STATIC_SITEMAP_PATHS = [
   "/senate/2027/fmr",
   "/senate/2027/hfep",
   "/senate/2027/nia",
-  "/senate/2027/provisions",
   "/senate/2027/sources",
   "/senate/2027/methodology",
-  "/senate/2027/data",
-  "/senate/2027/leaderboard",
-  "/senate/2027/districts",
+  // The pages that are one Senate version's, for every version (the bare addresses redirect to the newest).
+  ...SENATE_VERSIONS.flatMap((v) => (["provisions", "data", "leaderboard", "districts"] as const).map((s) => senateVersionPath(s, v))),
   "/hgab/2027/sources",
   "/hgab/2027/methodology",
   "/hgab/2027/dpwh",

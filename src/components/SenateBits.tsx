@@ -1,9 +1,9 @@
 /**
- * Chrome and small pieces for the Senate committee report section (`/senate/2027`): the masthead with the
- * section's sub-nav, the hero, the review banner, the status chip and the notice every page ends with.
+ * Chrome and small pieces for the Senate section (`/senate/2027`): the masthead with the section's sub-nav, the hero,
+ * the review banner, the status chip, the version switch and the notice every page ends with.
  *
  * The section mirrors the House bill section's shape and styles (`src/hgab.css`), so a reader moving between
- * the two finds the same layout; only the documents compared differ (Senate committee report vs House bill,
+ * the two finds the same layout; only the documents compared differ (the Senate's versions vs the House bill,
  * with the NEP shown for reference).
  */
 import type { ReactNode } from 'react';
@@ -19,6 +19,9 @@ import {
   SENATE_DOC, SENATE_EXPLORER_ROOT, SENATE_PROGRAM_VIEWS, SENATE_PROVISIONS_ROOT, SENATE_ROOT, SENATE_STATUS,
   SENATE_UNDER_REVIEW, senatePdfUrl, senateProgramPath, senateReportUrl, type SenateStatus,
 } from '../lib/senate';
+import {
+  SENATE_CURRENT, SENATE_VERSIONS, senateVersionPath, versionDate, type SenateVersion, type SenateVersionedSection,
+} from '../lib/senate-versions';
 import '../hgab.css';
 import '../senate.css';
 
@@ -48,9 +51,10 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
   const districtsOn = path === SENATE_DISTRICTS_ROOT || path.startsWith(`${SENATE_DISTRICTS_ROOT}/`);
   const districtsKey = path === SENATE_DISTRICTS_ROOT ? (SENATE_DISTRICT_VIEWS.find((v) => v.key === view)?.key ?? 'overview') : null;
   const districtItems = SENATE_DISTRICT_VIEWS.map((v) => ({ key: v.key, label: v.label, to: senateDistrictsHref(v.key) }));
-  const tail = [{ to: SENATE_PROVISIONS_ROOT, label: 'Provisions', on: path === SENATE_PROVISIONS_ROOT }];
+  const tail = [{ to: SENATE_PROVISIONS_ROOT, label: 'Provisions', on: path === SENATE_PROVISIONS_ROOT || path.startsWith(`${SENATE_PROVISIONS_ROOT}/`) }];
   const programOn = (k: DatasetKey) => path === `${SENATE_ROOT}/${k}` || path.startsWith(`${SENATE_ROOT}/${k}/`);
-  const aboutKey = ABOUT.find((a) => path === a.to)?.key ?? null;
+  // The dataset has a page per version (/data/<slug>).
+  const aboutKey = ABOUT.find((a) => path === a.to || (a.key === 'data' && path.startsWith(`${a.to}/`)))?.key ?? null;
   const link = (n: { to: string; label: string; on: boolean }) => (
     <Link key={n.to} to={n.to} className={n.on ? 'active' : ''} aria-current={n.on ? 'page' : undefined}>{n.label}</Link>
   );
@@ -58,9 +62,9 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
     <SiteHeader
       headerClassName={heroBlend ? 'masthead-hero-blend' : undefined}
       crumb={crumb}
-      compiledMeta={compiledMeta ?? 'Senate committee report on HB 10858'}
+      compiledMeta={compiledMeta ?? `The Senate's HB 10858: ${SENATE_VERSIONS.map((v) => v.short.toLowerCase()).join(', ')}`}
       subNav={
-        <nav className="view-tabs section-tabs hgab-subnav" aria-label="FY2027 Senate committee report sections">
+        <nav className="view-tabs section-tabs hgab-subnav" aria-label="FY2027 Senate budget sections">
           {lead.map(link)}
           <SectionMenu label="Districts" items={districtItems} active={districtsOn} currentKey={districtsKey} />
           {PROGRAM_NAV.map((p) => (
@@ -77,8 +81,8 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
         </nav>
       }
       drawerExtras={
-        <nav className="nep-drawer-nav hgab-drawer-nav" aria-label="FY2027 Senate committee report sections">
-          <p className="hgab-drawer-eyebrow">The Senate committee report for 2027</p>
+        <nav className="nep-drawer-nav hgab-drawer-nav" aria-label="FY2027 Senate budget sections">
+          <p className="hgab-drawer-eyebrow">The Senate's 2027 budget bill</p>
           {lead.map(link)}
           <div className="hgab-drawer-group">
             <Link to={SENATE_DISTRICTS_ROOT} className={districtsOn ? 'active' : ''} aria-current={districtsKey === 'overview' ? 'page' : undefined}>Districts</Link>
@@ -108,7 +112,7 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
   );
 }
 
-/** The section's hero: the House section's band, with "FY2027 · Senate committee report" in the trail. */
+/** The section's hero: the House section's band, with "FY2027 · Senate 2nd reading" in the trail. */
 export function SenateHero({ crumb, title, dek, note, children, compact = false }: {
   crumb: ReactNode;
   title: ReactNode;
@@ -166,7 +170,7 @@ export function SenateReviewBanner({ compact = false }: { compact?: boolean }) {
       <aside className="hgab-review is-compact" aria-label="Under citizen review">
         <p>
           <strong className="hgab-review-tag">Under citizen review</strong> We have not finished checking the Senate
-          figures. Confirm one on its page of the committee report before you cite it. {report}
+          figures. Confirm one on its page of the Senate's document before you cite it. {report}
         </p>
       </aside>
     );
@@ -176,9 +180,10 @@ export function SenateReviewBanner({ compact = false }: { compact?: boolean }) {
       <p className="hgab-review-tag">Under citizen review</p>
       <p className="hgab-review-head">We have not finished checking the Senate figures.</p>
       <p>
-        Every figure was read from the Senate committee report by computer and matched to the House bill by the page,
-        line, name and amount the report cites. Every total adds up to the report's own, but a single line may still be
-        paired wrongly. Before you cite a figure, open its page of the committee report and confirm it.
+        Every figure was read from the Senate's documents (the committee report, then the version amended on second
+        reading) by computer and matched to the House bill by the page, line, name and amount they cite. Every total adds
+        up to the document's own, but a single line may still be paired wrongly. Before you cite a figure, open its page
+        of the Senate's document and confirm it.
       </p>
       <p className="hgab-review-actions">
         {report}
@@ -201,12 +206,12 @@ export function SenateNotice() {
     <aside className="hgab-disclaimer senate-notice" aria-label="Disclaimer">
       <p className="hgab-disclaimer-eyebrow">Disclaimer</p>
       <p className="hgab-disclaimer-item">
-        <strong>A committee report, not the final budget.</strong> {SENATE_DOC.plain} The House bill and the Senate
-        committee report are two versions of the same budget: compare them, never add them.
+        <strong>The Senate's version, not the final budget.</strong> {SENATE_DOC.plain} The House bill and each Senate
+        version are versions of the same budget: compare them, never add them.
       </p>
       <p className="hgab-disclaimer-item">
         <strong>No allegations.</strong> A cut, a raise or a new line is a change between two documents, nothing more.
-        The report does not say who asked for a change or why.
+        The Senate's documents do not say who asked for a change or why.
       </p>
     </aside>
   );
@@ -229,7 +234,7 @@ export function SenateError({ message }: { message: string }) {
       <SenateHeader />
       <main className="nep-status nep-status-error">
         <p>{message}</p>
-        <p><Link to={`${SENATE_ROOT}/overview`}>Back to the Senate committee report overview</Link></p>
+        <p><Link to={`${SENATE_ROOT}/overview`}>Back to the Senate overview</Link></p>
       </main>
     </>
   );
@@ -268,5 +273,34 @@ export function SenatePages({ r, program }: {
         ? <a href={senatePdfUrl(r.senate_doc, r.senate_page)} target="_blank" rel="noopener" title={`Senate committee report, ${annex}, PDF page ${r.senate_page}`}>Senate p.{r.senate_page}</a>
         : <span title={r.status === 'nep_only' ? 'Not in the Senate committee report' : `Not listed in ${annex}: the same as in the House bill`}>Senate —</span>}
     </span>
+  );
+}
+
+/**
+ * The version switch on the pages that are one Senate version's (leaderboards, districts, the executive report,
+ * provisions, the dataset): a tab per version, each opening the same page in that version (Jason, 2026-12-09: "For
+ * leaderboard pages and other areas that are CR specific, we will now require subpages to distinguish the versions").
+ */
+export function SenateVersionSwitch({ section, version, rest, search = '' }: {
+  section: SenateVersionedSection;
+  version: SenateVersion;
+  /** The page within the section (a board id, a district id, a report page), kept when switching. */
+  rest?: string;
+  search?: string;
+}) {
+  return (
+    <nav className="senate-version-switch" aria-label="Senate version">
+      <span className="senate-version-switch-label">Senate version</span>
+      {SENATE_VERSIONS.map((v) => {
+        const on = v.key === version.key;
+        return (
+          <Link key={v.key} to={`${senateVersionPath(section, v, rest)}${search}`} className={on ? 'is-on' : ''}
+            aria-current={on ? 'page' : undefined} title={v.about}>
+            <b>{v.label}</b>
+            <span>{versionDate(v)}{v.key === SENATE_CURRENT.key ? ' · newest' : ''}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

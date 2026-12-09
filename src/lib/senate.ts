@@ -1,8 +1,10 @@
 /**
- * The FY2027 Senate committee report section (`/senate/2027`): the Senate Committee on Finance's report on
- * House Bill 10858, against the House bill it amends, with the NEP alongside for reference.
+ * The FY2027 Senate section (`/senate/2027`): the Senate's versions of House Bill 10858 (the committee report, then
+ * the version amended on second reading, ...; `senate-versions.ts`), against the House bill they amend, with the NEP
+ * alongside for reference.
  *
- * Data: `npm run build:senate-cr` parses the report's PDFs and builds `data/senate/2027/` (R2 `senate/2027/`):
+ * Data: `npm run build:senate` parses each version's PDFs into `data/senate/2027/<version key>/` (R2
+ * `senate/2027/<key>/`), every version in the same files, and `compare/<program>/projects.parquet` side by side:
  *   overview.json          whole-bill totals, the four programs, counts, the report's documents
  *   departments.json       the General Summary by department and agency (pesos)
  *   lines/<dept id>.json   Annex A: what the Senate changed in one department, line by line
@@ -18,6 +20,7 @@ import { dataUrl } from './data-url';
 import { shortPhp } from './format';
 import { cached, getJson, type DatasetKey } from './hgab';
 import { HUB_VIEWS } from './hgab-ui';
+import { SENATE_CURRENT, type SenateVersionKey } from './senate-versions';
 
 export const SENATE_YEAR = 2027;
 export const SENATE_BASE = `senate/${SENATE_YEAR}`;
@@ -35,13 +38,13 @@ export const SENATE_REPORT_ROOT = `${SENATE_ROOT}/report`;
  */
 export const SENATE_UNDER_REVIEW = true;
 
-/** What the section calls the document, in reader copy. */
+/** What the section calls the Senate's newest version, in reader copy. */
 export const SENATE_DOC = {
   short: 'Senate',
-  label: 'Senate committee report',
-  long: "Senate Finance Committee's report on House Bill 10858",
+  label: `Senate ${SENATE_CURRENT.short}`,
+  long: `${SENATE_CURRENT.name[0].toUpperCase()}${SENATE_CURRENT.name.slice(1)} of House Bill 10858`,
   plain:
-    "The Senate Committee on Finance's amendments to the House bill. The Senate still votes on it, and both chambers then settle one text in the bicameral conference.",
+    "The Senate's amendments to the House bill: first its Committee on Finance's report, then the amendments the Senate adopts on second reading. The Senate votes on it at third reading, and both chambers then settle one text in the bicameral conference.",
 };
 
 export function senatePdfUrl(docKey: string, page?: number | null): string {
@@ -78,10 +81,16 @@ export function senateExplorerPath(deptId?: string): string {
   return deptId ? `${SENATE_EXPLORER_ROOT}/${deptId}` : SENATE_EXPLORER_ROOT;
 }
 
-/** Absolute URL of a program's Senate project parquet (for DuckDB-Wasm). */
-export function senateProjectsUrl(key: DatasetKey): string {
-  const u = dataUrl(`${SENATE_BASE}/${key}/projects.parquet`);
-  return u.startsWith('http') ? u : `${window.location.origin}${u}`;
+const absolute = (u: string) => (u.startsWith('http') ? u : `${window.location.origin}${u}`);
+
+/** Absolute URL of a program's project parquet in one Senate version (for DuckDB-Wasm); the newest by default. */
+export function senateProjectsUrl(key: DatasetKey, v: SenateVersionKey = SENATE_CURRENT.key): string {
+  return absolute(dataUrl(`${SENATE_BASE}/${v}/${key}/projects.parquet`));
+}
+
+/** Absolute URL of a program's projects in every Senate version, side by side (build_compare.py). */
+export function senateCompareUrl(key: DatasetKey): string {
+  return absolute(dataUrl(`${SENATE_BASE}/compare/${key}/projects.parquet`));
 }
 
 // ---------------------------------------------------------------------------
@@ -156,6 +165,9 @@ export interface SenateOverview {
   fiscal_year: number;
   built_at: string;
   report: { title: string; committee: string; prepared: string };
+  /** The version this overview is (versions.py `public`): its key, names, date and documents by role. */
+  version?: { key: SenateVersionKey; slug: string; label: string; short: string; name: string; title: string; source: string; date: string;
+    documents: Array<{ key: string; role: string; title: string }> };
   totals: Record<string, SenateAmounts>;
   programs: SenateProgramRow[];
   departments_changed: number;
@@ -276,7 +288,9 @@ export interface SenateProvision {
   hb_pdf_page: number | null;
 }
 
-const get = <T,>(p: string, what: string) => getJson<T>(dataUrl(`${SENATE_BASE}/${p}`), `Could not load ${what}`);
+/** A file of one Senate version (the newest by default). */
+const get = <T,>(p: string, what: string, v: SenateVersionKey = SENATE_CURRENT.key) =>
+  getJson<T>(dataUrl(`${SENATE_BASE}/${v}/${p}`), `Could not load ${what}`);
 
 export interface SenateDownloadFile { file: string; bytes: number; sha256: string; url: string }
 export interface SenateDownloadCheck { check: string; ours: number | string; printed: number | string; difference: number | null; ok: boolean; source: string; note: string; blocking?: boolean }
@@ -291,19 +305,41 @@ export interface SenateDownloads {
   files: SenateDownloadFile[];
   check_rows: SenateDownloadCheck[];
 }
-export const loadSenateDownloads = () => cached('senate:downloads', () => get<SenateDownloads>('downloads/index.json', 'the Senate dataset'));
+// Every loader reads one Senate version, the newest unless given.
+type V = SenateVersionKey;
+const NOW = SENATE_CURRENT.key;
+export const loadSenateDownloads = (v: V = NOW) => cached(`senate:${v}:downloads`, () => get<SenateDownloads>('downloads/index.json', 'the Senate dataset', v));
 
-export const loadSenateOverview = () => cached('senate:overview', () => get<SenateOverview>('overview.json', 'the Senate committee report overview'));
-export const loadSenateDepartments = () =>
-  cached('senate:departments', () => get<SenateDepartments>('departments.json', 'the Senate committee report by department'));
-export const loadSenateLines = (id: string) =>
-  cached(`senate:lines:${id}`, () => get<SenateLines>(`lines/${id}.json`, "this department's Senate changes"));
-export const loadSenateExplorer = (id: string) =>
-  cached(`senate:explorer:${id}`, () => get<SenateExplorerDept>(`explorer/${id}.json`, "this department's Senate amounts"));
-export const loadSenateProgram = (key: DatasetKey) =>
-  cached(`senate:program:${key}`, () => get<SenateProgramSummary>(`${key}/summary.json`, "this program's Senate summary"));
-export const loadSenateProvisions = () =>
-  cached('senate:provisions', () => get<{ built_at: string; amendments: SenateProvision[] }>('provisions.json', 'the Senate amendments to provisions'));
+export const loadSenateOverview = (v: V = NOW) => cached(`senate:${v}:overview`, () => get<SenateOverview>('overview.json', 'the Senate overview', v));
+export const loadSenateDepartments = (v: V = NOW) =>
+  cached(`senate:${v}:departments`, () => get<SenateDepartments>('departments.json', 'the Senate by department', v));
+export const loadSenateLines = (id: string, v: V = NOW) =>
+  cached(`senate:${v}:lines:${id}`, () => get<SenateLines>(`lines/${id}.json`, "this department's Senate changes", v));
+export const loadSenateExplorer = (id: string, v: V = NOW) =>
+  cached(`senate:${v}:explorer:${id}`, () => get<SenateExplorerDept>(`explorer/${id}.json`, "this department's Senate amounts", v));
+export const loadSenateProgram = (key: DatasetKey, v: V = NOW) =>
+  cached(`senate:${v}:program:${key}`, () => get<SenateProgramSummary>(`${key}/summary.json`, "this program's Senate summary", v));
+export const loadSenateProvisions = (v: V = NOW) =>
+  cached(`senate:${v}:provisions`, () => get<{ built_at: string; amendments: SenateProvision[] }>('provisions.json', 'the Senate amendments to provisions', v));
+
+/** versions.json (build_compare.py): every version's totals and programs, and what the newest changed. */
+export interface SenateVersionsFile {
+  fiscal_year: number;
+  built_at: string;
+  current: V;
+  versions: Array<{
+    key: V; slug: string; label: string; short: string; name: string; title: string; source: string; date: string;
+    documents: Array<{ key: string; role: string; title: string }>;
+    built_at: string;
+    totals: Record<string, SenateAmounts>;
+    programs: Array<Pick<SenateProgramRow, 'key' | 'label' | 'nep_php' | 'house_php' | 'senate_php' | 'status'>>;
+    departments_changed: number;
+    provisions: number;
+  }>;
+  changes: Partial<Record<V, { from: V; programs: Record<DatasetKey, Partial<Record<string, { count: number; house_php: number; from_php: number; to_php: number }>>> }>>;
+}
+export const loadSenateVersions = () =>
+  cached('senate:versions', () => getJson<SenateVersionsFile>(dataUrl(`${SENATE_BASE}/versions.json`), 'Could not load the Senate versions'));
 
 /** The explorer's key for a House bill line: document, PDF page, line, expense class. */
 export function lineKey(p: [string, number, number, number] | undefined, e: string): string | null {
