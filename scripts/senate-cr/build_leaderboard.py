@@ -58,8 +58,11 @@ def i(v):
 
 
 def block(rows):
-    """The Senate figures of a set of project rows (House bill rows and NEP-only rows)."""
+    """The Senate figures of a set of project rows (House bill rows, NEP-only rows, and from the second reading the
+    Senate's own insertions, which count in the Senate amount and as senate_added_*)."""
     h = rows[rows.house_php.notna()]
+    sa = rows[rows.house_php.isna() & rows.status.isin(["added", "restored"])]
+    senate = int(h.senate_php.sum()) + int(sa.senate_php.sum())
     cut = h[h.status == "cut"]
     ins = h[h.nep_php.isna()]
     ins_cut = ins[ins.status == "cut"]
@@ -67,9 +70,9 @@ def block(rows):
     raised = h[h.status == "raised"]
     house = int(h.house_php.sum())
     return {
-        "projects": len(h), "house_php": house, "senate_php": int(h.senate_php.sum()),
+        "projects": len(h), "house_php": house, "senate_php": senate,
         "nep_php": int(rows.nep_php.fillna(0).sum()) if rows.nep_php.notna().any() else None,
-        "change_php": int(h.senate_php.sum()) - house,
+        "change_php": senate - house,
         "removed_php": int(cut.house_php.sum()), "removed_rows": len(cut),
         "removed_share": round(float(cut.house_php.sum()) / house * 100, 2) if house else None,
         "inserted_php": int(ins.house_php.sum()), "inserted_rows": len(ins),
@@ -77,6 +80,7 @@ def block(rows):
         "inserted_kept_php": int(ins_kept.senate_php.sum()), "inserted_kept_rows": len(ins_kept),
         "raised_php": int((raised.senate_php - raised.house_php).sum()), "raised_rows": len(raised),
         "renamed_rows": int((h.status == "renamed").sum()),
+        "senate_added_php": int(sa.senate_php.sum()), "senate_added_rows": len(sa),
     }
 
 

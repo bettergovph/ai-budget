@@ -189,7 +189,7 @@ def main(site, hgab):
     dp = p[(p.program == "dpwh") & (p.status != "nep_only")].copy()
     raised = dp[dp.status == "raised"].sort_values("vs_house_php", ascending=False)
     out["dpwh_raised"] = [{"title": r.title, "nep": i(r.nep_php), "house": i(r.house_php), "senate": i(r.senate_php),
-                           "change": i(r.vs_house_php), "page": i(r.senate_page), "id": r.id} for r in raised.itertuples()]
+                           "change": i(r.vs_house_php), "page": i(r.senate_page), "id": r.id, "pap": r.pap} for r in raised.itertuples()]
     pl = dp.groupby("program_line").agg(n=("id", "size"), house=("house_php", "sum"), senate=("senate_php", "sum"),
                                         removed=("status", lambda v: int((v == "cut").sum())))
     out["dpwh_program_lines"] = sorted([{"line": r.Index, "n": int(r.n), "house": i(r.house), "senate": i(r.senate), "removed_n": int(r.removed)}
@@ -229,7 +229,7 @@ def main(site, hgab):
                 "avg_flags": round(float(x["flags"].map(len).mean()), 2),
                 "no_key_document": round(float((x.docs == 0).mean()) * 100, 1),
                 "all_five_documents": round(float((x.docs == 5).mean()) * 100, 1)}
-    out["dpwh_flags"] = {"removed": profile(mc[mc.removed]), "kept": profile(mc[~mc.removed]), "in_reviewer": len(mc), "projects": len(dp)}
+    out["dpwh_flags"] = {"removed": profile(mc[mc.removed]), "kept": profile(mc[~mc.removed]), "in_reviewer": len(mc), "projects": len(hp)}
     out["dpwh_documents"] = documents(ix, hp)
     # Projects the Senate inserts in DPWH (none in the committee report; the second reading's): count, budget, largest.
     ins = dp[dp.house_id.isna()].sort_values("senate_php", ascending=False)
