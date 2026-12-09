@@ -20,7 +20,7 @@ import { dataUrl } from './data-url';
 import { shortPhp } from './format';
 import { cached, getJson, type DatasetKey } from './hgab';
 import { HUB_VIEWS } from './hgab-ui';
-import { SENATE_CURRENT, type SenateVersionKey } from './senate-versions';
+import { SENATE_CURRENT, SENATE_VERSIONS, type SenateVersion, type SenateVersionKey } from './senate-versions';
 
 export const SENATE_YEAR = 2027;
 export const SENATE_BASE = `senate/${SENATE_YEAR}`;
@@ -97,42 +97,68 @@ export function senateCompareUrl(key: DatasetKey): string {
 // Status of a project in the committee report
 // ---------------------------------------------------------------------------
 
-export type SenateStatus = 'cut' | 'reduced' | 'raised' | 'added' | 'restored' | 'renamed' | 'unchanged' | 'nep_only';
-export const SENATE_STATUS_ORDER: readonly SenateStatus[] = ['cut', 'reduced', 'raised', 'added', 'restored', 'renamed', 'unchanged', 'nep_only'];
+/**
+ * A project's status in a Senate version. `untouched` is not in the data: an `unchanged` row the version's files don't
+ * print at all (`listed` false; Jason, 2026-12-09: "untouched meaning not existing in any of the files"), told apart
+ * from one they print with the House bill's name and amount (`statusOf`). `dropped`: an earlier version's insertion the
+ * newest doesn't have (the side-by-side table only).
+ */
+export type SenateStatus = 'cut' | 'reduced' | 'raised' | 'added' | 'restored' | 'renamed' | 'unchanged' | 'untouched' | 'dropped' | 'nep_only';
+export const SENATE_STATUS_ORDER: readonly SenateStatus[] = ['cut', 'reduced', 'raised', 'added', 'restored', 'renamed', 'unchanged', 'untouched', 'dropped', 'nep_only'];
+
+/** A row's status for display: `untouched` when the version leaves it unchanged without printing it. */
+export function statusOf(r: { status: SenateStatus; listed?: boolean | null }): SenateStatus {
+  return r.status === 'unchanged' && r.listed === false ? 'untouched' : r.status;
+}
+
+/** SQL for a status filter value, on a table with `status` and `listed` (untouched and unchanged split by `listed`). */
+export function statusSql(v: string): string {
+  if (v === 'untouched') return "(status = 'unchanged' AND NOT coalesce(listed, false))";
+  if (v === 'unchanged') return "(status = 'unchanged' AND coalesce(listed, false))";
+  return `status = '${v.replace(/'/g, "''")}'`;
+}
 
 export const SENATE_STATUS: Record<SenateStatus, { label: string; plural: string; help: string; tone: string }> = {
   cut: {
     label: 'Removed', plural: 'removed', tone: 'var(--negative)',
-    help: 'In the House bill; the Senate committee report removes it (no budget).',
+    help: 'In the House bill; the Senate removes it (no budget).',
   },
   reduced: {
     label: 'Reduced', plural: 'reduced', tone: '#b06a12',
-    help: 'In both, with a smaller budget in the Senate committee report.',
+    help: 'In both, with a smaller budget in the Senate.',
   },
   raised: {
     label: 'Raised', plural: 'raised', tone: 'var(--positive)',
-    help: 'In both, with a bigger budget in the Senate committee report.',
+    help: 'In both, with a bigger budget in the Senate.',
   },
   added: {
     // "Documented addition" (Jason, 2026-11-21): the Senate's own projects in FMR, NIA and HFEP, listed in its annexes.
     label: 'Documented addition', plural: 'documented additions', tone: '#2f6fb3',
-    help: 'Not in the House bill; the Senate committee report adds it and lists it in its annex. Some revise a House project it removes (a corrected name or new coordinates).',
+    help: 'Not in the House bill; the Senate adds it and lists it in its annex. Some revise a House project it removes (a corrected name or new coordinates).',
   },
   restored: {
     label: 'Restored from the NEP', plural: 'restored from the NEP', tone: '#1f7f86',
-    help: 'In the NEP but not in the House bill; the Senate committee report puts it back.',
+    help: 'In the NEP but not in the House bill; the Senate puts it back.',
   },
   renamed: {
     label: 'Renamed', plural: 'renamed', tone: '#6b5bb3',
-    help: 'Same amount; the Senate committee report gives it a revised name, usually with stations, coordinates or corrected place names.',
+    help: 'Same amount; the Senate gives it a revised name, usually with stations, coordinates or corrected place names.',
   },
   unchanged: {
-    label: 'Unchanged', plural: 'unchanged', tone: 'var(--ink-3)',
-    help: 'Not listed in the Senate committee report, so the same as in the House bill.',
+    label: 'Listed, unchanged', plural: 'listed unchanged', tone: 'var(--ink-3)',
+    help: "Printed in the Senate's annex with the House bill's name and amount. In program totals, \"unchanged\" also counts the untouched projects.",
+  },
+  untouched: {
+    label: 'Untouched', plural: 'untouched', tone: '#9a9389',
+    help: "In none of the Senate version's files, so at its House bill name and amount.",
+  },
+  dropped: {
+    label: 'Insertion dropped', plural: 'insertions dropped', tone: 'var(--negative)',
+    help: "An earlier Senate version inserted it; the newest doesn't have it.",
   },
   nep_only: {
     label: 'NEP only', plural: 'in the NEP only', tone: '#8a8a8a',
-    help: 'In the NEP, with no matching line in the House bill (a deletion candidate on the House bill pages), so not in the Senate committee report either.',
+    help: 'In the NEP, with no matching line in the House bill (a deletion candidate on the House bill pages), so not in the Senate either.',
   },
 };
 
@@ -228,6 +254,8 @@ export interface SenateProject {
   id: string;
   house_id: string | null;
   status: SenateStatus;
+  /** The version's annex prints the row (false: untouched, at its House bill amount). */
+  listed?: boolean | null;
   title: string;
   hb_title: string | null;
   renamed: boolean;
@@ -432,4 +460,17 @@ export function nameCase(s: string): string {
     const keep = (pieces.length && pieces.every((x) => ACRONYMS.has(x))) || /^\(\p{L}{2,6}\)[,.;:]?$/u.test(src[i]) || /\d/.test(src[i]) || (/^[A-Z]{1,2}\.$/.test(src[i]) && src[i] !== "NO.");
     return keep ? src[i] : w;
   }).join('');
+}
+
+/** One Senate version's page for a project: the document and PDF page that print it, null when the version doesn't. */
+export interface VersionPage { version: SenateVersion; doc: string | null; page: number | null; status: string | null }
+
+/** Every version's page of a side-by-side row (`<key>_doc`, `<key>_page`, `<key>_status`), oldest first. */
+export function versionPages(r: Record<string, unknown>): VersionPage[] {
+  return SENATE_VERSIONS.map((v) => ({
+    version: v,
+    doc: (r[`${v.key}_doc`] as string | null) ?? null,
+    page: r[`${v.key}_page`] != null ? Number(r[`${v.key}_page`]) : null,
+    status: (r[`${v.key}_status`] as string | null) ?? null,
+  }));
 }

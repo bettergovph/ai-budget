@@ -17,10 +17,11 @@ import { INDICATORS_ROOT } from '../lib/indicators';
 import { SENATE_DISTRICTS_ROOT, SENATE_DISTRICT_VIEWS, senateDistrictsHref } from '../lib/senate-districts';
 import {
   SENATE_DOC, SENATE_EXPLORER_ROOT, SENATE_PROGRAM_VIEWS, SENATE_PROVISIONS_ROOT, SENATE_ROOT, SENATE_STATUS,
-  SENATE_UNDER_REVIEW, senatePdfUrl, senateProgramPath, senateReportUrl, type SenateStatus,
+  SENATE_UNDER_REVIEW, senatePdfUrl, senateProgramPath, senateReportUrl, type SenateStatus, type VersionPage,
 } from '../lib/senate';
 import {
-  SENATE_CURRENT, SENATE_VERSIONS, senateVersionPath, versionDate, type SenateVersion, type SenateVersionedSection,
+  SENATE_CHANGE, SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, senateVersionPath, versionDate,
+  type SenateChange, type SenateVersion, type SenateVersionKey, type SenateVersionedSection,
 } from '../lib/senate-versions';
 import '../hgab.css';
 import '../senate.css';
@@ -258,11 +259,30 @@ export function SignedChange({ v, base }: { v: number | null | undefined; base?:
 
 /** A project's pages, one link each, opening the PDF at that page: "NEP p.12 · HB p.669 · Senate p.4". Every amount in
  * a Senate list can be checked against the page that prints it (Jason, 2026-11-21: "make it trustworthy"). */
-export function SenatePages({ r, program }: {
+export function SenatePages({ r, program, versions }: {
   r: { status: string; nep_doc: string | null; nep_page: number | null; house_doc: string | null; house_page: number | null; senate_doc: string; senate_page: number | null };
   program: DatasetKey;
+  /** Every Senate version's page (the side-by-side lists): a link each, "CR p.4 · 2R p.12", in place of one Senate page. */
+  versions?: VersionPage[];
 }) {
   const annex = program === 'dpwh' ? 'Annex A-4' : program === 'fmr' ? 'Annex A-1' : program === 'nia' ? 'Annex A-3' : 'Annex A-2';
+  if (versions) {
+    return (
+      <span className="hgab-ds-pages senate-pages">
+        {r.nep_doc && r.nep_page
+          ? <a href={pdfUrl(r.nep_doc, r.nep_page)} target="_blank" rel="noopener" title={`The NEP, PDF page ${r.nep_page}`}>NEP p.{r.nep_page}</a>
+          : <span title="Not in the NEP, or no NEP page found">NEP —</span>}
+        {r.house_doc && r.house_page
+          ? <a href={pdfUrl(r.house_doc, r.house_page)} target="_blank" rel="noopener" title={`House Bill 10858, third reading, PDF page ${r.house_page}`}>HB p.{r.house_page}</a>
+          : <span title="Not in the House bill">HB —</span>}
+        {versions.map(({ version: v, doc, page, status }) => (
+          doc && page
+            ? <a key={v.key} href={senatePdfUrl(doc, page)} target="_blank" rel="noopener" title={`The Senate's ${v.short.toLowerCase()}, PDF page ${page}`}>{VERSION_TAG[v.key]} p.{page}</a>
+            : <span key={v.key} title={status == null ? `Not in the Senate's ${v.short.toLowerCase()}` : status === 'nep_only' ? `Not in the Senate's ${v.short.toLowerCase()}` : `Not printed in the Senate's ${v.short.toLowerCase()}: at its House bill amount (untouched)`}>{VERSION_TAG[v.key]} —</span>
+        ))}
+      </span>
+    );
+  }
   return (
     <span className="hgab-ds-pages senate-pages">
       {r.nep_doc && r.nep_page
@@ -304,5 +324,20 @@ export function SenateVersionSwitch({ section, version, rest, search = '' }: {
         );
       })}
     </nav>
+  );
+}
+
+/** A version's short tag in page lists: "CR p.4", "2R p.12". */
+const VERSION_TAG: Record<SenateVersionKey, string> = { cr: 'CR', r2: '2R' };
+
+/** What the newest Senate version did to a row against the one before it (build_compare.py `change`). */
+export function SenateChangeChip({ change }: { change: SenateChange }) {
+  const c = SENATE_CHANGE[change];
+  if (!SENATE_PREVIOUS) return null;
+  return (
+    <span className="hgab-chip senate-chip senate-change-chip" style={{ ['--hgab-group' as string]: c.tone }}
+      title={c.help(SENATE_PREVIOUS, SENATE_CURRENT)}>
+      {c.label}
+    </span>
   );
 }

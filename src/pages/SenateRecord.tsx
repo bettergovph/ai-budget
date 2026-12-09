@@ -1,14 +1,15 @@
 /**
- * `/senate/2027/:program/p/:id`: one project in the Senate committee report. Its House bill name and the
- * report's (when it renames it), NEP, House bill and committee report amounts, the report's page for it, and
- * the House bill project page with its documents. A Senate insertion that revises a project it cuts links that
- * project.
+ * `/senate/2027/:program/p/:id`: one project in every Senate version. Its House bill name and each version's (when it
+ * renames it); NEP, House bill and each Senate version's amounts, a card each with its page (Jason, 2026-12-09: "we
+ * need to preserve versions"); what the newest did against the version before; and the House bill project page with
+ * its documents. A Senate insertion that revises a project it cuts links that project. The address takes any
+ * version's row id (an insertion's id differs by version) or the House bill id.
  */
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import {
-  SenateError, SenateHeader, SenateLoading, SenateNotice, SenateReviewBanner, SenateStatusChip,
+  SenateChangeChip, SenateError, SenateHeader, SenateLoading, SenateNotice, SenateReviewBanner, SenateStatusChip,
 } from '../components/SenateBits';
 import { runQuery } from '../lib/duckdb';
 import * as fmt from '../lib/format';
@@ -17,8 +18,24 @@ import { PROGRAM_NAV } from '../lib/hgab-ui';
 import { REVIEW_ROOT } from '../lib/hgab-review';
 import { sqlStr } from '../lib/hgab-query';
 import {
-  SENATE_ROOT, SENATE_STATUS, coerceSenateProject as coerce, programKey, senatePdfUrl, senateProgramPath, senateProjectsUrl, senateRecordPath, type SenateProject,
+  SENATE_ROOT, SENATE_STATUS, coerceSenateProject as coerce, programKey, senateCompareUrl, senatePdfUrl, senateProgramPath, senateRecordPath,
+  statusOf, type SenateProject, type SenateStatus,
 } from '../lib/senate';
+import { SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, versionDate, type SenateChange, type SenateVersion } from '../lib/senate-versions';
+
+/** A project in one Senate version: its status, amount, name and page (null when the version doesn't have it). */
+interface InVersion { v: SenateVersion; status: SenateStatus | null; php: number | null; title: string | null; listed: boolean; doc: string | null; page: number | null }
+type Row = SenateProject & { change: SenateChange | null; versions: InVersion[] };
+const toRow = (x: Record<string, unknown>): Row => ({
+  ...coerce(x),
+  change: (x.change as SenateChange | null) ?? null,
+  versions: SENATE_VERSIONS.map((v) => ({
+    v, status: (x[`${v.key}_status`] as SenateStatus | null) ?? null,
+    php: x[`${v.key}_php`] != null ? Number(x[`${v.key}_php`]) : null, title: (x[`${v.key}_title`] as string | null) ?? null,
+    listed: !!x[`${v.key}_listed`], doc: (x[`${v.key}_doc`] as string | null) ?? null,
+    page: x[`${v.key}_page`] != null ? Number(x[`${v.key}_page`]) : null,
+  })),
+});
 import '../nep2027.css';
 import '../hgab-explorer.css';
 import '../hgab-dataset.css';
@@ -26,26 +43,27 @@ import '../hgab-dataset.css';
 export default function SenateRecord() {
   const { dataset, id = '' } = useParams();
   const key = programKey(dataset);
-  const [st, setSt] = useState<{ id: string; row: SenateProject | null; replaced: SenateProject | null; err: string | null } | null>(null);
+  const [st, setSt] = useState<{ id: string; row: Row | null; replaced: SenateProject | null; err: string | null } | null>(null);
   useEffect(() => {
     if (!key) return;
     let live = true;
-    const src = `read_parquet(${sqlStr(senateProjectsUrl(key))})`;
-    runQuery<Record<string, unknown>>(`SELECT * EXCLUDE (search_text) FROM ${src} WHERE id = ${sqlStr(id)} OR house_id = ${sqlStr(id)} LIMIT 1`)
+    const src = `read_parquet(${sqlStr(senateCompareUrl(key))})`;
+    const any = [`id = ${sqlStr(id)}`, `house_id = ${sqlStr(id)}`, ...SENATE_VERSIONS.map((v) => `${v.key}_id = ${sqlStr(id)}`)].join(' OR ');
+    runQuery<Record<string, unknown>>(`SELECT * EXCLUDE (search_text) FROM ${src} WHERE ${any} ORDER BY house_id NULLS LAST LIMIT 1`)
       .then(async (r) => {
-        const row = r.rows[0] ? coerce(r.rows[0]) : null;
+        const row = r.rows[0] ? toRow(r.rows[0]) : null;
         let replaced: SenateProject | null = null;
         if (row?.replaces_id) {
           const x = await runQuery<Record<string, unknown>>(`SELECT * EXCLUDE (search_text) FROM ${src} WHERE house_id = ${sqlStr(row.replaces_id)} LIMIT 1`);
           replaced = x.rows[0] ? coerce(x.rows[0]) : null;
         }
-        if (live) setSt({ id, row, replaced, err: row ? null : 'No such project in the Senate committee report data.' });
+        if (live) setSt({ id, row, replaced, err: row ? null : 'No such project in the Senate data.' });
       })
       .catch((e) => { if (live) setSt({ id, row: null, replaced: null, err: String(e?.message || e) }); });
     return () => { live = false; };
   }, [key, id]);
   useEffect(() => {
-    if (st?.row) document.title = `${st.row.title.slice(0, 80)}: Senate committee report · budget.bettergov.ph`;
+    if (st?.row) document.title = `${st.row.title.slice(0, 80)}: the Senate · budget.bettergov.ph`;
   }, [st?.row]);
   if (!key) return <SenateError message="No such program." />;
   const cur = st?.id === id ? st : null;
@@ -56,14 +74,21 @@ export default function SenateRecord() {
   const vsNep = r.nep_php != null ? r.senate_php - r.nep_php : null;
   const pct = (v: number | null, base: number | null) => (v && base ? ` · ${v / base > 0 ? '+' : '−'}${Math.abs((v / base) * 100).toFixed(1)}%` : '');
   const signed = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${fmt.shortPhp(Math.abs(v))}`);
-  // One card per document, as the House bill project page (HgabRecord's stage cards): its amount, the name it gives, its page.
-  const cards: Array<{ stage: string; label: string; sub: string; amount: number | null; name: string | null; href: string | null; page: number | null }> = [
+  // One card per document, as the House bill project page (HgabRecord's stage cards): its amount, the name it gives, its
+  // page; a card per Senate version, oldest first.
+  const cards: Array<{ stage: string; label: string; sub: string; amount: number | null; name: string | null; href: string | null; page: number | null; note?: string }> = [
     { stage: 'nep', label: 'NEP', sub: 'National Expenditure Program', amount: r.nep_php, name: null,
       href: r.nep_doc && r.nep_page ? pdfUrl(r.nep_doc, r.nep_page) : null, page: r.nep_page },
     { stage: 'hgab3', label: 'House bill', sub: 'House Bill 10858, third reading', amount: r.house_php, name: r.hb_title,
       href: r.house_doc && r.house_page ? pdfUrl(r.house_doc, r.house_page) : null, page: r.house_page },
-    { stage: 'senate', label: 'Senate', sub: 'Senate committee report', amount: r.status === 'nep_only' ? null : r.senate_php,
-      name: r.renamed || !r.hb_title ? r.title : null, href: r.senate_page ? senatePdfUrl(r.senate_doc, r.senate_page) : null, page: r.senate_page },
+    ...r.versions.map((x) => ({
+      stage: x.v.key === SENATE_CURRENT.key ? 'senate' : 'senate-before', label: `Senate ${x.v.short.toLowerCase()}`, sub: versionDate(x.v),
+      amount: x.status == null || x.status === 'nep_only' ? null : x.php,
+      name: x.title && x.title !== r.hb_title ? x.title : null,
+      href: x.doc && x.page ? senatePdfUrl(x.doc, x.page) : null, page: x.page,
+      note: x.status == null || x.status === 'nep_only' ? undefined
+        : `${SENATE_STATUS[statusOf({ status: x.status, listed: x.listed })].label}${x.status === 'unchanged' && !x.listed ? ': in none of its files' : ''}`,
+    })),
   ];
   return (
     <>
@@ -71,7 +96,7 @@ export default function SenateRecord() {
       <main className="nep-main">
         <div className="hgab-rec-head">
           <p className="hgab-rec-crumb" aria-label="Breadcrumb">
-            <Link to={SENATE_ROOT}>The Senate committee report, 2027</Link>
+            <Link to={SENATE_ROOT}>The Senate, 2027</Link>
             <span className="sep">›</span>
             <Link to={senateProgramPath(key)}>{PROGRAM_NAV.find((p) => p.key === key)?.label ?? key}</Link>
             <span className="sep">›</span>
@@ -85,11 +110,12 @@ export default function SenateRecord() {
             {r.house_id && <span className="nep-code" title="Line reference, for citing this line">{r.house_id}</span>}
           </p>
           <div className="hgab-rec-labels">
-            <span className="hgab-rec-label"><em>Version</em>Senate committee report</span>
-            <SenateStatusChip status={r.status} />
+            <span className="hgab-rec-label"><em>Newest version</em>Senate {SENATE_CURRENT.short.toLowerCase()}</span>
+            <SenateStatusChip status={statusOf(r)} />
+            {SENATE_PREVIOUS && r.change && r.change !== 'same' && <SenateChangeChip change={r.change} />}
             {r.renamed && <span className="hgab-rec-label"><em>Name</em>Revised by the Senate</span>}
           </div>
-          <p className="hgab-rec-help">{SENATE_STATUS[r.status].help}</p>
+          <p className="hgab-rec-help">{SENATE_STATUS[statusOf(r)].help}</p>
           {r.check_note && (
             <p className="senate-check is-box">
               {r.check_note}.{' '}
@@ -118,14 +144,15 @@ export default function SenateRecord() {
                 </>
               )}
               {c.name && c.name !== r.title && <p className="hgab-rec-card-title" title="The name as this document lists it">“{c.name}”</p>}
-              {c.name && c.stage === 'senate' && r.renamed && <p className="hgab-rec-card-title">The name the Senate committee report gives it.</p>}
+              {c.name && c.stage.startsWith('senate') && <p className="hgab-rec-card-title">The name the Senate gives it.</p>}
+              {c.note && <p className="hgab-rec-card-title senate-rec-status">{c.note}</p>}
               <div className="hgab-rec-card-actions">
                 {c.href ? <a href={c.href} target="_blank" rel="noopener">Open page {c.page} ↗</a> : <span className="hgab-ds-null">No page linked</span>}
               </div>
             </div>
           ))}
           <div className={`hgab-rec-card is-delta ${delta == null ? 'is-empty' : ''}`.trim()}>
-            <div className="hgab-rec-card-stage">Change<small>Senate minus each</small></div>
+            <div className="hgab-rec-card-stage">Change<small>Senate {SENATE_CURRENT.short.toLowerCase()} minus each</small></div>
             <div className={`hgab-rec-card-amt ${delta != null && delta > 0 ? 'is-up' : delta != null && delta < 0 ? 'is-down' : ''}`.trim()}>
               {delta != null ? signed(delta) : '—'}
             </div>

@@ -1,7 +1,8 @@
 /**
- * The Senate committee report's DPWH projects (`/senate/2027/dpwh?view=projects`): every DPWH project of the
- * House bill from the reviewer's index (documents/review.json: red flags, documents, the office and the districts
- * it serves), joined by its comparison row id to its Senate amount and status (senate/2027/dpwh/projects.parquet).
+ * The Senate's DPWH projects (`/senate/2027/dpwh?view=projects`): every DPWH project of the House bill from the
+ * reviewer's index (documents/review.json: red flags, documents, the office and the districts it serves), joined by
+ * its comparison row id to its amount and status in every Senate version (senate/2027/compare/dpwh/projects.parquet:
+ * a column per version, Jason 2026-12-09), and the projects a Senate version inserts, which the reviewer doesn't list.
  * Five of the reviewer's filters (ReviewFilterBar.tsx: region, DPWH office, budget, documents) and our own
  * Changes: what the committee report does to a project, and whether the House inserted it (no NEP line). Each
  * project opens in the reviewer to be reviewed, and on its Senate and House bill pages. This list is also the
@@ -13,7 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Check, Dropdown, FilterBar, PanelFoot } from './ReviewFilterBar';
-import { SenatePages, SenateStatusChip, SignedChange } from './SenateBits';
+import { SenateChangeChip, SenatePages, SenateStatusChip, SignedChange } from './SenateBits';
 import { runQuery } from '../lib/duckdb';
 import { dataUrl } from '../lib/data-url';
 import { downloadCsv } from '../lib/csv';
@@ -27,8 +28,12 @@ import {
 } from '../lib/hgab-review';
 import { fetchStatus } from '../lib/hgab-review-api';
 import {
-  SENATE_STATUS, SENATE_STATUS_ORDER, senateProjectsUrl, senateRecordPath, type SenateStatus,
+  SENATE_STATUS, SENATE_STATUS_ORDER, senateCompareUrl, senateRecordPath, statusOf as senateStatusOf, versionPages,
+  type SenateStatus, type VersionPage,
 } from '../lib/senate';
+import {
+  SENATE_CHANGE, SENATE_CHANGE_ORDER, SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, type SenateChange,
+} from '../lib/senate-versions';
 import '../hgab-review.css';
 
 /** What the list shows of a project's Senate version. */
@@ -52,12 +57,20 @@ interface SenateRow {
   house_page: number | null;
   senate_doc: string;
   senate_page: number | null;
+  /** The newest version prints it (false: untouched). */
+  listed: boolean;
+  /** What the newest version did against the one before (build_compare.py), and the one before's amount. */
+  change: SenateChange | null;
+  prev_php: number | null;
+  versions: VersionPage[];
 }
 
+const PREV = SENATE_PREVIOUS;
 const loadIndex = () => cached('review-index', () => getJson<ReviewIndex>(dataUrl(`hgab/2027/${REVIEW_INDEX_PATH}`), 'Failed to load the project list'));
 const loadSenate = () => cached('senate:dpwh-rows', async () => {
+  const vcols = SENATE_VERSIONS.flatMap((v) => [`${v.key}_php`, `${v.key}_status`, `${v.key}_doc`, `${v.key}_page`]).join(', ');
   const r = await runQuery<Record<string, unknown>>(
-    `SELECT id, house_id, status, title, hb_title, renamed, nep_php, house_php, senate_php, change_php, office, region, program, nep_doc, nep_page, house_doc, house_page, senate_doc, senate_page FROM read_parquet('${senateProjectsUrl('dpwh')}')`);
+    `SELECT id, house_id, status, listed, change, title, hb_title, renamed, nep_php, house_php, senate_php, change_php, office, region, program, nep_doc, nep_page, house_doc, house_page, senate_doc, senate_page, ${vcols} FROM read_parquet('${senateCompareUrl('dpwh')}') WHERE status != 'nep_only'`);
   const num = (v: unknown) => (v == null ? null : Number(v));
   return r.rows.map((x) => ({
     id: String(x.id), house_id: x.house_id == null ? null : String(x.house_id), status: x.status as SenateStatus, title: String(x.title),
@@ -65,7 +78,8 @@ const loadSenate = () => cached('senate:dpwh-rows', async () => {
     senate_php: Number(x.senate_php ?? 0), change_php: Number(x.change_php ?? 0),
     office: x.office == null ? null : String(x.office), region: x.region == null ? null : String(x.region), program: x.program == null ? null : String(x.program),
     nep_doc: x.nep_doc == null ? null : String(x.nep_doc), nep_page: num(x.nep_page), house_doc: x.house_doc == null ? null : String(x.house_doc),
-    house_page: num(x.house_page), senate_doc: String(x.senate_doc ?? 'senate-cr-annex-a4'), senate_page: num(x.senate_page),
+    house_page: num(x.house_page), senate_doc: String(x.senate_doc ?? `senate-${SENATE_CURRENT.key}-annex-a5`), senate_page: num(x.senate_page),
+    listed: !!x.listed, change: (x.change as SenateChange | null) ?? null, prev_php: PREV ? num(x[`${PREV.key}_php`]) : null, versions: versionPages(x),
   } as SenateRow));
 });
 
@@ -93,8 +107,9 @@ export default function SenateDpwhProjects() {
     fetchStatus().then((r) => setShared(r.data)).catch(() => {});
   }, []);
 
-  // Every House project: the reviewer's (with its flags and documents), joined to its Senate row by comparison id.
-  const bySenate = useMemo(() => new Map((senateRows ?? []).filter((r) => r.house_id).map((r) => [r.house_id!, r])), [senateRows]);
+  // Every House project: the reviewer's (with its flags and documents), joined to its Senate row by comparison id; a
+  // Senate insertion by its own id.
+  const bySenate = useMemo(() => new Map((senateRows ?? []).map((r) => [r.house_id ?? r.id, r])), [senateRows]);
   // The reviewer lists most House projects; the rest (rainwater collectors, foreign-assisted projects, ...) join the
   // list without red flags or documents, and can't be opened in the reviewer.
   const reviewed = useMemo(() => (index ? decodeIndex(index) : []), [index]);
@@ -105,7 +120,13 @@ export default function SenateDpwhProjects() {
       office: { name: r.office ?? 'No recorded office', districts: [], tier: null }, region: r.region ?? '', program: r.program ?? '',
       amount: r.house_php ?? 0, flags: [], docs: 0, files: 0, source: 'none', insertion: false, auto: null, bySource: null,
     }));
-    return [...reviewed, ...extra];
+    // The projects a Senate version inserts (no House bill line, so no review): ₱0 in the House bill.
+    const inserted: ReviewProject[] = (senateRows ?? []).filter((r) => !r.house_id).map((r) => ({
+      hgabId: r.id, seq: 0, page: 0, projectId: r.id, title: r.title,
+      office: { name: r.office ?? 'No recorded office', districts: [], tier: null }, region: r.region ?? '', program: r.program ?? '',
+      amount: 0, flags: [], docs: 0, files: 0, source: 'none', insertion: false, auto: null, bySource: null,
+    }));
+    return [...reviewed, ...extra, ...inserted];
   }, [reviewed, senateRows]);
   const inReviewer = useMemo(() => new Set(reviewed.map((p) => p.hgabId)), [reviewed]);
   const flagIndex = useMemo(() => new Map((index?.flags ?? []).map((f, i) => [f.code, i])), [index]);
@@ -121,16 +142,25 @@ export default function SenateDpwhProjects() {
   const levels = useMemo(() => runFunnel(all, steps, ctx), [all, steps, ctx]);
   const afterSteps = levels[levels.length - 1].projects;
 
-  // Changes, after the reviewer's steps: what the Senate does (`sv=`) and whether the House inserted it (`ins=`).
+  // Changes, after the reviewer's steps: what the newest Senate version does (`sv=`), what it did against the version
+  // before (`chg=`), and whether the House inserted it (`ins=`).
   const sv = useMemo(() => (params.get('sv') ?? '').split('|').filter((v): v is SenateStatus => (SENATE_STATUS_ORDER as readonly string[]).includes(v)), [params]);
+  const chg = useMemo(() => (params.get('chg') ?? '').split('|').filter((v): v is SenateChange => v in SENATE_CHANGE), [params]);
   const ins = useMemo(() => (params.get('ins') ?? '').split('|').filter((v): v is Ins => v === 'yes' || v === 'no'), [params]);
   const senateOf = useCallback((p: ReviewProject) => bySenate.get(p.projectId) ?? null, [bySenate]);
-  const statusIn = useCallback((p: ReviewProject) => senateOf(p)?.status ?? 'unchanged', [senateOf]);
-  // Inserted by the House: no NEP line (the Senate row's NEP amount; the reviewer's mark for the few it lacks).
-  const insOf = useCallback((p: ReviewProject): Ins => { const s = senateOf(p); return (s ? s.nep_php == null : p.insertion) ? 'yes' : 'no'; }, [senateOf]);
-  const bySv = useMemo(() => (sv.length ? afterSteps.filter((p) => sv.includes(statusIn(p))) : afterSteps), [afterSteps, sv, statusIn]);
-  const byIns = useMemo(() => (ins.length ? afterSteps.filter((p) => ins.includes(insOf(p))) : afterSteps), [afterSteps, ins, insOf]);
-  const current = useMemo(() => (ins.length ? bySv.filter((p) => ins.includes(insOf(p))) : bySv), [bySv, ins, insOf]);
+  const statusIn = useCallback((p: ReviewProject): SenateStatus => { const s = senateOf(p); return s ? senateStatusOf(s) : 'untouched'; }, [senateOf]);
+  const chgOf = useCallback((p: ReviewProject): SenateChange => senateOf(p)?.change ?? 'same', [senateOf]);
+  // Inserted by the House: no NEP line (the Senate row's NEP amount; the reviewer's mark for the few it lacks). A Senate
+  // insertion is not a House line.
+  const insOf = useCallback((p: ReviewProject): Ins => { const s = senateOf(p); return (s ? s.house_php != null && s.nep_php == null : p.insertion) ? 'yes' : 'no'; }, [senateOf]);
+  const keep = useCallback((p: ReviewProject, skip: 'sv' | 'chg' | 'ins') =>
+    (skip === 'sv' || !sv.length || sv.includes(statusIn(p)))
+    && (skip === 'chg' || !chg.length || chg.includes(chgOf(p)))
+    && (skip === 'ins' || !ins.length || ins.includes(insOf(p))), [sv, chg, ins, statusIn, chgOf, insOf]);
+  const bySv = useMemo(() => afterSteps.filter((p) => keep(p, 'sv')), [afterSteps, keep]);
+  const byChg = useMemo(() => afterSteps.filter((p) => keep(p, 'chg')), [afterSteps, keep]);
+  const byIns = useMemo(() => afterSteps.filter((p) => keep(p, 'ins')), [afterSteps, keep]);
+  const current = useMemo(() => bySv.filter((p) => !sv.length || sv.includes(statusIn(p))), [bySv, sv, statusIn]);
   const sort: Sort = (params.get('sort') as Sort) in SORT_LABEL ? (params.get('sort') as Sort) : 'change';
   const listed = useMemo(() => {
     const val = (p: ReviewProject): number | string => {
@@ -164,8 +194,8 @@ export default function SenateDpwhProjects() {
     stepsRef.current = next;
     update((p) => { p.delete('s'); p.delete('pg'); next.forEach((s) => p.append('s', stepToParam(s))); });
   };
-  const setList = (key: 'sv' | 'ins', v: string[]) => update((p) => { if (v.length) p.set(key, v.join('|')); else p.delete(key); p.delete('pg'); });
-  const toggle = <T extends string>(key: 'sv' | 'ins', cur: T[], v: T) => setList(key, cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]);
+  const setList = (key: 'sv' | 'ins' | 'chg', v: string[]) => update((p) => { if (v.length) p.set(key, v.join('|')); else p.delete(key); p.delete('pg'); });
+  const toggle = <T extends string>(key: 'sv' | 'ins' | 'chg', cur: T[], v: T) => setList(key, cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]);
 
   // A House bill row printed as two lines is two projects in the reviewer and one Senate row: count it once.
   const lines = useMemo(() => countBy(all, (p) => p.projectId), [all]);
@@ -176,26 +206,29 @@ export default function SenateDpwhProjects() {
       if (!s) { t.house += p.amount; return t; }
       if (seen.has(s.id)) return t;
       seen.add(s.id);
-      t.house += s.house_php ?? 0; t.senate += s.senate_php; t.nep += s.nep_php ?? 0;
+      t.house += s.house_php ?? 0; t.senate += s.senate_php; t.nep += s.nep_php ?? 0; t.prev += s.prev_php ?? 0;
       return t;
-    }, { nep: 0, house: 0, senate: 0 });
+    }, { nep: 0, house: 0, senate: 0, prev: 0 });
   }, [current, senateOf]);
-  // Each group counted against the other's checks, as the reviewer's filters.
-  const svCounts = useMemo(() => countBy(byIns, statusIn), [byIns, statusIn]);
-  const insCounts = useMemo(() => countBy(bySv, insOf), [bySv, insOf]);
+  // Each group counted against the others' checks, as the reviewer's filters.
+  const svCounts = useMemo(() => countBy(bySv, statusIn), [bySv, statusIn]);
+  const chgCounts = useMemo(() => countBy(byChg, chgOf), [byChg, chgOf]);
+  const insCounts = useMemo(() => countBy(byIns, insOf), [byIns, insOf]);
 
   const exportCsv = () => {
-    const cols = ['house_id', 'reviewer_id', 'title', 'senate_title', 'office', 'districts', 'region', 'program', 'nep_php', 'house_php', 'senate_php',
-      'vs_house_php', 'vs_nep_php', 'senate_status', 'review_status', 'red_flags', 'nep_doc', 'nep_page', 'house_doc', 'house_page', 'senate_doc', 'senate_page'];
+    const cols = ['house_id', 'reviewer_id', 'title', 'senate_title', 'office', 'districts', 'region', 'program', 'nep_php', 'house_php',
+      ...(PREV ? [`${PREV.key}_php`] : []), 'senate_php', 'vs_house_php', 'vs_nep_php', 'senate_status', ...(PREV ? [`change_since_${PREV.key}`] : []),
+      'review_status', 'red_flags', 'nep_doc', 'nep_page', 'house_doc', 'house_page', 'senate_doc', 'senate_page'];
     const esc = (v: unknown) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const lines = listed.map((p) => {
       const s = senateOf(p);
-      return [p.projectId, p.hgabId, p.title, s?.renamed ? s.title : '', p.office.name, p.office.districts.join('; '), p.region, p.program,
-        s?.nep_php, s?.house_php ?? p.amount, s?.senate_php, s?.change_php, s && s.nep_php != null ? s.senate_php - s.nep_php : '',
-        s ? SENATE_STATUS[s.status].label : '', LIST_STATUS_LABEL[statusOf(p.hgabId)], p.flags.map((i) => index!.flags[i].code).join('; '),
+      return [s?.house_id ?? '', inReviewer.has(p.hgabId) ? p.hgabId : '', p.title, s?.renamed ? s.title : '', p.office.name, p.office.districts.join('; '), p.region, p.program,
+        s?.nep_php, s?.house_php ?? p.amount, ...(PREV ? [s?.prev_php] : []), s?.senate_php, s?.change_php, s && s.nep_php != null ? s.senate_php - s.nep_php : '',
+        s ? SENATE_STATUS[senateStatusOf(s)].label : '', ...(PREV ? [s?.change ? SENATE_CHANGE[s.change].label : ''] : []),
+        inReviewer.has(p.hgabId) ? LIST_STATUS_LABEL[statusOf(p.hgabId)] : '', p.flags.map((i) => index!.flags[i].code).join('; '),
         s?.nep_doc, s?.nep_page, s?.house_doc, s?.house_page, s?.senate_doc, s?.senate_page].map(esc).join(',');
     });
-    downloadCsv('senate-committee-report-2027-dpwh-projects.csv', [cols.join(','), ...lines].join('\n'), { excelBom: true });
+    downloadCsv('senate-2027-dpwh-projects.csv', [cols.join(','), ...lines].join('\n'), { excelBom: true });
   };
 
   if (err) return <p className="nep-status-error">{err}</p>;
@@ -207,26 +240,35 @@ export default function SenateDpwhProjects() {
         <FilterBar key={params.getAll('s').filter((x) => x.startsWith('q:')).join()} ix={index} all={all} steps={steps} current={current}
           ctx={ctx} presets={[]} shared={!!shared} onSteps={applySteps} only={['region', 'office', 'budget', 'extra', 'documents']}
           extra={
-            <Dropdown label="Changes" count={sv.length + ins.length} active={sv.length + ins.length > 0} wide>
+            <Dropdown label="Changes" count={sv.length + ins.length + chg.length} active={sv.length + ins.length + chg.length > 0} wide>
               <div className="rv-dd-cols">
                 <div className="rv-dd-group">
-                  <h3>In the Senate committee report</h3>
-                  {SENATE_STATUS_ORDER.filter((v) => v !== 'nep_only').map((v) => (
+                  <h3>In the Senate's {SENATE_CURRENT.short.toLowerCase()}</h3>
+                  {SENATE_STATUS_ORDER.filter((v) => v !== 'nep_only' && (v !== 'dropped' || svCounts.get(v))).map((v) => (
                     <Check key={v} checked={sv.includes(v)} onChange={() => toggle('sv', sv, v)}
-                      label={SENATE_STATUS[v].label} note={SENATE_STATUS[v].help} k={svCounts.get(v) ?? 0} max={Math.max(1, byIns.length)} />
+                      label={SENATE_STATUS[v].label} note={SENATE_STATUS[v].help} k={svCounts.get(v) ?? 0} max={Math.max(1, bySv.length)} />
                   ))}
                 </div>
+                {PREV && (
+                  <div className="rv-dd-group">
+                    <h3>Since the {PREV.short.toLowerCase()}</h3>
+                    {SENATE_CHANGE_ORDER.map((v) => (
+                      <Check key={v} checked={chg.includes(v)} onChange={() => toggle('chg', chg, v)}
+                        label={SENATE_CHANGE[v].label} note={SENATE_CHANGE[v].help(PREV, SENATE_CURRENT)} k={chgCounts.get(v) ?? 0} max={Math.max(1, byChg.length)} />
+                    ))}
+                  </div>
+                )}
                 <div className="rv-dd-group">
                   <h3>In the House bill</h3>
                   <Check checked={ins.includes('yes')} onChange={() => toggle('ins', ins, 'yes')} label="Inserted by the House"
-                    note="No matching line in the NEP." k={insCounts.get('yes') ?? 0} max={Math.max(1, bySv.length)} />
+                    note="No matching line in the NEP." k={insCounts.get('yes') ?? 0} max={Math.max(1, byIns.length)} />
                   <Check checked={ins.includes('no')} onChange={() => toggle('ins', ins, 'no')} label="Not inserted by the House"
-                    note="A line the NEP proposed too." k={insCounts.get('no') ?? 0} max={Math.max(1, bySv.length)} />
+                    note="A line the NEP proposed too, or one the Senate inserts." k={insCounts.get('no') ?? 0} max={Math.max(1, byIns.length)} />
                 </div>
               </div>
               <PanelFoot>
-                <span>Projects with any checked change; with both columns checked, projects must match each.</span>
-                {sv.length + ins.length > 0 && <button type="button" onClick={() => update((p) => { p.delete('sv'); p.delete('ins'); p.delete('pg'); })}>Clear</button>}
+                <span>Projects with any checked change; with more than one column checked, projects must match each.</span>
+                {sv.length + ins.length + chg.length > 0 && <button type="button" onClick={() => update((p) => { p.delete('sv'); p.delete('ins'); p.delete('chg'); p.delete('pg'); })}>Clear</button>}
               </PanelFoot>
             </Dropdown>
           } />
@@ -234,7 +276,8 @@ export default function SenateDpwhProjects() {
 
       <div className="senate-list-head">
         <p className="nep-table-count">
-          <b>{n(current.length)}</b> projects · NEP {fmt.shortPhp(totals.nep)} (for those in the NEP) · House bill {fmt.shortPhp(totals.house)} · Senate {fmt.shortPhp(totals.senate)}
+          <b>{n(current.length)}</b> projects · NEP {fmt.shortPhp(totals.nep)} (for those in the NEP) · House bill {fmt.shortPhp(totals.house)}
+          {PREV ? ` · ${PREV.short} ${fmt.shortPhp(totals.prev)}` : ''} · {SENATE_CURRENT.short} {fmt.shortPhp(totals.senate)}
           {' '}(<SignedChange v={totals.senate - totals.house} base={totals.house} /> vs the House bill)
         </p>
         <label className="senate-sort">
@@ -253,7 +296,8 @@ export default function SenateDpwhProjects() {
               <th className="nep-th-name">Project</th>
               <th className="num">NEP</th>
               <th className="num">House bill</th>
-              <th className="num senate-col-senate">Senate</th>
+              {PREV && <th className="num senate-col-before">{PREV.short}</th>}
+              <th className="num senate-col-senate">{SENATE_CURRENT.short}</th>
               <th className="num">vs House bill</th>
               <th className="num">vs NEP</th>
               <th>Senate</th>
@@ -277,7 +321,8 @@ export default function SenateDpwhProjects() {
                     {p.flags.length > 0 && <span className="senate-flags" title={p.flags.map((i) => index.flags[i].label).join('\n')}>{p.flags.length} red flag{p.flags.length === 1 ? '' : 's'}</span>}
                   </td>
                   <td className="num nep-td-base">{s?.nep_php != null ? fmt.shortPhp(s.nep_php) : <span className="hgab-ds-null">—</span>}</td>
-                  <td className="num">{fmt.shortPhp(s?.house_php ?? p.amount)}</td>
+                  <td className="num">{s && s.house_php == null ? <span className="hgab-ds-null" title="Not in the House bill: the Senate inserts it">—</span> : fmt.shortPhp(s?.house_php ?? p.amount)}</td>
+                  {PREV && <td className="num senate-col-before">{s?.prev_php != null ? fmt.shortPhp(s.prev_php) : <span className="hgab-ds-null" title={`Not in the ${PREV.short.toLowerCase()}`}>—</span>}</td>}
                   <td className="num senate-col-senate">
                     <strong>{s ? fmt.shortPhp(s.senate_php) : '—'}</strong>
                     {(lines.get(p.projectId) ?? 0) > 1 && (
@@ -286,21 +331,26 @@ export default function SenateDpwhProjects() {
                   </td>
                   <td className="num"><SignedChange v={s ? s.change_php : null} base={s?.house_php} /></td>
                   <td className="num"><SignedChange v={s && s.nep_php != null ? s.senate_php - s.nep_php : null} base={s?.nep_php} /></td>
-                  <td>{s && <SenateStatusChip status={s.status} />}</td>
-                  <td>{s ? <SenatePages r={s} program="dpwh" /> : <span className="hgab-ds-null">—</span>}</td>
+                  <td>
+                    {s && <SenateStatusChip status={senateStatusOf(s)} />}
+                    {PREV && s?.change && s.change !== 'same' && <SenateChangeChip change={s.change} />}
+                  </td>
+                  <td>{s ? <SenatePages r={s} program="dpwh" versions={s.versions} /> : <span className="hgab-ds-null">—</span>}</td>
                   <td className="senate-review-cell">
                     {inReviewer.has(p.hgabId) ? (
                       <>
                         <span className={`rv-status-dot is-${st}`}>{LIST_STATUS_LABEL[st]}</span>
                         <Link className="senate-review-btn" to={`${REVIEW_ROOT}?p=${encodeURIComponent(p.hgabId)}`}>Review →</Link>
                       </>
-                    ) : <span className="hgab-ex-none" title="The reviewer lists the projects with documents to check; this one isn't among them yet">Not in the reviewer</span>}
-                    <Link className="senate-house-link" to={recordPath('dpwh', p.projectId)}>House bill project</Link>
+                    ) : s && !s.house_id
+                      ? <span className="hgab-ex-none" title="Not in the House bill, so not in the reviewer">Inserted by the Senate</span>
+                      : <span className="hgab-ex-none" title="The reviewer lists the projects with documents to check; this one isn't among them yet">Not in the reviewer</span>}
+                    {(!s || s.house_id) && <Link className="senate-house-link" to={recordPath('dpwh', p.projectId)}>House bill project</Link>}
                   </td>
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={9} className="nep-empty">No project passes these filters.</td></tr>}
+            {!rows.length && <tr><td colSpan={PREV ? 10 : 9} className="nep-empty">No project passes these filters.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -312,8 +362,9 @@ export default function SenateDpwhProjects() {
         <button type="button" disabled={page >= pages} onClick={() => update((p) => p.set('pg', String(page + 1)))}>Next →</button>
       </nav>
       <p className="nep-provenance">
-        All {n(all.length)} DPWH projects of the House bill: {n(reviewed.length)} as the <Link to={REVIEW_ROOT}>project reviewer</Link> lists them,
-        with their red flags and documents, and {n(all.length - reviewed.length)} it doesn't list. A review is done in the reviewer: anyone can read
+        All {n(all.length - (senateRows?.filter((r) => !r.house_id).length ?? 0))} DPWH projects of the House bill: {n(reviewed.length)} as the{' '}
+        <Link to={REVIEW_ROOT}>project reviewer</Link> lists them, with their red flags and documents, and the rest it doesn't list; then the{' '}
+        {n(senateRows?.filter((r) => !r.house_id).length ?? 0)} projects a Senate version inserts. A review is done in the reviewer: anyone can read
         it; reviewing needs a volunteer sign-in.
       </p>
     </section>

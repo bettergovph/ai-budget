@@ -182,14 +182,14 @@ function ProgramCard({ p }: { p: SenateProgramRow }) {
   const sv = (k: SenateStatus) => st[k]?.senate_php ?? 0;
   const n = (k: SenateStatus) => st[k]?.count ?? 0;
   // The House budget the Senate keeps as it is, and the parts that leave it or come in.
-  const kept = h('unchanged') + h('renamed') + h('raised') + sv('reduced');
+  const kept = h('unchanged') + h('untouched') + h('renamed') + h('raised') + sv('reduced');
   const removed = h('cut') + (h('reduced') - sv('reduced'));
   const raised = sv('raised') - h('raised');
   const inserted = sv('added');
   const restored = sv('restored');
   const scale = Math.max(p.house_php, p.senate_php) || 1;
   const w = (v: number) => `${(Math.max(0, v) / scale) * 100}%`;
-  const same = n('unchanged') + n('renamed');
+  const same = n('unchanged') + n('untouched') + n('renamed');
   const parts: Array<{ key: string; tone: string; text: string; amount: string; show: boolean }> = [
     { key: 'removed', tone: 'is-removed', show: removed > 0,
       text: `${(n('cut') + n('reduced')).toLocaleString()} ${n('cut') + n('reduced') === 1 ? 'project' : 'projects'} removed${n('reduced') ? ` or reduced (${n('reduced')} reduced)` : ''}`,
@@ -203,7 +203,7 @@ function ProgramCard({ p }: { p: SenateProgramRow }) {
     { key: 'kept', tone: 'is-kept', show: true,
       text: `${same.toLocaleString()} projects keep the same budget${n('renamed') ? ` (${n('renamed').toLocaleString()} under a revised name)` : ''}`,
       // Only the projects whose budget doesn't move; the grey bar also carries the raised and reduced projects' base.
-      amount: fmt.shortPhp(h('unchanged') + h('renamed')) },
+      amount: fmt.shortPhp(h('unchanged') + h('untouched') + h('renamed')) },
   ];
   return (
     <Link to={senateProgramPath(p.key)} className="senate-program-card">
