@@ -1,13 +1,19 @@
 /**
- * `/senate/2027/report/*`: an executive report on the Senate committee report (Jason, 2026-11-21: "an executive report
- * of what was changed and our analysis based on that data ... don't link it for now"), in the shape of the House bill
- * review report (HgabReviewReport.tsx: a bar, pages on the left, cards and tables; its styles, hgab-review-report.css;
- * Jason: "make it look like our hgab's review report"). Not in any menu or the sitemap, and noindex. Every figure
- * comes from senate/2027/report.json (scripts/senate-cr/build_report.py), which reads the published dataset
- * (senate/2027/downloads/) and, for DPWH red flags and documents, the House bill reviewer's index.
+ * `/senate/2027/report/<version>/*`: an executive report on one Senate version of the House bill (Jason, 2026-11-21:
+ * "an executive report of what was changed and our analysis based on that data ... don't link it for now"), in the
+ * shape of the House bill review report (HgabReviewReport.tsx: a bar, pages on the left, cards and tables; its styles,
+ * hgab-review-report.css; Jason: "make it look like our hgab's review report"). Not in any menu or the sitemap, and
+ * noindex. Every figure comes from the version's senate/2027/<key>/report.json (scripts/senate-cr/build_report.py),
+ * which reads its published dataset (senate/2027/<key>/downloads/) and, for DPWH red flags and documents, the House
+ * bill reviewer's index; its annexes' document keys from the version's overview.json.
+ *
+ * Pages are one version's (useSenateVersion): `/senate/2027/report` opens the newest; an address from before versions
+ * (`/senate/2027/report/documents`) opens the committee report's page. Links to the Senate list pages and the explorer
+ * stay unversioned: they show every version.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { SenateVersionSwitch } from '../components/SenateBits';
 import * as fmt from '../lib/format';
 import { cached, getJson, type DatasetKey } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
@@ -15,9 +21,11 @@ import { NAMED_TYPES } from '../lib/hgab-documents';
 import { NAMED_MEANING, REVIEW_ROOT } from '../lib/hgab-review';
 import { DOC_FROM, DOC_LEVEL_LABEL, SENATE_REPORT_DOC_FROM_LABEL as DOC_FROM_LABEL, SENATE_REPORT_DOC_FROM_NOTE as DOC_FROM_NOTE, type DocFrom } from '../lib/hgab-review-report';
 import {
-  SENATE_BASE, SENATE_DATA_ROOT, SENATE_EXPLORER_ROOT, SENATE_PROVISIONS_ROOT, SENATE_REPORT_ROOT, SENATE_ROOT, nameCase, senateListPath,
-  senatePdfUrl, senateProgramPath, senateRecordPath,
+  SENATE_BASE, SENATE_EXPLORER_ROOT, SENATE_ROOT, loadSenateOverview, nameCase, senateListPath,
+  senatePdfUrl, senateProgramPath, senateRecordPath, type SenateOverview,
 } from '../lib/senate';
+import { senateVersionPath, versionDate, type SenateVersion, type SenateVersionKey } from '../lib/senate-versions';
+import { useSenateVersion } from '../lib/use-senate-version';
 import '../hgab-review-report.css';
 import '../senate.css';
 
@@ -52,12 +60,18 @@ interface Report {
   departments: { changed: number; count: number; gains: Dept[]; cuts: Dept[] };
   big_lines: Line[]; unprogrammed_lines: Line[];
   programs: Record<DatasetKey, Program>;
-  dpwh_raised: Array<{ title: string; nep: number | null; house: number; senate: number; change: number; page: number; id: string }>;
+  /** `pap` ("Foreign-assisted projects", ...) is absent in a report.json built before second reading. */
+  dpwh_raised: Array<{ title: string; nep: number | null; house: number; senate: number; change: number; page: number; id: string; pap?: string | null }>;
   dpwh_program_lines: Array<{ line: string; n: number; house: number; senate: number; removed_n: number }>;
   dpwh_mpb: { n: number; house: number; senate: number; removed_n: number; removed: number; inserted_n: number; inserted: number; inserted_removed_n: number; inserted_removed: number };
   dpwh_flags: { removed: Profile; kept: Profile; in_reviewer: number; projects: number };
   /** Absent in a report.json built before 2026-11-27. */
   dpwh_documents?: Documents;
+  /** DPWH projects the Senate inserts (none in the committee report): absent in a report.json built before second reading. */
+  dpwh_senate_inserted?: {
+    n: number; senate: number; restored_n: number;
+    largest: Array<{ title: string; office: string | null; region: string | null; senate: number; status: string; page: number | null; id: string }>;
+  };
   dpwh_offices: Array<{ office: string; districts: string[]; tier: string | null; removed_n: number; removed: number; house: number }>;
   dpwh_central_office: { house: number; senate: number; removed_n: number; removed: number };
   hfep_kinds: Array<{ kind: string; n: number; change: number }>;
@@ -65,7 +79,29 @@ interface Report {
   checks: { run: number; passed: number; totals_run?: number; totals_passed?: number; page_links?: number; page_links_ok?: number };
 }
 
-const loadReport = () => cached('senate:report', () => getJson<Report>(dataUrl(`${SENATE_BASE}/report.json`), 'Could not load the Senate report'));
+const loadReport = (v: SenateVersionKey) =>
+  cached(`senate:${v}:report`, () => getJson<Report>(dataUrl(`${SENATE_BASE}/${v}/report.json`), 'Could not load the Senate report'));
+
+/** One of the version's PDFs, by its role in versions.py (annex_a, dpwh, fmr, ...): its key and "Annex A-5". */
+interface ReportDoc { key: string; label: string }
+type VersionDocs = Partial<Record<string, ReportDoc>>;
+
+/** The version's documents by role, from its overview.json (`version.documents`, versions.py). */
+function versionDocs(o: SenateOverview): VersionDocs {
+  const docs = (o as SenateOverview & { version?: { documents?: Array<{ key: string; role: string; title: string }> } }).version?.documents ?? [];
+  return Object.fromEntries(docs.map((d) => [d.role, { key: d.key, label: d.title.split(':')[0] }]));
+}
+
+/** The version the report shows, for every page: its report addresses and its PDFs. */
+interface ReportVersion {
+  version: SenateVersion;
+  /** A page of the report in this version; '' is the overview. */
+  path: (slug: string) => string;
+  /** A PDF of the version by role; the role's usual key when the overview doesn't list it. */
+  doc: (role: string) => ReportDoc;
+}
+const ReportVersionContext = createContext<ReportVersion | null>(null);
+const useReportVersion = () => useContext(ReportVersionContext)!;
 
 const TITLE = 'What the Senate changed in the 2027 budget';
 /** The report's pages, in the left-hand list; Overview's "In this report" repeats them with their notes. */
@@ -75,14 +111,14 @@ const PAGES: ReadonlyArray<{ slug: string; label: string; note: string }> = [
   { slug: 'amendments', label: 'Largest amendments', note: 'The biggest single amounts the Senate changes, outside DPWH.' },
   { slug: 'unprogrammed', label: 'Unprogrammed', note: 'What the Senate takes out of unprogrammed appropriations, and puts in.' },
   { slug: 'programs', label: 'Infrastructure programs', note: 'DPWH, farm-to-market roads, irrigation and health facilities, project by project.' },
-  { slug: 'dpwh', label: 'DPWH', note: 'Where the Senate’s DPWH cuts fall, and the foreign-assisted projects it raises.' },
+  { slug: 'dpwh', label: 'DPWH', note: 'Where the Senate’s DPWH cuts fall, and the projects it raises or inserts.' },
   { slug: 'offices', label: 'District offices', note: 'The district engineering offices that lose the most budget.' },
   { slug: 'red-flags', label: 'Red flags', note: 'Removed and kept DPWH projects, by red flags and documents.' },
   { slug: 'documents', label: 'Documents', note: 'DPWH projects by how many of the five key documents were found (5 of 5 to 0 of 5), and what the Senate did to them.' },
   { slug: 'provisions', label: 'Provisions', note: 'The Senate’s amendments to the bill’s provisions.' },
   { slug: 'about', label: 'About this report', note: 'What it does not say, and where every figure comes from.' },
 ];
-const pagePath = (slug: string) => (slug ? `${SENATE_REPORT_ROOT}/${slug}` : SENATE_REPORT_ROOT);
+const reportPath = (v: SenateVersion, slug: string) => senateVersionPath('report', v, slug || null);
 
 const php = (v: number | null | undefined) => (v == null ? '—' : fmt.shortPhp(v));
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt.shortPhp(Math.abs(v))}`;
@@ -93,6 +129,9 @@ const n = (v: number) => v.toLocaleString('en-US');
 const PROGRAM_NAME: Record<DatasetKey, string> = {
   dpwh: 'DPWH projects', fmr: 'Farm-to-market roads (DA)', hfep: 'Health facilities (DOH HFEP)', nia: 'Irrigation (NIA)',
 };
+/** "the Senate committee report" → "The Senate committee report". */
+const cap = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`;
+const FAP = 'Foreign-assisted projects';
 
 /** Keeps the page out of search results, beside the Worker's X-Robots-Tag. */
 function useNoindex() {
@@ -105,73 +144,97 @@ function useNoindex() {
 
 export default function SenateReport() {
   useNoindex();
-  const [r, setR] = useState<Report | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { loadReport().then(setR).catch((e) => setErr(String(e?.message || e))); }, []);
-  const { pathname } = useLocation();
+  const { version, rest, redirect } = useSenateVersion('report');
+  const { search } = useLocation();
+  const [s, setS] = useState<{ v: SenateVersionKey; r: Report | null; docs: VersionDocs; err: string | null } | null>(null);
+  useEffect(() => {
+    if (redirect) return;
+    const v = version.key;
+    let live = true;
+    Promise.all([loadReport(v), loadSenateOverview(v)])
+      .then(([r, o]) => { if (live) setS({ v, r, docs: versionDocs(o), err: null }); })
+      .catch((e) => { if (live) setS({ v, r: null, docs: {}, err: String(e?.message || e) }); });
+    return () => { live = false; };
+  }, [version, redirect]);
+  const page = rest.split('/')[0];
   useEffect(() => {
     window.scrollTo(0, 0);
-    const page = PAGES.find((pg) => pg.slug && pathname.startsWith(pagePath(pg.slug)));
-    document.title = `${page ? `${page.label} · ` : ''}${TITLE} · BetterGov.ph`;
-  }, [pathname]);
+    const pg = PAGES.find((x) => x.slug && x.slug === page);
+    document.title = `${pg ? `${pg.label} · ` : ''}${TITLE} · ${version.label} · BetterGov.ph`;
+  }, [page, version]);
+  const cur = s?.v === version.key ? s : null;
+  const ctx = useMemo<ReportVersion>(() => ({
+    version,
+    path: (slug) => reportPath(version, slug),
+    doc: (role) => cur?.docs[role] ?? { key: `senate-${version.key}-${role.replace('_', '-')}`, label: role === 'annex_a' ? 'Annex A' : 'its annex' },
+  }), [version, cur]);
+  if (redirect) return <Navigate to={redirect} replace />;
+  const r = cur?.r ?? null;
+  const err = cur?.err ?? null;
   const asOf = r ? new Date(r.dataset_built_at).toLocaleString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : null;
 
   return (
-    <div className="rr-app">
-      <header className="rr-bar">
-        <Link to="/" className="rr-brand"><img src="https://assets.bettergov.ph/logos/png/horizontal-primary.png" alt="BetterGov.ph" /></Link>
-        <div className="rr-bar-title">
-          <h1><Link to={SENATE_REPORT_ROOT}>{TITLE}</Link></h1>
-          <span>Executive report · FY2027 Senate committee report on HB 10858</span>
-        </div>
-        <nav className="rr-bar-links" aria-label="Report">
-          <Link to={SENATE_DATA_ROOT} className="rr-btn">Senate dataset</Link>
-          <Link to={`${SENATE_ROOT}/overview`} className="rr-btn">Senate pages</Link>
-        </nav>
-      </header>
-      <div className="rr-layout">
-        <nav className="rr-toc" aria-label="Report pages">
-          <p className="rr-toc-h">Pages</p>
-          <ol>
-            {PAGES.map((pg) => (
-              <li key={pg.slug}>
-                <NavLink to={pagePath(pg.slug)} end={!pg.slug} className={({ isActive }) => (isActive ? 'is-on' : undefined)}>{pg.label}</NavLink>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <main className="rr-main">
-          <div className="rr-notice">
-            <p className="rr-stamp"><b>Under citizen review</b> · data as of {asOf ?? '…'} (Philippine time)</p>
-            <p>
-              Our reading of the Senate Committee on Finance’s report on House Bill 10858, the FY 2027 General Appropriations Bill. We have not finished
-              checking every figure: before you cite one, open the page of the committee report it gives.
-            </p>
-            <p>
-              <b>This report isn’t linked from the site yet; please don’t share it.</b> A red flag is a reason to look, not a finding, and the Senate gives
-              no reason for each project it removes.
-            </p>
+    <ReportVersionContext.Provider value={ctx}>
+      <div className="rr-app">
+        <header className="rr-bar">
+          <Link to="/" className="rr-brand"><img src="https://assets.bettergov.ph/logos/png/horizontal-primary.png" alt="BetterGov.ph" /></Link>
+          <div className="rr-bar-title">
+            <h1><Link to={reportPath(version, '')}>{TITLE}</Link></h1>
+            <span>Executive report · FY2027 {version.name.replace(/^the /, '')} · HB 10858</span>
           </div>
-          {err ? <div className="rr-gate"><h2>We couldn’t load the report</h2><p>{err}</p></div>
-            : !r ? <div className="rr-gate"><span role="status">Loading the report…</span></div> : (
-              <Routes>
-                <Route index element={<Overview r={r} />} />
-                <Route path="bill" element={<BillPage r={r} />} />
-                <Route path="amendments" element={<AmendmentsPage r={r} />} />
-                <Route path="unprogrammed" element={<UnprogrammedPage r={r} />} />
-                <Route path="programs" element={<ProgramsPage r={r} />} />
-                <Route path="dpwh" element={<DpwhPage r={r} />} />
-                <Route path="offices" element={<OfficesPage r={r} />} />
-                <Route path="red-flags" element={<FlagsPage r={r} />} />
-                <Route path="documents" element={<DocumentsPage r={r} />} />
-                <Route path="provisions" element={<ProvisionsPage r={r} />} />
-                <Route path="about" element={<AboutPage r={r} />} />
-                <Route path="*" element={<PageHead title="No such page"><p><Link to={SENATE_REPORT_ROOT}>Back to the overview</Link></p></PageHead>} />
-              </Routes>
-            )}
-        </main>
+          <nav className="rr-bar-links" aria-label="Report">
+            <Link to={senateVersionPath('data', version)} className="rr-btn">Senate dataset</Link>
+            <Link to={`${SENATE_ROOT}/overview`} className="rr-btn">Senate pages</Link>
+          </nav>
+        </header>
+        <div className="rr-layout">
+          <nav className="rr-toc" aria-label="Report pages">
+            <p className="rr-toc-h">Pages</p>
+            <ol>
+              {PAGES.map((pg) => (
+                <li key={pg.slug}>
+                  <NavLink to={reportPath(version, pg.slug)} end={!pg.slug} className={({ isActive }) => (isActive ? 'is-on' : undefined)}>{pg.label}</NavLink>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <main className="rr-main">
+            <SenateVersionSwitch section="report" version={version} rest={rest} search={search} />
+            <div className="rr-notice">
+              <p className="rr-stamp"><b>Under citizen review</b> · data as of {asOf ?? '…'} (Philippine time)</p>
+              <p>
+                Our reading of {version.name} (House Bill 10858, the FY 2027 General Appropriations Bill; its PDFs prepared {versionDate(version)}). We have
+                not finished checking every figure: before you cite one, open the page of the Senate’s PDF it gives.
+              </p>
+              <p>
+                <b>This report isn’t linked from the site yet; please don’t share it.</b> A red flag is a reason to look, not a finding, and the Senate gives
+                no reason for each project it removes.
+              </p>
+            </div>
+            {err ? <div className="rr-gate"><h2>We couldn’t load the report on {version.name}</h2><p>{err}</p></div>
+              : !r ? <div className="rr-gate"><span role="status">Loading the report…</span></div> : (
+                // Under /senate/2027/report/*: the version's slug, then the page (useSenateVersion sent any other address on).
+                <Routes>
+                  <Route path=":version">
+                    <Route index element={<Overview r={r} />} />
+                    <Route path="bill" element={<BillPage r={r} />} />
+                    <Route path="amendments" element={<AmendmentsPage r={r} />} />
+                    <Route path="unprogrammed" element={<UnprogrammedPage r={r} />} />
+                    <Route path="programs" element={<ProgramsPage r={r} />} />
+                    <Route path="dpwh" element={<DpwhPage r={r} />} />
+                    <Route path="offices" element={<OfficesPage r={r} />} />
+                    <Route path="red-flags" element={<FlagsPage r={r} />} />
+                    <Route path="documents" element={<DocumentsPage r={r} />} />
+                    <Route path="provisions" element={<ProvisionsPage r={r} />} />
+                    <Route path="about" element={<AboutPage r={r} />} />
+                    <Route path="*" element={<PageHead title="No such page"><p><Link to={reportPath(version, '')}>Back to the overview</Link></p></PageHead>} />
+                  </Route>
+                </Routes>
+              )}
+          </main>
+        </div>
       </div>
-    </div>
+    </ReportVersionContext.Provider>
   );
 }
 
@@ -207,13 +270,21 @@ function Finding({ head, children }: { head: ReactNode; children: ReactNode }) {
   return <li><b>{head}</b> {children}</li>;
 }
 
+/** The raised DPWH projects that are foreign-assisted; null when the report.json predates `pap` (we can't tell). */
+function raisedFap(r: Report) {
+  return r.dpwh_raised.some((x) => x.pap !== undefined) ? r.dpwh_raised.filter((x) => x.pap === FAP) : null;
+}
+
+/** A page of the version's Annex A. */
 function Page({ page }: { page: number }) {
-  return <a className="rr-link" href={senatePdfUrl('senate-cr-annex-a', page)} target="_blank" rel="noreferrer">p. {page}</a>;
+  const { doc } = useReportVersion();
+  return <a className="rr-link" href={senatePdfUrl(doc('annex_a').key, page)} target="_blank" rel="noreferrer">p. {page}</a>;
 }
 
 // --- Overview ---------------------------------------------------------------------------------------------------------
 
 function Overview({ r }: { r: Report }) {
+  const { version, path: pagePath } = useReportVersion();
   const t = r.totals;
   const dp = r.programs.dpwh;
   const fmr = r.programs.fmr;
@@ -230,30 +301,41 @@ function Overview({ r }: { r: Report }) {
   const raised = r.dpwh_raised.reduce((a, x) => a + x.change, 0);
   const raisedNep = r.dpwh_raised.reduce((a, x) => a + (x.nep ?? 0), 0);
   const raisedHouse = r.dpwh_raised.reduce((a, x) => a + x.house, 0);
+  const fap = raisedFap(r);
   const cut = dp.status.cut!;
+  const ins = r.dpwh_senate_inserted;
   const fl = r.dpwh_flags;
   return (
     <>
       <PageHead title="Overview">
-        <p>What the Senate Committee on Finance changed in the House bill (HB 10858), and what the data shows. Every figure is in the <Link to={SENATE_DATA_ROOT}>Senate dataset</Link>.</p>
+        <p>What {version.name} changes in the House bill (HB 10858), and what the data shows. Every figure is in its <Link to={senateVersionPath('data', version)}>Senate dataset</Link>.</p>
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
           <Card label="Total new appropriations, Senate" value={trillion(t.total.senate)} note={`${signed(t.total.net)} vs the House bill`} to={pagePath('bill')} />
           <Card label="Moved between lines" value={php(t.programmed.increase)} note="raised in some lines, cut from others" to={pagePath('amendments')} />
-          <Card label="DPWH projects, Senate" value={php(dp.senate)} tone="down" note={`${signed(dp.senate - dp.house)} vs the House bill`} to={pagePath('dpwh')} />
+          <Card label="DPWH projects, Senate" value={php(dp.senate)} tone={dp.senate < dp.house ? 'down' : 'up'} note={`${signed(dp.senate - dp.house)} vs the House bill`} to={pagePath('dpwh')} />
           <Card label="DPWH projects removed" value={n(cut.n)} tone="down" note={`${php(cut.house)} of House bill budget`} to={pagePath('dpwh')} />
         </div>
         <h3 className="rr-h3">Key findings</h3>
         <ul className="sr-findings">
-          <Finding head="The same total, different priorities.">
-            The Senate keeps programmed appropriations at {php(t.programmed.house)}, the House bill’s to the peso, and moves {php(t.programmed.increase)} between lines.
-            Total new appropriations go from {trillion(t.total.house)} to {trillion(t.total.senate)} ({signed(t.total.net)}), all of it in unprogrammed appropriations.
-          </Finding>
+          {t.programmed.net === 0 ? (
+            <Finding head="The same total, different priorities.">
+              The Senate keeps programmed appropriations at {php(t.programmed.house)}, the House bill’s to the peso, and moves {php(t.programmed.increase)} between lines.
+              Total new appropriations go from {trillion(t.total.house)} to {trillion(t.total.senate)} ({signed(t.total.net)})
+              {t.total.net === t.unprogrammed.net ? ', all of it in unprogrammed appropriations' : ''}.
+            </Finding>
+          ) : (
+            <Finding head="A different total.">
+              The Senate takes programmed appropriations from {php(t.programmed.house)} to {php(t.programmed.senate)} ({signed(t.programmed.net)}), and unprogrammed
+              appropriations {signed(t.unprogrammed.net)}. Total new appropriations go from {trillion(t.total.house)} to {trillion(t.total.senate)} ({signed(t.total.net)}).
+            </Finding>
+          )}
           {dpwhDept && (
-            <Finding head="DPWH takes the largest Senate cut.">
+            <Finding head={r.departments.cuts[0]?.name === dpwhDept.name ? 'DPWH takes the largest Senate cut.' : 'DPWH is cut.'}>
               The department falls {signed(dpwhDept.net)} ({pct(dpwhDept.net, dpwhDept.house)}). Its projects go from {php(dp.house)} to {php(dp.senate)}: the Senate
-              removes {n(cut.n)} projects worth {php(cut.house)} and raises {n(dp.status.raised?.n ?? 0)} by {php(dp.status.raised?.change ?? 0)}.
+              removes {n(cut.n)} projects worth {php(cut.house)} and raises {n(dp.status.raised?.n ?? 0)} by {php(dp.status.raised?.change ?? 0)}
+              {ins?.n ? <>, and inserts {n(ins.n)} of its own worth {php(ins.senate)}</> : null}.
             </Finding>
           )}
           <Finding head="Most of what the Senate removes, the House had inserted.">
@@ -262,9 +344,11 @@ function Overview({ r }: { r: Report }) {
             {n(dp.nep_proposed.n)} projects the NEP proposed ({php(dp.nep_proposed.removed)}). In farm-to-market roads it removes {n(fmr.house_inserted.removed_n)} of the{' '}
             {n(fmr.house_inserted.n)} House insertions.
           </Finding>
-          <Finding head="Foreign-assisted projects come back, in part.">
-            All {r.dpwh_raised.length} DPWH projects the Senate raises are foreign-assisted, by {php(raised)}: from {php(raisedHouse)} in the House bill to {php(raisedHouse + raised)},
-            against {php(raisedNep)} in the NEP.
+          <Finding head={fap?.length ? 'Foreign-assisted projects come back, in part.' : 'Some DPWH projects are raised.'}>
+            {fap?.length === r.dpwh_raised.length
+              ? <>All {n(r.dpwh_raised.length)} DPWH projects the Senate raises are foreign-assisted, by {php(raised)}</>
+              : <>The Senate raises {n(r.dpwh_raised.length)} DPWH projects{fap?.length ? `, ${n(fap.length)} of them foreign-assisted,` : ''} by {php(raised)}</>}
+            : from {php(raisedHouse)} in the House bill to {php(raisedHouse + raised)}, against {php(raisedNep)} in the NEP.
             {nscr && mmsp.length > 0 && <> The Department of Transportation gains {php(nscr.net + mmsp.reduce((a, x) => a + x.net, 0))} on two railways (North-South Commuter Railway, Metro Manila Subway).</>}
           </Finding>
           {(map || phic) && (
@@ -299,11 +383,12 @@ function Overview({ r }: { r: Report }) {
 // --- The whole bill -----------------------------------------------------------------------------------------------------
 
 function BillPage({ r }: { r: Report }) {
+  const { version, path: pagePath } = useReportVersion();
   const t = r.totals;
   return (
     <>
       <PageHead title="The whole bill">
-        <p>The Senate committee report’s General Summary beside the House bill’s. {r.departments.changed} of {r.departments.count} departments and funds change.</p>
+        <p>The General Summary of {version.name} beside the House bill’s. {r.departments.changed} of {r.departments.count} departments and funds change.</p>
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
@@ -312,7 +397,9 @@ function BillPage({ r }: { r: Report }) {
           <Card label="Departments" value={signed(t.departments.net)} tone={t.departments.net < 0 ? 'down' : 'up'} note={`special purpose funds ${signed(t.spf.net)}`} />
           <Card label="Unprogrammed, Senate" value={php(t.unprogrammed.senate)} note={`${signed(t.unprogrammed.net)} vs the House bill`} to={pagePath('unprogrammed')} />
         </div>
-        <p className="rr-note">The departments together lose {php(Math.abs(t.departments.net))}; the special purpose funds gain the same, so the programmed total doesn’t move.</p>
+        {t.programmed.net === 0 && t.departments.net < 0 && (
+          <p className="rr-note">The departments together lose {php(Math.abs(t.departments.net))}; the special purpose funds gain the same, so the programmed total doesn’t move.</p>
+        )}
         <div className="sr-split">
           <DeptTable title="Largest Senate increases, by department" rows={r.departments.gains} />
           <DeptTable title="Largest Senate cuts, by department" rows={r.departments.cuts} />
@@ -372,12 +459,13 @@ function LineTable({ rows, noAgency = false }: { rows: Line[]; noAgency?: boolea
 }
 
 function AmendmentsPage({ r }: { r: Report }) {
+  const { doc } = useReportVersion();
   const animal = r.big_lines.filter((x) => (x.item ?? '').includes('Animal Industry'));
   const bef = r.big_lines.find((x) => (x.item ?? '').includes('Basic Education Facilities'));
   return (
     <>
       <PageHead title="Largest amendments">
-        <p>The biggest single amounts the Senate changes, outside DPWH (its own page). Each is one amount Annex A prints; the page link opens the committee report there.</p>
+        <p>The biggest single amounts the Senate changes, outside DPWH (its own page). Each is one amount {doc('annex_a').label} prints; the page link opens it there.</p>
       </PageHead>
       <section className="rr-sec">
         <LineTable rows={r.big_lines} />
@@ -394,11 +482,16 @@ function AmendmentsPage({ r }: { r: Report }) {
 }
 
 function UnprogrammedPage({ r }: { r: Report }) {
+  const { version } = useReportVersion();
   const u = r.totals.unprogrammed;
   return (
     <>
       <PageHead title="Unprogrammed appropriations">
-        <p>Budget that is released only when there is money for it (new revenue, loans). The Senate rebuilds the list: a lump sum for foreign-assisted projects gives way to named ones.</p>
+        <p>
+          Budget that is released only when there are funds for it (new revenue, loans). The Senate rebuilds the list
+          {/* Read from the committee report's Annex A (2026-11-21); later versions' lists are in the table. */}
+          {version.key === 'cr' ? ': a lump sum for foreign-assisted projects gives way to named ones.' : '.'}
+        </p>
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
@@ -418,11 +511,16 @@ function UnprogrammedPage({ r }: { r: Report }) {
 // --- Infrastructure -----------------------------------------------------------------------------------------------------
 
 function ProgramsPage({ r }: { r: Report }) {
+  const { version, doc } = useReportVersion();
   const { fmr, nia, hfep: hf } = r.programs;
+  const annexes = (['fmr', 'hfep', 'nia', 'dpwh'] as const).map((k) => doc(k).label.replace(/^Annex /, '')).sort();
   return (
     <>
       <PageHead title="Infrastructure programs">
-        <p>The four programs the committee report lists project by project (Annexes A-1 to A-4). The NEP, the House bill and the Senate are versions of one budget: compare them, don’t add them.</p>
+        <p>
+          The four programs {version.name} lists project by project (Annexes {annexes.slice(0, -1).join(', ')} and {annexes[annexes.length - 1]}). The NEP, the
+          House bill and the Senate are versions of one budget: compare them, don’t add them.
+        </p>
       </PageHead>
       <section className="rr-sec">
         <div className="rr-table-wrap">
@@ -466,7 +564,7 @@ function ProgramsPage({ r }: { r: Report }) {
           <Finding head={`Health facilities (HFEP): ${php(hf.house)} to ${php(hf.senate)}.`}>
             The Senate adds {r.hfep_kinds.map((k) => `${php(k.change)} for ${k.kind.toLowerCase().replace(/vehicle$/, 'vehicles')}`).join(', ')}: {n(hf.status.added?.n ?? 0)} documented
             additions of facility components (some for a facility whose other component the House bill funds), {n(hf.status.restored?.n ?? 0)} restored from the NEP and {n(hf.status.raised?.n ?? 0)} raised.
-            It removes one.
+            {hf.status.cut && <> It removes {hf.status.cut.n === 1 ? 'one' : n(hf.status.cut.n)}.</>}
           </Finding>
         </ul>
       </section>
@@ -475,14 +573,19 @@ function ProgramsPage({ r }: { r: Report }) {
 }
 
 function DpwhPage({ r }: { r: Report }) {
+  const { version, doc } = useReportVersion();
+  const annex = doc('dpwh');
   const dp = r.programs.dpwh;
   const cut = dp.status.cut!;
   const raised = r.dpwh_raised.reduce((a, x) => a + x.change, 0);
+  const fap = raisedFap(r);
+  const allFap = fap != null && fap.length === r.dpwh_raised.length;
+  const ins = r.dpwh_senate_inserted;
   const regions = [...dp.regions].filter((x) => x.house > 0).sort((a, b) => (a.senate - a.house) / a.house - (b.senate - b.house) / b.house);
   return (
     <>
       <PageHead title="DPWH">
-        <p>The DPWH projects of the House bill in the Senate committee report (Annex A-4): {php(dp.house)} in the House bill, {php(dp.senate)} in the Senate.</p>
+        <p>The DPWH projects in {version.name} ({annex.label}): {php(dp.house)} in the House bill, {php(dp.senate)} in the Senate’s version.</p>
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
@@ -490,12 +593,14 @@ function DpwhPage({ r }: { r: Report }) {
           <Card label="House insertions removed" value={`${n(dp.house_inserted.removed_n)} of ${n(dp.house_inserted.n)}`} tone="down"
             note={`${php(dp.house_inserted.removed)}, ${pct(dp.house_inserted.removed, dp.house_inserted.house)} of their budget`} />
           <Card label="NEP-proposed projects removed" value={`${n(dp.nep_proposed.removed_n)} of ${n(dp.nep_proposed.n)}`} note={php(dp.nep_proposed.removed)} />
-          <Card label="Foreign-assisted projects raised" value={n(r.dpwh_raised.length)} tone="up" note={`+${php(raised)}`} to={senateListPath('dpwh', 'status', 'raised')} />
+          <Card label={allFap ? 'Foreign-assisted projects raised' : 'Projects raised'} value={n(r.dpwh_raised.length)} tone="up"
+            note={`+${php(raised)}${fap && !allFap ? `; ${n(fap.length)} foreign-assisted` : ''}`} to={senateListPath('dpwh', 'status', 'raised')} />
         </div>
         <p className="rr-note">
           The Central Office’s projects carry {php(r.dpwh_central_office.removed)} of the removed budget ({n(r.dpwh_central_office.removed_n)} projects). Multi-purpose buildings: the
           Senate removes {n(r.dpwh_mpb.removed_n)} of {n(r.dpwh_mpb.n)} ({php(r.dpwh_mpb.removed)} of {php(r.dpwh_mpb.house)}), {n(r.dpwh_mpb.inserted_removed_n)} of them among
           the {n(r.dpwh_mpb.inserted_n)} the House inserted.
+          {ins?.n ? <> The Senate also inserts {n(ins.n)} DPWH projects of its own ({php(ins.senate)}){ins.restored_n ? <>, {n(ins.restored_n)} of them restored from the NEP</> : null}: below.</> : null}
         </p>
         <div className="sr-split">
           <div>
@@ -534,23 +639,57 @@ function DpwhPage({ r }: { r: Report }) {
         </div>
       </section>
       <section className="rr-sec">
-        <h3 className="rr-h3 is-first">The foreign-assisted projects the Senate raises</h3>
+        <h3 className="rr-h3 is-first">{allFap ? 'The foreign-assisted projects the Senate raises' : 'The projects the Senate raises'}</h3>
         <div className="rr-table-wrap">
           <table className="rr-table">
-            <thead><tr><th scope="col">Project</th><th scope="col" className="num">NEP</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate</th><th scope="col" className="num">Change</th><th scope="col">Annex A-4</th></tr></thead>
+            <thead><tr><th scope="col">Project</th><th scope="col" className="num">NEP</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate</th><th scope="col" className="num">Change</th><th scope="col">{annex.label}</th></tr></thead>
             <tbody>
               {r.dpwh_raised.map((x) => (
                 <tr key={x.id}>
-                  <th scope="row"><Link to={senateRecordPath('dpwh', x.id)}>{x.title}</Link></th>
+                  <th scope="row">
+                    <Link to={senateRecordPath('dpwh', x.id)}>{x.title}</Link>
+                    {fap && !allFap && x.pap && <span className="rr-sub">{x.pap}</span>}
+                  </th>
                   <td className="num">{php(x.nep)}</td><td className="num">{php(x.house)}</td><td className="num"><b>{php(x.senate)}</b></td>
                   <td className="num"><Chg v={x.change} base={x.house} /></td>
-                  <td><a className="rr-link" href={senatePdfUrl('senate-cr-annex-a4', x.page)} target="_blank" rel="noreferrer">p. {x.page}</a></td>
+                  <td><a className="rr-link" href={senatePdfUrl(annex.key, x.page)} target="_blank" rel="noreferrer">p. {x.page}</a></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
+      {ins?.n ? (
+        <section className="rr-sec">
+          <h3 className="rr-h3 is-first">The projects the Senate inserts</h3>
+          <p className="rr-note">
+            {n(ins.n)} DPWH projects that aren’t in the House bill, {php(ins.senate)} in all{ins.restored_n ? <>; {n(ins.restored_n)} of them are in the NEP and the Senate restores them</> : null}.
+            {ins.largest.length < ins.n && <> The {n(ins.largest.length)} largest:</>}
+          </p>
+          <div className="rr-table-wrap">
+            <table className="rr-table">
+              <thead><tr><th scope="col">Project</th><th scope="col">Office</th><th scope="col" className="num">Senate</th><th scope="col">{annex.label}</th></tr></thead>
+              <tbody>
+                {ins.largest.map((x) => (
+                  <tr key={x.id}>
+                    <th scope="row">
+                      <Link to={senateRecordPath('dpwh', x.id)}>{x.title}</Link>
+                      {x.status === 'restored' && <span className="rr-tag">Restored from the NEP</span>}
+                    </th>
+                    <td>{x.office ?? '—'}{x.region && <span className="rr-sub">{x.region}</span>}</td>
+                    <td className="num"><b>{php(x.senate)}</b></td>
+                    <td>{x.page ? <a className="rr-link" href={senatePdfUrl(annex.key, x.page)} target="_blank" rel="noreferrer">p. {x.page}</a> : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="rr-note">
+            Every one, with its page: <Link to={senateListPath('dpwh', 'status', 'added')}>the DPWH projects the Senate adds</Link>
+            {ins.restored_n ? <> and <Link to={senateListPath('dpwh', 'status', 'restored')}>those it restores from the NEP</Link></> : null}.
+          </p>
+        </section>
+      ) : null}
     </>
   );
 }
@@ -586,6 +725,7 @@ function OfficesPage({ r }: { r: Report }) {
 }
 
 function FlagsPage({ r }: { r: Report }) {
+  const { version, path: pagePath } = useReportVersion();
   const fl = r.dpwh_flags;
   const rows: Array<[string, string, string]> = [
     ['Flagged as a potential NEP insertion', `${fl.removed.insertion_flag}%`, `${fl.kept.insertion_flag}%`],
@@ -613,7 +753,7 @@ function FlagsPage({ r }: { r: Report }) {
           </table>
         </div>
         <p className="rr-note">
-          A red flag is a reason to look, not a finding. The committee report gives no reason for each project it removes: this is a pattern in the data, not the
+          A red flag is a reason to look, not a finding. {cap(version.name)} gives no reason for each project it removes: this is a pattern in the data, not the
           Senate’s stated reason. The red flags and documents are the House bill’s (research.bettergov.ph and ours), as built for the reviewer.
           Documents project by project, 5 of 5 to 0 of 5: <Link to={pagePath('documents')}>Documents</Link>.
         </p>
@@ -632,6 +772,7 @@ function FlagsPage({ r }: { r: Report }) {
  * (checked against its docTally when built).
  */
 function DocumentsPage({ r }: { r: Report }) {
+  const { version } = useReportVersion();
   const [params, setParams] = useSearchParams();
   const raw = params.get('from') ?? '';
   const from: DocFrom = (DOC_FROM as readonly string[]).includes(raw) ? raw as DocFrom : 'either';
@@ -647,7 +788,7 @@ function DocumentsPage({ r }: { r: Report }) {
       <PageHead title="Documents">
         <p>
           The DPWH projects in the House bill by how many of the five key documents were found for them, counted as in the House bill{' '}
-          <Link to={REVIEW_ROOT}>project reviewer</Link>, and what the Senate committee report does to each: its budget in the House bill and in the Senate’s
+          <Link to={REVIEW_ROOT}>project reviewer</Link>, and what {version.name} does to each: its budget in the House bill and in the Senate’s
           version, and the projects the Senate removes (cuts to zero).
         </p>
       </PageHead>
@@ -681,7 +822,7 @@ function DocumentsPage({ r }: { r: Report }) {
         <p className="rr-note">
           Each row: the projects with that many of the five key documents (program of work, BP 202, development council endorsement, geotagged photos,
           certificate of implementability) in {from === 'either' ? 'either source' : `the ${DOC_FROM_LABEL[from]}`} and their House bill budget; the projects
-          the Senate removes (cuts to zero) and their House bill budget; and what remains in the Senate committee report: the projects it keeps and its budget
+          the Senate removes (cuts to zero) and their House bill budget; and what remains in {version.name}: the projects it keeps and its budget
           for them, which also counts what it raises or reduces. Small figures: the share of all projects in the House bill, then of all remaining ones.
           Remaining budget in red is lower than the House bill’s.
           {unchecked > 0 && <> “Not checked yet”: {n(unchecked)} lines outside research.bettergov.ph’s document check (foreign-assisted projects, small facility lines).</>}
@@ -813,7 +954,7 @@ function DocumentsPage({ r }: { r: Report }) {
 
       <section className="rr-sec">
         <p className="rr-note">
-          The committee report gives no reason for each project it removes: this is a pattern in the data, not the Senate’s stated reason. Having a document
+          {cap(version.name)} gives no reason for each project it removes: this is a pattern in the data, not the Senate’s stated reason. Having a document
           doesn’t verify what’s in it. Documents as found for the House bill reviewer{d.reviewer_built_at && <> (as of {d.reviewer_built_at.slice(0, 10)})</>}:
           research.bettergov.ph’s document check and our links to the files.
         </p>
@@ -893,15 +1034,16 @@ function RemovedShare({ c, count }: { c: DocCell; count?: boolean }) {
 }
 
 function ProvisionsPage({ r }: { r: Report }) {
+  const { version, doc } = useReportVersion();
   const p = r.provisions;
   return (
     <>
       <PageHead title="Provisions">
-        <p>The rules attached to the budget: amounts written into special provisions, conditions on releases, reports agencies must file (Annex B).</p>
+        <p>The rules attached to the budget: amounts written into special provisions, conditions on releases, reports agencies must file ({doc('annex_b').label} of {version.name}).</p>
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
-          <Card label="Senate amendments to provisions" value={n(p.n)} to={SENATE_PROVISIONS_ROOT} />
+          <Card label="Senate amendments to provisions" value={n(p.n)} to={senateVersionPath('provisions', version)} />
           <Card label="Special provisions" value={n(p.n - p.general)} />
           <Card label="General provisions" value={n(p.general)} />
         </div>
@@ -912,28 +1054,29 @@ function ProvisionsPage({ r }: { r: Report }) {
             <tbody>{p.by_department.map((x) => <tr key={x.department}><th scope="row">{nameCase(x.department.replace(/^[IVXL]+\.\s*/, ''))}</th><td className="num">{n(x.n)}</td></tr>)}</tbody>
           </table>
         </div>
-        <p className="rr-note">Read them all, with the House bill page each one changes: <Link to={SENATE_PROVISIONS_ROOT}>Provisions</Link>.</p>
+        <p className="rr-note">Read them all, with the House bill page each one changes: <Link to={senateVersionPath('provisions', version)}>Provisions</Link>.</p>
       </section>
     </>
   );
 }
 
 function AboutPage({ r }: { r: Report }) {
+  const { version } = useReportVersion();
   return (
     <>
       <PageHead title="About this report" />
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">What this report does not say</h3>
         <ul className="sr-list">
-          <li>The Senate committee report is the committee’s version. The Senate still votes on it, and both chambers then settle one text in the bicameral conference.</li>
-          <li>The report changes amounts; it doesn’t give a reason for each project it removes. Patterns here (red flags, House insertions) are what the data shows, not the Senate’s reasons.</li>
+          <li>{version.about} It isn’t the final budget: both chambers still settle one text in the bicameral conference.</li>
+          <li>{cap(version.name)} changes amounts; it doesn’t give a reason for each project it removes. Patterns here (red flags, House insertions) are what the data shows, not the Senate’s reasons.</li>
           <li>A red flag is a reason to look, not a finding. An office’s budget is not a statement about any official.</li>
-          <li>The NEP, the House bill and the Senate committee report are versions of one budget: compare them, never add them.</li>
+          <li>The NEP, the House bill and {version.name} are versions of one budget: compare them, never add them.</li>
           <li>Under citizen review: we have not finished checking every figure. Before you cite one, open the page of the report it gives.</li>
         </ul>
         <h3 className="rr-h3">Where every figure comes from</h3>
         <p className="rr-note">
-          The <Link to={SENATE_DATA_ROOT}>Senate committee report dataset</Link>: every project, amendment, General Summary line and provision, read from the report’s PDFs,
+          The <Link to={senateVersionPath('data', version)}>dataset of {version.name}</Link>: every project, amendment, General Summary line and provision, read from its PDFs,
           with {r.checks.totals_passed ?? r.checks.passed} of {r.checks.totals_run ?? r.checks.run} checks against its printed totals and arithmetic passing
           {r.checks.page_links ? <>, and {r.checks.page_links_ok?.toLocaleString()} of {r.checks.page_links.toLocaleString()} page links opening a page that prints their project</> : null}. Red flags and documents: the House bill <Link to={REVIEW_ROOT}>project reviewer</Link>.
           Report built {r.built_at.slice(0, 10)}{r.source_commit && <> from commit <code>{r.source_commit.slice(0, 10)}</code></>} (<code>scripts/senate-cr/build_report.py</code>).
