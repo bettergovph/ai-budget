@@ -42,7 +42,7 @@ PROGRAMS = [("dpwh", "DPWH projects", "Department of Public Works and Highways")
             ("fmr", "Farm-to-market roads", "Department of Agriculture"),
             ("hfep", "Health facilities", "Department of Health"),
             ("nia", "Irrigation", "National Irrigation Administration")]
-STATUS_ORDER = ["cut", "reduced", "raised", "added", "restored", "renamed", "unchanged", "nep_only"]
+STATUS_ORDER = ["cut", "reduced", "raised", "added", "restored", "renamed", "unchanged", "untouched", "nep_only"]
 
 
 def slug(s):
@@ -235,9 +235,10 @@ def main(src, hgab, out):
                         from t order by status, senate_php desc)
                         to '{out}/{key}/projects.parquet' (format parquet, compression zstd)""")
         os.remove(f"{out}/{key}/_rows.json")
+        # Untouched (in none of the version's files) apart from listed unchanged: the summary's own status.
         by_status = defaultdict(lambda: {"count": 0, "nep_php": 0, "house_php": 0, "senate_php": 0})
         for x in recs:
-            s = by_status[x["status"]]
+            s = by_status["untouched" if x["status"] == "unchanged" and not x["listed"] else x["status"]]
             s["count"] += 1
             s["nep_php"] += x["nep_php"] or 0
             s["house_php"] += x["house_php"] or 0

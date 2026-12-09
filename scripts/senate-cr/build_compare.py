@@ -16,6 +16,8 @@ Each version (versions.py) is built on its own into <site>/<key>/ (run.sh). This
                     added      not in the earlier version at all: a new Senate insertion
                     dropped    an earlier version's insertion this one doesn't have
                   `untouched`: in none of any version's files (every version leaves it at its House bill amount)
+                  and the columns of one version's projects.parquet (change_php, senate_doc, senate_page, check_note,
+                  ...), the newest version's, so the lists read this file as they read one version's
   compare/<program>/summary.json   counts and amounts by `change`, and by each version's status
 
 Rows are matched across versions by their House bill id; NEP projects (restored, NEP only) by their NEP id; Senate
@@ -193,6 +195,12 @@ def main(site, hgab):
                 amounts.append(None if not r or r["status"] == "nep_only" else r["senate_php"])
             x["status"] = last["status"] if keys[-1] in m else "dropped"
             x["senate_php"] = x[f"{keys[-1]}_php"] or 0
+            # The per-version tables' columns, the newest version's (a dropped insertion keeps its last version's
+            # page and notes, at ₱0): the lists read this file as they read one version's.
+            x["change_php"] = x["senate_php"] - (x["house_php"] or 0) if x["status"] != "nep_only" else 0
+            x["listed"] = x[f"{keys[-1]}_listed"]
+            for c in ("renamed", "replaces_id", "senate_doc", "senate_page", "matched_by", "check_id", "check_note"):
+                x[c] = last.get(c)
             x["change"] = change(amounts[-2], amounts[-1]) if len(keys) > 1 else None
             x["untouched"] = x["house_php"] is not None and not any(x[f"{k}_listed"] for k in keys)
             x["search_text"] = " ".join(sorted({t for t in [base.get("search_text")] + [m[k]["search_text"] for k in keys if k in m] if t}))
@@ -208,10 +216,13 @@ def main(site, hgab):
             for x in out:
                 f.write(json.dumps(x, ensure_ascii=False, default=str) + "\n")
         cols = ", ".join(
-            ["id", "house_id", "status", "change", "untouched::boolean untouched", "title", "hb_title", "region", "office",
+            ["id", "house_id", "status", "change::varchar change", "untouched::boolean untouched", "listed::boolean listed",
+             "title", "hb_title", "renamed::boolean renamed", "region", "office",
              "program", "pap", "nep_php::bigint nep_php", "house_php::bigint house_php", "senate_php::bigint senate_php",
+             "change_php::bigint change_php", "replaces_id::varchar replaces_id",
              "house_doc::varchar house_doc", "house_page::integer house_page", "nep_doc::varchar nep_doc",
-             "nep_page::integer nep_page"]
+             "nep_page::integer nep_page", "senate_doc::varchar senate_doc", "senate_page::integer senate_page",
+             "matched_by::varchar matched_by", "check_id::varchar check_id", "check_note::varchar check_note"]
             + [c for k in keys for c in (f"{k}_id::varchar {k}_id", f"{k}_status::varchar {k}_status",
                                          f"{k}_php::bigint {k}_php", f"{k}_title::varchar {k}_title",
                                          f"{k}_listed::boolean {k}_listed", f"{k}_doc::varchar {k}_doc",
