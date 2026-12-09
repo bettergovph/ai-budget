@@ -95,6 +95,20 @@ OCR'd or read by an LLM. Every amount is checked against a printed total.
   no House bill row id (`HB10858-3-…`), which the reviewer and the review API require, so they aren't in the reviewer:
   the dropdown links to them in the Senate's DPWH list. Without the file the reviewer reads `senate.json` (the committee
   report's removals) as before. Dropdown panels near the right edge now move left to stay on screen.
+- **Foreign-assisted projects** (Jason, 2026-12-09: "Let's add the foreign assisted page on the senate as well"):
+  `/senate/2027/foreign-assisted` (`src/pages/SenateFap.tsx`, contract `src/lib/senate-fap.ts`), in the sub-nav after the
+  programs, as in the House section. `build_fap.py` (run.sh, after `build_compare.py`) writes `compare/fap.json` and
+  `fap.csv`: the House page's 65 projects (`hgab/2027/fap.json`, the line-by-line dataset's "Foreign-Assisted Project(s)"
+  lines) with each version's amount, from the version's explorer files (a changed line's Senate amount, else the House
+  bill's), loan proceeds and counterpart apart. NEP ₱416.59B (the House page's, one DPWH line's NEP side by name), House ₱285.90B, committee report ₱356.82B, second
+  reading ₱339.37B. The unprogrammed side: the House bill's purpose "3. Support to Foreign-Assisted Projects"
+  (₱42,553,494,000, no list) is gone in both versions, which put in "1. Support to Foreign-Assisted Projects" with a
+  lettered line per project: 41 lines, ₱102,340,698,000 in the committee report (it prints no total for the purpose);
+  47 lines, ₱102,940,698,000 on second reading (its printed total). Each line is matched to its programmed project in
+  the same department (BFAR → DA, TESDA → DOLE) by loan number, then "Output n", else a near name; DILG's AWSPSA and
+  TESDA's Boosting Employability have no programmed line (DILG gets a standby-only department row). The build stops
+  unless the House side equals the House page's, DPWH equals the DPWH project data's foreign-assisted rows in every
+  version, a version's printed total equals its lines, and the departments' standby adds up. The House page links to it.
 - Still the committee report's (their own builds read `data/senate-cr/2027/`): the multi-purpose building pages and map
   (`build:mpb-senate`), the MPB documents page, budget
   history (`build:hgab-history`) and population per person. They say "committee report", which stays true; rebuild them
@@ -110,7 +124,8 @@ OCR'd or read by an LLM. Every amount is checked against a printed total.
    `senate-leaderboard.ts`, `dpwhAnnex` in `senate-districts.ts`). TypeScript stops on a missing key.
 3. `bash scripts/senate-cr/run.sh r3` (or every version). If a layout differs, add one to the parser; the build stops
    unless every program adds up to its printed totals and every blocking dataset check passes.
-4. Look at the pages (the newest becomes the default everywhere; the version before it becomes the lighter column),
+4. Look at the pages (the newest becomes the default everywhere; the version before it becomes the lighter column;
+   on the foreign-assisted page `--senate-fa-r3` in `src/senate-fap.css` is the third reading's colour),
    then `npm run upload:senate` (with the PDFs) before the merge that ships the code.
 
 ## Source PDFs and their SHA-256
