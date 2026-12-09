@@ -18,7 +18,7 @@ import {
   EXPLORER_ROOT, STATUS_LABEL, downloadUrl, explorerPath, fileSize, fullPhp, loadExplorerDownloads, loadExplorerIndex, titleCase,
   type DownloadsManifest, type ExIndex, type ExIndexRow, type LineStatus,
 } from '../lib/hgab-explorer';
-import { loadSenateDepartments, senateExplorerPath } from '../lib/senate';
+import { SENATE_DOC, loadSenateDepartments, senateExplorerPath } from '../lib/senate';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 
@@ -115,7 +115,7 @@ export default function HgabExplorer() {
           <SectionHead
             eyebrow="By department"
             headline={`${idx.departments.length} departments and funds`}
-            dek={<>Open one to see its agencies, programs, regions and offices, line by line, with the page each House bill line is published on.{senate ? <> The Senate column is the <Link to={senateExplorerPath()}>Senate committee report</Link>; a dot marks a department it changes.</> : null}</>}
+            dek={<>Open one to see its agencies, programs, regions and offices, line by line, with the page each House bill line is published on.{senate ? <> The Senate column is the <Link to={senateExplorerPath()}>{SENATE_DOC.label}</Link>; a dot marks a department it changes.</> : null}</>}
             right={
               <label className="nep-toggle">
                 <input type="checkbox" checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} />
@@ -141,7 +141,7 @@ export default function HgabExplorer() {
                   {head('name', 'Department or fund', 'nep-th-name')}
                   {head('nep', 'NEP', 'num')}
                   {head('house', 'House bill', 'num')}
-                  {senate && <th className="num senate-col-senate" title="The Senate committee report on the House bill">Senate</th>}
+                  {senate && <th className="num senate-col-senate" title={`${SENATE_DOC.label} on the House bill`}>Senate</th>}
                   {head('delta', 'Change', 'num')}
                   {head('changed', 'Lines that differ', 'num')}
                 </tr>
@@ -158,7 +158,7 @@ export default function HgabExplorer() {
                     {senate && (
                       <td className="num senate-col-senate">
                         {senate.has(d.id) ? (
-                          <Link to={senateExplorerPath(d.id)} title={`Senate committee report: ${fullPhp(senate.get(d.id)!)} (${senate.get(d.id)! - d.house >= 0 ? '+' : ''}${fullPhp(senate.get(d.id)! - d.house)} vs the House bill)`}>
+                          <Link to={senateExplorerPath(d.id)} title={`${SENATE_DOC.label}: ${fullPhp(senate.get(d.id)!)} (${senate.get(d.id)! - d.house >= 0 ? '+' : ''}${fullPhp(senate.get(d.id)! - d.house)} vs the House bill)`}>
                             {fmt.shortPhp(senate.get(d.id)!)}{senate.get(d.id) !== d.house && <span className="senate-moved" aria-hidden="true"> •</span>}
                           </Link>
                         ) : '—'}

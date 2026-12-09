@@ -37,13 +37,13 @@ import { shownHouseCitations } from '../lib/hgab-citations';
 import { csvFileName } from '../lib/hgab-csv';
 import { HgabDetails, StatusChip } from './HgabBits';
 import { SkeletonRows } from './Nep2027Bits';
-import { SENATE_STATUS, senateProjectsUrl, senateRecordPath, type SenateStatus } from '../lib/senate';
+import { SENATE_DOC, SENATE_STATUS, senateProjectsUrl, senateRecordPath, type SenateStatus } from '../lib/senate';
 import '../hgab-districts.css';
 import '../senate.css';
 
-/** The Senate committee report's amount for a House project, linked to its Senate page. */
+/** The newest Senate version's amount for a House project, linked to its Senate page. */
 function SenateCell({ k, id, v, loading }: { k: HgabDatasetMeta['key']; id: string; v?: { php: number; status: SenateStatus }; loading: boolean }) {
-  if (!v) return loading ? <span className="hgab-ds-null">…</span> : <span className="hgab-ds-null" title="Not in the Senate committee report data">—</span>;
+  if (!v) return loading ? <span className="hgab-ds-null">…</span> : <span className="hgab-ds-null" title={`Not in the ${SENATE_DOC.label} data`}>—</span>;
   const changed = v.status !== 'unchanged' && v.status !== 'renamed';
   return (
     <Link to={senateRecordPath(k, id)} title={SENATE_STATUS[v.status].label}
@@ -236,7 +236,7 @@ export default function HgabProjects({
     return () => { live = false; clearTimeout(t); };
   }, [sql, sumSql]);
 
-  // The Senate committee report's amount for the rows on screen (a second, small query on the Senate file; the
+  // The newest Senate version's amount for the rows on screen (a second, small query on the Senate file; the
   // House table works the same without it).
   const [senate, setSenate] = useState<{ sql: string; by: Map<string, { php: number; status: SenateStatus }> } | null>(null);
   useEffect(() => {
@@ -536,7 +536,7 @@ export default function HgabProjects({
               {head(houseKey, twoReadings ? STAGE_LABELS[houseKey].short : 'House', 'num',
                 twoReadings ? STAGE_LABELS[houseKey].label : 'House bill; the second and third reading publish the same list')}
               {head('delta', `Change from the ${STAGE_LABELS.nep.short}`, 'num', 'Latest House amount minus the NEP, when both exist')}
-              <th className="num senate-col-senate" title="The Senate committee report on the House bill (under citizen review)">Senate</th>
+              <th className="num senate-col-senate" title={`${SENATE_DOC.label} on the House bill (under citizen review)`}>Senate</th>
               <th>Pages</th>
             </tr>
           </thead>
