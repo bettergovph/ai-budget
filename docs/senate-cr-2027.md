@@ -61,7 +61,14 @@ OCR'd or read by an LLM. Every amount is checked against a printed total.
   tables, Line by line (the index, a department's agencies and the House bill tree: `ExTree` `senateBefore`), the four
   project lists (DPWH, FMR, HFEP, NIA: a column per version, a page link per version, "CR p.4 · 2R p.12", and a
   **Changes → Since the committee report** filter, `chg=`), and project pages (a card per version; any version's id or
-  the House bill id opens it). A department page's Annex A box has a tab per version.
+  the House bill id opens it). A department page's amendments (Annex A) are one list with a column per version (Jason,
+  2026-12-09: "instead of separate second reading and committee report tabs, just combine them in the same list"):
+  `compare/lines/<dept>.json` (`merge_lines`), a line matched across versions by the House bill node it amends, else its
+  heading (case and punctuation aside), then a line only an earlier version has paired with one only the newer has when
+  agency, class and amount are the same and the headings read alike (≥ 70). A version that doesn't change a line shows the
+  House bill's amount in lighter type; a line only one version changes is tagged ("New in the 2nd reading", "Committee
+  report only"). Across the departments: 990 lines both versions amend, 892 only the second reading, 28 only the
+  committee report (7 of them may be an insertion printed under a very different heading, shown as two lines).
 - **The executive report reads stage by stage** (Jason, 2026-12-09: "On the report page for the 2nd reading, can we add
   the CR column as well so we can see the per stage"): `build_report.py` builds the version before too and puts its
   figure beside each of this version's (`previous`, `prev`, `dpwh_documents_prev`; the module docstring lists them), so

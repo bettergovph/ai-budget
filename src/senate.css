@@ -234,3 +234,5 @@
 .rr-table.is-stages th, .rr-table.is-stages td { padding-left: 6px; padding-right: 6px; }
 .rr-table.is-stages tbody th { min-width: 120px; }
 .senate-flags.is-undocumented { background: #fde2e2; color: #9b1c1c; margin-left: 4px; }
+.senate-am-asis { color: var(--ink-3); }
+.senate-tag.is-version { background: #eef0f7; color: #3a2350; }

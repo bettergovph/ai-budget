@@ -238,6 +238,31 @@ export interface SenateLineRow extends SenateAmounts {
 }
 export interface SenateLines { id: string; roman: string; name: string; rows: SenateLineRow[] }
 
+/** One version's own figures for an Annex A line (build_compare.py `merge_lines`). */
+export interface SenateLineVersion {
+  senate: number | null; net: number | null; increase: number | null; decrease: number | null;
+  deleted: boolean; status: string; instruction: string | null; senate_page: number;
+}
+/** An Annex A line across versions: its words and House bill figures, the newest version's figures that has it, and `by`
+ * each version's (absent: that version leaves the line at its House bill amount, or doesn't have it). */
+export type SenateLineMerged = SenateLineRow & { by: Partial<Record<SenateVersionKey, SenateLineVersion>> };
+export interface SenateLinesMerged { id: string; roman: string; name: string; versions: SenateVersionKey[]; rows: SenateLineMerged[] }
+
+/** Every version's Annex A rows for a department in one list (compare/lines/<dept>.json). */
+export const loadSenateLinesMerged = (id: string) =>
+  cached(`senate:compare:lines:${id}`, async () => {
+    const f = await getJson<SenateLinesMerged>(dataUrl(`${SENATE_BASE}/compare/lines/${id}.json`), "Could not load this department's Senate changes");
+    const newest = [...f.versions].reverse();
+    return { ...f, rows: f.rows.map((r) => ({ ...r, ...r.by[newest.find((k) => r.by[k])!]! })) };
+  });
+
+/** A line's amount in a version: its own, else the House bill's (the version leaves it as it is), else null (it doesn't
+ * have the line). */
+export function lineAmountIn(r: SenateLineMerged, k: SenateVersionKey): number | null {
+  const x = r.by[k];
+  return x ? x.senate : r.house;
+}
+
 /** The Senate amount of the House bill explorer's lines, for one department. */
 export interface SenateExplorerDept {
   id: string;

@@ -92,6 +92,70 @@ def change(prev, cur):
     return "raised" if cur > prev else "reduced"
 
 
+LINE_FIELDS = ("senate", "net", "increase", "decrease", "deleted", "status", "instruction", "senate_page")
+
+
+def merge_lines(site, keys):
+    """Every version's Annex A rows for a department in one list, compare/lines/<dept>.json (Jason, 2026-12-09: "instead
+    of separate second reading and committee report tabs, just combine them in the same list"). A row is the same line
+    in two versions when it amends the same House bill node (or, unplaced, prints under the same heading) with the same
+    class or object. Each row keeps its place and words from the newest version that has it, and `by[<key>]` each
+    version's own amounts, status and page (absent: that version leaves the line at its House bill amount, or doesn't
+    have it). Order: the newest version's, a row only earlier versions have after the row before it there."""
+    os.makedirs(f"{site}/compare/lines", exist_ok=True)
+    depts = sorted({fn for k in keys for fn in os.listdir(f"{site}/{k}/lines")})
+    n_rows = 0
+    for fn in depts:
+        rows, order, head = {}, [], None
+        for k in reversed(keys):  # the newest first: its order and words win
+            path = f"{site}/{k}/lines/{fn}"
+            if not os.path.exists(path):
+                continue
+            f = json.load(open(path))
+            head = head or {x: f[x] for x in ("id", "roman", "name")}
+            seen, last = defaultdict(int), -1
+            for r in f["rows"]:
+                # Case and punctuation aside: the second reading prints in title case what the committee report
+                # printed in capitals ("Regional Field Unit - I", "REGIONAL FIELD UNIT - I").
+                kk = norm(f"{r.get('hb_path') or (r.get('agency'), r.get('context'))}|{r['kind']}|{r['label']}")
+                seen[kk] += 1
+                kk = f"{kk}#{seen[kk]}"
+                if kk not in rows:
+                    rows[kk] = {x: v for x, v in r.items() if x not in LINE_FIELDS} | {"by": {}}
+                    order.insert(last + 1, kk)
+                rows[kk]["by"][k] = {x: r.get(x) for x in LINE_FIELDS}
+                last = order.index(kk)
+        # A line only an earlier version has and one only the newer has are one line when the agency, class and amount
+        # are the same and the headings above them read alike: the Senate wraps an inserted line's heading differently
+        # from one version to the next. One to one, the most alike first.
+        newest = keys[-1]
+        older = [kk for kk in order if newest not in rows[kk]["by"]]
+        newer = [kk for kk in order if list(rows[kk]["by"]) == [newest]]
+        cands = []
+        for a in older:
+            ra = rows[a]
+            ka = next(k for k in reversed(keys) if k in ra["by"])
+            for b in newer:
+                rb = rows[b]
+                if (ra.get("agency"), ra["kind"], ra["label"], ra["by"][ka]["senate"]) != \
+                        (rb.get("agency"), rb["kind"], rb["label"], rb["by"][newest]["senate"]):
+                    continue
+                sc = fuzz.token_set_ratio(norm(ra.get("hb_path") or ra.get("context")), norm(rb.get("hb_path") or rb.get("context")))
+                if sc >= 70:
+                    cands.append((sc, a, b))
+        taken = set()
+        for sc, a, b in sorted(cands, key=lambda c: -c[0]):
+            if a in taken or b in taken:
+                continue
+            taken.update((a, b))
+            rows[b]["by"] = {**rows[a]["by"], **rows[b]["by"]}
+            order.remove(a)
+        out = {**head, "versions": keys, "rows": [rows[kk] for kk in order]}
+        n_rows += len(order)
+        json.dump(out, open(f"{site}/compare/lines/{fn}", "w"), ensure_ascii=False, separators=(",", ":"))
+    print(f"lines: {len(depts)} departments, {n_rows:,} Annex A rows across versions", file=sys.stderr)
+
+
 def main(site, hgab):
     built = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     have = [v for v in VERSIONS if os.path.exists(f"{site}/{v['key']}/overview.json")]
@@ -258,6 +322,7 @@ def main(site, hgab):
               + ", ".join(f"{c} {s['count']}" for c, s in summary["change"].items()), file=sys.stderr)
     if len(keys) > 1:
         changes[keys[-1]] = {"from": keys[-2], "programs": {p: programs_out[p]["change"] for p in PROGRAMS}}
+    merge_lines(site, keys)
     json.dump({"fiscal_year": 2027, "built_at": built, "current": keys[-1], "versions": out_versions,
                "changes": changes}, open(f"{site}/versions.json", "w"), indent=1, ensure_ascii=False)
     print(f"versions.json: {', '.join(keys)} (current {keys[-1]})", file=sys.stderr)
