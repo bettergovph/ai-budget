@@ -937,6 +937,24 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>9 December 2026</h3>
+<ul>
+  <li><b>The Senate's second reading, beside its committee report.</b> The Senate section now keeps each version of the
+      Senate's budget bill: the committee report (19 November) and the version amended on second reading (8 December,
+      printed "For Third Reading"); the third reading will be one more. Tables show a column per version: the
+      <a href="${SITE}/senate/2027/overview">overview</a>, Line by line, the DPWH, farm-to-market roads, health facilities
+      and irrigation lists (with a filter for what the second reading changed from the committee report) and project pages.
+      Leaderboards, district pages, the provisions and the dataset have a page per version
+      (<code>/senate/2027/leaderboard/second-reading</code>, <code>/senate/2027/data/committee-report</code>, ...); their
+      old addresses open the committee report's. On second reading DPWH projects total ₱563.00 billion (the committee
+      report: ₱520.88 billion): 3,540 House projects removed, and 1,089 projects the Senate inserts (₱56.94 billion).
+      A project no Senate document prints at all reads "Untouched". The House bill pages' Senate column is now the second
+      reading. Data: each version under <code>senate/2027/&lt;version&gt;/</code> (<code>cr</code>, <code>r2</code>), every
+      version side by side in <code>senate/2027/versions.json</code> and
+      <code>senate/2027/compare/&lt;program&gt;/projects.parquet</code>, and the second reading's 12 PDFs, byte for byte,
+      in <code>senate/2027/pdf/</code>. The API did not change.</li>
+</ul>
+
 <h3>28 November 2026</h3>
 <ul>
   <li><b>DPWH contracts from 2016.</b> GAA lines from 2016 to 2019 are now matched to DPWH contracts too, by the same

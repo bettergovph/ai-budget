@@ -1,17 +1,104 @@
-# Senate Committee Report on HB 10858 (FY2027): parsed and mapped to the House bill
+# The Senate's versions of HB 10858 (FY2027): parsed and mapped to the House bill
 
-The Senate Committee on Finance's report on the FY2027 General Appropriations Bill (HB 10858) is the
-budget's next stage after the House bill. It comes as born-digital PDFs (the files in
-"Senate CR 2027.zip", from Jason, 2026-11-20; prepared by LBRMO 2026-11-19), so it is parsed
-from the text layer with word positions (pdfplumber). It is not OCR'd or read by an LLM. Every amount is
-checked against a printed total.
+The Senate amends the House bill (HB 10858) in versions, each stated in full against the House bill:
 
-`npm run build:senate-cr` runs `scripts/senate-cr/run.sh` (about 2 minutes). The outputs go to
-`data/senate-cr/2027/`. That is not under `data/hgab/2027`, so `upload:hgab` does not publish them.
+| Key | Slug | Version | PDFs | Received |
+|---|---|---|---|---|
+| `cr` | `committee-report` | The Senate Committee on Finance's report (prepared by LBRMO 2026-11-19) | 8, `/data/senate-cr-2027/raw` | "Senate CR 2027.zip", 2026-11-20 |
+| `r2` | `second-reading` | "Committee Report (Including Amendments) ... For Third Reading": the report with the amendments adopted on second reading, the text the Senate votes on at third reading | 12, `/data/senate-2r-2027/raw` | uploads, 2026-12-09 |
 
-The outputs are not committed: `data/` is gitignored, and they rebuild exactly from the PDFs. The PDFs aren't
-committed either. A copy sits in `data/senate-cr/2027/pdf/` with `SHA256SUMS`, and these are the checksums of
-the inputs this pipeline was built and checked against:
+The third reading is expected 2026-12-11. Jason, 2026-12-09: "We're moving away from Senate CR na (we need to preserve
+versions). We will continue that list and we will add a 2nd reading column in the table views. For leaderboard pages
+and other areas that are CR specific, we will now require subpages to distinguish the versions."
+
+They come as born-digital PDFs, so they are parsed from the text layer with word positions (pdfplumber). They are not
+OCR'd or read by an LLM. Every amount is checked against a printed total.
+
+## Versions: how the pipeline and the site keep them apart
+
+- **One registry**, `scripts/senate-cr/versions.py`: each version's key, slug, names, date, its PDFs by role (`summary`,
+  `annex_a`, `fmr`, `hfep`, `nia`, `dpwh`, `annex_b`, the DepEd lists, `tieza`, `nta`) with their file-name prefix, the
+  page layout of its program annexes, and each program's printed House bill and Senate totals (`expect`). The site
+  mirrors it in `src/lib/senate-versions.ts` (keys, slugs, labels, dates; the newest is `SENATE_CURRENT`).
+- **One build per version.** `npm run build:senate` (`scripts/senate-cr/run.sh`; `build:senate-cr` is the same) builds
+  every version, or `run.sh r2` one, then compares them. The same parsers read every version; a layout names where a
+  version's annex prints its columns (`parse_two_col.py`, `parse_annex_a4.py`), and the General Summary and Annex A find
+  their last column from the heading's rightmost word.
+  - Working files: `data/senate-build/2027/<key>/` (the old `data/senate-cr/2027/` is the committee report's first
+    build, kept for the House pages' sidecars that still read it).
+  - Site files: `data/senate/2027/<key>/` → R2 `senate/2027/<key>/`: the same files the committee report's pages read
+    before (overview, departments, lines, explorer, programs, provisions, leaderboard, districts, report, downloads).
+  - PDFs: one folder for every version, `senate/2027/pdf/<doc key>.pdf` (`senate-cr-annex-a4.pdf`,
+    `senate-r2-annex-a5.pdf`): byte for byte the files received (the dataset's checks compare their SHA-256).
+  - Insertions have no House id: the committee report's are `senate-<program>-<n>` (their addresses were live), later
+    versions' `senate-<key>-<program>-<n>`. The committee report's dataset files stay `senate-2027-*`; later versions'
+    are `senate-2027-<key>-*`.
+- **Every version side by side**, `build_compare.py` (the last step): `senate/2027/versions.json` (each version's
+  documents, whole-bill and program totals; `current`; `changes[<key>]`, what that version did against the one before,
+  program by program) and `senate/2027/compare/<program>/projects.parquet`: one row per project in any version, with
+  `<key>_id`, `<key>_status`, `<key>_php`, `<key>_title`, `<key>_listed`, `<key>_doc`, `<key>_page` for each version, the
+  newest version's columns as one version's file has them (so the lists read it the same way), `change` (the newest
+  against the one before: `same`, `restored` (put back), `removed` (newly removed), `raised`, `reduced`, `added` (a new
+  insertion), `dropped` (an earlier insertion the newest doesn't have)) and `untouched`.
+  - Rows join across versions by House bill id; NEP projects (restored, NEP only) by NEP id; insertions by name, region
+    and office, then a near-identical name (≥ 92 in the same office, ≥ 95 in another) in the same region (for HFEP, the
+    same component), one to one. Names are compared with the HFEP annexes' abbreviations spelled out ("SHC" = "Super
+    Health Center", "RHU", "BHS", "PCF"; "Mr. Province" = "Mountain Province"). The build stops unless every version's
+    rows are in the table once and add up to that version's totals.
+  - Known edge: one NIA project the committee report lists twice (an insertion and an NEP-only row, its name printed
+    "Lombuyan CIS: Lombuyan CIS: ...") is restored from the NEP on second reading; it reads as one insertion dropped and
+    one put back. FMR, NIA and HFEP insertions that change name between versions read as dropped plus new.
+- **Untouched** (Jason, 2026-12-09: "untouched meaning not existing in any of the files"): every project row carries
+  `listed`, whether the version's annex prints it at all. A House bill project a version doesn't print is untouched (at
+  its House bill name and amount); one it prints with the same name and amount is "listed, unchanged" (FMR and NIA print
+  every House row, so none of theirs is untouched). The side-by-side `untouched` is in none of any version's files. The
+  data keeps status `unchanged` for both; the site splits them (`statusOf`, `statusSql` in `src/lib/senate.ts`), and each
+  version's `summary.json` counts `untouched` apart. Line by line, a House bill line no version changes reads "Untouched".
+
+### The site
+
+- **Tables show every version** as a column (the older ones lighter, `.senate-col-before`): the overview's department
+  tables, Line by line (the index, a department's agencies and the House bill tree: `ExTree` `senateBefore`), the four
+  project lists (DPWH, FMR, HFEP, NIA: a column per version, a page link per version, "CR p.4 · 2R p.12", and a
+  **Changes → Since the committee report** filter, `chg=`), and project pages (a card per version; any version's id or
+  the House bill id opens it). A department page's Annex A box has a tab per version.
+- **Pages that are one version's** have the version's slug in the address, and a version switch
+  (`SenateVersionSwitch`) that keeps the page: `/senate/2027/leaderboard/<slug>[/<board>]`,
+  `/senate/2027/districts/<slug>[/<district>]`, `/senate/2027/report/<slug>/<page>` (still unlinked, noindex),
+  `/senate/2027/provisions/<slug>`, `/senate/2027/data/<slug>`. Without a version they open the newest; **an address from
+  before versions (a board, a district, a report page) meant the committee report and opens it**, the rest of the
+  address and the query kept (`senateVersionFromPath`, `useSenateVersion`). Share images name the version:
+  `bettergov-senate-<key>-2027-...` (the committee report's file names are unchanged).
+- **The overview** opens with the versions in order (House bill, committee report, second reading, then third reading
+  and the bicameral conference to come), each with its totals and its own leaderboards, districts and dataset, then what
+  the newest changed from the one before, program by program, each cell a link to the list filtered to it.
+- The top tab reads **Senate 2027** (was "Senate CR 2027"). The House bill pages' Senate column, project box and Line by
+  line read the newest version and name it (`SENATE_DOC.label`, "Senate 2nd reading").
+- Still the committee report's (their own builds read `data/senate-cr/2027/`): the multi-purpose building pages and map
+  (`build:mpb-senate`), the MPB documents page, the reviewer's SENATE:REMOVED labels (`build:hgab-review-senate`), budget
+  history (`build:hgab-history`) and population per person. They say "committee report", which stays true; rebuild them
+  from a version's files to move them on.
+
+### Adding a version (the third reading)
+
+1. Put its PDFs in their own folder (e.g. `/data/senate-3r-2027/raw`) and check them: page counts, the General
+   Summary's columns, which annex holds which program (they were renumbered on second reading).
+2. Add an entry to `versions.py` (key `r3`, slug `third-reading`, its docs by role with keys `senate-r3-...`, its
+   `layout`, and each program's printed totals in `expect`) and to `SENATE_VERSIONS` in `src/lib/senate-versions.ts`,
+   plus `VERSION_TAG` in `SenateBits.tsx` and the leaderboard's and districts' per-version maps (`CITES` in
+   `senate-leaderboard.ts`, `dpwhAnnex` in `senate-districts.ts`). TypeScript stops on a missing key.
+3. `bash scripts/senate-cr/run.sh r3` (or every version). If a layout differs, add one to the parser; the build stops
+   unless every program adds up to its printed totals and every blocking dataset check passes.
+4. Look at the pages (the newest becomes the default everywhere; the version before it becomes the lighter column),
+   then `npm run upload:senate` (with the PDFs) before the merge that ships the code.
+
+## Source PDFs and their SHA-256
+
+The PDFs and the outputs are not committed (`data/` is gitignored); everything rebuilds from the PDFs. Each version's
+copies are published byte for byte at `senate/2027/pdf/<doc key>.pdf` (the second reading's uploaded 2026-12-09), and
+each version's dataset lists them with these checksums (`senate/2027/<key>/downloads/SHA256SUMS.txt`).
+
+Committee report (`/data/senate-cr-2027/raw`):
 
 ```
 7345416b34d94c36b3696059f1907ddc3d2e64cc4904b484613a30c5b75e53bd  General Summary of Committee Report No. __ on House Bill No. 10858 (FY 2027 GAB).pdf
@@ -24,7 +111,85 @@ e845de4fdaf729053580eb80b72fe8c7c62c0134f1d7fe9e295eb9f5071541e4  Annex A-5 Deta
 e562247978059abbce55aefb6c2133a10c569522f5fdb3103465776782e51719  Annex B - Amendments to the Special and General Provisions.pdf
 ```
 
-## What the report contains
+Second reading (`/data/senate-2r-2027/raw`):
+
+```
+c578f629de1e02f62bef9167daf544d2b67fa21b2faa8bba0bf65edcf2492594  Annex A - Line-by-Line Amendments (For Third Reading).pdf
+ae0813692feaf1168a8b24f74f2c13d236b27dce1c2525b55eed3ac8bc539321  Annex A-1. DA- Details of Farm-to-Market Roads.pdf
+f94c46b16d8b58b424eca9f9e0e015985a7b3b4bd3665aa613d071df074bd3cb  Annex A-2.a. DepEd - Non-Implementing Unit Secondary Schools.pdf
+63ad3b0253b3fc27aad7790d017cf69835520afed476e143d272192e5aaeba4e  Annex A-2.b. DepEd - School Building Program.pdf
+64d5fc3be6850a7e700cc7bfb0ec9ebf1dabbe7be5bac4e137121f5424f335c6  Annex A-2.c. DepEd - Basic Education Facilities - Last Mile Schools Program.pdf
+e43698c7e22c857d048a9718ba00d3ebf1d08996c22d402e64e2e1f0092bae1b  Annex A-3. DOH - Health Facilities Enhancement Program.pdf
+3cfe5b62d52c6a2a211b2f04620589c33963fa75cfbf460d486ca21a8dd8ce16  Annex A-4 Details of NIA Irrigation Projects.pdf
+746d86a1eb9be52e9bbb093a6709a7b92539a69430df5189fba56cf376af85a3  Annex A-5. Details of DPWH's Programs and Projects.pdf
+dce19db90421a53a1e143f5793560f700fcd7dec0f97d057e4748031645f748f  Annex A-6. BSGC-DA- National Tobacco Administration.pdf
+5ca8cd2ff5c88d19300841f759d3791af601d992f075744fb152fab393e79c35  Annex A-7. BSGC- DOT - TIEZA and TPB.pdf
+bc478b6602cfd8c7c557bb5cd411d6ff0e1b63ba4ec7899255c7cd54a30587b0  Annex B - Amendments to the Special and General Provisions (For Third Reading).pdf
+56a2661308eb512481f5a6aad75ba97872ff05f40b09681b72176d1dce5a23fb  General Summary of House Bill No. 10858 (For Third Reading).pdf
+```
+
+## The second reading (`r2`)
+
+12 PDFs, prepared 2026-12-05 to 12-08 ("For Third Reading"), each stating the Senate version against the House bill. The
+annexes are renumbered and three are new:
+
+| Role | Committee report | Second reading | Layout change |
+|---|---|---|---|
+| General Summary | 8 pp. | 8 pp. | last column headed "Senate Version (For Third Reading)" |
+| Annex A, line by line | 167 pp. | 237 pp. | last column headed "For Third Reading" / "SV" |
+| FMR | A-1, 148 pp. | A-1, 176 pp. | no net-change column (net = increase + decrease) |
+| DepEd, non-implementing-unit schools | | A-2.a, 1 p. | new (`parse_deped.py niu`) |
+| DepEd, School Building Program | | A-2.b, 17 pp. | new: 545 school buildings, ₱7,112,000,000 |
+| DepEd, Last Mile Schools | | A-2.c, 5 pp. | new: 94 school buildings, ₱1,963,000,000 |
+| HFEP | A-2, 5 pp. | A-3, 6 pp. | page footers ("DOH-HFEP 3") skipped |
+| NIA | A-3, 107 pp. | A-4, 75 pp. | 792-pt pages; the watershed list is A-4B |
+| DPWH | A-4, 210 pp. (projects) | A-5, 301 pp. (the whole department) | 792-pt pages; support to operations and general administration first (kept as `support` rows), then OPERATIONS |
+| National Tobacco Administration | | A-6 | new: ₱300M under budgetary support to government corporations (in Annex A's rows) |
+| TIEZA and TPB | A-5 | A-7 | |
+| Annex B, provisions | 120 pp., 186 amendments | 184 pp., 274 amendments | |
+
+Results (every program to the peso with its printed totals; the dataset's blocking checks all pass):
+
+- **Whole bill:** ₱4,605,853,699 thousand (the committee report: ₱4,605,253,699 thousand). Programmed stays at the House
+  bill's ₱4,494,082,001 thousand, with ₱350.57B moved between lines (the committee report: ₱204.63B); departments
+  −₱6.37B (−₱28.55B), special purpose funds +₱6.37B. Unprogrammed falls ₱212.8M (₱812.8M).
+- **DPWH** (Annex A-5): the department ₱654.10B → ₱606.73B (the committee report: ₱587.90B). Projects ₱587,075,661,000 →
+  ₱563,000,064,790 (₱520,876,384,250).
+  - 3,540 House projects removed (the committee report: 3,479), 4 reduced, 23 raised, 5,288 renamed, 7,417 unchanged
+    (7,379 untouched).
+  - **1,089 projects the Senate inserts, ₱56,938,452,540** (the committee report inserted none): 1,066 new (₱51.51B) and
+    23 NEP projects the House dropped (₱5.43B); 45 look like a House project (flagged, not merged). 886 (₱40.18B) are in
+    the Convergence and Special Support Program, 178 (₱14.39B) national roads, 23 (₱2.20B) flood control; 314 (₱42.42B)
+    under the Central Office.
+  - Against the committee report: 61 more House projects removed (₱7.93B), 12 reduced, 14 raised; none it removed is
+    put back.
+  - Support lines (support to operations, general administration) move −₱23.30B; Annex A carries them by activity.
+- **FMR:** ₱19.63B → ₱16.16B (₱16.00B). 402 removed, 224 inserted, 175 inserted roads paired with the removed road
+  they revise.
+- **NIA:** ₱18.00B → ₱17.95B (₱17.75B). 149 removed, 118 inserted.
+- **HFEP:** ₱10.02B → ₱18.07B (₱15.51B): Annex A-3 lists +₱8,051,750,000 over 240 facilities (the committee report:
+  +₱5,491,400,000).
+- **Annex A:** a row off by one printed thousand as printed (BIP access roads, p. 178: 23,891,077 + (24,498,939) printed
+  as (607,861)) passes the arithmetic check, which names it.
+- **Annex A:** 4,811 rows in the dataset (5,329 parsed with headings and subtotals); 2,690 match a House bill line peso
+  for peso (4 more a page or a few lines off), 66 add an expense class, 1,989 are Senate insertions, 42 unmatched, 11 cite
+  a House amount that differs from the bill.
+- **Line by line:** `build_explorer_senate.py` reports three agencies whose changed lines don't explain their General
+  Summary total (not blocking). DepEd's ₱13.45B is its Office of the Secretary's 330 inserted rows (+₱22.36B net as
+  printed, some at more than one level): the check misses them only because the bill names that office after the
+  department; the pages show it as budget "in lines the House bill does not have". The Sugar Regulatory Administration
+  (₱350M; Annex A renumbers it "A.[7]8.") and the DOT Secretary's office (₱60M) are rows the House tables don't place.
+- **Fixed while reading it (both versions):** a number in a wrapped name ("(Kinder to Grade 6)", "(Grade 7 to") read as an
+  amount; Annex A now takes a number only where an amount column ends, which also drops six such rows from the committee
+  report (a year in "... Goals by 2030", "Section 35", "OUTPUT 3"): its Annex A has 2,713 dataset rows (was 2,719) and 14
+  unmatched (was 19).
+
+## The committee report (`cr`)
+
+What follows describes the committee report as first built (2026-11-20); the second reading is read the same way
+(its differences: "The second reading (`r2`)", below).
+
+### What the report contains
 
 | File | What it is | Parser | Output |
 |---|---|---|---|
