@@ -197,9 +197,14 @@ function SenateChange({ house, senate }: { house: number; senate: number | null 
   return <ExChange nep={house} house={senate} />;
 }
 
-function SenateLineLabel({ house, senate }: { house: number; senate: number | null }) {
+function SenateLineLabel({ house, senate, touched }: { house: number; senate: number | null; touched?: boolean }) {
   if (senate == null) return <span className="hgab-ex-moved" title="The report changes a heading above this line, without the split below it.">Split not given</span>;
-  if (senate === house) return <span className="hgab-ex-none">Same</span>;
+  if (senate === house) {
+    // Untouched: no Senate version changes the line (Jason, 2026-12-09: "untouched meaning not existing in any of the files").
+    return touched
+      ? <span className="hgab-ex-none" title="An earlier Senate version changed it; this one has the House bill's amount again.">Same as House</span>
+      : <span className="hgab-ex-none" title="No Senate version changes this line: in none of their line-by-line amendments.">Untouched</span>;
+  }
   const tone = senate === 0 ? 'var(--negative)' : senate < house ? '#b06a12' : 'var(--positive)';
   const label = senate === 0 ? 'Removed' : senate < house ? 'Lower' : 'Higher';
   return <span className="hgab-chip hgab-ex-chip" style={{ ['--hgab-group' as string]: tone }}>{label}</span>;
@@ -213,8 +218,12 @@ interface TreeProps {
   query: string;
   /** Open every branch to this depth when nothing is searched. */
   openDepth?: number;
-  /** The Senate committee report's amounts: adds a Senate column. */
+  /** The Senate's amounts (its newest version): adds a Senate column. */
   senate?: SenateLookup;
+  /** The Senate column's heading ("2nd reading"); "Senate" by default. */
+  senateLabel?: string;
+  /** Earlier Senate versions, oldest first: a column each, before the newest (`senate`). */
+  senateBefore?: Array<{ label: string; lookup: SenateLookup }>;
   /**
    * What "Change" and "only lines that differ" compare: the House bill with the NEP (the House section), or
    * the Senate committee report with the House bill (the Senate section). Needs `senate` for 'house'.
@@ -264,14 +273,25 @@ function useMarks(nodes: ExNode[], query: string, lineChanged: (x: ExLine) => bo
   }, [nodes, query, lineChanged]);
 }
 
-export function ExTree({ nodes, changedOnly, query, openDepth = 1, senate, compare = 'nep' }: TreeProps) {
+export function ExTree({ nodes, changedOnly, query, openDepth = 1, senate, senateLabel = 'Senate', senateBefore = [], compare = 'nep' }: TreeProps) {
   const vsHouse = compare === 'house' && !!senate;
+  // A line changes when any Senate version changes it (an earlier version's change the newest undoes still shows).
+  const touched = useMemo(
+    () => (x: ExLine) => senateBefore.some((b) => b.lookup.value(x.p, x.e, x.h) !== x.h),
+    [senateBefore],
+  );
   const lineChanged = useMemo(
-    () => (vsHouse ? (x: ExLine) => senate!.value(x.p, x.e, x.h) !== x.h : (x: ExLine) => x.s !== 'same'),
-    [vsHouse, senate],
+    () => (vsHouse ? (x: ExLine) => senate!.value(x.p, x.e, x.h) !== x.h || touched(x) : (x: ExLine) => x.s !== 'same'),
+    [vsHouse, senate, touched],
   );
   const marks = useMarks(nodes, query, lineChanged);
-  const [senateMemo] = useState(() => new WeakMap<ExNode, number | null>());
+  const [memos] = useState(() => new Map<SenateLookup, WeakMap<ExNode, number | null>>());
+  const memoOf = (l: SenateLookup) => {
+    let m = memos.get(l);
+    if (!m) memos.set(l, (m = new WeakMap()));
+    return m;
+  };
+  const senateMemo = senate ? memoOf(senate) : new WeakMap<ExNode, number | null>();
   const [firsts] = useState(() => new WeakMap<ExNode, Refs>());  // keyed by node, so new data just misses
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
@@ -319,6 +339,7 @@ export function ExTree({ nodes, changedOnly, query, openDepth = 1, senate, compa
           </td>
           <td className="num"><Amount v={n.n} /></td>
           <td className="num"><Amount v={n.h} strong={!senate} /></td>
+          {senate && senateBefore.map((b) => <td key={b.label} className="num senate-col-before"><SenateAmount v={senateTotal(n, b.lookup, memoOf(b.lookup))} /></td>)}
           {senate && <td className="num senate-col-senate"><SenateAmount v={senateTotal(n, senate, senateMemo)} strong /></td>}
           <td className="num">{vsHouse ? <SenateChange house={n.h} senate={senateTotal(n, senate!, senateMemo)} /> : <ExChange nep={n.n} house={n.h} />}</td>
           {vsHouse && <td className="num"><SenateChange house={n.n} senate={senateTotal(n, senate!, senateMemo)} /></td>}
@@ -332,7 +353,7 @@ export function ExTree({ nodes, changedOnly, query, openDepth = 1, senate, compa
         </tr>,
       );
       if (!on) return;
-      lines.forEach((x, j) => rows.push(<LineRow key={`${key}#${j}`} x={x} depth={depth + 1} senate={senate} vsHouse={vsHouse} />));
+      lines.forEach((x, j) => rows.push(<LineRow key={`${key}#${j}`} x={x} depth={depth + 1} senate={senate} senateBefore={senateBefore} touched={touched(x)} vsHouse={vsHouse} />));
       if (n.c) walk(n.c, depth + 1, key, parentMatched || selfMatch);
     });
   };
@@ -346,18 +367,19 @@ export function ExTree({ nodes, changedOnly, query, openDepth = 1, senate, compa
             <th className="nep-th-name">Line</th>
             <th className="num">NEP</th>
             <th className="num">House bill</th>
-            {senate && <th className="num senate-col-senate" title="The Senate committee report on the House bill">Senate</th>}
-            <th className="num" title={vsHouse ? 'Senate committee report minus the House bill' : 'House bill minus the NEP'}>{vsHouse ? 'vs House bill' : 'Change'}</th>
-            {vsHouse && <th className="num" title="Senate committee report minus the NEP">vs NEP</th>}
+            {senate && senateBefore.map((b) => <th key={b.label} className="num senate-col-before" title={`The Senate's ${b.label.toLowerCase()} version`}>{b.label}</th>)}
+            {senate && <th className="num senate-col-senate" title="The Senate's newest version of the House bill">{senateLabel}</th>}
+            <th className="num" title={vsHouse ? `${senateLabel} minus the House bill` : 'House bill minus the NEP'}>{vsHouse ? 'vs House bill' : 'Change'}</th>
+            {vsHouse && <th className="num" title={`${senateLabel} minus the NEP`}>vs NEP</th>}
             <th>Label</th>
             <th title="The page that prints each line in the NEP and in the House bill. A group links to the first page where it appears.">Pages</th>
           </tr>
         </thead>
         <tbody>
           {rows.length ? rows : (
-            <tr><td colSpan={vsHouse ? 8 : senate ? 7 : 6} className="nep-empty">
+            <tr><td colSpan={(vsHouse ? 8 : senate ? 7 : 6) + (senate ? senateBefore.length : 0)} className="nep-empty">
               {changedOnly
-                ? (vsHouse ? 'No line here differs between the House bill and the Senate committee report.' : 'No line here differs between the NEP and the House bill.')
+                ? (vsHouse ? 'No line here differs between the House bill and the Senate.' : 'No line here differs between the NEP and the House bill.')
                 : 'Nothing matches that search.'}
             </td></tr>
           )}
@@ -444,7 +466,9 @@ function PageRefs({ p, q, a, status, group }: Refs & { a?: 1; status?: ExLine['s
   );
 }
 
-function LineRow({ x, depth, senate, vsHouse }: { x: ExLine; depth: number; senate?: SenateLookup; vsHouse?: boolean }) {
+function LineRow({ x, depth, senate, senateBefore = [], touched, vsHouse }: {
+  x: ExLine; depth: number; senate?: SenateLookup; senateBefore?: TreeProps['senateBefore']; touched?: boolean; vsHouse?: boolean;
+}) {
   const sv = senate ? senate.value(x.p, x.e, x.h) : undefined;
   return (
     <tr className={`hgab-ex-line is-${x.s}`}>
@@ -459,11 +483,12 @@ function LineRow({ x, depth, senate, vsHouse }: { x: ExLine; depth: number; sena
       </td>
       <td className="num"><Amount v={x.n} /></td>
       <td className="num"><Amount v={x.h} strong={!senate} /></td>
+      {senate && senateBefore.map((b) => <td key={b.label} className="num senate-col-before"><SenateAmount v={b.lookup.value(x.p, x.e, x.h)} /></td>)}
       {senate && <td className="num senate-col-senate"><SenateAmount v={sv ?? null} strong /></td>}
       <td className="num">{vsHouse ? <SenateChange house={x.h} senate={sv ?? null} /> : <ExChange nep={x.n} house={x.h} />}</td>
       {vsHouse && <td className="num"><SenateChange house={x.n} senate={sv ?? null} /></td>}
       <td className="hgab-ex-status">
-        {vsHouse ? <SenateLineLabel house={x.h} senate={sv ?? null} /> : <ExStatusChip status={x.s} />}
+        {vsHouse ? <SenateLineLabel house={x.h} senate={sv ?? null} touched={touched} /> : <ExStatusChip status={x.s} />}
       </td>
       <td className="hgab-ex-page"><PageRefs p={x.p} q={x.q} a={x.a} status={x.s} /></td>
     </tr>

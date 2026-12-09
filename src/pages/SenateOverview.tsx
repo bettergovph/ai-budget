@@ -1,8 +1,9 @@
 /**
- * `/senate/2027/overview`: the Senate committee report on House Bill 10858 against the House bill — the whole
- * bill, the departments that change most, and the four infrastructure programs project by project.
+ * `/senate/2027/overview`: the Senate's versions of House Bill 10858 against the House bill — how the Senate's
+ * versions follow one another (the committee report, then second reading, ...), what the newest changed from the one
+ * before, the whole bill, the departments that change most, and the four infrastructure programs project by project.
  *
- * Reads `senate/2027/overview.json` and `departments.json`.
+ * Reads `senate/2027/versions.json`, and the newest and previous versions' `overview.json` and `departments.json`.
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,25 +18,35 @@ import * as fmt from '../lib/format';
 import { pageMeta } from '../lib/seo';
 import { titleCase } from '../lib/hgab-explorer';
 import {
-  PROGRAM_SHORT, SENATE_DOC, SENATE_EXPLORER_ROOT, SENATE_PROVISIONS_ROOT, SENATE_ROOT,
-  loadSenateDepartments, loadSenateOverview, senateExplorerPath, senateProgramPath, senatePdfUrl,
-  type SenateDepartments, type SenateOverview as Overview, type SenateProgramRow, type SenateStatus,
+  PROGRAM_SHORT, SENATE_DOC, SENATE_EXPLORER_ROOT, SENATE_PROGRAMS, SENATE_ROOT,
+  loadSenateDepartments, loadSenateOverview, loadSenateVersions, senateExplorerPath, senateProgramPath, senatePdfUrl,
+  type SenateDepartments, type SenateOverview as Overview, type SenateProgramRow, type SenateStatus, type SenateVersionsFile,
 } from '../lib/senate';
+import {
+  SENATE_CHANGE, SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, senateVersion, senateVersionPath, versionDate,
+  type SenateChange,
+} from '../lib/senate-versions';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 import '../hgab-overview.css';
 
 export default function SenateOverview() {
   const [o, setO] = useState<Overview | null>(null);
+  const [vs, setVs] = useState<SenateVersionsFile | null>(null);
   const [deps, setDeps] = useState<SenateDepartments | null>(null);
+  const [prevDeps, setPrevDeps] = useState<SenateDepartments | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     document.title = pageMeta(`${SENATE_ROOT}/overview`).title;
     loadSenateOverview().then(setO).catch((e) => setErr(String(e?.message || e)));
+    loadSenateVersions().then(setVs).catch(() => { /* the timeline is optional */ });
     loadSenateDepartments().then(setDeps).catch(() => { /* the table is optional */ });
+    if (SENATE_PREVIOUS) loadSenateDepartments(SENATE_PREVIOUS.key).then(setPrevDeps).catch(() => { /* optional */ });
   }, []);
   if (err) return <SenateError message={err} />;
-  if (!o) return <SenateLoading what="the Senate committee report" />;
+  if (!o) return <SenateLoading what="the Senate's version of the House bill" />;
+  // The previous version's Senate total by department, beside the newest's.
+  const prevOf = new Map((prevDeps?.departments ?? []).map((d) => [d.name, d.senate]));
 
   const prog = o.totals['PROGRAMMED APPROPRIATIONS'];
   const unprog = o.totals['UNPROGRAMMED APPROPRIATIONS'];
@@ -54,31 +65,35 @@ export default function SenateOverview() {
       <main className="nep-main">
         <div className="hgab-ov-intro">
           <p className="hgab-ov-lede">
-            The Senate Committee on Finance keeps the House bill's programmed total at{' '}
+            {SENATE_CURRENT.name[0].toUpperCase()}{SENATE_CURRENT.name.slice(1)} keeps the House bill's programmed total at{' '}
             {fmt.shortPhp(prog.senate ?? 0, 'T')}, and moves {fmt.shortPhp(prog.increase ?? 0, 'B')} between lines.
             {dpwh ? <> DPWH projects fall {fmt.shortPhp(Math.abs(dpwh.change_php), 'B')}, from {fmt.shortPhp(dpwh.house_php)} in the House bill to {fmt.shortPhp(dpwh.senate_php)}.</> : null}
           </p>
           <p className="hgab-ov-scope">
-            {SENATE_DOC.plain} Every line of the bill is set beside the NEP and the House bill on the{' '}
+            {SENATE_DOC.plain} Each Senate version is kept: every table shows them side by side, and the leaderboards,
+            districts and dataset have a page for each. Every line of the bill is on the{' '}
             <Link to={SENATE_EXPLORER_ROOT}>Line by line</Link> pages, and four programs project by project, further down.
           </p>
         </div>
         <HgabStageStrip here="Senate" />
         <SenateReviewBanner />
+        {vs && <VersionTimeline vs={vs} />}
         <KpiStrip
           items={[
-            { label: 'Programmed, Senate', value: fmt.shortPhp(prog.senate ?? 0, 'T'), sub: prog.net === 0 ? 'the same as the House bill, to the peso' : `${fmt.shortPhp(prog.net ?? 0)} vs the House bill` },
+            { label: `Programmed, ${SENATE_CURRENT.short}`, value: fmt.shortPhp(prog.senate ?? 0, 'T'), sub: prog.net === 0 ? 'the same as the House bill, to the peso' : `${fmt.shortPhp(prog.net ?? 0)} vs the House bill` },
             { label: 'Moved between lines', value: fmt.shortPhp(prog.increase ?? 0, 'B'), sub: 'raised in some lines, cut from others' },
             { label: 'Departments', value: fmt.shortPhp(deptT.net ?? 0, 'B'), tone: (deptT.net ?? 0) < 0 ? 'down' : 'up', sub: `special purpose funds ${(spf.net ?? 0) >= 0 ? '+' : ''}${fmt.shortPhp(spf.net ?? 0, 'B')}` },
             { label: 'Unprogrammed', value: fmt.shortPhp(unprog.senate ?? 0, 'B'), sub: `${(unprog.net ?? 0) < 0 ? '−' : '+'}${fmt.shortPhp(Math.abs(unprog.net ?? 0))} vs the House bill` },
           ]}
         />
 
+        {vs && SENATE_PREVIOUS && vs.changes[SENATE_CURRENT.key] && <VersionChanges vs={vs} />}
+
         <section className="nep-section">
           <SectionHead
             eyebrow="Project by project"
-            headline="The four infrastructure programs in the Senate"
-            dek="Every House bill project, with what the Senate committee report does to it: removed, reduced, raised, renamed or left as it is, and the projects it inserts."
+            headline={`The four infrastructure programs in the Senate's ${SENATE_CURRENT.short.toLowerCase()}`}
+            dek={`Every House bill project, with what ${SENATE_CURRENT.name} does to it: removed, reduced, raised, renamed or left as it is, and the projects it inserts. The lists show every Senate version side by side.`}
           />
           <div className="senate-programs">
             {o.programs.map((p) => <ProgramCard key={p.key} p={p} />)}
@@ -89,24 +104,25 @@ export default function SenateOverview() {
           <SectionHead
             eyebrow="By department"
             headline={`${o.departments_changed} of ${o.departments} departments and funds change in the Senate`}
-            dek={<>Each department's NEP, House bill and committee report totals; "Change" is the Senate committee report minus the House bill. <Link to={SENATE_EXPLORER_ROOT}>See every line →</Link></>}
+            dek={<>Each department's NEP, House bill and Senate totals; "vs House bill" is the Senate's {SENATE_CURRENT.short.toLowerCase()} minus the House bill. <Link to={SENATE_EXPLORER_ROOT}>See every line →</Link></>}
           />
           <div className="senate-split">
-            <DeptList title="Largest Senate cuts" rows={cuts} />
-            <DeptList title="Largest Senate increases" rows={raises} />
+            <DeptList title="Largest Senate cuts" rows={cuts} prevOf={prevOf} />
+            <DeptList title="Largest Senate increases" rows={raises} prevOf={prevOf} />
           </div>
           {deps && (
             <details className="hgab-details">
               <summary>All departments and funds</summary>
               <div className="nep-table-wrap">
                 <table className="nep-table">
-                  <thead><tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th><th className="num">vs House bill</th><th className="num">vs NEP</th></tr></thead>
+                  <thead><tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th>{SENATE_PREVIOUS && <th className="num">{SENATE_PREVIOUS.short}</th>}<th className="num">{SENATE_CURRENT.short}</th><th className="num">vs House bill</th><th className="num">vs NEP</th></tr></thead>
                   <tbody>
                     {deps.departments.filter((d) => d.roman).map((d) => (
                       <tr key={d.name}>
                         <td className="nep-td-name">{d.id ? <Link to={senateExplorerPath(d.id)}>{titleCase(d.name)}</Link> : titleCase(d.name)}</td>
                         <td className="num nep-td-base">{d.nep != null ? fmt.shortPhp(d.nep) : '—'}</td>
                         <td className="num nep-td-base">{fmt.shortPhp(d.house ?? 0)}</td>
+                        {SENATE_PREVIOUS && <td className="num nep-td-base">{prevOf.has(d.name) ? fmt.shortPhp(prevOf.get(d.name) ?? 0) : '—'}</td>}
                         <td className="num nep-td-amt">{fmt.shortPhp(d.senate ?? 0)}</td>
                         <td className="num"><SignedChange v={d.net} base={d.house} /></td>
                         <td className="num"><SignedChange v={d.nep != null && d.senate != null ? d.senate - d.nep : null} base={d.nep} /></td>
@@ -123,20 +139,28 @@ export default function SenateOverview() {
           <SectionHead
             eyebrow="Beyond the amounts"
             headline={`${o.provisions} Senate amendments to the bill's provisions`}
-            dek={<>The report also rewrites the rules attached to the budget: amounts in special provisions, conditions on releases, reports agencies must file. <Link to={SENATE_PROVISIONS_ROOT}>Read them →</Link></>}
+            dek={<>The Senate also rewrites the rules attached to the budget: amounts in special provisions, conditions on releases, reports agencies must file. <Link to={senateVersionPath('provisions', SENATE_CURRENT)}>Read them →</Link></>}
           />
         </section>
 
         <section className="nep-section">
-          <SectionHead eyebrow="The documents" headline="The Senate committee report, as published" />
-          <ul className="senate-refs">
-            {o.documents.map((d) => (
-              <li key={d.key}><a href={senatePdfUrl(d.key)} target="_blank" rel="noreferrer">{d.title}</a></li>
-            ))}
-          </ul>
+          <SectionHead eyebrow="The documents" headline="Each Senate version, as published" />
+          {(vs?.versions ?? []).slice().reverse().map((v) => (
+            <div key={v.key} className="senate-version-docs">
+              <h3>{v.label} <span>{versionDate(senateVersion(v.key))}</span></h3>
+              <ul className="senate-refs">
+                {v.documents.map((d) => (
+                  <li key={d.key}><a href={senatePdfUrl(d.key)} target="_blank" rel="noreferrer">{d.title}</a></li>
+                ))}
+              </ul>
+              <p className="nep-provenance">
+                {v.title}. <Link to={senateVersionPath('data', senateVersion(v.key))}>Its dataset, with the PDFs' SHA-256 →</Link>
+              </p>
+            </div>
+          ))}
           <p className="nep-provenance">
-            {o.report.title}, {o.report.committee}; prepared by {o.report.prepared}. All amounts in pesos. Built {o.built_at.slice(0, 10)}.
-            {' '}Totals: House bill {fmt.php(all.house ?? 0, { unit: 'full' })}, committee report {fmt.php(all.senate ?? 0, { unit: 'full' })}.
+            {o.report.committee}. All amounts in pesos. Built {o.built_at.slice(0, 10)}.
+            {' '}Totals: House bill {fmt.php(all.house ?? 0, { unit: 'full' })}, {SENATE_CURRENT.name} {fmt.php(all.senate ?? 0, { unit: 'full' })}.
           </p>
         </section>
         <SenateNotice />
@@ -218,18 +242,19 @@ function ProgramCard({ p }: { p: SenateProgramRow }) {
   );
 }
 
-function DeptList({ title, rows }: { title: string; rows: Overview['biggest'] }) {
+function DeptList({ title, rows, prevOf }: { title: string; rows: Overview['biggest']; prevOf: Map<string, number | null> }) {
   return (
     <div>
       <h3 className="senate-split-title">{title}</h3>
       <table className="nep-table">
-        <thead><tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th><th className="num">vs House bill</th><th className="num">vs NEP</th></tr></thead>
+        <thead><tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th>{SENATE_PREVIOUS && <th className="num">{SENATE_PREVIOUS.short}</th>}<th className="num">{SENATE_CURRENT.short}</th><th className="num">vs House bill</th><th className="num">vs NEP</th></tr></thead>
         <tbody>
           {rows.map((d) => (
             <tr key={d.id}>
               <td className="nep-td-name"><Link to={senateExplorerPath(d.id)}>{titleCase(d.name)}</Link></td>
               <td className="num nep-td-base">{d.nep != null ? fmt.shortPhp(d.nep) : '—'}</td>
               <td className="num nep-td-base">{fmt.shortPhp(d.house)}</td>
+              {SENATE_PREVIOUS && <td className="num nep-td-base">{prevOf.has(d.name) ? fmt.shortPhp(prevOf.get(d.name) ?? 0) : '—'}</td>}
               <td className="num nep-td-amt">{fmt.shortPhp(d.senate)}</td>
               <td className="num"><SignedChange v={d.net} base={d.house} /></td>
               <td className="num"><SignedChange v={d.nep != null && d.senate != null ? d.senate - d.nep : null} base={d.nep} /></td>
@@ -238,5 +263,107 @@ function DeptList({ title, rows }: { title: string; rows: Overview['biggest'] })
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * The budget's road through the Senate (Jason, 2026-12-09: "We're moving away from Senate CR na (we need to preserve
+ * versions)"): the House bill, then each Senate version with its whole-bill and DPWH totals, then the readings still
+ * to come. The newest is marked; each opens its own leaderboards, districts and dataset.
+ */
+function VersionTimeline({ vs }: { vs: SenateVersionsFile }) {
+  const first = vs.versions[0];
+  const houseTotal = first?.totals['TOTAL NEW APPROPRIATIONS']?.house ?? 0;
+  const houseDpwh = first?.programs.find((p) => p.key === 'dpwh')?.house_php ?? 0;
+  const next = SENATE_VERSIONS.length < 3 ? ['Third reading', 'Bicameral conference'] : ['Bicameral conference'];
+  return (
+    <section className="nep-section senate-timeline-section" aria-label="The Senate's versions">
+      <ol className="senate-timeline">
+        <li className="senate-tl-step is-house">
+          <span className="senate-tl-kicker">House of Representatives</span>
+          <b>House bill</b>
+          <span className="senate-tl-figs">{fmt.shortPhp(houseTotal, 'T')} · DPWH projects {fmt.shortPhp(houseDpwh)}</span>
+        </li>
+        {vs.versions.map((v) => {
+          const meta = senateVersion(v.key);
+          const t = v.totals['TOTAL NEW APPROPRIATIONS'];
+          const dp = v.programs.find((p) => p.key === 'dpwh');
+          const now = v.key === vs.current;
+          return (
+            <li key={v.key} className={`senate-tl-step ${now ? 'is-now' : ''}`.trim()}>
+              <span className="senate-tl-kicker">Senate · {versionDate(meta)}{now ? ' · newest' : ''}</span>
+              <b>{v.label}</b>
+              <span className="senate-tl-figs">
+                {fmt.shortPhp(t?.senate ?? 0, 'T')} · DPWH projects {fmt.shortPhp(dp?.senate_php ?? 0)}
+              </span>
+              <span className="senate-tl-links">
+                <Link to={senateVersionPath('leaderboard', meta)}>Leaderboards</Link>
+                <Link to={senateVersionPath('districts', meta)}>Districts</Link>
+                <Link to={senateVersionPath('data', meta)}>Dataset</Link>
+              </span>
+            </li>
+          );
+        })}
+        {next.map((n) => (
+          <li key={n} className="senate-tl-step is-next"><span className="senate-tl-kicker">Next</span><b>{n}</b></li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** What the newest version did against the one before it, program by program (build_compare.py `change`). */
+function VersionChanges({ vs }: { vs: SenateVersionsFile }) {
+  const ch = vs.changes[SENATE_CURRENT.key]!;
+  const from = senateVersion(ch.from);
+  const order: SenateChange[] = ['restored', 'removed', 'raised', 'reduced', 'added', 'dropped'];
+  const delta = (x: { from_php: number; to_php: number }) => x.to_php - x.from_php;
+  return (
+    <section className="nep-section">
+      <SectionHead
+        eyebrow={`From the ${from.short.toLowerCase()} to the ${SENATE_CURRENT.short.toLowerCase()}`}
+        headline={`What the Senate changed on ${SENATE_CURRENT.label.toLowerCase()}`}
+        dek={`Project by project, ${SENATE_CURRENT.name} against ${from.name}: each list filters to these changes.`}
+      />
+      <div className="nep-table-wrap">
+        <table className="nep-table senate-changes-table">
+          <thead>
+            <tr>
+              <th>Program</th>
+              {order.map((c) => <th key={c} className="num" title={SENATE_CHANGE[c].help(from, SENATE_CURRENT)}>{SENATE_CHANGE[c].label}</th>)}
+              <th className="num">{from.short}</th>
+              <th className="num">{SENATE_CURRENT.short}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SENATE_PROGRAMS.map((k) => {
+              const p = ch.programs[k] ?? {};
+              const fromP = vs.versions.find((v) => v.key === ch.from)?.programs.find((x) => x.key === k);
+              const toP = vs.versions.find((v) => v.key === SENATE_CURRENT.key)?.programs.find((x) => x.key === k);
+              return (
+                <tr key={k}>
+                  <td className="nep-td-name"><Link to={senateProgramPath(k, 'projects')}>{PROGRAM_SHORT[k]}</Link></td>
+                  {order.map((c) => {
+                    const x = p[c];
+                    return (
+                      <td key={c} className="num">
+                        {x && x.count ? (
+                          <Link to={`${senateProgramPath(k, 'projects')}&chg=${c}`} className="senate-chg-cell">
+                            <b>{x.count.toLocaleString()}</b>
+                            <SignedChange v={delta(x)} />
+                          </Link>
+                        ) : <span className="hgab-ds-null">—</span>}
+                      </td>
+                    );
+                  })}
+                  <td className="num nep-td-base">{fmt.shortPhp(fromP?.senate_php ?? 0)}</td>
+                  <td className="num nep-td-amt">{fmt.shortPhp(toP?.senate_php ?? 0)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

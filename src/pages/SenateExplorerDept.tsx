@@ -1,11 +1,13 @@
 /**
- * `/senate/2027/explorer/:deptId`: one department in the Senate committee report.
+ * `/senate/2027/explorer/:deptId`: one department in the Senate's versions.
  *
- *   1. What the report changes: its Annex A rows for the department, by agency and activity (Jason,
- *      2026-11-21: "the text is overwhelming especially the Annex A"): what changes and where on one line, the
- *      expense class as a tag, rows that share an activity under its name, long agencies folded after 12 rows.
- *   2. Every line: the House bill explorer's tree for the department with a Senate column; "Change" and
- *      "only lines that differ" compare the committee report with the House bill.
+ *   1. What the Senate changes: a version's Annex A rows for the department (the newest first; a tab per version), by
+ *      agency and activity (Jason, 2026-11-21: "the text is overwhelming especially the Annex A"): what changes and
+ *      where on one line, the expense class as a tag, rows that share an activity under its name, long agencies
+ *      folded after 12 rows.
+ *   2. Every line: the House bill explorer's tree for the department with a column per Senate version (Jason,
+ *      2026-12-09: "we will add a 2nd reading column in the table views"); "Change" and "only lines that differ"
+ *      compare the newest with the House bill, and a line no version changes reads "Untouched".
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -23,6 +25,7 @@ import {
   SENATE_EXPLORER_ROOT, changeKpi, loadSenateExplorer, loadSenateLines, nameCase, senateLookup, senatePdfUrl,
   type SenateExplorerDept as SenateEx, type SenateLineRow, type SenateLines,
 } from '../lib/senate';
+import { SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, versionDate, type SenateVersionKey } from '../lib/senate-versions';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 
@@ -36,33 +39,56 @@ const ROW_NOTE: Record<string, string> = {
 
 export default function SenateExplorerDept() {
   const { deptId = '' } = useParams();
-  const [state, setState] = useState<{ id: string; lines: SenateLines | null; ex: SenateEx | null; dept: ExDept | null; err: string | null } | null>(null);
+  // Every version's Annex A rows and explorer amounts for the department (a version may not touch it: no file, no rows).
+  const [state, setState] = useState<{
+    id: string; lines: Partial<Record<SenateVersionKey, SenateLines>>; ex: Partial<Record<SenateVersionKey, SenateEx>>; dept: ExDept | null; err: string | null;
+  } | null>(null);
   useEffect(() => {
     let live = true;
     Promise.all([
-      loadSenateLines(deptId),
-      loadSenateExplorer(deptId).catch(() => null),
+      Promise.all(SENATE_VERSIONS.map((v) => loadSenateLines(deptId, v.key).catch(() => null))),
+      Promise.all(SENATE_VERSIONS.map((v) => loadSenateExplorer(deptId, v.key).catch(() => null))),
       loadExplorerDept(deptId).catch(() => null),
     ])
-      .then(([lines, ex, dept]) => { if (live) setState({ id: deptId, lines, ex, dept, err: null }); })
-      .catch((e) => { if (live) setState({ id: deptId, lines: null, ex: null, dept: null, err: String(e?.message || e) }); });
+      .then(([ls, xs, dept]) => {
+        if (!live) return;
+        if (!ls[ls.length - 1]) throw new Error("Could not load this department's Senate changes");
+        const lines: Partial<Record<SenateVersionKey, SenateLines>> = {};
+        const ex: Partial<Record<SenateVersionKey, SenateEx>> = {};
+        SENATE_VERSIONS.forEach((v, i) => {
+          if (ls[i]) lines[v.key] = ls[i]!;
+          if (xs[i]) ex[v.key] = xs[i]!;
+        });
+        setState({ id: deptId, lines, ex, dept, err: null });
+      })
+      .catch((e) => { if (live) setState({ id: deptId, lines: {}, ex: {}, dept: null, err: String(e?.message || e) }); });
     return () => { live = false; };
   }, [deptId]);
   const cur = state?.id === deptId ? state : null;
-  const exData = cur?.ex ?? null;
-  const lookup = useMemo(() => (exData ? senateLookup(exData) : undefined), [exData]);
+  const exNow = cur?.ex[SENATE_CURRENT.key] ?? null;
+  const exPrev = SENATE_PREVIOUS ? cur?.ex[SENATE_PREVIOUS.key] ?? null : null;
+  const lookup = useMemo(() => (exNow ? senateLookup(exNow) : undefined), [exNow]);
+  const before = useMemo(
+    () => (SENATE_PREVIOUS && exPrev ? [{ label: SENATE_PREVIOUS.short, lookup: senateLookup(exPrev) }] : []),
+    [exPrev],
+  );
+  // Whose Annex A the box shows: the newest by default.
+  const [annexOf, setAnnexOf] = useState<SenateVersionKey>(SENATE_CURRENT.key);
   const [showObjects, setShowObjects] = useState(false);
   const [changedOnly, setChangedOnly] = useState(false);
   const [q, setQ] = useState('');
 
+  const nowLines = cur?.lines[SENATE_CURRENT.key];
   useEffect(() => {
-    if (cur?.lines) document.title = `${titleCase(cur.lines.name)}: Senate committee report, line by line · budget.bettergov.ph`;
-  }, [cur?.lines]);
+    if (nowLines) document.title = `${titleCase(nowLines.name)}: the Senate, line by line · budget.bettergov.ph`;
+  }, [nowLines]);
 
   if (cur?.err) return <SenateError message={cur.err} />;
-  if (!cur?.lines) return <SenateLoading what="this department in the Senate committee report" />;
-  const { lines, ex, dept } = cur;
-  const name = titleCase(lines.name);
+  if (!cur || !nowLines) return <SenateLoading what="this department in the Senate" />;
+  const { dept } = cur;
+  const ex = exNow;
+  const lines = cur.lines[annexOf] ?? { ...nowLines, rows: [] };
+  const name = titleCase(nowLines.name);
   const crumb = (
     <>
       <Link to={SENATE_EXPLORER_ROOT}>Line by line</Link>
@@ -72,6 +98,9 @@ export default function SenateExplorerDept() {
   );
   const house = ex?.house ?? dept?.house ?? 0;
   const senate = ex?.senate ?? null;
+  const senatePrev = exPrev?.senate ?? null;
+  const annexVersion = SENATE_VERSIONS.find((v) => v.key === annexOf)!;
+  const annexKey = `senate-${annexOf}-annex-a`;
   // Expense-class rows (TOTAL repeats them); the object-of-expenditure view of the same money on request.
   const classRows = lines.rows.filter((r) => r.kind === 'class' && r.label.toUpperCase() !== 'TOTAL');
   const shownRows = lines.rows.filter((r) => (r.kind === 'class' && r.label.toUpperCase() !== 'TOTAL') || (showObjects && r.kind === 'object'));
@@ -84,15 +113,16 @@ export default function SenateExplorerDept() {
         compact
         crumb={crumb}
         title={`${name} in the Senate`}
-        dek="What the Senate committee report changes in this department, then every House bill line with its Senate amount."
+        dek="What each Senate version changes in this department, then every House bill line with its amount in each version."
       />
       <main className="nep-main hgab-ex-main">
         <SenateReviewBanner compact />
-        <div className="senate-kpi5"><KpiStrip
+        <div className={SENATE_PREVIOUS ? 'senate-kpi6' : 'senate-kpi5'}><KpiStrip
           items={[
             { label: 'NEP', value: dept?.nep ? fmt.shortPhp(dept.nep) : '—', sub: dept?.nep ? `₱${dept.nep.toLocaleString()}` : undefined },
             { label: 'House bill', value: fmt.shortPhp(house), sub: `₱${house.toLocaleString()}` },
-            { label: 'Senate', value: senate != null ? fmt.shortPhp(senate) : '—', sub: senate != null ? `₱${senate.toLocaleString()}` : undefined },
+            ...(SENATE_PREVIOUS ? [{ label: `Senate ${SENATE_PREVIOUS.short.toLowerCase()}`, value: senatePrev != null ? fmt.shortPhp(senatePrev) : '—', sub: senatePrev != null ? `₱${senatePrev.toLocaleString()}` : undefined }] : []),
+            { label: `Senate ${SENATE_CURRENT.short.toLowerCase()}`, value: senate != null ? fmt.shortPhp(senate) : '—', sub: senate != null ? `₱${senate.toLocaleString()}` : undefined },
             changeKpi('vs House bill', senate, house, 'the House bill'),
             changeKpi('vs NEP', senate, dept?.nep || null, 'the NEP'),
           ]}
@@ -102,16 +132,28 @@ export default function SenateExplorerDept() {
           <SectionHead
             size="sm"
             eyebrow="What the Senate changes"
-            headline={classRows.length ? `${classRows.length.toLocaleString()} Senate ${classRows.length === 1 ? 'amendment' : 'amendments'} in Annex A` : 'No Senate amendments to this department'}
-            dek="Each line the Senate committee report changes, by agency and activity, beside the NEP. Tags: PS personnel, MOOE operating expenses, CO capital outlays. Page links open the House bill and the report."
+            headline={classRows.length ? `${classRows.length.toLocaleString()} Senate ${classRows.length === 1 ? 'amendment' : 'amendments'} in the ${annexVersion.short.toLowerCase()}'s Annex A` : `No amendments to this department in the Senate's ${annexVersion.short.toLowerCase()}`}
+            dek={`Each line ${annexVersion.name} changes, by agency and activity, beside the NEP. Each version states every amendment against the House bill. Tags: PS personnel, MOOE operating expenses, CO capital outlays. Page links open the House bill and the Senate's Annex A.`}
             right={
               <label className="nep-toggle">
                 <input type="checkbox" checked={showObjects} onChange={(e) => setShowObjects(e.target.checked)} /> Also by object of expenditure
               </label>
             }
           />
+          {SENATE_VERSIONS.length > 1 && (
+            <div className="senate-version-switch" role="tablist" aria-label="Whose Annex A">
+              <span className="senate-version-switch-label">Annex A of</span>
+              {[...SENATE_VERSIONS].reverse().map((v) => (
+                <button key={v.key} type="button" role="tab" aria-selected={v.key === annexOf} className={v.key === annexOf ? 'is-on' : ''}
+                  onClick={() => setAnnexOf(v.key)}>
+                  <b>{v.label}</b>
+                  <span>{versionDate(v)} · {(cur.lines[v.key]?.rows.filter((r) => r.kind === 'class' && r.label.toUpperCase() !== 'TOTAL').length ?? 0).toLocaleString()} lines</span>
+                </button>
+              ))}
+            </div>
+          )}
           {[...byAgency.entries()].map(([agency, rows]) => (
-            <AmendmentAgency key={agency} agency={titleCase(agency)} rows={rows} single={byAgency.size === 1} />
+            <AmendmentAgency key={`${annexOf}:${agency}`} agency={titleCase(agency)} rows={rows} single={byAgency.size === 1} annexKey={annexKey} label={annexVersion.short} />
           ))}
         </section>
 
@@ -120,7 +162,7 @@ export default function SenateExplorerDept() {
             <SectionHead
               eyebrow="Every line, with the Senate amount"
               headline="The House bill’s lines with their Senate amounts"
-              dek="The House bill's own tables, by agency, program, region and office, with the committee report's amount for each. A line the report does not change keeps its House bill amount."
+              dek="The House bill's own tables, by agency, program, region and office, with each Senate version's amount for each line. A line a version does not change keeps its House bill amount; a line no version changes reads Untouched."
             />
             <div className="hgab-ex-controls">
               <input className="text-input nep-filter" type="search" placeholder="Find a program, activity, region or office…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search this department" />
@@ -129,7 +171,7 @@ export default function SenateExplorerDept() {
               </label>
             </div>
             {dept.agencies.map((a) => (
-              <AgencyTree key={a.id} a={a} ex={ex} lookup={lookup} changedOnly={changedOnly} query={q} single={dept.agencies.length === 1} />
+              <AgencyTree key={a.id} a={a} ex={ex} exPrev={exPrev} lookup={lookup} before={before} changedOnly={changedOnly} query={q} single={dept.agencies.length === 1} />
             ))}
             <p className="nep-provenance">
               <Link to={explorerPath(deptId)}>This department in the House bill, against the NEP</Link>
@@ -161,7 +203,7 @@ function whatWhere(r: SenateLineRow): { what: string; where: string | null } {
 const CLASS_TAG: Record<string, string> = { PS: 'PS', MOOE: 'MOOE', CO: 'CO', FINEX: 'FinEx' };
 
 /** One agency's amendments: rows sharing an activity under its name, folded after FOLD rows. */
-function AmendmentAgency({ agency, rows, single }: { agency: string; rows: SenateLineRow[]; single: boolean }) {
+function AmendmentAgency({ agency, rows, single, annexKey, label }: { agency: string; rows: SenateLineRow[]; single: boolean; annexKey: string; label: string }) {
   const FOLD = 12;
   const [all, setAll] = useState(false);
   // The report's instruction ("Between lines 36 and 37, insert ...") once, at the first row it covers.
@@ -196,9 +238,9 @@ function AmendmentAgency({ agency, rows, single }: { agency: string; rows: Senat
               <th className="nep-th-name">Line</th>
               <th className="num">NEP</th>
               <th className="num">House bill</th>
-              <th className="num senate-col-senate">Senate</th>
-              <th className="num" title="Senate committee report minus the House bill">vs House bill</th>
-              <th className="num" title="Senate committee report minus the NEP">vs NEP</th>
+              <th className="num senate-col-senate">{label}</th>
+              <th className="num" title="The Senate minus the House bill">vs House bill</th>
+              <th className="num" title="The Senate minus the NEP">vs NEP</th>
               <th>Pages</th>
             </tr>
           </thead>
@@ -220,7 +262,7 @@ function AmendmentAgency({ agency, rows, single }: { agency: string; rows: Senat
                   </tr>
                 ),
                 ...g.items.map((it, i) => (
-                  <AmendmentRow key={`${gi}-${i}`} r={it.r} what={grouped ? null : g.what} where={it.where}
+                  <AmendmentRow key={`${gi}-${i}`} r={it.r} annexKey={annexKey} what={grouped ? null : g.what} where={it.where}
                     instruction={it.instruction} indent={grouped} />
                 )),
               ];
@@ -235,8 +277,8 @@ function AmendmentAgency({ agency, rows, single }: { agency: string; rows: Senat
   );
 }
 
-function AmendmentRow({ r, what, where, instruction, indent }: {
-  r: SenateLineRow; what: string | null; where: string | null; instruction: string | null; indent: boolean;
+function AmendmentRow({ r, what, where, instruction, indent, annexKey }: {
+  r: SenateLineRow; what: string | null; where: string | null; instruction: string | null; indent: boolean; annexKey: string;
 }) {
   const [doc, pdf, printed, line] = r.hb;
   const note = ROW_NOTE[r.status];
@@ -269,19 +311,22 @@ function AmendmentRow({ r, what, where, instruction, indent }: {
         ) : printed ? (
           <span title="The House bill page the report cites">HB {printed}</span>
         ) : null}
-        <a href={senatePdfUrl('senate-cr-annex-a', r.senate_page)} target="_blank" rel="noreferrer" title="The page of Annex A, the Senate committee report, that prints this amendment">Senate {r.senate_page}</a>
+        <a href={senatePdfUrl(annexKey, r.senate_page)} target="_blank" rel="noreferrer" title="The page of the Senate's Annex A that prints this amendment">Senate {r.senate_page}</a>
       </td>
     </tr>
   );
 }
 
-function AgencyTree({ a, ex, lookup, changedOnly, query, single }: {
-  a: ExAgency; ex: SenateEx | null; lookup: ReturnType<typeof senateLookup>; changedOnly: boolean; query: string; single: boolean;
+function AgencyTree({ a, ex, exPrev, lookup, before, changedOnly, query, single }: {
+  a: ExAgency; ex: SenateEx | null; exPrev: SenateEx | null; lookup: ReturnType<typeof senateLookup>;
+  before: Array<{ label: string; lookup: ReturnType<typeof senateLookup> }>; changedOnly: boolean; query: string; single: boolean;
 }) {
   const s = ex?.agencies[a.id];
+  const sp = exPrev?.agencies[a.id];
   const [open, setOpen] = useState<boolean | null>(null);
-  const isOpen = open ?? (single || query.trim().length > 0 || !!s?.lines_delta);
-  if (changedOnly && s && !s.lines_delta && !s.above && !s.new_lines && !query) return null;
+  const touched = !!(s?.lines_delta || s?.above || s?.new_lines || sp?.lines_delta || sp?.above || sp?.new_lines);
+  const isOpen = open ?? (single || query.trim().length > 0 || !!s?.lines_delta || !!sp?.lines_delta);
+  if (changedOnly && s && !touched && !query) return null;
   return (
     <section className={`hgab-ex-agency ${isOpen ? 'is-open' : ''}`.trim()}>
       <header className="hgab-ex-agency-head">
@@ -292,7 +337,8 @@ function AgencyTree({ a, ex, lookup, changedOnly, query, single }: {
         <span className="hgab-ex-agency-figs">
           <span><span className="hgab-ex-fig-label">NEP</span> {a.nep ? fmt.shortPhp(a.nep) : '—'}</span>
           <span><span className="hgab-ex-fig-label">House bill</span> {fmt.shortPhp(a.house)}</span>
-          <span><span className="hgab-ex-fig-label">Senate</span> <strong>{s?.senate != null ? fmt.shortPhp(s.senate) : '—'}</strong></span>
+          {SENATE_PREVIOUS && <span><span className="hgab-ex-fig-label">{SENATE_PREVIOUS.short}</span> {sp?.senate != null ? fmt.shortPhp(sp.senate) : '—'}</span>}
+          <span><span className="hgab-ex-fig-label">{SENATE_CURRENT.short}</span> <strong>{s?.senate != null ? fmt.shortPhp(s.senate) : '—'}</strong></span>
           {s?.senate != null && <span title="vs the House bill"><SignedChange v={s.senate - a.house} base={a.house} /></span>}
           {s?.senate != null && a.nep > 0 && <span title="vs the NEP"><span className="hgab-ex-fig-label">vs NEP</span> <SignedChange v={s.senate - a.nep} base={a.nep} /></span>}
         </span>
@@ -303,7 +349,8 @@ function AgencyTree({ a, ex, lookup, changedOnly, query, single }: {
           (see the amendments above).
         </p>
       )}
-      {isOpen && <ExTree nodes={a.tree} changedOnly={changedOnly} query={query} openDepth={single ? 2 : 1} senate={lookup} compare="house" />}
+      {isOpen && <ExTree nodes={a.tree} changedOnly={changedOnly} query={query} openDepth={single ? 2 : 1} senate={lookup}
+        senateLabel={SENATE_CURRENT.short} senateBefore={before} compare="house" />}
     </section>
   );
 }

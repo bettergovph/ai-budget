@@ -49,7 +49,9 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
   ];
   // As the House bill section's: a Districts menu after Leaderboards, with the index's three views (2026-11-23).
   const districtsOn = path === SENATE_DISTRICTS_ROOT || path.startsWith(`${SENATE_DISTRICTS_ROOT}/`);
-  const districtsKey = path === SENATE_DISTRICTS_ROOT ? (SENATE_DISTRICT_VIEWS.find((v) => v.key === view)?.key ?? 'overview') : null;
+  // The index, with or without a version (/districts/<slug>): its view; a district page has none.
+  const districtsIndex = path === SENATE_DISTRICTS_ROOT || SENATE_VERSIONS.some((v) => path === `${SENATE_DISTRICTS_ROOT}/${v.slug}`);
+  const districtsKey = districtsIndex ? (SENATE_DISTRICT_VIEWS.find((v) => v.key === view)?.key ?? 'overview') : null;
   const districtItems = SENATE_DISTRICT_VIEWS.map((v) => ({ key: v.key, label: v.label, to: senateDistrictsHref(v.key) }));
   const tail = [{ to: SENATE_PROVISIONS_ROOT, label: 'Provisions', on: path === SENATE_PROVISIONS_ROOT || path.startsWith(`${SENATE_PROVISIONS_ROOT}/`) }];
   const programOn = (k: DatasetKey) => path === `${SENATE_ROOT}/${k}` || path.startsWith(`${SENATE_ROOT}/${k}/`);
@@ -125,7 +127,7 @@ export function SenateHero({ crumb, title, dek, note, children, compact = false 
     <span className="hgab-crumb" aria-label="Breadcrumb">
       <span>FY2027</span>
       <span className="hgab-crumb-sep" aria-hidden="true">·</span>
-      <Link to={SENATE_ROOT}>{SENATE_DOC.label}</Link>
+      <Link to={SENATE_ROOT}>Senate</Link>
       <span className="hgab-crumb-sep" aria-hidden="true">·</span>
       {typeof crumb === 'string' ? <span className="hgab-crumb-here">{crumb}</span> : crumb}
     </span>
