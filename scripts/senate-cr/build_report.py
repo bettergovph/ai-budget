@@ -1,8 +1,16 @@
-"""The executive report's figures (/senate/2027/report): <site>/report.json, every number from the published
+"""The executive report's figures (/senate/2027/report/<version>): <site>/report.json, every number from the published
 dataset (<site>/downloads/, build_downloads.py) and, for DPWH red flags and documents, the House bill reviewer's
 index (data/hgab/2027/documents/review.json). Run after build_downloads.py.
 
-Usage: build_report.py <site dir (data/senate/2027)> <data/hgab/2027>
+A version after the first also carries the version before it, row by row, so the report reads stage by stage (NEP,
+House bill, committee report, second reading; Jason, 2026-12-09: "add the CR column as well so we can see the per
+stage"): `previous` names it, and each Senate figure gets the earlier version's beside it as `prev` (a department, a
+budget line, a program and its regions, a DPWH project, program line, office), whole blocks as `prev` (`dpwh_mpb`,
+`dpwh_central_office`, `dpwh_flags`, the programs), `dpwh_documents_prev` (the earlier tally, same shape) and
+`provisions.prev_n`. A line the earlier version didn't amend has its House bill amount there; one it didn't have
+(inserted later), null.
+
+Usage: build_report.py <site dir (data/senate/2027/<key>)> <data/hgab/2027>
 """
 import json
 import re
@@ -14,11 +22,17 @@ from datetime import datetime, timezone
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from versions import get as version  # noqa: E402
+from versions import VERSIONS, get as version  # noqa: E402
 
 VERSION = version()
-# The dataset's file stem (build_downloads.py): senate-2027 for the committee report, senate-2027-<key> after it.
-STEM = "senate-2027" if VERSION["key"] == "cr" else f"senate-2027-{VERSION['key']}"
+
+
+def stem_of(v):
+    """The dataset's file stem (build_downloads.py): senate-2027 for the committee report, senate-2027-<key> after it."""
+    return "senate-2027" if v["key"] == "cr" else f"senate-2027-{v['key']}"
+
+
+STEM = stem_of(VERSION)
 
 
 def i(v):
@@ -122,12 +136,13 @@ def documents(ix, dp):
     }
 
 
-def main(site, hgab):
+def build(site, hgab, stem):
+    """One version's report figures, with lookups for the version after it (keys starting "_", dropped on writing)."""
     d = f"{site}/downloads"
-    p = pd.read_parquet(f"{d}/{STEM}-projects.parquet")
-    g = pd.read_parquet(f"{d}/{STEM}-general-summary.parquet")
-    a = pd.read_parquet(f"{d}/{STEM}-annex-a.parquet")
-    prov = pd.read_parquet(f"{d}/{STEM}-provisions.parquet")
+    p = pd.read_parquet(f"{d}/{stem}-projects.parquet")
+    g = pd.read_parquet(f"{d}/{stem}-general-summary.parquet")
+    a = pd.read_parquet(f"{d}/{stem}-annex-a.parquet")
+    prov = pd.read_parquet(f"{d}/{stem}-provisions.parquet")
     index = json.load(open(f"{d}/index.json"))
     out = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "dataset_built_at": index["built_at"],
            "source_commit": index["source_commit"]}
@@ -149,6 +164,7 @@ def main(site, hgab):
         "gains": [row(r) for r in dep[dep.net_php > 0].sort_values("net_php", ascending=False).head(8).itertuples()],
         "cuts": [row(r) for r in dep[dep.net_php < 0].sort_values("net_php").head(6).itertuples()],
     }
+    out["_dept"] = {r.department_no: i(r.senate_php) for r in dep.itertuples()}
 
     # --- The largest single changes in Annex A (outside DPWH, which has its own section), one per printed amount -------
     c = a[(a.kind == "class") & (~a.is_total_row) & a.net_php.notna()].copy()
@@ -158,11 +174,13 @@ def main(site, hgab):
     def item(r):
         return {"department": r.department, "agency": r.agency, "item": amendment_name(r),
                 "label": r.label, "house": i(r.house_php), "net": i(r.net_php), "senate": i(r.senate_php), "status": r.status,
-                "page": i(r.senate_page)}
+                "page": i(r.senate_page), "_key": line_key(r)}
     lines = c[~c.department_id.isin(["department-of-public-works-and-highways", "unprogrammed-appropriations"])]
     out["big_lines"] = [item(r) for r in lines.sort_values("abs", ascending=False).head(14).itertuples()]
     ua = c[c.department_id == "unprogrammed-appropriations"]
     out["unprogrammed_lines"] = [item(r) for r in ua.sort_values("abs", ascending=False).head(10).itertuples()]
+    # Every amended line's Senate amount, by the House bill line it cites (an insertion: by its name), for the next version.
+    out["_lines"] = {line_key(r): i(r.senate_php) for r in c.itertuples()}
 
     # --- The four programs ---------------------------------------------------------------------------------------------
     progs = {}
@@ -246,6 +264,8 @@ def main(site, hgab):
     offices = [{"office": o, "districts": list(meta.loc[o, "districts"]), "tier": meta.loc[o, "tier"], "removed_n": int(r.n),
                 "removed": i(r.removed), "house": i(r.house)} for o, r in rem.sort_values("removed", ascending=False).head(10).iterrows()]
     out["dpwh_offices"] = offices
+    out["_offices"] = {o: {"removed_n": int(r.n), "removed": i(r.removed)} for o, r in rem.iterrows()}
+    out["_projects"] = {(r.house_id if isinstance(r.house_id, str) else f"{r.title}|{r.office}"): i(r.senate_php) for r in dp.itertuples()}
     co = m[m.deo == "Central Office"]
     out["dpwh_central_office"] = {"house": i(co.house_php.sum()), "senate": i(co.senate_php.sum()),
                                   "removed_n": int(co.removed.sum()), "removed": i(co[co.removed].house_php.sum())}
@@ -264,9 +284,70 @@ def main(site, hgab):
     page_rows = [c for c in rows if not c.get("blocking", True)]
     out["checks"] = {**index["checks"], "totals_run": len(totals_rows), "totals_passed": sum(c["ok"] for c in totals_rows),
                      "page_links": sum(int(c["printed"]) for c in page_rows), "page_links_ok": sum(int(c["ours"]) for c in page_rows)}
+    return out
+
+
+def line_key(r):
+    """An Annex A line across versions: the House bill line it cites and its class; an insertion, its name."""
+    if isinstance(r.house_doc, str) and r.house_doc and not pd.isna(r.house_pdf_page):
+        return f"{r.department_id}|{r.house_doc}|{int(r.house_pdf_page)}|{r.house_line}|{r.label}"
+    return f"{r.department_id}|{r.agency}|{amendment_name(r)}|{r.label}"
+
+
+def with_previous(out, prev, pv):
+    """The earlier version's figure beside each of this version's (see the module docstring)."""
+    out["previous"] = {k: pv[k] for k in ("key", "slug", "label", "short", "name")}
+    for k, x in out["totals"].items():
+        x["prev"] = prev["totals"][k]["senate"]
+    for r in out["departments"]["gains"] + out["departments"]["cuts"]:
+        r["prev"] = prev["_dept"].get(r["no"])
+    for r in out["big_lines"] + out["unprogrammed_lines"]:
+        k = r.pop("_key")
+        r["prev"] = prev["_lines"][k] if k in prev["_lines"] else r["house"]
+    for k, x in out["programs"].items():
+        px = prev["programs"].get(k)
+        if not px:
+            continue
+        x["prev"] = {f: px[f] for f in ("house", "senate", "nep", "status")}
+        preg = {r["region"]: r["senate"] for r in px["regions"]}
+        for r in x["regions"]:
+            r["prev"] = preg.get(r["region"])
+    pp = prev["_projects"]
+    for r in out["dpwh_raised"]:
+        r["prev"] = pp.get(r["id"])
+    for r in out["dpwh_senate_inserted"]["largest"]:
+        r["prev"] = pp.get(f"{r['title']}|{r['office']}")
+    out["dpwh_senate_inserted"]["prev"] = {f: prev["dpwh_senate_inserted"][f] for f in ("n", "senate", "restored_n")}
+    pl = {r["line"]: r for r in prev["dpwh_program_lines"]}
+    for r in out["dpwh_program_lines"]:
+        q = pl.get(r["line"])
+        r["prev"], r["prev_removed_n"] = (q["senate"], q["removed_n"]) if q else (None, None)
+    out["dpwh_mpb"]["prev"] = {k: v for k, v in prev["dpwh_mpb"].items()}
+    for r in out["dpwh_offices"]:
+        q = prev["_offices"].get(r["office"], {"removed_n": 0, "removed": 0})
+        r["prev_removed_n"], r["prev_removed"] = q["removed_n"], q["removed"]
+    out["dpwh_central_office"]["prev"] = dict(prev["dpwh_central_office"])
+    out["dpwh_flags"]["prev"] = {k: prev["dpwh_flags"][k] for k in ("removed", "kept", "in_reviewer", "projects")}
+    out["dpwh_documents_prev"] = prev["dpwh_documents"]
+    out["provisions"]["prev_n"] = prev["provisions"]["n"]
+
+
+def main(site, hgab):
+    out = build(site, hgab, STEM)
+    # The version before this one, from its own folder beside this one (data/senate/2027/<key>).
+    keys = [v["key"] for v in VERSIONS]
+    at = keys.index(VERSION["key"])
+    if at > 0:
+        pv = VERSIONS[at - 1]
+        psite = os.path.join(os.path.dirname(os.path.abspath(site)), pv["key"])
+        with_previous(out, build(psite, hgab, stem_of(pv)), pv)
+    for k in [k for k in out if k.startswith("_")]:
+        del out[k]
+    for r in out["big_lines"] + out["unprogrammed_lines"]:
+        r.pop("_key", None)
     json.dump(out, open(f"{site}/report.json", "w"), indent=1, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o))
     f = out["dpwh_flags"]
-    print(f"report: DPWH removed {progs['dpwh']['status']['cut']['n']:,}, red-flag profile removed {f['removed']['insertion_flag']}% vs kept "
+    print(f"report: DPWH removed {out['programs']['dpwh']['status']['cut']['n']:,}, red-flag profile removed {f['removed']['insertion_flag']}% vs kept "
           f"{f['kept']['insertion_flag']}%", file=sys.stderr)
 
 

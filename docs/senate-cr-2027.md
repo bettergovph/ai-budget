@@ -62,6 +62,11 @@ OCR'd or read by an LLM. Every amount is checked against a printed total.
   project lists (DPWH, FMR, HFEP, NIA: a column per version, a page link per version, "CR p.4 · 2R p.12", and a
   **Changes → Since the committee report** filter, `chg=`), and project pages (a card per version; any version's id or
   the House bill id opens it). A department page's Annex A box has a tab per version.
+- **The executive report reads stage by stage** (Jason, 2026-12-09: "On the report page for the 2nd reading, can we add
+  the CR column as well so we can see the per stage"): `build_report.py` builds the version before too and puts its
+  figure beside each of this version's (`previous`, `prev`, `dpwh_documents_prev`; the module docstring lists them), so
+  the second reading's report shows NEP → House bill → committee report → second reading. A line the committee report
+  didn't amend shows its House bill amount there; one inserted later, a dash.
 - **Pages that are one version's** have the version's slug in the address, and a version switch
   (`SenateVersionSwitch`) that keeps the page: `/senate/2027/leaderboard/<slug>[/<board>]`,
   `/senate/2027/districts/<slug>[/<district>]`, `/senate/2027/report/<slug>/<page>` (still unlinked, noindex),
