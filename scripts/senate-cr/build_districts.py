@@ -195,7 +195,7 @@ def main(site, hgab):
             "Each office's House bill figure equals the House district index's (fy2027.hgab3_php), to the peso.",
             "The money on no card splits as the House index splits it for the House bill: Central Office, regional offices, offices not placed, office change, no office.",
             "Offices plus the money on no card equal the DPWH program in the House bill and in the Senate version.",
-            "A project the report cuts is at ₱0, and only those.",
+            "A House bill project the Senate cuts is at ₱0, and only those.",
         ],
     }
     json.dump(out, open(f"{site}/districts.json", "w"), ensure_ascii=False, separators=(",", ":"))
