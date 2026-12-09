@@ -79,6 +79,8 @@ else
 fi
 echo "== Every version side by side: versions.json and the multi-version tables ($SITE/compare)"
 py "$here/build_compare.py" "$SITE" "$HGAB"
+echo "== Foreign-assisted projects in every version ($SITE/compare/fap.json, fap.csv; /senate/2027/foreign-assisted)"
+py "$here/build_fap.py" "$SITE" "$HGAB"
 echo "== The project reviewer's Senate labels (data/hgab/2027/documents/senate-versions.json; upload:hgab --only=documents/senate-versions.json)"
 py "$here/build_review_senate.py" "$SITE" "$HGAB"
 echo "done -> $WORK, $SITE"
