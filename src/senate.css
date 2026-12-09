@@ -222,3 +222,14 @@
 .senate-change-chip { margin-left: 4px; opacity: .9; }
 .hgab-rec-card.is-senate-before { opacity: .92; }
 .senate-rec-status { font-style: normal; color: var(--ink-3); }
+/* The executive report on a version with an earlier one (second reading on): a column per stage, so the side-by-side
+   tables stack, and "Change" says what it is measured against on a second line. */
+.sr-split.is-stages { grid-template-columns: 1fr; }
+.sr-th-sub { display: block; font-weight: 400; color: var(--ink-3); }
+.rr-table thead th .sr-th-sub { white-space: normal; }
+/* A share after the earlier version's ("17.1% → ▬ 17.3%"): a shorter meter. */
+.rr-meter.is-pair { gap: 6px; }
+.rr-meter.is-pair .rr-meter-track { width: 40px; }
+.rr-meter.is-pair small.senate-col-before { margin: 0; }
+.rr-table.is-stages th, .rr-table.is-stages td { padding-left: 6px; padding-right: 6px; }
+.rr-table.is-stages tbody th { min-width: 120px; }
