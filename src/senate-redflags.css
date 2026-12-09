@@ -1,0 +1,37 @@
+/* Red flags in the Senate (/senate/2027/red-flags): the House bill red-flag page's table (hgab-redflags.css) and the
+   foreign-assisted page's tiles (hgab-fap.css), plus where each line ends and its notes. */
+.srf-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 4px; }
+.srf-tiles .hgab-fa-tile b.hgab-rf-up { color: var(--rf-up); }
+
+.srf-table { min-width: 960px; }
+.srf-table td.num { white-space: nowrap; }
+.srf-note { display: block; }
+.srf-pages { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--ink-mute); }
+.srf-pages a { color: var(--accent-deep); }
+
+.srf-end {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--paper-3);
+}
+/* Less budget on a red-flag line the House raised: blue; more than the House: red; as on the House page. */
+.srf-end.is-to_nep, .srf-end.is-partly { color: var(--accent-deep); background: var(--accent-soft); }
+.srf-end.is-higher, .srf-end.is-raised { color: #fff; background: var(--rf-up); }
+.srf-end.is-kept, .srf-end.is-same { color: var(--ink-mute); background: transparent; border: 1px solid var(--rule-soft); }
+
+@media (max-width: 720px) {
+  .srf-table { min-width: 0; }
+  .srf-table tbody td[data-label] { grid-column: span 2; min-width: 0; }
+  .srf-table tbody td[data-label]::before { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .srf-table tbody td.srf-end-cell { grid-column: 1 / -1; }
+  .srf-end { white-space: normal; }
+}
+
+.srf-groups { min-width: 0; }
+.srf-groups .hgab-rf-name { min-width: 260px; }

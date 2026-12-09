@@ -109,6 +109,23 @@ OCR'd or read by an LLM. Every amount is checked against a printed total.
   TESDA's Boosting Employability have no programmed line (DILG gets a standby-only department row). The build stops
   unless the House side equals the House page's, DPWH equals the DPWH project data's foreign-assisted rows in every
   version, a version's printed total equals its lines, and the departments' standby adds up. The House page links to it.
+- **Red flags** (Jason, 2026-12-09: "let's make our own red flags page for senate and see how close we get", after a
+  claim that the Senate had addressed almost 70% of the red flags): `/senate/2027/red-flags` (`src/pages/SenateRedFlags.tsx`,
+  contract `src/lib/senate-redflags.ts`), "Red Flags" in the sub-nav after Line by line, as in the House section. PBC's
+  red-flag basket (`src/lib/hgab-redflags.ts`, the House page `/hgab/2027/1T-redflags`) through every version:
+  `redflags_basket.ts` dumps the basket, `build_redflags.py` (run.sh, after `build_fap.py`) writes `compare/redflags.json`
+  and `redflags.csv`. Each line is read where the module says it stands in our House data: explorer lines at each version's
+  amounts (+ lines a version inserts under the same heading), DPWH programs (House projects + the version's insertions by
+  the program their annex heading names: the project files leave 1,066 of the second reading's 1,089 insertions without a
+  `program`), TUPAD from DOLE's special provision (the second reading splits TUPAD ₱18,794,357,000 and the Government
+  Internship Program ₱3,373,290,000, counted together like the House bill's one provision), farm equipment as PBC's level
+  moved by our change, confidential and intelligence funds left out (PBC's own tally). **Taken back** = for each line the
+  House raised over the NEP, how much of that increase a version removes, at most the increase: of +₱158.19B on 11 lines,
+  the committee report 64.4%, the second reading 51.5%; patronage 56% / 84% line by line (70% / 106% on the group's
+  totals: the "almost 70%" matches the committee report's patronage group counted that way); infrastructure 73% / 27%
+  (the second reading inserts 886 projects, ₱40.18B, in DPWH Convergence). Plus the DPWH projects with red flags in the
+  reviewer that each version removes (half of the possible insertions). The build stops unless every House amount equals
+  the module's, the DPWH programs add up, and an amount under a heading amended without its split equals the printed total.
 - Still the committee report's (their own builds read `data/senate-cr/2027/`): the multi-purpose building pages and map
   (`build:mpb-senate`), the MPB documents page, budget
   history (`build:hgab-history`) and population per person. They say "committee report", which stays true; rebuild them

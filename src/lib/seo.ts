@@ -397,6 +397,15 @@ export function pageMeta(pathname: string): PageMeta {
         description: `${v ? `The FY 2027 ${W.toLowerCase()}` : "Each FY 2027 Senate version"} as data: every project, amendment, General Summary line and provision, with SHA-256 checksums and the checks against the printed totals.`,
       };
     }
+    if (p === "/senate/2027/red-flags") {
+      return {
+        title: `Red flags in the Senate 2027 — how much of the House's additions each version takes back · ${SITE}`,
+        description:
+          "The People's Budget Coalition's red-flag budget lines (aid programs, lump sums, Congress, DPWH programs and more) in each FY 2027 " +
+          "Senate version beside the House bill and the NEP: how much of what the House added each version takes back, line by line, and the " +
+          "DPWH projects with red flags it removes.",
+      };
+    }
     if (p === "/senate/2027/foreign-assisted") {
       return {
         title: `Foreign-assisted projects in the Senate 2027 — what each version puts back after the House cut · ${SITE}`,

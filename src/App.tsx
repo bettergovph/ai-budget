@@ -48,6 +48,7 @@ const SenateProgram = lazy(() => import('./pages/SenateProgram'));
 const SenateRecord = lazy(() => import('./pages/SenateRecord'));
 const SenateProvisions = lazy(() => import('./pages/SenateProvisions'));
 const SenateFap = lazy(() => import('./pages/SenateFap'));
+const SenateRedFlags = lazy(() => import('./pages/SenateRedFlags'));
 const SenateAbout = lazy(() => import('./pages/SenateAbout'));
 const SenateData = lazy(() => import('./pages/SenateData'));
 const SenateReport = lazy(() => import('./pages/SenateReport'));
@@ -258,6 +259,7 @@ export default function App() {
               and addresses from before versions (a board, a district, a report page) the committee report
               (useSenateVersion, src/lib/senate-versions.ts). */}
           <Route path="/senate/2027/foreign-assisted" element={<SenateFap />} />
+          <Route path="/senate/2027/red-flags" element={<SenateRedFlags />} />
           <Route path="/senate/2027/provisions" element={<SenateProvisions />} />
           <Route path="/senate/2027/provisions/:version" element={<SenateProvisions />} />
           <Route path="/senate/2027/sources" element={<SenateAbout which="sources" />} />
