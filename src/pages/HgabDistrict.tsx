@@ -58,6 +58,7 @@ import { DEO_MEANING } from '../lib/hgab-leaderboard';
 import { letterPath, letterSlug } from '../lib/hgab-letter';
 import { PARTIES_ROOT, partyFull, partyName, partyShort, seatHistory, type PartiesData } from '../lib/hgab-parties';
 import { PARTY_DATA_ROOT } from '../lib/hgab-congress-seats';
+import { communityPortalsForDistrict } from '../lib/community-portals';
 import '../hgab-districts.css';
 
 const TOP_N = 15;
@@ -235,6 +236,17 @@ export default function HgabDistrict() {
                   </Link>
                   <span>A formal letter asking about these projects, as a PDF to sign or text to edit.</span>
                 </p>
+                {communityPortalsForDistrict(card.id).map((portal) => (
+                  <p className="hgab-dd-letter" key={portal.url}>
+                    <a href={portal.url} target="_blank" rel="noopener">
+                      {portal.name} →
+                    </a>
+                    <span>
+                      {portal.blurb} Run by {portal.operator} on this site&apos;s data — not a
+                      BetterGov.ph page.
+                    </span>
+                  </p>
+                ))}
               </div>
             </section>
 

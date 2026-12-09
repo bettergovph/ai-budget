@@ -326,6 +326,7 @@ PSA statistics for the 87 areas PSA publishes poverty for (provinces with their 
 
 - **Philippine Statistics Explorer:** [statistics.bettergov.ph](https://statistics.bettergov.ph), code in `~/projects/psa`. It mirrors 3,660+ PSA OpenSTAT tables, with REST and MCP. It feeds the Indicators section (PR #75, `docs/indicators.md`).
 - **Transparency portal kit:** [bettergovph/transparency-portal](https://github.com/bettergovph/transparency-portal). A forkable FY2027 portal for an LGU or DEO, built over `/api/v1/hgab/2027`.
+  - Community portals built on the kit are listed in `src/lib/community-portals.ts` and linked from their district pages (`HgabDistrict`). First entry (2026-12-09): the Quezon City portal (torralbaronnel-source/betterquezoncity-budget), including Senate committee report figures.
 - **Hugging Face datasets** ([bettergovph](https://huggingface.co/bettergovph)): `gaa-2000-2026` and `house-budget-hearings-2027` have been live since 2026-11-07 (CC0). The publishing pipeline is in PR #74 (`scripts/hf/publish.py`, `docs/hf-datasets.md`). Still to do: `house-bill-2027` and `dpwh-contracts-2016-2026`.
 - **Upstream and source projects:**
   - the csiiiv FY2027 workbench (DPWH-NEP-HB-2027-ANALYSIS)
