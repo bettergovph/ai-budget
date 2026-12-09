@@ -251,8 +251,11 @@ def build(site, hgab, stem):
     out["dpwh_documents"] = documents(ix, hp)
     # Projects the Senate inserts in DPWH (none in the committee report; the second reading's): count, budget, largest.
     ins = dp[dp.house_id.isna()].sort_values("senate_php", ascending=False)
+    und = ins.undocumented.fillna(False).astype(bool) if "undocumented" in ins else pd.Series(False, index=ins.index)
     out["dpwh_senate_inserted"] = {
         "n": len(ins), "senate": i(ins.senate_php.sum()), "restored_n": int((ins.status == "restored").sum()),
+        "restored_house_n": int((ins.matched_by == "restored_house").sum()), "adds_to_house_n": int((ins.matched_by == "adds_to_house").sum()),
+        "undocumented_n": int(und.sum()), "undocumented": i(ins[und].senate_php.sum()),
         "largest": [{"title": r.title, "office": r.office, "region": r.region, "senate": i(r.senate_php), "status": r.status,
                      "page": i(r.senate_page), "id": r.id} for r in ins.head(25).itertuples()]}
 

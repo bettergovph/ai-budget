@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 import duckdb
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pairs import near as near_house, restore_pairs, score as name_score  # noqa: E402
+from pairs import near as near_house, restore_pairs, same_project, score as name_score  # noqa: E402
 from regions import canon_region  # noqa: E402
 from versions import doc, get as version, public, pdf_path  # noqa: E402
 
@@ -223,7 +223,10 @@ def main(src, hgab, out):
             else:
                 a["check_note"] = f"Possible duplicate of a House bill project: “{b['hb_title'] or b['title']}”"
         print(f"  {key}: {len(dropped)} insertions restore an NEP project; {n_flag} flagged as like a House project", file=sys.stderr)
+        if key == "dpwh":
+            dpwh_insertions(recs, hgab)
         for x in recs:
+            x.setdefault("undocumented", None)
             x["search_text"] = " ".join(v for v in (x["search_text"], (x["region"] or "").lower()) if v)
         con.execute("create or replace temp table t as select * from read_json_auto(?)", [_tmp_json(out, key, recs)])
         con.execute(f"""copy (select id, house_id, status, listed::boolean listed, title, hb_title, renamed, region, office, program, pap,
@@ -231,7 +234,8 @@ def main(src, hgab, out):
                                change_php::bigint change_php, replaces_id::varchar replaces_id, house_doc::varchar house_doc,
                                house_page::integer house_page, nep_doc::varchar nep_doc, nep_page::integer nep_page,
                                senate_doc, senate_page::integer senate_page, matched_by::varchar matched_by,
-                               check_id::varchar check_id, check_note::varchar check_note, search_text
+                               check_id::varchar check_id, check_note::varchar check_note,
+                               undocumented::boolean undocumented, search_text
                         from t order by status, senate_php desc)
                         to '{out}/{key}/projects.parquet' (format parquet, compression zstd)""")
         os.remove(f"{out}/{key}/_rows.json")
@@ -324,6 +328,62 @@ def main(src, hgab, out):
     print(f"overview, {len(depts)} departments, {sum(len(v) for v in by_dept.values())} Annex A rows, "
           f"{len(prov)} provisions, programs: " + ", ".join(f"{p['key']} {p['house_php']:,} -> {p['senate_php']:,}" for p in programs),
           file=sys.stderr)
+
+
+def dpwh_insertions(recs, hgab):
+    """The DPWH projects a Senate version inserts, checked against the House bill and our documents (Jason, 2026-12-09:
+    "call it New Senate project and auto flag them as undocumented if they don't have documents").
+
+    - The same project as a House bill line (`same_project`: the same places, or the same stations on a road): a line
+      this version removes, re-inserted at its own amount, is `restored_house`; a line it keeps, `adds_to_house`. The
+      looser name match (`possible_duplicate`, other barangays and other stretches of a road) is dropped for DPWH.
+    - `undocumented`: our DPWH documents (the Senate copies, DPWH Transparency, DPWH's amendment workbooks) belong to
+      House bill lines, so an insertion has documents only through the House line it restores, or a workbook row with no
+      House line that names it with files. None: undocumented. Insertions restored from the NEP are left unchecked
+      (null): our index has no NEP-only projects.
+    """
+    house = defaultdict(list)
+    for x in recs:
+        if x["house_php"] is not None:
+            house[norm_office(x["office"])].append(x)
+    doc = duckdb.sql(f"""select project_id, coalesce(proposal_files, 0) + coalesce(senate_files, 0) + coalesce(late_files, 0) n
+                         from '{hgab}/documents/projects.parquet'""").fetchall()
+    files_of = {p: int(n) for p, n in doc}
+    late = json.load(open(f"{hgab}/documents/late.json"))["rows"]
+    free = [r for r in late if not r.get("hgab_ids")]
+    counts = defaultdict(int)
+    for a in recs:
+        if a["house_php"] is not None or a["status"] not in ("added", "restored"):
+            continue
+        a.setdefault("undocumented", None)
+        if a["status"] == "restored":
+            continue
+        if a["matched_by"] == "possible_duplicate":
+            a["matched_by"] = a["check_id"] = a["check_note"] = None
+        b = next((h for h in house.get(norm_office(a["office"]), []) if same_project(a["title"], h["hb_title"] or h["title"])), None)
+        files = 0
+        if b:
+            a["check_id"] = b["id"]
+            amt = f"₱{b['house_php']:,}"
+            if b["status"] == "cut":
+                a["matched_by"] = "restored_house"
+                a["check_note"] = f"Restores the House bill’s “{b['hb_title'] or b['title']}” ({amt}), which the Senate removes, at its own amount"
+            else:
+                a["matched_by"] = "adds_to_house"
+                a["check_note"] = f"Adds to the House bill’s “{b['hb_title'] or b['title']}” ({amt}), which the Senate keeps"
+            files = files_of.get(b["id"], 0)
+        asked = [r for r in free if name_score(r["title"], a["title"]) >= 85 and int(r.get("amount_php") or 0) == a["senate_php"]]
+        files += sum(len([f for f in r.get("files") or [] if f.get("status") == "published"]) for r in asked)
+        if asked and not files and not a["check_note"]:
+            a["check_note"] = f"DPWH asked for it in its amendment list ({asked[0]['list'].upper()}), with no files"
+        a["undocumented"] = files == 0
+        counts[a["matched_by"] or "new"] += 1
+        counts["undocumented"] += a["undocumented"]
+    print(f"  dpwh insertions: {dict(counts)}", file=sys.stderr)
+
+
+def norm_office(o):
+    return re.sub(r"[^a-z0-9]+", " ", (o or "").lower().replace("district engineering office", "deo")).strip()
 
 
 def _tmp_json(out, key, recs):

@@ -44,7 +44,7 @@ STEM = "senate-2027" if VKEY == "cr" else f"senate-2027-{VKEY}"
 ANNEX = {k: vdoc(VERSION, k)["title"].split(":")[0] for k in ("dpwh", "fmr", "hfep", "nia")}
 PROGRAMS = {"dpwh": f"DPWH projects ({ANNEX['dpwh']})", "fmr": f"DA farm-to-market roads ({ANNEX['fmr']})",
             "hfep": f"DOH Health Facilities Enhancement Program ({ANNEX['hfep']})", "nia": f"NIA projects ({ANNEX['nia']})"}
-STATUS_LABEL = {"cut": "Removed", "reduced": "Reduced", "raised": "Raised", "added": "Documented addition",
+STATUS_LABEL = {"cut": "Removed", "reduced": "Reduced", "raised": "Raised", "added": "New Senate project",
                 "restored": "Restored from the NEP",
                 "renamed": "Renamed", "unchanged": "Unchanged", "nep_only": "NEP only"}
 ANNEX_STATUS = {
@@ -174,6 +174,7 @@ def main(src, site):
         "vs_nep_php": (p.senate_php - p.nep_php).where(p.status != "nep_only"),
         "inserted_by_house": p.nep_php.isna() & p.house_php.notna(),
         "listed": p.listed.astype(bool),
+        "undocumented": p.undocumented,
         "replaces_id": p.replaces_id,
         "senate_doc": p.senate_doc,
         "senate_page": p.senate_page,
@@ -457,6 +458,7 @@ The four programs whose projects the report lists one by one: {program_annexes}.
 | status, status_label | what the Senate does to it (below) |
 | title | the project's name in the {name} (the House bill's when it isn't listed) |
 | listed | the version's annex prints the row; false: untouched, in none of its files, so at its House bill amount |
+| undocumented | DPWH projects the Senate inserts: true when none of our documents (Senate copies, DPWH Transparency, DPWH's amendment workbooks) are for it; empty for House bill projects and for those restored from the NEP |
 | house_title | the project's name in the House bill |
 | renamed | the report gives it a revised name |
 | matched_by | how the row was matched: the annex's own name (exact, prefix, fuzzy, ...); `rename_pair`, an insertion paired with the removed House project it revises; `restored_nep`, an insertion that is an NEP project the House bill doesn't have; `possible_duplicate` / `same_facility`, an insertion that looks like a House project (not merged) |

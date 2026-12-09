@@ -78,6 +78,7 @@ interface Report {
   dpwh_documents_prev?: Documents;
   /** DPWH projects the Senate inserts (none in the committee report): absent in a report.json built before second reading. */
   dpwh_senate_inserted?: {
+    restored_house_n?: number; adds_to_house_n?: number; undocumented_n?: number; undocumented?: number;
     n: number; senate: number; restored_n: number;
     largest: Array<{ title: string; office: string | null; region: string | null; senate: number; status: string; page: number | null; id: string; prev?: number | null }>;
     prev?: { n: number; senate: number; restored_n: number };
@@ -625,7 +626,7 @@ function ProgramsPage({ r }: { r: Report }) {
             <thead>
               <tr>
                 <th scope="col">Program</th><th scope="col" className="num">NEP</th><th scope="col" className="num">House bill</th><SenateHeads />
-                <ChangeHead /><th scope="col" className="num">Removed</th><th scope="col" className="num">Documented additions</th>
+                <ChangeHead /><th scope="col" className="num">Removed</th><th scope="col" className="num">New Senate projects</th>
                 <th scope="col" className="num">Restored from the NEP</th>
               </tr>
             </thead>
@@ -656,18 +657,18 @@ function ProgramsPage({ r }: { r: Report }) {
         <ul className="sr-findings">
           <Finding head={`Farm-to-market roads: ${php(fmr.house)} to ${php(fmr.senate)}${wasTotal(fmr)}.`}>
             The Senate removes {n(fmr.status.cut?.n ?? 0)} roads ({php(fmr.status.cut?.house ?? 0)}{andCount(fmr, 'cut')}), {n(fmr.house_inserted.removed_n)} of the {n(fmr.house_inserted.n)} House insertions
-            among them; lists {n(fmr.status.added?.n ?? 0)} documented additions of its own ({php(fmr.status.added?.senate ?? 0)}{andCount(fmr, 'added')}) and restores {n(fmr.status.restored?.n ?? 0)} NEP roads the House
+            among them; lists {n(fmr.status.added?.n ?? 0)} new Senate projects ({php(fmr.status.added?.senate ?? 0)}{andCount(fmr, 'added')}) and restores {n(fmr.status.restored?.n ?? 0)} NEP roads the House
             dropped ({php(fmr.status.restored?.senate ?? 0)}). {n(fmr.status.renamed?.n ?? 0)} House roads keep their budget under a revised name; many of them the annex prints as
             removed and inserted again, and we read them as one project.
           </Finding>
           <Finding head={`Irrigation (NIA): ${php(nia.house)} to ${php(nia.senate)}${wasTotal(nia)}.`}>
             {n(nia.status.cut?.n ?? 0)} projects removed ({php(nia.status.cut?.house ?? 0)}{andCount(nia, 'cut')}), {n(nia.house_inserted.removed_n)} of the {n(nia.house_inserted.n)} House insertions among them;
-            {' '}{n(nia.status.added?.n ?? 0)} documented additions by the Senate ({php(nia.status.added?.senate ?? 0)}{andCount(nia, 'added')}), {n(nia.status.restored?.n ?? 0)} restored from the NEP
+            {' '}{n(nia.status.added?.n ?? 0)} new Senate projects ({php(nia.status.added?.senate ?? 0)}{andCount(nia, 'added')}), {n(nia.status.restored?.n ?? 0)} restored from the NEP
             ({php(nia.status.restored?.senate ?? 0)}) and {n(nia.status.raised?.n ?? 0)} raised. {n(nia.status.renamed?.n ?? 0)} keep their amount under a revised name.
           </Finding>
           <Finding head={`Health facilities (HFEP): ${php(hf.house)} to ${php(hf.senate)}${wasTotal(hf)}.`}>
             The Senate adds {r.hfep_kinds.map((k) => `${php(k.change)} for ${k.kind.toLowerCase().replace(/vehicle$/, 'vehicles')}`).join(', ')}: {n(hf.status.added?.n ?? 0)}
-            {hf.prev ? ` (${was(n(hf.prev.status.added?.n ?? 0))})` : ''} documented additions of facility components (some for a facility whose other component the House bill funds), {n(hf.status.restored?.n ?? 0)} restored from the NEP and {n(hf.status.raised?.n ?? 0)} raised.
+            {hf.prev ? ` (${was(n(hf.prev.status.added?.n ?? 0))})` : ''} new Senate facility components (some for a facility whose other component the House bill funds), {n(hf.status.restored?.n ?? 0)} restored from the NEP and {n(hf.status.raised?.n ?? 0)} raised.
             {hf.status.cut && <> It removes {hf.status.cut.n === 1 ? 'one' : n(hf.status.cut.n)}.</>}
           </Finding>
         </ul>
@@ -713,7 +714,7 @@ function DpwhPage({ r }: { r: Report }) {
           The Central Office’s projects carry {php(co.removed)} of the removed budget ({n(co.removed_n)} projects{semi(co.prev && was(`${php(co.prev.removed)}, ${n(co.prev.removed_n)} projects`))}).
           Multi-purpose buildings: the Senate removes {n(mpb.removed_n)} of {n(mpb.n)} ({php(mpb.removed)} of {php(mpb.house)}{semi(mpb.prev && was(`${n(mpb.prev.removed_n)}, ${php(mpb.prev.removed)}`))}),
           {' '}{n(mpb.inserted_removed_n)} of them among the {n(mpb.inserted_n)} the House inserted.
-          {ins?.n ? <> The Senate also inserts {n(ins.n)} DPWH projects of its own ({php(ins.senate)}){ins.restored_n ? <>, {n(ins.restored_n)} of them restored from the NEP</> : null}: below.</> : null}
+          {ins?.n ? <> The Senate also inserts {n(ins.n)} DPWH projects of its own ({php(ins.senate)}){ins.restored_n ? <>, {n(ins.restored_n)} of them restored from the NEP</> : null}{ins.restored_house_n ? <> and {n(ins.restored_house_n)} House bill projects it removes, inserted again</> : null}: below.{ins.undocumented_n ? <> {n(ins.undocumented_n)} of them ({php(ins.undocumented ?? 0)}) are undocumented: none of our documents are for them.</> : null}</> : null}
         </p>
         <div className={`sr-split${before ? ' is-stages' : ''}`}>
           <div>

@@ -132,8 +132,9 @@ export const SENATE_STATUS: Record<SenateStatus, { label: string; plural: string
     help: 'In both, with a bigger budget in the Senate.',
   },
   added: {
-    // "Documented addition" (Jason, 2026-11-21): the Senate's own projects in FMR, NIA and HFEP, listed in its annexes.
-    label: 'Documented addition', plural: 'documented additions', tone: '#2f6fb3',
+    // "New Senate project" (Jason, 2026-12-09; "Documented addition" since 2026-11-21): the Senate's own projects, listed in
+    // its annexes. A DPWH one with none of our documents is also flagged Undocumented (`undocumented`).
+    label: 'New Senate project', plural: 'new Senate projects', tone: '#2f6fb3',
     help: 'Not in the House bill; the Senate adds it and lists it in its annex. Some revise a House project it removes (a corrected name or new coordinates).',
   },
   restored: {

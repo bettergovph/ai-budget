@@ -168,6 +168,23 @@ Results (every program to the peso with its printed totals; the dataset's blocki
     under the Central Office.
   - Against the committee report: 61 more House projects removed (₱7.93B), 12 reduced, 14 raised; none it removed is
     put back.
+  - **New Senate projects, checked against every earlier version** (Jason, 2026-12-09: "are they really new projects that
+    cannot be found from all versions?"; "call it New Senate project and auto flag them as undocumented if they don't have
+    documents"). Matched against the NEP, both House readings and the committee report by name, office, places and road
+    stations (`same_project` in `pairs.py`; names alone mislead: another barangay's multi-purpose building, another stretch
+    of a road), `dpwh_insertions` in `build_site.py` finds: 1,060 new; **2 restored from the House bill** (a House line the
+    Senate removes, inserted again at its own amount: the multi-purpose buildings of Poblacion, Dumalag, Capiz, ₱100M →
+    ₱250M, and Poblacion East, Alitagtag, Batangas, ₱8M → ₱10M; `matched_by` `restored_house`, change `restored_house`);
+    **4 add to a House project the Senate keeps** (`adds_to_house`: Isaac O. Tolentino Ave, the same segment, +₱10M; the
+    multi-purpose buildings of Poblacion, Guiguinto; Sta. Monica, Floridablanca; Silum, Magdiwang); and the 23 NEP
+    projects restored (change `restored_nep`). The looser "possible duplicate" flag (45) is dropped for DPWH.
+  - **Undocumented: 1,062 of them (₱51.23B).** Our DPWH documents (Senate copies, DPWH Transparency, DPWH's amendment
+    workbooks) belong to House bill lines; an insertion has documents only through the House line it restores or adds
+    to, or an amendment-workbook row with no House line that names it with files. Two such rows name insertions (the CESAR
+    road network, ₱75M; a multi-purpose building in San Francisco, Naga City, ₱30M), both OO2A requests with no files.
+    `undocumented` is null for the 23 restored from the NEP (our index has no NEP-only projects) and for House projects.
+    The DPWH list flags them (an Undocumented tag, and Changes → Documents → Undocumented, `und=yes`), as do project
+    pages, the dataset (`undocumented`) and the executive report's DPWH page.
   - Support lines (support to operations, general administration) move −₱23.30B; Annex A carries them by activity.
 - **FMR:** ₱19.63B → ₱16.16B (₱16.00B). 402 removed, 224 inserted, 175 inserted roads paired with the removed road
   they revise.
@@ -373,7 +390,7 @@ name our House data reads as "cYanmGtalo Tab]" (NEP p. 10: Governor Benjamin T. 
 Schistosomiasis Center), an upstream fix for the House data.
 
 **Status names** (Jason, 2026-11-21, again: the Senate's own projects in FMR, NIA and HFEP are **Documented addition**, not
-"Inserted"; "Inserted by the House" and the Annex A line tag keep their wording.) (2026-11-21, Jason: "rename Cut to Zero to Removed across pages"): Removed, Reduced, Raised,
+"Inserted"; since 2026-12-09 **New Senate project**, as a DPWH one can be undocumented; "Inserted by the House" and the Annex A line tag keep their wording.) (2026-11-21, Jason: "rename Cut to Zero to Removed across pages"): Removed, Reduced, Raised,
 Inserted (by the Senate), Renamed, Unchanged (`SENATE_STATUS`; the data keeps `cut` and `added`). In the Changes menu
 every Senate status shows even at 0 (DPWH has no Senate insertions), and the House column reads "Inserted by the
 House" / "Not inserted by the House".

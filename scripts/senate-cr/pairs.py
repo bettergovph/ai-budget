@@ -110,3 +110,40 @@ def near(a, pool, hfep=False):
         if s >= 90 and (best is None or s > best[1]):
             best = (b, s)
     return best
+
+
+# --- The same DPWH project in a House bill line and a Senate insertion -----------------------------------------------
+# Names alone mislead: "Construction of Multi-Purpose Building, Barangay Tibig, Lipa City" and "... Barangay Talisay,
+# Lipa City" read 95 alike. The same project names the same places, and a road names the same stations.
+_GENERIC = set("""construction completion continuation rehabilitation improvement repair upgrading concreting of the a an
+and at in to from multi purpose building bldg mpb covered court with stage barangay brgy road rd section sta k phase i ii
+iii iv city province municipality start end along via ave avenue street st national bypass bridge""".split())
+_STATION = re.compile(r"k\d{4}\s*\+\s*\(?-?\d+\)?|sta\.?\s*\d+\s*\+\s*[\d.]+|\b\d+\s*\+\s*\d+(?:\.\d+)?")
+
+
+def stations(t):
+    """A road's stations as printed ("K0057 + (-1060)", "Sta. 1+532.58", "0+450.30"), spaces dropped."""
+    return {re.sub(r"\s+", "", s) for s in _STATION.findall((t or "").lower())}
+
+
+def places(t):
+    """The place words of a project's name: its title without stations, coordinates and generic words."""
+    t = re.sub(r"\(.*?\)", " ", (t or "").lower())
+    t = _STATION.sub(" ", t)
+    t = re.sub(r"\d+\.\d+", " ", t).replace("sta.", "santa ").replace("sto.", "santo ")
+    return frozenset(w for w in re.findall(r"[a-zñ]+", t) if w not in _GENERIC and len(w) > 1)
+
+
+def same_project(a, b):
+    """A Senate insertion's name and a House bill line's name are one project: >= 90 alike, the same places, and, when
+    both print stations, the same stations (another stretch of the road is another project)."""
+    def words(t):  # coordinates ("(11.305660N, 122.623142E)", "15.917236, 119.915944") say nothing about the name
+        t = re.sub(r"\([^)]*\d+\.\d{3,}[^)]*\)", " ", (t or "").lower())
+        t = re.sub(r"\b\d{1,3}\.\d{4,}\s*°?\s*[ne]?\b", " ", t)
+        return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9+]+", " ", t)).strip()
+    if fuzz.token_sort_ratio(words(a), words(b)) < 90:
+        return False
+    sa, sb = stations(a), stations(b)
+    if sa and sb:
+        return sa == sb
+    return places(a) == places(b)

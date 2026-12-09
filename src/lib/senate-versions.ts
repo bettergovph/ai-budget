@@ -68,8 +68,8 @@ export function versionDate(v: SenateVersion): string {
  * What a newer version did to a row against the one before it (build_compare.py `change`): reader labels, most
  * newsworthy first.
  */
-export type SenateChange = 'removed' | 'reduced' | 'restored' | 'raised' | 'added' | 'dropped' | 'same';
-export const SENATE_CHANGE_ORDER: readonly SenateChange[] = ['restored', 'removed', 'raised', 'reduced', 'added', 'dropped', 'same'];
+export type SenateChange = 'removed' | 'reduced' | 'restored' | 'raised' | 'added' | 'restored_house' | 'restored_nep' | 'dropped' | 'same';
+export const SENATE_CHANGE_ORDER: readonly SenateChange[] = ['restored', 'removed', 'raised', 'reduced', 'added', 'restored_house', 'restored_nep', 'dropped', 'same'];
 export const SENATE_CHANGE: Record<SenateChange, { label: string; help: (from: SenateVersion, to: SenateVersion) => string; tone: string }> = {
   restored: {
     label: 'Put back', tone: 'var(--positive)',
@@ -82,8 +82,18 @@ export const SENATE_CHANGE: Record<SenateChange, { label: string; help: (from: S
   raised: { label: 'Raised', tone: 'var(--positive)', help: (f, t) => `More in ${t.name} than in ${f.name}.` },
   reduced: { label: 'Reduced', tone: '#b06a12', help: (f, t) => `Less in ${t.name} than in ${f.name}.` },
   added: {
-    label: 'New insertion', tone: '#2f6fb3',
-    help: (f, t) => `Not in the House bill nor in ${f.name}: ${t.name} inserts it.`,
+    // "New Senate project" (Jason, 2026-12-09): checked against the NEP, both House readings and the committee report.
+    label: 'New Senate project', tone: '#2f6fb3',
+    help: (f, t) => `Not in the NEP, the House bill or ${f.name}: ${t.name} inserts it.`,
+  },
+  restored_house: {
+    // The same project as a House bill line the Senate removes, inserted again (build_site.py `dpwh_insertions`).
+    label: 'Restored from the House bill', tone: 'var(--positive)',
+    help: (f, t) => `A House bill project ${t.name} removes and inserts again at its own amount (not in ${f.name}).`,
+  },
+  restored_nep: {
+    label: 'Restored from the NEP', tone: '#1f7f86',
+    help: (f, t) => `An NEP project the House bill dropped: ${t.name} puts it back (not in ${f.name}).`,
   },
   dropped: {
     label: 'Insertion dropped', tone: 'var(--negative)',

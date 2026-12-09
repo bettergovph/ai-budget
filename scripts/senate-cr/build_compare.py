@@ -13,7 +13,9 @@ Each version (versions.py) is built on its own into <site>/<key>/ (run.sh). This
                     restored   the earlier version removed it (₱0), this one funds it again
                     removed    funded in the earlier version, removed (₱0) in this one
                     raised / reduced   funded in both, more / less
-                    added      not in the earlier version at all: a new Senate insertion
+                    added      not in the earlier version at all: a new Senate project
+                    restored_house  a new insertion that is a House bill line the newest removes (build_site.py)
+                    restored_nep    a new insertion that is an NEP project the House dropped
                     dropped    an earlier version's insertion this one doesn't have
                   `untouched`: in none of any version's files (every version leaves it at its House bill amount)
                   and the columns of one version's projects.parquet (change_php, senate_doc, senate_page, check_note,
@@ -41,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from versions import VERSIONS, public  # noqa: E402
 
 PROGRAMS = ("dpwh", "fmr", "hfep", "nia")
-CHANGE_ORDER = ("removed", "reduced", "restored", "raised", "added", "dropped", "same")
+CHANGE_ORDER = ("removed", "reduced", "restored", "raised", "added", "restored_house", "restored_nep", "dropped", "same")
 
 
 ABBREV = [(r"\bshc\b", "super health center"), (r"\brhu\b", "rural health unit"), (r"\bbhs\b", "barangay health station"),
@@ -199,9 +201,13 @@ def main(site, hgab):
             # page and notes, at ₱0): the lists read this file as they read one version's.
             x["change_php"] = x["senate_php"] - (x["house_php"] or 0) if x["status"] != "nep_only" else 0
             x["listed"] = x[f"{keys[-1]}_listed"]
-            for c in ("renamed", "replaces_id", "senate_doc", "senate_page", "matched_by", "check_id", "check_note"):
+            for c in ("renamed", "replaces_id", "senate_doc", "senate_page", "matched_by", "check_id", "check_note", "undocumented"):
                 x[c] = last.get(c)
             x["change"] = change(amounts[-2], amounts[-1]) if len(keys) > 1 else None
+            if x["change"] == "added" and last.get("matched_by") == "restored_house":
+                x["change"] = "restored_house"  # a House bill line the newest removes and inserts again
+            elif x["change"] == "added" and last["status"] == "restored":
+                x["change"] = "restored_nep"  # an NEP project the House dropped
             x["untouched"] = x["house_php"] is not None and not any(x[f"{k}_listed"] for k in keys)
             x["search_text"] = " ".join(sorted({t for t in [base.get("search_text")] + [m[k]["search_text"] for k in keys if k in m] if t}))
             out.append(x)
@@ -222,7 +228,8 @@ def main(site, hgab):
              "change_php::bigint change_php", "replaces_id::varchar replaces_id",
              "house_doc::varchar house_doc", "house_page::integer house_page", "nep_doc::varchar nep_doc",
              "nep_page::integer nep_page", "senate_doc::varchar senate_doc", "senate_page::integer senate_page",
-             "matched_by::varchar matched_by", "check_id::varchar check_id", "check_note::varchar check_note"]
+             "matched_by::varchar matched_by", "check_id::varchar check_id", "check_note::varchar check_note",
+             "undocumented::boolean undocumented"]
             + [c for k in keys for c in (f"{k}_id::varchar {k}_id", f"{k}_status::varchar {k}_status",
                                          f"{k}_php::bigint {k}_php", f"{k}_title::varchar {k}_title",
                                          f"{k}_listed::boolean {k}_listed", f"{k}_doc::varchar {k}_doc",

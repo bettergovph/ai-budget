@@ -25,10 +25,11 @@ import { SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, versionDate, type Sen
 
 /** A project in one Senate version: its status, amount, name and page (null when the version doesn't have it). */
 interface InVersion { v: SenateVersion; status: SenateStatus | null; php: number | null; title: string | null; listed: boolean; doc: string | null; page: number | null }
-type Row = SenateProject & { change: SenateChange | null; versions: InVersion[] };
+type Row = SenateProject & { change: SenateChange | null; undocumented: boolean | null; versions: InVersion[] };
 const toRow = (x: Record<string, unknown>): Row => ({
   ...coerce(x),
   change: (x.change as SenateChange | null) ?? null,
+  undocumented: x.undocumented == null ? null : !!x.undocumented,
   versions: SENATE_VERSIONS.map((v) => ({
     v, status: (x[`${v.key}_status`] as SenateStatus | null) ?? null,
     php: x[`${v.key}_php`] != null ? Number(x[`${v.key}_php`]) : null, title: (x[`${v.key}_title`] as string | null) ?? null,
@@ -111,11 +112,19 @@ export default function SenateRecord() {
           </p>
           <div className="hgab-rec-labels">
             <span className="hgab-rec-label"><em>Newest version</em>Senate {SENATE_CURRENT.short.toLowerCase()}</span>
-            <SenateStatusChip status={statusOf(r)} />
-            {SENATE_PREVIOUS && r.change && r.change !== 'same' && <SenateChangeChip change={r.change} />}
+            {r.matched_by === 'restored_house'
+              ? <span className="hgab-chip senate-chip" style={{ ['--hgab-group' as string]: 'var(--positive)' }}>Restored from the House bill</span>
+              : <SenateStatusChip status={statusOf(r)} />}
+            {SENATE_PREVIOUS && r.change && r.change !== 'same' && !['restored_house', 'restored_nep'].includes(r.change) && !(r.change === 'added' && r.status === 'added') && <SenateChangeChip change={r.change} />}
+            {r.undocumented && (
+              <span className="senate-flags is-undocumented" title="None of our documents are for this project: no Senate copies, DPWH Transparency files or DPWH amendment files.">Undocumented</span>
+            )}
             {r.renamed && <span className="hgab-rec-label"><em>Name</em>Revised by the Senate</span>}
           </div>
-          <p className="hgab-rec-help">{SENATE_STATUS[statusOf(r)].help}</p>
+          <p className="hgab-rec-help">
+            {SENATE_STATUS[statusOf(r)].help}
+            {r.undocumented && <> None of our documents are for it: it has no House bill line to carry the Senate copies or DPWH Transparency files, and DPWH’s amendment files don’t name it.</>}
+          </p>
           {r.check_note && (
             <p className="senate-check is-box">
               {r.check_note}.{' '}

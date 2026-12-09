@@ -197,7 +197,7 @@ function ProgramCard({ p }: { p: SenateProgramRow }) {
     { key: 'raised', tone: 'is-raised', show: raised > 0,
       text: `${n('raised').toLocaleString()} ${n('raised') === 1 ? 'project' : 'projects'} raised`, amount: `+${fmt.shortPhp(raised)}` },
     { key: 'inserted', tone: 'is-inserted', show: inserted > 0,
-      text: `${n('added').toLocaleString()} ${n('added') === 1 ? 'documented addition' : 'documented additions'} by the Senate`, amount: `+${fmt.shortPhp(inserted)}` },
+      text: `${n('added').toLocaleString()} new Senate ${n('added') === 1 ? 'project' : 'projects'}`, amount: `+${fmt.shortPhp(inserted)}` },
     { key: 'restored', tone: 'is-restored', show: restored > 0,
       text: `${n('restored').toLocaleString()} NEP ${n('restored') === 1 ? 'project' : 'projects'} the House dropped, restored`, amount: `+${fmt.shortPhp(restored)}` },
     { key: 'kept', tone: 'is-kept', show: true,
@@ -316,7 +316,7 @@ function VersionTimeline({ vs }: { vs: SenateVersionsFile }) {
 function VersionChanges({ vs }: { vs: SenateVersionsFile }) {
   const ch = vs.changes[SENATE_CURRENT.key]!;
   const from = senateVersion(ch.from);
-  const order: SenateChange[] = ['restored', 'removed', 'raised', 'reduced', 'added', 'dropped'];
+  const order: SenateChange[] = ['restored', 'removed', 'raised', 'reduced', 'added', 'restored_house', 'restored_nep', 'dropped'];
   const delta = (x: { from_php: number; to_php: number }) => x.to_php - x.from_php;
   return (
     <section className="nep-section">

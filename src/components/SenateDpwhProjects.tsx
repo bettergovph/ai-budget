@@ -61,6 +61,12 @@ interface SenateRow {
   listed: boolean;
   /** What the newest version did against the one before (build_compare.py), and the one before's amount. */
   change: SenateChange | null;
+  /** A project the Senate inserts with none of our documents (build_site.py `dpwh_insertions`); null when not checked. */
+  undocumented: boolean | null;
+  /** restored_house, adds_to_house (the House bill line it is), restored_nep, ...; the line and what to check. */
+  matched_by: string | null;
+  check_id: string | null;
+  check_note: string | null;
   prev_php: number | null;
   versions: VersionPage[];
 }
@@ -70,7 +76,7 @@ const loadIndex = () => cached('review-index', () => getJson<ReviewIndex>(dataUr
 const loadSenate = () => cached('senate:dpwh-rows', async () => {
   const vcols = SENATE_VERSIONS.flatMap((v) => [`${v.key}_php`, `${v.key}_status`, `${v.key}_doc`, `${v.key}_page`]).join(', ');
   const r = await runQuery<Record<string, unknown>>(
-    `SELECT id, house_id, status, listed, change, title, hb_title, renamed, nep_php, house_php, senate_php, change_php, office, region, program, nep_doc, nep_page, house_doc, house_page, senate_doc, senate_page, ${vcols} FROM read_parquet('${senateCompareUrl('dpwh')}') WHERE status != 'nep_only'`);
+    `SELECT id, house_id, status, listed, change, undocumented, matched_by, check_id, check_note, title, hb_title, renamed, nep_php, house_php, senate_php, change_php, office, region, program, nep_doc, nep_page, house_doc, house_page, senate_doc, senate_page, ${vcols} FROM read_parquet('${senateCompareUrl('dpwh')}') WHERE status != 'nep_only'`);
   const num = (v: unknown) => (v == null ? null : Number(v));
   return r.rows.map((x) => ({
     id: String(x.id), house_id: x.house_id == null ? null : String(x.house_id), status: x.status as SenateStatus, title: String(x.title),
@@ -80,6 +86,8 @@ const loadSenate = () => cached('senate:dpwh-rows', async () => {
     nep_doc: x.nep_doc == null ? null : String(x.nep_doc), nep_page: num(x.nep_page), house_doc: x.house_doc == null ? null : String(x.house_doc),
     house_page: num(x.house_page), senate_doc: String(x.senate_doc ?? `senate-${SENATE_CURRENT.key}-annex-a5`), senate_page: num(x.senate_page),
     listed: !!x.listed, change: (x.change as SenateChange | null) ?? null, prev_php: PREV ? num(x[`${PREV.key}_php`]) : null, versions: versionPages(x),
+    undocumented: x.undocumented == null ? null : !!x.undocumented, matched_by: (x.matched_by as string | null) ?? null,
+    check_id: (x.check_id as string | null) ?? null, check_note: (x.check_note as string | null) ?? null,
   } as SenateRow));
 });
 
@@ -147,16 +155,20 @@ export default function SenateDpwhProjects() {
   const sv = useMemo(() => (params.get('sv') ?? '').split('|').filter((v): v is SenateStatus => (SENATE_STATUS_ORDER as readonly string[]).includes(v)), [params]);
   const chg = useMemo(() => (params.get('chg') ?? '').split('|').filter((v): v is SenateChange => v in SENATE_CHANGE), [params]);
   const ins = useMemo(() => (params.get('ins') ?? '').split('|').filter((v): v is Ins => v === 'yes' || v === 'no'), [params]);
+  // Undocumented (`und=yes`): the projects the Senate inserts with none of our documents.
+  const und = params.get('und') === 'yes';
   const senateOf = useCallback((p: ReviewProject) => bySenate.get(p.projectId) ?? null, [bySenate]);
   const statusIn = useCallback((p: ReviewProject): SenateStatus => { const s = senateOf(p); return s ? senateStatusOf(s) : 'untouched'; }, [senateOf]);
   const chgOf = useCallback((p: ReviewProject): SenateChange => senateOf(p)?.change ?? 'same', [senateOf]);
   // Inserted by the House: no NEP line (the Senate row's NEP amount; the reviewer's mark for the few it lacks). A Senate
   // insertion is not a House line.
   const insOf = useCallback((p: ReviewProject): Ins => { const s = senateOf(p); return (s ? s.house_php != null && s.nep_php == null : p.insertion) ? 'yes' : 'no'; }, [senateOf]);
-  const keep = useCallback((p: ReviewProject, skip: 'sv' | 'chg' | 'ins') =>
+  const keep = useCallback((p: ReviewProject, skip: 'sv' | 'chg' | 'ins' | 'und') =>
     (skip === 'sv' || !sv.length || sv.includes(statusIn(p)))
     && (skip === 'chg' || !chg.length || chg.includes(chgOf(p)))
-    && (skip === 'ins' || !ins.length || ins.includes(insOf(p))), [sv, chg, ins, statusIn, chgOf, insOf]);
+    && (skip === 'ins' || !ins.length || ins.includes(insOf(p)))
+    && (skip === 'und' || !und || senateOf(p)?.undocumented === true), [sv, chg, ins, und, statusIn, chgOf, insOf, senateOf]);
+  const undCount = useMemo(() => afterSteps.filter((p) => keep(p, 'und') && senateOf(p)?.undocumented === true).length, [afterSteps, keep, senateOf]);
   const bySv = useMemo(() => afterSteps.filter((p) => keep(p, 'sv')), [afterSteps, keep]);
   const byChg = useMemo(() => afterSteps.filter((p) => keep(p, 'chg')), [afterSteps, keep]);
   const byIns = useMemo(() => afterSteps.filter((p) => keep(p, 'ins')), [afterSteps, keep]);
@@ -240,7 +252,7 @@ export default function SenateDpwhProjects() {
         <FilterBar key={params.getAll('s').filter((x) => x.startsWith('q:')).join()} ix={index} all={all} steps={steps} current={current}
           ctx={ctx} presets={[]} shared={!!shared} onSteps={applySteps} only={['region', 'office', 'budget', 'extra', 'documents']}
           extra={
-            <Dropdown label="Changes" count={sv.length + ins.length + chg.length} active={sv.length + ins.length + chg.length > 0} wide>
+            <Dropdown label="Changes" count={sv.length + ins.length + chg.length + (und ? 1 : 0)} active={sv.length + ins.length + chg.length + (und ? 1 : 0) > 0} wide>
               <div className="rv-dd-cols">
                 <div className="rv-dd-group">
                   <h3>In the Senate's {SENATE_CURRENT.short.toLowerCase()}</h3>
@@ -259,6 +271,10 @@ export default function SenateDpwhProjects() {
                   </div>
                 )}
                 <div className="rv-dd-group">
+                  <h3>Documents</h3>
+                  <Check checked={und} onChange={() => update((p) => { if (und) p.delete('und'); else p.set('und', 'yes'); p.delete('pg'); })}
+                    label="Undocumented" note="A project the Senate inserts with none of our documents (Senate copies, DPWH Transparency, DPWH's amendment workbooks)."
+                    k={undCount} max={Math.max(1, afterSteps.length)} />
                   <h3>In the House bill</h3>
                   <Check checked={ins.includes('yes')} onChange={() => toggle('ins', ins, 'yes')} label="Inserted by the House"
                     note="No matching line in the NEP." k={insCounts.get('yes') ?? 0} max={Math.max(1, byIns.length)} />
@@ -268,7 +284,7 @@ export default function SenateDpwhProjects() {
               </div>
               <PanelFoot>
                 <span>Projects with any checked change; with more than one column checked, projects must match each.</span>
-                {sv.length + ins.length + chg.length > 0 && <button type="button" onClick={() => update((p) => { p.delete('sv'); p.delete('ins'); p.delete('chg'); p.delete('pg'); })}>Clear</button>}
+                {sv.length + ins.length + chg.length + (und ? 1 : 0) > 0 && <button type="button" onClick={() => update((p) => { p.delete('sv'); p.delete('ins'); p.delete('chg'); p.delete('und'); p.delete('pg'); })}>Clear</button>}
               </PanelFoot>
             </Dropdown>
           } />
@@ -319,6 +335,12 @@ export default function SenateDpwhProjects() {
                       {p.office.name === 'Central Office' ? 'DPWH Central Office' : p.office.name.replace(/\bDistrict Engineering Office\b/, 'DEO')} · {p.region}
                     </span>
                     {p.flags.length > 0 && <span className="senate-flags" title={p.flags.map((i) => index.flags[i].label).join('\n')}>{p.flags.length} red flag{p.flags.length === 1 ? '' : 's'}</span>}
+                    {s?.undocumented && <span className="senate-flags is-undocumented" title="None of our documents are for this project: no Senate copies, DPWH Transparency files or DPWH amendment files. It has no House bill line to carry them.">Undocumented</span>}
+                    {s?.check_note && (s.matched_by === 'restored_house' || s.matched_by === 'adds_to_house' || !s.house_id) && (
+                      <span className="senate-check">
+                        {s.check_note}{s.check_id && (s.matched_by === 'restored_house' || s.matched_by === 'adds_to_house') && <> · <Link to={senateRecordPath('dpwh', s.check_id)}>House bill project</Link></>}
+                      </span>
+                    )}
                   </td>
                   <td className="num nep-td-base">{s?.nep_php != null ? fmt.shortPhp(s.nep_php) : <span className="hgab-ds-null">—</span>}</td>
                   <td className="num">{s && s.house_php == null ? <span className="hgab-ds-null" title="Not in the House bill: the Senate inserts it">—</span> : fmt.shortPhp(s?.house_php ?? p.amount)}</td>
@@ -332,8 +354,11 @@ export default function SenateDpwhProjects() {
                   <td className="num"><SignedChange v={s ? s.change_php : null} base={s?.house_php} /></td>
                   <td className="num"><SignedChange v={s && s.nep_php != null ? s.senate_php - s.nep_php : null} base={s?.nep_php} /></td>
                   <td>
-                    {s && <SenateStatusChip status={senateStatusOf(s)} />}
-                    {PREV && s?.change && s.change !== 'same' && <SenateChangeChip change={s.change} />}
+                    {s && s.matched_by !== 'restored_house' && <SenateStatusChip status={senateStatusOf(s)} />}
+                    {s?.matched_by === 'restored_house' && <span className="hgab-chip senate-chip" style={{ ['--hgab-group' as string]: 'var(--positive)' }}
+                      title="The same project as a House bill line the Senate removes: inserted again at the Senate's own amount">Restored from the House bill</span>}
+                    {/* A new Senate project's change is the same news as its status: one chip. */}
+                    {PREV && s?.change && s.change !== 'same' && !['restored_house', 'restored_nep'].includes(s.change) && !(s.change === 'added' && s.status === 'added') && <SenateChangeChip change={s.change} />}
                   </td>
                   <td>{s ? <SenatePages r={s} program="dpwh" versions={s.versions} /> : <span className="hgab-ds-null">—</span>}</td>
                   <td className="senate-review-cell">

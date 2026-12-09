@@ -342,7 +342,7 @@ function ProjectsView({ k }: { k: DatasetKey }) {
                 <Check checked={ins.includes('yes')} onChange={() => toggle('ins', ins, 'yes')} label="Inserted by the House"
                   note="No matching line in the NEP." k={facets?.ins.get('yes') ?? 0} max={Math.max(1, facets?.insBase ?? 1)} />
                 <Check checked={ins.includes('no')} onChange={() => toggle('ins', ins, 'no')} label="Not inserted by the House"
-                  note="In the NEP too, or a documented addition by the Senate." k={facets?.ins.get('no') ?? 0} max={Math.max(1, facets?.insBase ?? 1)} />
+                  note="In the NEP too, or a new Senate project." k={facets?.ins.get('no') ?? 0} max={Math.max(1, facets?.insBase ?? 1)} />
               </div>
               {PREV && (
                 <div className="rv-dd-group">
@@ -415,7 +415,7 @@ function ProjectsView({ k }: { k: DatasetKey }) {
               <td className="num"><SignedChange v={r.nep_php != null ? r.senate_php - r.nep_php : null} base={r.nep_php} /></td>
                 <td>
                   <SenateStatusChip status={statusOf(r)} />
-                  {PREV && r.change && r.change !== 'same' && <SenateChangeChip change={r.change as SenateChange} />}
+                  {PREV && r.change && r.change !== 'same' && !['restored_house', 'restored_nep'].includes(r.change) && !(r.change === 'added' && r.status === 'added') && <SenateChangeChip change={r.change as SenateChange} />}
                 </td>
                 <td><SenatePages r={r} program={k} versions={r.versions} /></td>
               </tr>

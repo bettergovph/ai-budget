@@ -103,7 +103,7 @@ export default function SenateAbout({ which }: { which: 'sources' | 'methodology
                   <strong>Between versions</strong>, a House bill project is the same project by its House bill id; a project the
                   Senate inserts, by its name, region and office (the health facilities' "SHC" and "Super Health Center" read
                   alike). Each list then says what the newest version did against the one before: put back, newly removed,
-                  raised, reduced, a new insertion, or an insertion dropped.
+                  raised, reduced, a new Senate project, or an insertion dropped.
                 </li>
               </ul>
             </section>

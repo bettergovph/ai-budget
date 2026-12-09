@@ -255,6 +255,9 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   report" filter, project pages). **Version pages** carry the slug: `/senate/2027/{leaderboard,districts,report,provisions,data}/<slug>/...`;
   bare addresses open the newest, **pre-version addresses (a board, a district, a report page) open the committee report**.
 - **Untouched** = in none of a version's files (`listed` false); the site splits it from "listed, unchanged" (`statusOf`).
+- **New Senate project** (the status `added` and the change `added`; was "Documented addition" / "New insertion"): checked
+  against every earlier version. DPWH ones carry `undocumented` (1,062 on second reading: none of our documents, which
+  belong to House lines) and `matched_by` `restored_house` (2: a removed House line inserted again) or `adds_to_house` (4).
 - **Second reading:** DPWH projects ₱587.08B → ₱563.00B (CR ₱520.88B); 3,540 House projects removed; **1,089 Senate
   insertions, ₱56.94B** (CR: none), shown in the DPWH list, leaderboards, districts and report. New DepEd annexes
   (School Building Program ₱7.112B, Last Mile Schools ₱1.963B) are parsed and checked but not on pages yet.
