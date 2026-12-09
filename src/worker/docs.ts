@@ -939,6 +939,13 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>9 December 2026</h3>
 <ul>
+  <li><b>Foreign-assisted projects in the Senate.</b> <a href="${SITE}/senate/2027/foreign-assisted">A page</a> for the
+      65 loan- and grant-financed projects in each Senate version beside the House bill and the NEP: the House bill cut
+      them from ₱416.59 billion to ₱285.90 billion; the committee report has ₱356.82 billion, the second reading
+      ₱339.37 billion. By project and department, loan proceeds and government counterpart, and what changed from the
+      committee report to the second reading. Both versions also replace the House bill's ₱42.55 billion unprogrammed
+      "Support to Foreign-Assisted Projects", one amount, with a line per project (₱102.94 billion for 47 projects on
+      second reading). Data: <code>senate/2027/compare/fap.json</code> and <code>fap.csv</code>. The API did not change.</li>
   <li><b>The Senate's second reading, beside its committee report.</b> The Senate section now keeps each version of the
       Senate's budget bill: the committee report (19 November) and the version amended on second reading (8 December,
       printed "For Third Reading"); the third reading will be one more. Tables show a column per version: the

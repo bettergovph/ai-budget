@@ -14,6 +14,7 @@ import { SectionMenu } from './HgabBits';
 import { pdfUrl, type DatasetKey } from '../lib/hgab';
 import { PROGRAM_NAV } from '../lib/hgab-ui';
 import { INDICATORS_ROOT } from '../lib/indicators';
+import { SENATE_FAP_ROOT } from '../lib/senate-fap';
 import { SENATE_DISTRICTS_ROOT, SENATE_DISTRICT_VIEWS, senateDistrictsHref } from '../lib/senate-districts';
 import {
   SENATE_DOC, SENATE_EXPLORER_ROOT, SENATE_PROGRAM_VIEWS, SENATE_PROVISIONS_ROOT, SENATE_ROOT, SENATE_STATUS,
@@ -54,7 +55,11 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
   const districtsIndex = path === SENATE_DISTRICTS_ROOT || SENATE_VERSIONS.some((v) => path === `${SENATE_DISTRICTS_ROOT}/${v.slug}`);
   const districtsKey = districtsIndex ? (SENATE_DISTRICT_VIEWS.find((v) => v.key === view)?.key ?? 'overview') : null;
   const districtItems = SENATE_DISTRICT_VIEWS.map((v) => ({ key: v.key, label: v.label, to: senateDistrictsHref(v.key) }));
-  const tail = [{ to: SENATE_PROVISIONS_ROOT, label: 'Provisions', on: path === SENATE_PROVISIONS_ROOT || path.startsWith(`${SENATE_PROVISIONS_ROOT}/`) }];
+  // As the House bill section's: Foreign-assisted after the programs' menus (2026-12-09), then Provisions.
+  const tail = [
+    { to: SENATE_FAP_ROOT, label: 'Foreign-assisted', on: path === SENATE_FAP_ROOT },
+    { to: SENATE_PROVISIONS_ROOT, label: 'Provisions', on: path === SENATE_PROVISIONS_ROOT || path.startsWith(`${SENATE_PROVISIONS_ROOT}/`) },
+  ];
   const programOn = (k: DatasetKey) => path === `${SENATE_ROOT}/${k}` || path.startsWith(`${SENATE_ROOT}/${k}/`);
   // The dataset has a page per version (/data/<slug>).
   const aboutKey = ABOUT.find((a) => path === a.to || (a.key === 'data' && path.startsWith(`${a.to}/`)))?.key ?? null;

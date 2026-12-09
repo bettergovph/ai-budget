@@ -267,6 +267,11 @@ full Senate version against the House bill; the third reading (`r3`) is expected
 - **Reviewer Senate filter:** `documents/senate-versions.json` (`build_review_senate.py`): the newest version's labels and
   changes since the one before for every reviewer row; SENATE:REMOVED follows the newest. New Senate projects aren't
   reviewable (no `HB10858-3-…` id; the review API checks it): the dropdown links to the Senate list.
+- **Foreign-assisted projects (2026-12-09, branch `senate-fap`):** `/senate/2027/foreign-assisted` (`SenateFap.tsx`,
+  `senate-fap.ts`), sub-nav after the programs; data `senate/2027/compare/fap.{json,csv}` (`build_fap.py`, in run.sh):
+  the House page's 65 projects per version, and the unprogrammed "Support to Foreign-Assisted Projects" each version
+  lists project by project (₱42.55B lump in the House bill → ₱102.34B / ₱102.94B listed). Upload the two files before
+  the merge. Docs: docs/senate-cr-2027.md, "The site".
 - Still the committee report's: MPB pages/map, MPB documents, budget history (their own builds).
 
 The Senate Committee on Finance's report on HB 10858 is the next budget stage. `npm run build:senate-cr` parses its

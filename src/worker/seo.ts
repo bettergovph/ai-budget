@@ -186,6 +186,7 @@ const STATIC_SITEMAP_PATHS = [
   "/senate/2027/fmr",
   "/senate/2027/hfep",
   "/senate/2027/nia",
+  "/senate/2027/foreign-assisted",
   "/senate/2027/sources",
   "/senate/2027/methodology",
   // The pages that are one Senate version's, for every version (the bare addresses redirect to the newest).

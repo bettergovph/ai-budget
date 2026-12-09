@@ -397,6 +397,14 @@ export function pageMeta(pathname: string): PageMeta {
         description: `${v ? `The FY 2027 ${W.toLowerCase()}` : "Each FY 2027 Senate version"} as data: every project, amendment, General Summary line and provision, with SHA-256 checksums and the checks against the printed totals.`,
       };
     }
+    if (p === "/senate/2027/foreign-assisted") {
+      return {
+        title: `Foreign-assisted projects in the Senate 2027 — what each version puts back after the House cut · ${SITE}`,
+        description:
+          "The 65 loan- and grant-financed projects of the FY 2027 budget in each Senate version beside the House bill and the NEP: " +
+          "by project and department, loan proceeds and government counterpart, and the unprogrammed standby each version lists project by project.",
+      };
+    }
     if (p === "/senate/2027/sources" || p === "/senate/2027/methodology") {
       return {
         title: `Senate 2027 — ${p.endsWith("sources") ? "sources" : "methodology"} · ${SITE}`,

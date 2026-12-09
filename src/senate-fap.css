@@ -1,0 +1,16 @@
+/* Foreign-assisted projects in the Senate's versions (/senate/2027/foreign-assisted): the House bill page's
+   .hgab-fa-* styles (hgab-fap.css) plus a colour per Senate version, newest darkest, and a tile row that fits
+   one tile per version. */
+:root {
+  --senate-fa-cr: #8fb3d9;
+  --senate-fa-r2: #2f6fb3;
+  --senate-fa-r3: #163e6b;
+}
+
+.senate-fa-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+.hgab-fa-key i.is-cr, .hgab-fa-seg.is-cr { background: var(--senate-fa-cr); }
+.hgab-fa-key i.is-r2, .hgab-fa-seg.is-r2 { background: var(--senate-fa-r2); }
+.hgab-fa-key i.is-r3, .hgab-fa-seg.is-r3 { background: var(--senate-fa-r3); }
+
+.hgab-fa-cols + .nep-table-wrap { margin-top: 16px; }

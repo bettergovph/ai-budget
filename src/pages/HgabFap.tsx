@@ -22,6 +22,7 @@ import {
   FAP_TITLE, FAP_VOL_IB_PATH, PBC_FAP_SECTION, UNPROGRAMMED, UNPROGRAMMED_RELEASES_2025_PHP, cutShare, fapExplorerHref,
   type FapData, type FapProject, type FapStageKey, type FapYear,
 } from '../lib/hgab-fap';
+import { SENATE_FAP_ROOT } from '../lib/senate-fap';
 import '../nep2027.css';
 import '../hgab-fap.css';
 
@@ -540,6 +541,9 @@ export default function HgabFap() {
               The counterpart cut of {bn(gopCut)} is the only part that frees budget. Which lines did it pay for?
             </li>
           </ol>
+          <p className="hgab-fa-asof">
+            <Link to={SENATE_FAP_ROOT}>What the Senate’s versions did with these projects, and with the standby →</Link>
+          </p>
         </section>
 
         <DisclaimerNotice compact />
