@@ -262,7 +262,7 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   insertions, ₱56.94B** (CR: none), shown in the DPWH list, leaderboards, districts and report. New DepEd annexes
   (School Building Program ₱7.112B, Last Mile Schools ₱1.963B) are parsed and checked but not on pages yet.
 - **Provenance:** the second reading's 12 PDFs are on R2 `senate/2027/pdf/senate-r2-*.pdf` (uploaded 2026-12-09, byte
-  for byte). Site data per version (`senate/2027/{cr,r2,compare,versions.json}`, 245 files, 57.8 MB) uploaded 2026-12-09 (Jason: "upload them").
+  for byte). Site data per version (`senate/2027/{cr,r2,compare,versions.json}`, 245 files, 57.8 MB) uploaded 2026-12-09 (Jason: "upload them"); re-uploaded the same day with the New Senate project flags, the per-department line lists (`compare/lines/`) and the report's committee report column (98 files, "okay upload").
 - **Adding the third reading:** docs/senate-cr-2027.md, "Adding a version".
 - Still the committee report's: MPB pages/map, MPB documents, the reviewer's SENATE:REMOVED, budget history (their own builds).
 
