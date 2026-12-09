@@ -15,6 +15,7 @@ import { pdfUrl, type DatasetKey } from '../lib/hgab';
 import { PROGRAM_NAV } from '../lib/hgab-ui';
 import { INDICATORS_ROOT } from '../lib/indicators';
 import { SENATE_FAP_ROOT } from '../lib/senate-fap';
+import { SENATE_RED_FLAGS_ROOT } from '../lib/senate-redflags';
 import { SENATE_DISTRICTS_ROOT, SENATE_DISTRICT_VIEWS, senateDistrictsHref } from '../lib/senate-districts';
 import {
   SENATE_DOC, SENATE_EXPLORER_ROOT, SENATE_PROGRAM_VIEWS, SENATE_PROVISIONS_ROOT, SENATE_ROOT, SENATE_STATUS,
@@ -46,6 +47,8 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
   const lead = [
     { to: `${SENATE_ROOT}/overview`, label: 'Overview', on: path === SENATE_ROOT || path === `${SENATE_ROOT}/overview` },
     { to: SENATE_EXPLORER_ROOT, label: 'Line by line', on: path === SENATE_EXPLORER_ROOT || path.startsWith(`${SENATE_EXPLORER_ROOT}/`) },
+    // As the House bill section's: Red Flags after Line by line (2026-12-09), PBC's basket through the Senate's versions.
+    { to: SENATE_RED_FLAGS_ROOT, label: 'Red Flags', on: path === SENATE_RED_FLAGS_ROOT },
     // As the House bill section's sub-nav: Leaderboards after Line by line.
     { to: `${SENATE_ROOT}/leaderboard`, label: 'Leaderboards', on: path === `${SENATE_ROOT}/leaderboard` || path.startsWith(`${SENATE_ROOT}/leaderboard/`) },
   ];

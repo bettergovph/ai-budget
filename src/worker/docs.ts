@@ -939,6 +939,12 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>9 December 2026</h3>
 <ul>
+  <li><b>Red flags in the Senate.</b> <a href="${SITE}/senate/2027/red-flags">A page</a> that follows the People's Budget
+      Coalition's red-flag budget lines (aid programs, lump sums, Congress, DPWH programs and more) through each Senate
+      version, from our own reading of the Senate's documents. The House bill raised 11 of them by ₱158.19 billion over the
+      NEP; the committee report takes back 64% of that, line by line, and the second reading 52%. With the DPWH projects
+      flagged in the project reviewer that each version removes. Data: <code>senate/2027/compare/redflags.json</code> and
+      <code>redflags.csv</code>. The API did not change.</li>
   <li><b>Foreign-assisted projects in the Senate.</b> <a href="${SITE}/senate/2027/foreign-assisted">A page</a> for the
       65 loan- and grant-financed projects in each Senate version beside the House bill and the NEP: the House bill cut
       them from ₱416.59 billion to ₱285.90 billion; the committee report has ₱356.82 billion, the second reading

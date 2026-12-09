@@ -272,6 +272,12 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   the House page's 65 projects per version, and the unprogrammed "Support to Foreign-Assisted Projects" each version
   lists project by project (₱42.55B lump in the House bill → ₱102.34B / ₱102.94B listed). Both files uploaded
   2026-12-09 ("upload now"). Docs: docs/senate-cr-2027.md, "The site".
+- **Red flags (2026-12-09, branch `senate-redflags`):** `/senate/2027/red-flags` (`SenateRedFlags.tsx`, `senate-redflags.ts`),
+  sub-nav after Line by line: PBC's basket through every version (`redflags_basket.ts` + `build_redflags.py` in run.sh →
+  `senate/2027/compare/redflags.{json,csv}`), "taken back" line by line (committee report 64%, second reading 52% of the
+  House's +₱158.2B), and the reviewer's flagged DPWH projects each version removes. Upload the two files before the merge.
+  Gap found on the way: Senate DPWH insertions have no `program` in the project files (build_site.py); the page reads it
+  from the annex headings. Docs: docs/senate-cr-2027.md, "The site".
 - Still the committee report's: MPB pages/map, MPB documents, budget history (their own builds).
 
 The Senate Committee on Finance's report on HB 10858 is the next budget stage. `npm run build:senate-cr` parses its
