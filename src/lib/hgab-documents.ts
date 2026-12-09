@@ -231,6 +231,21 @@ export const REVIEW_INDEX_PATH = `${DOCUMENTS_DIR}/review.json`;
  * without it the reviewer shows no Senate label.
  */
 export const REVIEW_SENATE_PATH = `${DOCUMENTS_DIR}/senate.json`;
+/**
+ * Every reviewer row's label in the newest Senate version and what it did against the one before
+ * (scripts/senate-cr/build_review_senate.py): `rows[<bill row id>] = [status, change, page, reinserted]`. The reviewer
+ * reads it when present, else senate.json (the committee report's removals).
+ */
+export const REVIEW_SENATE_VERSIONS_PATH = `${DOCUMENTS_DIR}/senate-versions.json`;
+export interface ReviewSenateVersions {
+  schema: 1;
+  built_at: string;
+  current: { key: string; slug: string; label: string; short: string; name: string; annex: string; doc: string };
+  previous: { key: string; slug: string; label: string; short: string; name: string } | null;
+  rows: Record<string, ['removed' | 'reduced' | 'raised' | 'renamed' | 'unchanged' | 'untouched', 'same' | 'removed' | 'restored' | 'raised' | 'reduced', number | null, 0 | 1]>;
+  /** The projects the newest version inserts: no bill row, so not in the reviewer. */
+  inserted: { n: number; budget: number; undocumented: number };
+}
 export interface ReviewSenateIndex {
   schema: 1;
   built_at: string;
