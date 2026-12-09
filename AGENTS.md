@@ -264,7 +264,10 @@ full Senate version against the House bill; the third reading (`r3`) is expected
 - **Provenance:** the second reading's 12 PDFs are on R2 `senate/2027/pdf/senate-r2-*.pdf` (uploaded 2026-12-09, byte
   for byte). Site data per version (`senate/2027/{cr,r2,compare,versions.json}`, 245 files, 57.8 MB) uploaded 2026-12-09 (Jason: "upload them"); re-uploaded the same day with the New Senate project flags, the per-department line lists (`compare/lines/`) and the report's committee report column (98 files, "okay upload").
 - **Adding the third reading:** docs/senate-cr-2027.md, "Adding a version".
-- Still the committee report's: MPB pages/map, MPB documents, the reviewer's SENATE:REMOVED, budget history (their own builds).
+- **Reviewer Senate filter:** `documents/senate-versions.json` (`build_review_senate.py`): the newest version's labels and
+  changes since the one before for every reviewer row; SENATE:REMOVED follows the newest. New Senate projects aren't
+  reviewable (no `HB10858-3-…` id; the review API checks it): the dropdown links to the Senate list.
+- Still the committee report's: MPB pages/map, MPB documents, budget history (their own builds).
 
 The Senate Committee on Finance's report on HB 10858 is the next budget stage. `npm run build:senate-cr` parses its
 born-digital PDFs (no OCR, no LLM) and maps them onto our House bill data in `data/senate-cr/2027/` (not published).
