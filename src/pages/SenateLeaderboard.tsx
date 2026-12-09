@@ -1,60 +1,83 @@
 /**
- * `/senate/2027/leaderboard` and `/senate/2027/leaderboard/:board`: the Senate committee report's leaderboards, in the
- * House bill leaderboards' design (their tiles, place cells and styles, src/components/HgabLeaderboardBits.tsx), with
- * the Senate's boards (src/lib/senate-leaderboard.ts) and tables that show the House bill beside the Senate.
+ * `/senate/2027/leaderboard/:version` and `/senate/2027/leaderboard/:version/:board`: one Senate version's
+ * leaderboards, in the House bill leaderboards' design (their tiles, place cells and styles,
+ * src/components/HgabLeaderboardBits.tsx), with the Senate's boards (src/lib/senate-leaderboard.ts) and tables that
+ * show the House bill beside the Senate. `/senate/2027/leaderboard` opens the newest version; an address from before
+ * versions (`/senate/2027/leaderboard/:board`) opens the board in the committee report (useSenateVersion). A switch at
+ * the top opens the same board in another version.
  * Each board opens as an image to download or share, in four shapes, drawn by the House leaderboards' renderer
- * (HgabShareCard, hgab-share-render.ts) with the Senate's source line, link and file names (each board's `share`;
+ * (HgabShareCard, hgab-share-render.ts) with the version's source line, link and file names (each board's `share`;
  * Jason, 2026-11-25: "does not have the downloadable versions similar to hgab's leaderboard").
  */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import {
   BoardLinks, BoardPager, BoardTile, CardBoundary, EmptyRow, PlaceCell, ResidualNote, TableFoot, ValueCell,
 } from '../components/HgabLeaderboardBits';
 import type { ShareCardApi } from '../components/HgabShareCard';
 import { copyText, downloadBlob, shareImage } from '../lib/hgab-share';
-import { SenateError, SenateHeader, SenateHero, SenateLoading, SenateNotice, SenateReviewBanner } from '../components/SenateBits';
+import {
+  SenateError, SenateHeader, SenateHero, SenateLoading, SenateNotice, SenateReviewBanner, SenateVersionSwitch,
+} from '../components/SenateBits';
 import { pageMeta } from '../lib/seo';
 import { REGION_LABELS, REGION_ORDER, type RegionKey } from '../lib/hgab';
 import {
   DEO_MEANING, SHARE_FORMATS, SHARE_FORMAT_ORDER, asOfText, formatPesoFull, formatValue, isShareFormat, rankEntries, rankLines,
   rankRegions, changeTone, valueTone, type BoardDef, type LeaderboardData, type ShareFormat,
 } from '../lib/hgab-leaderboard';
-import { LeaderboardSiteContext } from '../lib/leaderboard-site';
+import { LeaderboardSiteContext, type LeaderboardSite } from '../lib/leaderboard-site';
 import {
-  SENATE_BOARDS, SENATE_BOARD_SECTIONS, SENATE_LEADERBOARD_ROOT, loadSenateLeaderboard, senateBoardById, senateLeaderboardPath,
-  type SenateLeaderEntry, type SenateLeaderRegion, type SenateLeaderboardData,
+  loadSenateLeaderboard, nameAtStart, senateAnnexA, senateBoardById, senateBoardSections, senateBoards, senateInserts, senateLeaderboardPath,
+  senateVersionDoc,
+  type SenateBlock, type SenateLeaderEntry, type SenateLeaderRegion, type SenateLeaderboardData,
 } from '../lib/senate-leaderboard';
 import { SENATE_ROOT, senatePdfUrl } from '../lib/senate';
+import { senateVersionPath, type SenateVersion, type SenateVersionKey } from '../lib/senate-versions';
+import { useSenateVersion } from '../lib/use-senate-version';
 import '../nep2027.css';
 import '../hgab-leaderboard.css';
 
 const HgabShareCard = lazy(() => import('../components/HgabShareCard'));
-const SITE = { boards: SENATE_BOARDS, path: senateLeaderboardPath };
 const SITE_ORIGIN = 'https://budget.bettergov.ph';
 const FIRST = 20;
 const regionName = (k: string | null) => (k ? REGION_LABELS[k as RegionKey]?.name ?? k : 'All regions');
 const isRegionKey = (v: string | null): v is RegionKey => !!v && (REGION_ORDER as readonly string[]).includes(v);
 
 export default function SenateLeaderboard() {
-  const { board: boardId } = useParams();
+  const { version, rest, redirect } = useSenateVersion('leaderboard');
+  const boardId = rest || undefined;
+  const { search } = useLocation();
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState<SenateLeaderboardData | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  // The loaded version's data; another version's (while the next one loads) is never shown.
+  const [s, setS] = useState<{ key: SenateVersionKey; data: SenateLeaderboardData | null; err: string | null } | null>(null);
   useEffect(() => {
-    loadSenateLeaderboard().then(setData).catch((e) => setErr(String(e?.message || e)));
-  }, []);
-  const board = senateBoardById(boardId);
+    if (redirect) return;
+    let live = true;
+    loadSenateLeaderboard(version)
+      .then((data) => { if (live) setS({ key: version.key, data, err: null }); })
+      .catch((e) => { if (live) setS({ key: version.key, data: null, err: String(e?.message || e) }); });
+    return () => { live = false; };
+  }, [version, redirect]);
+  const cur = s?.key === version.key ? s : null;
+  const data = cur?.data ?? null;
+  const inserts = senateInserts(data);
+  // The board pieces' boards and addresses (pager, tiles, the list of boards) are this version's.
+  const site = useMemo<LeaderboardSite>(
+    () => ({ boards: senateBoards(version, inserts), path: (id, opts) => senateLeaderboardPath(version, id, opts) }),
+    [version, inserts],
+  );
+  const board = senateBoardById(version, boardId, inserts);
   const raw = params.get('region');
   const region = isRegionKey(raw) && (!board || board.regionFilter) ? raw : null;
   const rawFormat = params.get('format');
   const format: ShareFormat = isShareFormat(rawFormat) ? rawFormat : 'portrait';
   useEffect(() => {
-    const base = pageMeta(SENATE_LEADERBOARD_ROOT).title;
+    if (redirect) return;
+    const base = pageMeta(senateLeaderboardPath(version)).title;
     document.title = board ? `${board.title} · ${base}` : base;
     window.scrollTo(0, 0);
-  }, [board]);
+  }, [board, version, redirect]);
   const regions = useMemo(() => (data ? REGION_ORDER.filter((k) => data.entries.some((e) => e.region === k)) : []), [data]);
   const onRegion = (r: string | null) => {
     const n = new URLSearchParams(params);
@@ -67,23 +90,25 @@ export default function SenateLeaderboard() {
     setParams(n, { replace: true });
   };
 
+  if (redirect) return <Navigate to={redirect} replace />;
+  const versions = <SenateVersionSwitch section="leaderboard" version={version} rest={boardId} search={search} />;
   if (boardId && !board) {
     return (
-      <LeaderboardSiteContext.Provider value={SITE}>
-        <SenateHeader crumb="Leaderboards" />
-        <SenateHero compact crumb="Leaderboards" title="Board not found" dek={`No Senate leaderboard is called “${boardId}”. These are the ${SENATE_BOARDS.length} boards.`} />
+      <LeaderboardSiteContext.Provider value={site}>
+        <SenateHeader crumb="Leaderboards" compiledMeta={senateVersionDoc(version)} />
+        <SenateHero compact crumb="Leaderboards" title="Board not found" dek={`No Senate leaderboard is called “${boardId}”. These are the ${site.boards.length} boards.`} />
         <main className="nep-main hgab-lb-main"><BoardLinks /></main>
         <SiteFooter />
       </LeaderboardSiteContext.Provider>
     );
   }
-  if (err) return <SenateError message={err} />;
-  if (!data) return <SenateLoading what="the Senate leaderboards" />;
+  if (cur?.err) return <SenateError message={cur.err} />;
+  if (!data) return <SenateLoading what={`the leaderboards of ${version.name}`} />;
   return (
-    <LeaderboardSiteContext.Provider value={SITE}>
+    <LeaderboardSiteContext.Provider value={site}>
       {board
-        ? <BoardPage data={data} board={board} region={region} regions={regions} format={format} onRegion={onRegion} onFormat={onFormat} />
-        : <Gallery data={data} region={region} regions={regions} onRegion={onRegion} />}
+        ? <BoardPage data={data} version={version} versions={versions} board={board} region={region} regions={regions} format={format} onRegion={onRegion} onFormat={onFormat} />
+        : <Gallery data={data} version={version} versions={versions} region={region} regions={regions} onRegion={onRegion} />}
     </LeaderboardSiteContext.Provider>
   );
 }
@@ -100,30 +125,37 @@ function RegionSelect({ value, regions, onChange }: { value: string | null; regi
   );
 }
 
-function Gallery({ data, region, regions, onRegion }: { data: SenateLeaderboardData; region: string | null; regions: readonly RegionKey[]; onRegion: (r: string | null) => void }) {
+function Gallery({ data, version, versions, region, regions, onRegion }: {
+  data: SenateLeaderboardData; version: SenateVersion; versions: ReactNode; region: string | null; regions: readonly RegionKey[];
+  onRegion: (r: string | null) => void;
+}) {
   const t = data.totals.senate.all;
+  const all = senateBoards(version, senateInserts(data));
   return (
     <>
-      <SenateHeader crumb="Leaderboards" compiledMeta={`${SENATE_BOARDS.length} boards · ${data.entries.length.toLocaleString()} DPWH offices`} />
+      <SenateHeader crumb="Leaderboards" compiledMeta={`${version.label} · ${all.length} boards · ${data.entries.length.toLocaleString()} DPWH offices`} />
       <SenateHero
         compact
         crumb="Leaderboards"
         title="Senate leaderboards"
         dek={<>
-          What the Senate committee report changes, ranked: DPWH district engineering offices (DEOs) by the House bill budget the Senate
-          removes or keeps, then departments, agencies and budget lines across the whole bill. The Senate removes {t.removed_rows.toLocaleString()} DPWH
-          projects worth {formatValue(t.removed_php, 'php')} from the House bill. Each board opens as an image to download and share.
+          What {version.name} changes, ranked: DPWH district engineering offices (DEOs) by the House bill budget the Senate
+          removes or keeps, then departments, agencies and budget lines across the whole bill. {nameAtStart(version)} removes {t.removed_rows.toLocaleString()} DPWH
+          projects worth {formatValue(t.removed_php, 'php')} from the House bill
+          {t.senate_added_rows > 0 && <> and inserts {t.senate_added_rows.toLocaleString()} of its own worth {formatValue(t.senate_added_php, 'php')}</>}.
+          Each board opens as an image to download and share.
         </>}
-        note={`Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress. The Senate committee report does not say why it removes or raises a project, or who asked for it. ${DEO_MEANING}`}
+        note={`Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress. ${nameAtStart(version)} does not say why it removes or raises a project, or who asked for it. ${DEO_MEANING}`}
       />
       <main className="nep-main hgab-lb-main">
+        {versions}
         <SenateReviewBanner compact />
         <div className="hgab-lb-toolbar">
           <RegionSelect value={region} regions={regions} onChange={onRegion} />
           <p>{region ? `Boards that rank DPWH offices show ${regionName(region)} only.` : 'Pick a region to rank only its DPWH offices.'}</p>
         </div>
-        {SENATE_BOARD_SECTIONS.map((sec) => {
-          const boards = SENATE_BOARDS.filter((b) => b.section === sec.key);
+        {senateBoardSections(version).map((sec) => {
+          const boards = all.filter((b) => b.section === sec.key);
           return (
             <section key={sec.key} className="hgab-lb-section" aria-labelledby={`slb-${sec.key}`}>
               <header className="hgab-lb-section-head">
@@ -142,7 +174,7 @@ function Gallery({ data, region, regions, onRegion }: { data: SenateLeaderboardD
         </aside>
         <p className="hgab-lb-credit">
           {data.credits.portraits} {data.credits.representatives}{' '}
-          <Link to={`${SENATE_ROOT}/methodology`}>How the figures are built</Link> · <Link to={`${SENATE_ROOT}/data`}>The Senate dataset</Link>
+          <Link to={`${SENATE_ROOT}/methodology`}>How the figures are built</Link> · <Link to={senateVersionPath('data', version)}>The Senate dataset</Link>
         </p>
         <SenateNotice />
       </main>
@@ -161,12 +193,12 @@ function canShareFiles(): boolean {
   }
 }
 
-function BoardPage({ data, board, region, regions, format, onRegion, onFormat }: {
-  data: SenateLeaderboardData; board: BoardDef; region: string | null; regions: readonly RegionKey[]; format: ShareFormat;
-  onRegion: (r: string | null) => void; onFormat: (f: ShareFormat) => void;
+function BoardPage({ data, version, versions, board, region, regions, format, onRegion, onFormat }: {
+  data: SenateLeaderboardData; version: SenateVersion; versions: ReactNode; board: BoardDef; region: string | null;
+  regions: readonly RegionKey[]; format: ShareFormat; onRegion: (r: string | null) => void; onFormat: (f: ShareFormat) => void;
 }) {
   const fmtDef = SHARE_FORMATS[format];
-  const cardKey = `${board.id}|${format}|${region ?? ''}`;
+  const cardKey = `${version.key}|${board.id}|${format}|${region ?? ''}`;
   // The renderer reports when the image is drawn; an api from an earlier format or region never downloads the wrong picture.
   const [ready, setReady] = useState<{ key: string; api: ShareCardApi } | null>(null);
   const api = ready && ready.key === cardKey ? ready.api : null;
@@ -195,7 +227,7 @@ function BoardPage({ data, board, region, regions, format, onRegion, onFormat }:
   }, [copied]);
 
   const titled = region ? `${board.title}: ${regionName(region)}` : board.title;
-  const link = SITE_ORIGIN + senateLeaderboardPath(board.id, { region, format });
+  const link = SITE_ORIGIN + senateLeaderboardPath(version, board.id, { region, format });
   const download = async () => {
     if (!api) return;
     setBusy('download');
@@ -226,13 +258,14 @@ function BoardPage({ data, board, region, regions, format, onRegion, onFormat }:
   };
   const copy = async () => setCopied((await copyText(link)) ? 'ok' : 'fail');
   const stageStyle = { '--hgab-lb-ratio': `${fmtDef.width} / ${fmtDef.height}`, '--hgab-lb-aspect': fmtDef.width / fmtDef.height } as CSSProperties;
-  const crumb = <><Link to={senateLeaderboardPath(undefined, { region })}>Leaderboards</Link> › {board.title}</>;
+  const crumb = <><Link to={senateLeaderboardPath(version, undefined, { region })}>Leaderboards</Link> › {board.title}</>;
 
   return (
     <>
-      <SenateHeader crumb="Leaderboards" />
+      <SenateHeader crumb="Leaderboards" compiledMeta={senateVersionDoc(version)} />
       <SenateHero compact crumb={crumb} title={titled} dek={board.subtitle} />
       <main className="nep-main hgab-lb-main">
+        {versions}
         <SenateReviewBanner compact />
         <div className="hgab-lb-board" ref={boardRef}>
           <figure className={`hgab-lb-stage is-${format}`} style={stageStyle}>
@@ -289,21 +322,30 @@ function BoardPage({ data, board, region, regions, format, onRegion, onFormat }:
               <ul>{board.notes.map((x) => <li key={x}>{x}</li>)}</ul>
               <p className="hgab-lb-about-credits">
                 {board.kind === 'ranking' && <>{data.credits.portraits} {data.credits.representatives} </>}
-                <Link to={`${SENATE_ROOT}/methodology`}>Methodology</Link> · <Link to={`${SENATE_ROOT}/data`}>The Senate dataset</Link>
+                <Link to={`${SENATE_ROOT}/methodology`}>Methodology</Link> · <Link to={senateVersionPath('data', version)}>The Senate dataset</Link>
               </p>
             </section>
           </aside>
         </div>
 
         {board.kind === 'ranking' && <RankingTable data={data} board={board} region={region} />}
-        {board.kind === 'lines' && <LinesTable data={data} board={board} />}
-        {board.kind === 'regions' && <RegionsTable data={data} board={board} />}
+        {board.kind === 'lines' && <LinesTable data={data} version={version} board={board} />}
+        {board.kind === 'regions' && <RegionsTable data={data} version={version} board={board} />}
         <ResidualNote data={data as LeaderboardData} board={board} />
         <BoardPager board={board} region={region} format={format} />
         <SenateNotice />
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/** Under an office's Senate amount: the projects the Senate inserts there, which the amount includes. */
+function SenateInserted({ block }: { block: SenateBlock }) {
+  return (
+    <small className="hgab-lb-senate-added" title={`${formatPesoFull(block.senate_added_php)} in DPWH projects the Senate inserts, with no House bill line`}>
+      incl. {formatValue(block.senate_added_php, 'php')} inserted
+    </small>
   );
 }
 
@@ -344,7 +386,10 @@ function RankingTable({ data, board, region }: { data: SenateLeaderboardData; bo
                   {!region && <td className="hgab-lb-region hgab-lb-col-wide">{regionName(r.entry.region)}</td>}
                   <ValueCell value={r.value} kind={board.value} sub={board.detail?.(r.entry)} tone={valueTone(board, r.value, change)} />
                   <td className="num hgab-lb-col-wide" title={formatPesoFull(s.house_php)}>{formatValue(s.house_php, 'php')}</td>
-                  <td className={`num hgab-lb-col-wide hgab-lb-senate ${changeTone(change)}`.trim()} title={formatPesoFull(s.senate_php)}>{formatValue(s.senate_php, 'php')}</td>
+                  <td className={`num hgab-lb-col-wide hgab-lb-senate ${changeTone(change)}`.trim()} title={formatPesoFull(s.senate_php)}>
+                    {formatValue(s.senate_php, 'php')}
+                    {s.senate_added_rows > 0 && <SenateInserted block={s} />}
+                  </td>
                   <td className="hgab-lb-detail hgab-lb-col-wide">{board.detail?.(r.entry) ?? '—'}</td>
                 </tr>
               );
@@ -357,7 +402,7 @@ function RankingTable({ data, board, region }: { data: SenateLeaderboardData; bo
   );
 }
 
-function LinesTable({ data, board }: { data: SenateLeaderboardData; board: BoardDef }) {
+function LinesTable({ data, version, board }: { data: SenateLeaderboardData; version: SenateVersion; board: BoardDef }) {
   const [open, setOpen] = useState(false);
   const { rows, eligible } = rankLines(data as LeaderboardData, board);
   const shown = open ? rows : rows.slice(0, FIRST);
@@ -379,10 +424,11 @@ function LinesTable({ data, board }: { data: SenateLeaderboardData; board: Board
           </thead>
           <tbody>
             {shown.length === 0 && <EmptyRow cols={6}>Nothing is on this board.</EmptyRow>}
-            {shown.map((r) => {
+            {shown.map((r, i) => {
               const change = (r.row.senate_php ?? 0) - (r.row.hgab3_php ?? 0);
+              // Annex A prints some lines more than once under one name and page (DA farm-to-market roads): the place keeps keys apart.
               return (
-              <tr key={`${r.row.label}|${r.row.sub}|${r.row.page ?? ''}`}>
+              <tr key={`${r.row.label}|${r.row.sub}|${r.row.page ?? ''}|${i}`}>
                 <td className="num hgab-lb-rank">{r.rank}</td>
                 <td className="nep-td-name">
                   <strong>{r.row.label}</strong>
@@ -393,7 +439,7 @@ function LinesTable({ data, board }: { data: SenateLeaderboardData; board: Board
                 <td className={`num hgab-lb-col-wide hgab-lb-senate ${changeTone(change)}`.trim()} title={formatPesoFull(r.row.senate_php ?? 0)}>{formatValue(r.row.senate_php ?? 0, 'php')}</td>
                 <td className="hgab-lb-go">
                   {r.row.page
-                    ? <a href={senatePdfUrl('senate-cr-annex-a', r.row.page)} target="_blank" rel="noreferrer" title="The page of Annex A that prints it">Annex A p.{r.row.page}</a>
+                    ? <a href={senatePdfUrl(senateAnnexA(version), r.row.page)} target="_blank" rel="noreferrer" title={`The page of Annex A, ${version.name}, that prints it`}>Annex A p.{r.row.page}</a>
                     : <Link to={r.row.href}>Lines →</Link>}
                 </td>
               </tr>
@@ -407,8 +453,9 @@ function LinesTable({ data, board }: { data: SenateLeaderboardData; board: Board
   );
 }
 
-function RegionsTable({ data, board }: { data: SenateLeaderboardData; board: BoardDef }) {
+function RegionsTable({ data, version, board }: { data: SenateLeaderboardData; version: SenateVersion; board: BoardDef }) {
   const rows = rankRegions(data as LeaderboardData, board);
+  const inserts = senateInserts(data);
   return (
     <div className="nep-table-wrap">
       <table className="nep-table hgab-lb-table">
@@ -421,6 +468,7 @@ function RegionsTable({ data, board }: { data: SenateLeaderboardData; board: Boa
             <th className="num hgab-lb-col-wide">House bill</th>
             <th className="num hgab-lb-col-wide">Senate</th>
             <th className="num hgab-lb-col-wide">Projects removed</th>
+            {inserts && <th className="num hgab-lb-col-wide">Projects inserted</th>}
             <th><span className="visually-hidden">DPWH offices in the region</span></th>
           </tr>
         </thead>
@@ -436,7 +484,12 @@ function RegionsTable({ data, board }: { data: SenateLeaderboardData; board: Boa
                 <td className="num hgab-lb-col-wide">{formatValue(s?.house_php ?? null, 'php')}</td>
                 <td className={`num hgab-lb-col-wide hgab-lb-senate ${changeTone(change)}`.trim()}>{formatValue(s?.senate_php ?? null, 'php')}</td>
                 <td className="num hgab-lb-col-wide">{s?.removed_rows.toLocaleString() ?? '—'}</td>
-                <td className="hgab-lb-go"><Link to={senateLeaderboardPath('removed', { region: r.region.region })}>Offices →</Link></td>
+                {inserts && (
+                  <td className="num hgab-lb-col-wide" title={s ? formatPesoFull(s.senate_added_php) : undefined}>
+                    {s?.senate_added_rows ? `${s.senate_added_rows.toLocaleString()} · ${formatValue(s.senate_added_php, 'php')}` : '—'}
+                  </td>
+                )}
+                <td className="hgab-lb-go"><Link to={senateLeaderboardPath(version, 'removed', { region: r.region.region })}>Offices →</Link></td>
               </tr>
             );
           })}

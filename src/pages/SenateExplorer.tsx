@@ -1,7 +1,7 @@
 /**
- * `/senate/2027/explorer`: "Line by line" for the Senate committee report — every department and fund, its
- * House bill total and the committee report's (the report's General Summary), and how many of its lines
- * the report changes (Annex A). Each row opens the department's page.
+ * `/senate/2027/explorer`: "Line by line" for the Senate — every department and fund, its House bill total and each
+ * Senate version's (their General Summaries; Jason, 2026-12-09: "we will add a 2nd reading column in the table
+ * views"), and how many of its lines the newest version changes (its Annex A). Each row opens the department's page.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -15,13 +15,15 @@ import * as fmt from '../lib/format';
 import { pageMeta } from '../lib/seo';
 import { titleCase } from '../lib/hgab-explorer';
 import { SENATE_EXPLORER_ROOT, loadSenateDepartments, senateExplorerPath, senatePdfUrl, type SenateDepartments, type SenateDept } from '../lib/senate';
+import { SENATE_CURRENT, SENATE_PREVIOUS } from '../lib/senate-versions';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 
-type Sort = 'order' | 'nep' | 'house' | 'senate' | 'net' | 'vsnep' | 'rows';
+type Sort = 'order' | 'nep' | 'house' | 'prev' | 'senate' | 'net' | 'vsnep' | 'rows';
 
 export default function SenateExplorer() {
   const [d, setD] = useState<SenateDepartments | null>(null);
+  const [prev, setPrev] = useState<SenateDepartments | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [changedOnly, setChangedOnly] = useState(false);
@@ -30,22 +32,26 @@ export default function SenateExplorer() {
   useEffect(() => {
     document.title = pageMeta(SENATE_EXPLORER_ROOT).title;
     loadSenateDepartments().then(setD).catch((e) => setErr(String(e?.message || e)));
+    if (SENATE_PREVIOUS) loadSenateDepartments(SENATE_PREVIOUS.key).then(setPrev).catch(() => { /* the column is optional */ });
   }, []);
+  // The previous Senate version's department, by name (its General Summary prints the same names).
+  const prevOf = useMemo(() => new Map((prev?.departments ?? []).map((x) => [x.name, x])), [prev]);
 
   const rows = useMemo(() => {
     if (!d) return [];
     const needle = q.trim().toLowerCase();
     let r = d.departments.filter((x) => x.roman);
     if (needle) r = r.filter((x) => x.name.toLowerCase().includes(needle));
-    if (changedOnly) r = r.filter((x) => x.increase || x.decrease);
+    // A department changes when any Senate version changes it.
+    if (changedOnly) r = r.filter((x) => x.increase || x.decrease || prevOf.get(x.name)?.increase || prevOf.get(x.name)?.decrease);
     if (sort === 'order') return r;
-    const val = (x: SenateDept) => (sort === 'nep' ? x.nep : sort === 'house' ? x.house : sort === 'senate' ? x.senate : sort === 'rows' ? x.changed_rows : sort === 'vsnep' ? (x.nep != null && x.senate != null ? x.senate - x.nep : 0) : x.net) ?? 0;
+    const val = (x: SenateDept) => (sort === 'nep' ? x.nep : sort === 'house' ? x.house : sort === 'prev' ? prevOf.get(x.name)?.senate : sort === 'senate' ? x.senate : sort === 'rows' ? x.changed_rows : sort === 'vsnep' ? (x.nep != null && x.senate != null ? x.senate - x.nep : 0) : x.net) ?? 0;
     const m = dir === 'asc' ? 1 : -1;
     return [...r].sort((a, b) => (val(a) - val(b)) * m);
-  }, [d, q, changedOnly, sort, dir]);
+  }, [d, q, changedOnly, sort, dir, prevOf]);
 
   if (err) return <SenateError message={err} />;
-  if (!d) return <SenateLoading what="the Senate committee report by department" />;
+  if (!d) return <SenateLoading what="the Senate by department" />;
   const t = d.totals['DEPARTMENTS'];
   // Departments only (I to XXXV), like the House bill and Senate figures beside it; the special purpose funds start at XXXVI.
   const SPF = new Set(['XXXVI', 'XXXVII', 'XXXVIII', 'XXXIX', 'XL', 'XLI', 'XLII', 'XLIII']);
@@ -73,8 +79,8 @@ export default function SenateExplorer() {
       <SenateHero
         compact
         crumb="Line by line"
-        title={`${changed} of ${all.length} departments and funds change in the Senate committee report`}
-        dek="Each department's House bill total beside the committee report's. Open one to see the lines the report changes, and every line of the House bill with its Senate amount."
+        title={`${changed} of ${all.length} departments and funds change in the Senate's ${SENATE_CURRENT.short.toLowerCase()}`}
+        dek={`Each department's House bill total beside each Senate version's${SENATE_PREVIOUS ? ` (the ${SENATE_PREVIOUS.short.toLowerCase()}, then the ${SENATE_CURRENT.short.toLowerCase()})` : ''}. Open one to see the lines the Senate changes, and every line of the House bill with its Senate amounts.`}
       />
       <main className="nep-main hgab-ex-main">
         <SenateReviewBanner />
@@ -82,14 +88,14 @@ export default function SenateExplorer() {
           items={[
             { label: 'Departments, NEP', value: fmt.shortPhp(nepDepts, 'T') },
             { label: 'Departments, House bill', value: fmt.shortPhp(t.house ?? 0, 'T') },
-            { label: 'Departments, Senate', value: fmt.shortPhp(t.senate ?? 0, 'T'), sub: `${fmt.shortPhp(t.net ?? 0, 'B')} vs the House bill` },
+            { label: `Departments, ${SENATE_CURRENT.short}`, value: fmt.shortPhp(t.senate ?? 0, 'T'), sub: `${fmt.shortPhp(t.net ?? 0, 'B')} vs the House bill` },
             { label: 'Senate raised · cut', value: `+${fmt.shortPhp(t.increase ?? 0, 'B')} · −${fmt.shortPhp(Math.abs(t.decrease ?? 0), 'B')}`, sub: 'in departments, by the Senate' },
           ]}
         />
         <section className="nep-section">
           <SectionHead
             eyebrow="By department"
-            headline="NEP, House bill and the Senate committee report"
+            headline="NEP, House bill and the Senate's versions"
             right={
               <label className="nep-toggle">
                 <input type="checkbox" checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} /> Only those that change
@@ -107,7 +113,8 @@ export default function SenateExplorer() {
                   {head('order', 'Department or fund', 'nep-th-name')}
                   {head('nep', 'NEP', 'num')}
                   {head('house', 'House bill', 'num')}
-                  {head('senate', 'Senate', 'num')}
+                  {SENATE_PREVIOUS && head('prev', SENATE_PREVIOUS.short, 'num')}
+                  {head('senate', SENATE_CURRENT.short, 'num')}
                   {head('net', 'vs House bill', 'num')}
                   {head('vsnep', 'vs NEP', 'num')}
                   {head('rows', 'Lines changed', 'num')}
@@ -122,21 +129,22 @@ export default function SenateExplorer() {
                     </td>
                     <td className="num nep-td-base">{x.nep != null ? fmt.shortPhp(x.nep) : '—'}</td>
                     <td className="num nep-td-base">{fmt.shortPhp(x.house ?? 0)}</td>
+                    {SENATE_PREVIOUS && <td className="num nep-td-base">{prevOf.get(x.name)?.senate != null ? fmt.shortPhp(prevOf.get(x.name)!.senate!) : '—'}</td>}
                     <td className="num nep-td-amt">{fmt.shortPhp(x.senate ?? 0)}</td>
                     <td className="num"><SignedChange v={x.net} base={x.house} /></td>
                     <td className="num"><SignedChange v={x.nep != null && x.senate != null ? x.senate - x.nep : null} base={x.nep} /></td>
                     <td className="num">{x.changed_rows ? x.changed_rows.toLocaleString() : <span className="hgab-ex-none">none</span>}</td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td colSpan={7} className="nep-empty">No department matches that filter.</td></tr>}
+                {!rows.length && <tr><td colSpan={SENATE_PREVIOUS ? 8 : 7} className="nep-empty">No department matches that filter.</td></tr>}
               </tbody>
             </table>
           </div>
           <p className="nep-provenance">
-            From the report's <a href={senatePdfUrl('senate-cr-general-summary')} target="_blank" rel="noreferrer">General Summary</a> (in
-            thousand pesos, shown here in pesos) and <a href={senatePdfUrl('senate-cr-annex-a')} target="_blank" rel="noreferrer">Annex A</a>,
-            the line-by-line amendments; NEP from the House bill line-by-line pages. "vs House bill" and "vs NEP" are the Senate committee report
-            minus each, with the percent. "Lines changed" counts Annex A's rows for the department.
+            From each version's <a href={senatePdfUrl(`senate-${SENATE_CURRENT.key}-general-summary`)} target="_blank" rel="noreferrer">General Summary</a> (in
+            thousand pesos, shown here in pesos) and <a href={senatePdfUrl(`senate-${SENATE_CURRENT.key}-annex-a`)} target="_blank" rel="noreferrer">Annex A</a>,
+            the line-by-line amendments; NEP from the House bill line-by-line pages. "vs House bill" and "vs NEP" are the Senate's{' '}
+            {SENATE_CURRENT.short.toLowerCase()} minus each, with the percent. "Lines changed" counts its Annex A's rows for the department.
           </p>
         </section>
         <SenateNotice />

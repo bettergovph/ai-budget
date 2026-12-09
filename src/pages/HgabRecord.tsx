@@ -23,7 +23,7 @@ import { DisclaimerNotice, HgabDetails, HgabError, HgabHeader, HgabLoading, Stat
 import { Amt } from '../components/HgabProjects';
 import HgabEvidence from '../components/HgabEvidence';
 import HgabRecordDocuments from '../components/HgabRecordDocuments';
-import { SENATE_STATUS, coerceSenateProject, senatePdfUrl, senateProjectsUrl, senateRecordPath, type SenateProject } from '../lib/senate';
+import { SENATE_DOC, SENATE_STATUS, coerceSenateProject, senatePdfUrl, senateProjectsUrl, senateRecordPath, statusOf, type SenateProject } from '../lib/senate';
 import '../senate.css';
 import { runQuery } from '../lib/duckdb';
 import * as fmt from '../lib/format';
@@ -605,7 +605,7 @@ function StageCard({
   );
 }
 
-/** What the Senate committee report does to this House project: its amount, its name there, and a link to its page. */
+/** What the newest Senate version does to this House project: its amount, its name there, and a link to its page. */
 function SenateVersion({ k, id, house }: { k: DatasetKey; id: string; house: number | null }) {
   const [v, setV] = useState<{ id: string; row: SenateProject | null } | null>(null);
   useEffect(() => {
@@ -617,20 +617,20 @@ function SenateVersion({ k, id, house }: { k: DatasetKey; id: string; house: num
   }, [k, id]);
   const row = v?.id === id ? v.row : null;
   if (!row) return null;
-  const st = SENATE_STATUS[row.status];
+  const st = SENATE_STATUS[statusOf(row)];
   const d = house != null ? row.senate_php - house : null;
   return (
     <div className="hgab-rec-section senate-rec-box">
-      <SectionHead size="sm" eyebrow="Next stage" headline="In the Senate committee report" />
+      <SectionHead size="sm" eyebrow="Next stage" headline={`In the ${SENATE_DOC.label}`} />
       <p>
         <span className="hgab-chip senate-chip" style={{ ['--hgab-group' as string]: st.tone }}>{st.label}</span>{' '}
         <strong>{fmt.shortPhp(row.senate_php)}</strong>
         {d != null && d !== 0 && <> ({d > 0 ? '+' : '−'}{fmt.shortPhp(Math.abs(d))} vs the House bill)</>}. {st.help}
       </p>
-      {row.renamed && <p className="senate-rename-full"><strong>Name in the Senate report:</strong> {row.title}</p>}
+      {row.renamed && <p className="senate-rename-full"><strong>Name in the Senate:</strong> {row.title}</p>}
       <p className="senate-refs">
-        <Link to={senateRecordPath(k, row.id)}>This project in the Senate committee report →</Link>
-        {row.senate_page && <a href={senatePdfUrl(row.senate_doc, row.senate_page)} target="_blank" rel="noreferrer">The report's page →</a>}
+        <Link to={senateRecordPath(k, row.id)}>This project in every Senate version →</Link>
+        {row.senate_page && <a href={senatePdfUrl(row.senate_doc, row.senate_page)} target="_blank" rel="noreferrer">The Senate's page →</a>}
       </p>
     </div>
   );

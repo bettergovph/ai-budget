@@ -140,7 +140,7 @@ Newest work is listed last within each area. PR numbers are on [bettergovph/ai-b
 
 - `/gaa`, `/gaa/:year` and record search: 27 years of GAA line items rebuilt from DBM originals (#44). Docs: `docs/gaa-explorer.md`. The yearly data release is described in `docs/gaa-history.md`, which is in PR #74.
 - National and per-department trend charts run FY2000–2026 from `gaa-explorer/series.json` (#56; `npm run build:gaa-series`). Rebuild and re-upload `series.json` whenever the Explorer manifest changes.
-- **Infrastructure (2026-12-01):** a primary tab before GAA 2000–2026 (Jason: "another link called "Infrastructure"", with "the DPWH projects, Roads and Bridges, Multi-Purpose Buildings, Flood control, Schools from the GAA 2000-2026 in it"). Hub `/infrastructure` (`src/pages/Infrastructure.tsx`, no data fetched). Tabs (`InfraHeader`, `src/components/InfraBits.tsx`, formerly `GaaBits.tsx`/`GaaHeader`): Overview, then dropdowns DPWH projects, Roads and bridges, Multi-purpose buildings, Flood control (a tab), Schools (`INFRA_TOPICS`, `src/lib/infrastructure-topics.ts`). **DPWH projects links to each stage's list, the Senate committee report's first and marked "Main list"** ("highlighting Senate as the main one to browse"): Senate `/senate/2027/dpwh?view=projects`, House bill `/hgab/2027/dpwh?view=projects`, NEP `/2027/search?dept=18`. Those three pages keep their own section's chrome. The topic pages kept their addresses; the tab lights up through `isInfraPath` (`src/lib/infrastructure.ts`, import-free because the masthead reads it on every page), and `/gaa` no longer shows the topics. The breadcrumb starts at "Infrastructure" (`InfraPageHead`, `HgabHero section="infra"`). Nine top tabs: below 1200px they are tightened (`site-header.css`) to keep one row down to about 1030px.
+- **Infrastructure (2026-12-01):** a primary tab before GAA 2000–2026 (Jason: "another link called "Infrastructure"", with "the DPWH projects, Roads and Bridges, Multi-Purpose Buildings, Flood control, Schools from the GAA 2000-2026 in it"). Hub `/infrastructure` (`src/pages/Infrastructure.tsx`, no data fetched). Tabs (`InfraHeader`, `src/components/InfraBits.tsx`, formerly `GaaBits.tsx`/`GaaHeader`): Overview, then dropdowns DPWH projects, Roads and bridges, Multi-purpose buildings, Flood control (a tab), Schools (`INFRA_TOPICS`, `src/lib/infrastructure-topics.ts`). **DPWH projects links to each stage's list, the Senate's (newest version) first and marked "Main list"** ("highlighting Senate as the main one to browse"): Senate `/senate/2027/dpwh?view=projects`, House bill `/hgab/2027/dpwh?view=projects`, NEP `/2027/search?dept=18`. Those three pages keep their own section's chrome. The topic pages kept their addresses; the tab lights up through `isInfraPath` (`src/lib/infrastructure.ts`, import-free because the masthead reads it on every page), and `/gaa` no longer shows the topics. The breadcrumb starts at "Infrastructure" (`InfraPageHead`, `HgabHero section="infra"`). Nine top tabs: below 1200px they are tightened (`site-header.css`) to keep one row down to about 1030px.
 - Roads and bridges (`/gaa/roads`) and its leaderboards (`/gaa/roads/leaderboards`), under a "Roads and bridges" dropdown in the Infrastructure tabs (`INFRA_TOPICS`, `src/lib/infrastructure-topics.ts`; GAA tabs until 2026-12-01). Every DPWH road and bridge line, FY2015 GAA to the 2027 House bill; the boards rank the enacted budgets by type, region, contractor and how many budgets funded the same project. Moved from `/hgab/2027/roads` on 2026-11-23. Data in `data/gaa/roads/` (`npm run build:gaa-roads`, `draw:gaa-roads`, `build:gaa-roads-boards`), not yet on R2. Docs: `docs/gaa-roads.md`. Branch `hgab-roads`, worktree `~/.paseo/worktrees/241ehmra/hgab-roads`, preview :5141; not pushed.
 - Multi-purpose buildings (`/gaa/multi-purpose`: budget by year, `/map`, `/nep-vs-house-bill`, `/per-person`, `/documents`) and flood control (`/gaa/flood-control`) moved here from `/hgab/2027/…` on 2026-11-23 (Jason: "Next is we move the MPBs as well, Flood Control there as well"), same branch. They are a dropdown and a tab in the Infrastructure tabs (the GAA tabs until 2026-12-01) and left the House bill nav. The old addresses, which posters print, answer 301 from the Worker and redirect in the app (`src/lib/moved-pages.ts`, `npm run test:moved-pages`); add any further move there. The pages keep their files, data paths (`hgab/2027/mpb-years/`, `flood-compare/`, …) and look; only the masthead and the breadcrumb (`HgabHero section="gaa"`) changed.
 - Known quirk: the department extract files special purpose funds under department 01. So `/d/01` shows Congress at about ₱294B (FY2020), while the Explorer shows ₱27B. The chart carries a note; this is not fixed upstream.
@@ -239,7 +239,32 @@ The House bill is HB 10858 at second and third reading, compared with the NEP. S
   - "Be a citizen reviewer. Help review House insertions." (2026-11-17, `npm run build:hgab-poster-review`): the "Be a citizen budget reviewer" poster's layout, pointed at the reviewer (`budget.bettergov.ph/review`): why (the House insertions, figures from `documents/review.json`), four steps as the reviewer works, what to look for from the team's questions; the wall is the insertions in bill order. Feed 1080×1350 and the reviewer's link preview 1200×630. Insertions are candidates: "aren't wrong, but each needs its documents and a reason".
   - Builders are `scripts/build-hgab-poster*.ts`; several still sit untracked in worktrees (see In progress).
 
-### FY2027 Senate Committee Report (`/senate/2027`, started 2026-11-20)
+### FY2027 Senate: its versions of HB 10858 (`/senate/2027`, started 2026-11-20; versions 2026-12-09)
+
+**Versions (2026-12-09, branch `senate-versions`, worktree `~/.paseo/worktrees/241ehmra/senate-versions`).** Jason: "We're
+moving away from Senate CR na (we need to preserve versions) ... add a 2nd reading column in the table views. For leaderboard
+pages and other areas that are CR specific, we will now require subpages to distinguish the versions." The committee report
+(`cr`, 2026-11-19) and the version amended on second reading (`r2`, printed "For Third Reading", 2026-12-08) are each a
+full Senate version against the House bill; the third reading (`r3`) is expected 2026-12-11.
+- **Registry:** `scripts/senate-cr/versions.py` (PDFs by role, layouts, printed totals) mirrored by `src/lib/senate-versions.ts`.
+  `npm run build:senate` (= `build:senate-cr`) builds each version into `data/senate/2027/<key>/` (R2 `senate/2027/<key>/`,
+  the same files as before), every PDF into `senate/2027/pdf/`, then `build_compare.py`: `versions.json` and
+  `compare/<program>/projects.parquet` (a column set per version, `change` against the version before, `untouched`).
+  The old unversioned `senate/2027/*` files are the committee report's, still read by the live site until this merges.
+- **Tables** show a column per version (overview, Line by line, the four project lists with a `chg=` "Since the committee
+  report" filter, project pages). **Version pages** carry the slug: `/senate/2027/{leaderboard,districts,report,provisions,data}/<slug>/...`;
+  bare addresses open the newest, **pre-version addresses (a board, a district, a report page) open the committee report**.
+- **Untouched** = in none of a version's files (`listed` false); the site splits it from "listed, unchanged" (`statusOf`).
+- **New Senate project** (the status `added` and the change `added`; was "Documented addition" / "New insertion"): checked
+  against every earlier version. DPWH ones carry `undocumented` (1,062 on second reading: none of our documents, which
+  belong to House lines) and `matched_by` `restored_house` (2: a removed House line inserted again) or `adds_to_house` (4).
+- **Second reading:** DPWH projects ₱587.08B → ₱563.00B (CR ₱520.88B); 3,540 House projects removed; **1,089 Senate
+  insertions, ₱56.94B** (CR: none), shown in the DPWH list, leaderboards, districts and report. New DepEd annexes
+  (School Building Program ₱7.112B, Last Mile Schools ₱1.963B) are parsed and checked but not on pages yet.
+- **Provenance:** the second reading's 12 PDFs are on R2 `senate/2027/pdf/senate-r2-*.pdf` (uploaded 2026-12-09, byte
+  for byte). Site data per version (`senate/2027/{cr,r2,compare,versions.json}`, 245 files, 57.8 MB) uploaded 2026-12-09 (Jason: "upload them"); re-uploaded the same day with the New Senate project flags, the per-department line lists (`compare/lines/`) and the report's committee report column (98 files, "okay upload").
+- **Adding the third reading:** docs/senate-cr-2027.md, "Adding a version".
+- Still the committee report's: MPB pages/map, MPB documents, the reviewer's SENATE:REMOVED, budget history (their own builds).
 
 The Senate Committee on Finance's report on HB 10858 is the next budget stage. `npm run build:senate-cr` parses its
 born-digital PDFs (no OCR, no LLM) and maps them onto our House bill data in `data/senate-cr/2027/` (not published).
@@ -250,7 +275,7 @@ Every amount reconciles with the report's printed totals. Docs: `docs/senate-cr-
 - **DPWH:** 3,479 projects cut to zero (−₱99.30B), 13 foreign-assisted raised (+₱33.10B), 5,182 renamed.
 - Our House data's Taysan, Batangas MPB row is two printed lines (₱15M + ₱10M); the doc has the details.
 - **Primary nav** (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027 (let's now make the senate link
-  public)"; 2026-11-21: budget hearings under House): the tabs read NEP 2027, House Bill 2027, Senate CR 2027,
+  public)"; 2026-11-21: budget hearings under House): the tabs read NEP 2027, House Bill 2027, Senate 2027 ("Senate CR 2027" until the versions, 2026-12-09),
   GAA 2000–2026 (full names in each tab's `title`), then Citizen Reports and Learn (`SiteHeader.tsx`, tab and drawer).
   The Senate tab is public (its hide switch, `SHOW_SENATE_TAB`, is gone). Budget hearings (`/hearings`) are not in the
   primary nav: "Hearings" in the House bill sub-nav (`TAIL_LINKS`, `HgabBits.tsx`), the hearings pages use

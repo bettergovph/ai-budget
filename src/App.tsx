@@ -253,14 +253,21 @@ export default function App() {
           <Route path="/senate/2027/overview" element={<SenateOverview />} />
           <Route path="/senate/2027/explorer" element={<SenateExplorer />} />
           <Route path="/senate/2027/explorer/:deptId" element={<SenateExplorerDept />} />
+          {/* Pages that are one Senate version's: /<section>/<version slug>/...; without a version they open the newest,
+              and addresses from before versions (a board, a district, a report page) the committee report
+              (useSenateVersion, src/lib/senate-versions.ts). */}
           <Route path="/senate/2027/provisions" element={<SenateProvisions />} />
+          <Route path="/senate/2027/provisions/:version" element={<SenateProvisions />} />
           <Route path="/senate/2027/sources" element={<SenateAbout which="sources" />} />
           <Route path="/senate/2027/methodology" element={<SenateAbout which="methodology" />} />
           <Route path="/senate/2027/data" element={<SenateData />} />
+          <Route path="/senate/2027/data/:version" element={<SenateData />} />
           <Route path="/senate/2027/leaderboard" element={<SenateLeaderboard />} />
-          <Route path="/senate/2027/leaderboard/:board" element={<SenateLeaderboard />} />
+          <Route path="/senate/2027/leaderboard/:version" element={<SenateLeaderboard />} />
+          <Route path="/senate/2027/leaderboard/:version/:board" element={<SenateLeaderboard />} />
           <Route path="/senate/2027/districts" element={<SenateDistricts />} />
-          <Route path="/senate/2027/districts/:id" element={<SenateDistrict />} />
+          <Route path="/senate/2027/districts/:version" element={<SenateDistricts />} />
+          <Route path="/senate/2027/districts/:version/:id" element={<SenateDistrict />} />
           {/* Unlinked for now: no menu, not in the sitemap, noindex (seo.ts). */}
           <Route path="/senate/2027/report/*" element={<SenateReport />} />
           <Route path="/senate/2027/:dataset" element={<SenateProgram />} />

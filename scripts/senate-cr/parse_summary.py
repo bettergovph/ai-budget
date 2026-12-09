@@ -38,8 +38,10 @@ def main(pdf_path, out_path):
         dec = next(w for w in hdr if w["text"] == "Decrease")
         chg = next(w for w in hdr if w["text"] == "Change")
         gab = min((w for w in hdr if w["text"] == "10858)"), key=lambda w: w["x0"])
-        sv = max((w for w in hdr if w["text"] == "10858"), key=lambda w: w["x0"])
-        rights = {"gab": gab["x1"] + 3, "inc": inc["x1"] + 13, "dec": dec["x1"] + 15, "net": chg["x1"] + 8, "sv": sv["x1"] + 18}
+        # The last column's heading: "... Report on HBN 10858" (committee report), "... Senate Version (For Third
+        # Reading)" (second reading); its right edge is the rightmost heading word.
+        sv = max(w["x1"] for w in words if w["x0"] > 500 and 60 < w["top"] < 125)
+        rights = {"gab": gab["x1"] + 3, "inc": inc["x1"] + 13, "dec": dec["x1"] + 15, "net": chg["x1"] + 8, "sv": sv + 2}
         top = max(w["bottom"] for w in hdr)
         body = [w for w in words if w["top"] > top + 2 and not w["text"].startswith("Prepared")]
         for ln in visual_lines(body):

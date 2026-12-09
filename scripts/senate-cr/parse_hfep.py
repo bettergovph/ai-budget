@@ -41,8 +41,10 @@ def main(pdf_path, out_path):
                 else:
                     name.append(w)
             text = " ".join(w["text"] for w in name)
+            if text.startswith("DOH-HFEP"):
+                continue  # the page footer ("DOH-HFEP 3": its page number reads as an amount)
             if not amts:
-                if text.startswith("DOH-HFEP") or not text:
+                if not text:
                     continue
                 if rows:  # a wrapped name
                     rows[-1]["name"] += " " + text

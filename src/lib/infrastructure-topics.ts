@@ -10,19 +10,19 @@ import { FLOOD_COMPARE_ROOT, MPB_COMPARE_ROOT } from './mpb-compare';
 import { MPB_POPULATION_ROOT } from './mpb-population';
 import { MPB_DOCS_ROOT } from './mpb-documents';
 import { datasetPath } from './hgab';
-import { senateProgramPath } from './senate';
+import { SENATE_DOC, senateProgramPath } from './senate';
 import { SCHOOLS_ABOUT, SCHOOLS_LIST, SCHOOLS_OVERVIEW, SCHOOLS_PROPOSED_2027, SCHOOLS_ROOT, SCHOOLS_SHORTAGE } from './schools';
 
 /** The NEP's DPWH department (UACS 18): its line items, the NEP's project-level list. */
 const NEP_DPWH_LINES = '/2027/search?dept=18';
 
 /**
- * DPWH projects in each stage of the 2027 budget, newest first. The Senate committee report is the main list to
+ * DPWH projects in each stage of the 2027 budget, newest first. The Senate's newest version is the main list to
  * browse (`main`): its project list also shows each project's House bill and NEP amounts.
  */
 export const DPWH_PROJECT_LINKS: ReadonlyArray<{ key: string; label: string; short: string; to: string; main?: boolean; note: string }> = [
   {
-    key: 'senate', label: 'Senate committee report', short: 'Senate', to: senateProgramPath('dpwh', 'projects'), main: true,
+    key: 'senate', label: SENATE_DOC.label, short: 'Senate', to: senateProgramPath('dpwh', 'projects'), main: true,
     note: 'The latest stage. Every DPWH project with its Senate, House bill and NEP amounts, and what the Senate changed.',
   },
   {

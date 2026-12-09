@@ -46,10 +46,12 @@ def columns(words):
         return pick(c, key=lambda w: w["x0"]) if c else None
     gab = find("10858)")
     inc, dec, chg = find("Increase"), find("Decrease"), find("Change")
-    sv = find("10858", max)
+    # The last column's heading ends "HBN 10858" (committee report) or "For Third Reading" / "SV" (second reading):
+    # its right edge is the rightmost heading word.
+    sv = max((w["x1"] for w in hdr if w["x0"] > 540), default=None)
     if not all((gab, inc, dec, chg, sv)):
         return None
-    return {"gab": gab["x1"], "inc": inc["x1"] + 6, "dec": dec["x1"] + 7, "net": chg["x1"] + 4, "sv": sv["x1"] + 3}
+    return {"gab": gab["x1"], "inc": inc["x1"] + 6, "dec": dec["x1"] + 7, "net": chg["x1"] + 4, "sv": sv + 3}
 
 
 def split_line(ln, cols):
@@ -73,8 +75,11 @@ def split_line(ln, cols):
                 line_ref = s.replace(" ", "")
         left_txt = []
     for w in left_txt + rest:
-        a = amount(w["text"]) if w["x0"] > 270 else None
-        if a is not None and cols:
+        # "6)" closing a wrapped name ("... (Kinder to Grade 6)", second reading p. 53) is text, not an amount: an
+        # amount's parentheses come in pairs.
+        a = amount(w["text"]) if w["x0"] > 270 and w["text"].startswith("(") == w["text"].endswith(")") else None
+        # An amount ends at a column's right edge; a number in a wrapped name ("(Grade 7 to", p. 54) ends far from any.
+        if a is not None and cols and min(abs(cols[k] - w["x1"]) for k in COLS) <= 15:
             c = min(COLS, key=lambda k: abs(cols[k] - w["x1"]))
             amts[c] = a
         else:

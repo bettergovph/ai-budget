@@ -89,7 +89,7 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
     : location.pathname.startsWith('/hgab')
     ? 'FY 2027 House bill'
     : location.pathname.startsWith('/senate')
-    ? 'FY 2027 Senate committee report'
+    ? 'FY 2027 Senate'
     : 'FY 2027 NEP';
 
   const today = useMemo(
@@ -182,8 +182,8 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
           </div>
 
           <nav className="primary-nav" aria-label="Primary">
-            {/* The budget's stages (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027"; the Senate tab public);
-                the House's budget hearings sit under the House bill. */}
+            {/* The budget's stages (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027"; the Senate tab public;
+                "Senate 2027" since the Senate has versions, 2026-12-09); the House's budget hearings sit under the House bill. */}
             <Link
               to="/2027"
               title="National Expenditure Program 2027"
@@ -200,10 +200,10 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             </Link>
             <Link
               to="/senate/2027/overview"
-              title="Senate committee report (CR) on the 2027 budget"
+              title="The Senate's versions of the 2027 budget: committee report, second reading"
               className={`primary-nav-link ${location.pathname.startsWith('/senate') ? 'active' : ''}`}
             >
-              Senate CR 2027
+              Senate 2027
             </Link>
             {/* Jason (2026-12-01): "another link called "Infrastructure"", before the GAA: DPWH projects (Senate first),
                 roads and bridges, multi-purpose buildings, flood control and schools (lib/infrastructure.ts). */}
@@ -288,7 +288,7 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             House Bill 2027 <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
-            Senate CR 2027 <span className="drawer-link-arrow">→</span>
+            Senate 2027 <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to={INFRA_ROOT} onClick={() => setMenuOpen(false)}>
             {INFRA_TITLE} <span className="drawer-link-arrow">→</span>

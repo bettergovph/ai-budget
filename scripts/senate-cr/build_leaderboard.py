@@ -31,6 +31,10 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_report import amendment_name  # noqa: E402
+from versions import get as version  # noqa: E402
+
+VERSION = version()
+STEM = "senate-2027" if VERSION["key"] == "cr" else f"senate-2027-{VERSION['key']}"  # build_downloads.py
 
 EXPLORER = "/senate/2027/explorer"
 SMALL = {"of", "the", "and", "for", "in", "on", "to", "a", "an", "at", "by", "or"}
@@ -54,8 +58,11 @@ def i(v):
 
 
 def block(rows):
-    """The Senate figures of a set of project rows (House bill rows and NEP-only rows)."""
+    """The Senate figures of a set of project rows (House bill rows, NEP-only rows, and from the second reading the
+    Senate's own insertions, which count in the Senate amount and as senate_added_*)."""
     h = rows[rows.house_php.notna()]
+    sa = rows[rows.house_php.isna() & rows.status.isin(["added", "restored"])]
+    senate = int(h.senate_php.sum()) + int(sa.senate_php.sum())
     cut = h[h.status == "cut"]
     ins = h[h.nep_php.isna()]
     ins_cut = ins[ins.status == "cut"]
@@ -63,9 +70,9 @@ def block(rows):
     raised = h[h.status == "raised"]
     house = int(h.house_php.sum())
     return {
-        "projects": len(h), "house_php": house, "senate_php": int(h.senate_php.sum()),
+        "projects": len(h), "house_php": house, "senate_php": senate,
         "nep_php": int(rows.nep_php.fillna(0).sum()) if rows.nep_php.notna().any() else None,
-        "change_php": int(h.senate_php.sum()) - house,
+        "change_php": senate - house,
         "removed_php": int(cut.house_php.sum()), "removed_rows": len(cut),
         "removed_share": round(float(cut.house_php.sum()) / house * 100, 2) if house else None,
         "inserted_php": int(ins.house_php.sum()), "inserted_rows": len(ins),
@@ -73,6 +80,7 @@ def block(rows):
         "inserted_kept_php": int(ins_kept.senate_php.sum()), "inserted_kept_rows": len(ins_kept),
         "raised_php": int((raised.senate_php - raised.house_php).sum()), "raised_rows": len(raised),
         "renamed_rows": int((h.status == "renamed").sum()),
+        "senate_added_php": int(sa.senate_php.sum()), "senate_added_rows": len(sa),
     }
 
 
@@ -115,8 +123,9 @@ def find_agency_nep(index, dept, label, house):
 
 
 def senate_href(href):
-    """A House bill district page's address as the Senate district page's (same district id)."""
-    return href.replace("/hgab/2027/districts/", "/senate/2027/districts/", 1) if href and href.startswith("/hgab/2027/districts/") else href
+    """A House bill district page's address as this Senate version's district page's (same district id)."""
+    return href.replace("/hgab/2027/districts/", f"/senate/2027/districts/{VERSION['slug']}/", 1) \
+        if href and href.startswith("/hgab/2027/districts/") else href
 
 
 def main(site, hgab):
@@ -187,7 +196,7 @@ def main(site, hgab):
                 nep = find_agency_nep(nep_index, d["name"], x["name"], ah)
                 agency_rows.append({"label": title(x["name"]), "sub": sub, "nep_php": nep, "hgab3_php": ah, "senate_php": asn,
                                     "delta_php": asn - ah, "delta_pct": round((asn - ah) / ah * 100, 2) if ah else None, "href": href})
-    a = pd.read_parquet(f"{site}/downloads/senate-2027-annex-a.parquet")
+    a = pd.read_parquet(f"{site}/downloads/{STEM}-annex-a.parquet")
     c = a[(a.kind == "class") & (~a.is_total_row) & a.net_php.notna() & (a.department_id != "department-of-public-works-and-highways")]
     c = c.drop_duplicates(["department_id", "agency", "net_php", "senate_php", "senate_page"])
     line_rows = []
@@ -204,16 +213,16 @@ def main(site, hgab):
     except Exception:
         commit = ""
     out = {
-        "schema": house_lb["schema"], "fiscal_year": 2027, "dataset": "dpwh",
+        "schema": house_lb["schema"], "fiscal_year": 2027, "dataset": "dpwh", "version": VERSION["key"],
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source_commit": commit,
         "totals": {**house_lb["totals"], "senate": {"all": all_block, "deo": deo, "central": block(central), "other": block(other)}},
         "entries": entries, "regions": regions,
         "credits": house_lb["credits"],
         "notes": [
             "Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress.",
-            "The Senate committee report changes amounts; it does not say why it removes or raises a project, or who asked for it.",
-            "The NEP, the House bill and the Senate committee report are versions of one budget: compare them, never add them.",
-            "Under citizen review: confirm a figure on its page of the committee report before you cite it.",
+            f"The {VERSION['name']} changes amounts; it does not say why it removes or raises a project, or who asked for it.",
+            f"The NEP, the House bill and the {VERSION['name']} are versions of one budget: compare them, never add them.",
+            f"Under citizen review: confirm a figure on its page of the {VERSION['name']} before you cite it.",
         ],
         "whole_bill": {"schema": 1, "built_at": gs.get("built_at"),
                        "scope": {"hgab3_php": sum(r["hgab3_php"] for r in dep_rows), "nep_php": sum(r["nep_php"] or 0 for r in dep_rows),

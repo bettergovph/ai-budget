@@ -1,30 +1,33 @@
 /**
- * `/senate/2027/districts`: the Senate committee report by DPWH office and legislative district, in the House bill
- * district pages' design (Jason, 2026-11-23: "Next is do the district, similar to HGAB's district pages"). Three
+ * `/senate/2027/districts/<version slug>`: one Senate version by DPWH office and legislative district, in the House
+ * bill district pages' design (Jason, 2026-11-23: "Next is do the district, similar to HGAB's district pages"). Three
  * views, as the House bill's: the overview (`?view` absent), every district's offices (`?view=list`) and the projects
- * placed in each legislative district (`?view=list-legislative`).
+ * placed in each legislative district (`?view=list-legislative`). `/senate/2027/districts` alone opens the newest
+ * version; an address from before versions (`/senate/2027/districts/<district id>`) the committee report's district
+ * page (useSenateVersion). A switch above each view opens the same view in another version.
  *
- * Data: the House district index and the Senate layer (src/lib/senate-districts.ts). An office's figure is the whole
- * office's: one that serves several districts is shown whole, never split.
+ * Data: the House district index and the version's Senate layer (src/lib/senate-districts.ts). An office's figure is
+ * the whole office's: one that serves several districts is shown whole, never split.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { SectionHead } from '../components/shared';
 import { KpiStrip } from '../components/Nep2027Bits';
 import { SignedPhp } from '../components/HgabBits';
 import { SenateDistrictsProvider } from '../components/SenateDistrictBits';
 import { DistrictsCardsList } from './HgabDistricts';
-import { SenateError, SenateHeader, SenateHero, SenateLoading, SenateReviewBanner } from '../components/SenateBits';
+import { SenateError, SenateHeader, SenateHero, SenateLoading, SenateReviewBanner, SenateVersionSwitch } from '../components/SenateBits';
 import * as fmt from '../lib/format';
 import { pageMeta } from '../lib/seo';
 import { REGION_ORDER, formatPct, pctChange, regionKeyOf, type RegionKey } from '../lib/hgab';
 import { districtAnchor, regionNames } from '../lib/hgab-districts';
 import { DEO_MEANING } from '../lib/hgab-leaderboard';
 import {
-  SENATE_DISTRICTS_ROOT, SENATE_DISTRICT_VIEWS, loadSenateDistricts, senateDistrictPath, senateDistrictsHref,
-  type SenateDistrictView, type SenateDistrictsData, type SenateTally,
+  SENATE_DISTRICT_VIEWS, loadSenateDistricts, senateDistrictPath, senateDistrictSources, senateDistrictsHref, senateDistrictsRoot, senateOnlyOnCards,
+  versionHeading, versionNameCap, type SenateDistrictView, type SenateDistrictsData, type SenateTally,
 } from '../lib/senate-districts';
+import { useSenateVersion } from '../lib/use-senate-version';
 import '../nep2027.css';
 import '../hgab-dataset.css';
 import '../senate-districts.css';
@@ -32,43 +35,52 @@ import '../senate-districts.css';
 const n = (v: number) => v.toLocaleString('en-US');
 
 export default function SenateDistricts() {
+  const { version, redirect } = useSenateVersion('districts');
+  const { pathname, search, hash } = useLocation();
   const [params] = useSearchParams();
   const view = (SENATE_DISTRICT_VIEWS.find((v) => v.key === params.get('view'))?.key ?? 'overview') as SenateDistrictView;
-  const [data, setData] = useState<SenateDistrictsData | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  // Switching versions keeps this page mounted: what is loaded, and any error, belong to one version.
+  const [loaded, setLoaded] = useState<SenateDistrictsData | null>(null);
+  const [err, setErr] = useState<{ key: string; message: string } | null>(null);
   useEffect(() => {
+    if (redirect) return;
     let live = true;
-    loadSenateDistricts().then((d) => live && setData(d)).catch((e) => live && setErr(String(e?.message || e)));
+    loadSenateDistricts(version).then((d) => live && setLoaded(d)).catch((e) => live && setErr({ key: version.key, message: String(e?.message || e) }));
     return () => { live = false; };
-  }, []);
-  useEffect(() => { document.title = pageMeta(SENATE_DISTRICTS_ROOT).title; }, []);
-  if (err) return <SenateError message={err} />;
-  if (!data) return <SenateLoading what="the Senate committee report by district" />;
-  // The cards: the House bill's list, with the Senate's figures (Jason, 2026-11-23: "where are the cards??").
+  }, [version, redirect]);
+  useEffect(() => { if (!redirect) document.title = pageMeta(pathname).title; }, [pathname, redirect]);
+  if (redirect) return <Navigate to={`${redirect}${hash}`} replace />;
+  const data = loaded?.version.key === version.key ? loaded : null;
+  if (err?.key === version.key) return <SenateError message={err.message} />;
+  if (!data) return <SenateLoading what={`${version.name} by district`} />;
+  // The cards: the House bill's list, with the version's figures (Jason, 2026-11-23: "where are the cards??").
   if (view === 'list') return <SenateDistrictsProvider data={data}><DistrictsCardsList index={data.house} /></SenateDistrictsProvider>;
   const label = SENATE_DISTRICT_VIEWS.find((v) => v.key === view)!.label;
+  const root = senateDistrictsRoot(version);
+  const adds = senateOnlyOnCards(data.senate).rows > 0;
   return (
     <>
       <SenateHeader crumb="Districts" compiledMeta={`${n(data.house.districts.length)} districts · ${n(Object.keys(data.senate.offices).length)} DPWH offices`} />
       <SenateHero
         compact
-        crumb={view === 'overview' ? 'Districts' : <><Link to={SENATE_DISTRICTS_ROOT}>Districts</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">{label}</span></>}
-        title={view === 'list-legislative' ? 'Projects placed in each legislative district' : 'Public works budget by DPWH office: the Senate committee report'}
+        crumb={view === 'overview' ? 'Districts' : <><Link to={root}>Districts</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">{label}</span></>}
+        title={view === 'list-legislative' ? 'Projects placed in each legislative district' : `Public works budget by DPWH office: ${version.name}`}
         dek={view === 'list-legislative'
-          ? 'Each district’s projects, placed by the place their titles name or the one district their office serves, in the House bill and the Senate committee report.'
-          : `The DPWH budget the Senate committee report gives each DPWH office, beside the House bill and the legislative districts it serves. ${DEO_MEANING} An office that serves several districts is shown whole, not split.`}
+          ? `Each district’s projects, placed by the place their titles name or the one district their office serves, in the House bill and ${version.name}.`
+          : `The DPWH budget ${version.name} gives each DPWH office, beside the House bill and the legislative districts it serves. ${DEO_MEANING} An office that serves several districts is shown whole, not split.`}
       />
       <main className="nep-main sdx-main">
+        <SenateVersionSwitch section="districts" version={version} search={search} />
         <SenateReviewBanner compact />
         {view === 'overview' && <Overview data={data} />}
         {view === 'list-legislative' && <PlacedList data={data} />}
         <p className="sdx-note">
           Amounts belong to DPWH offices, not to people. The representative shown holds the district’s seat in the 20th Congress.
-          The Senate committee report changes amounts; it does not say why, or who asked. The House bill and the report are versions of
-          one budget: compare them, never add them.
+          {' '}{versionNameCap(version)} {adds ? 'changes amounts and adds projects' : 'changes amounts'}; it does not say why, or who asked.
+          The House bill and {version.name} are versions of one budget: compare them, never add them.
         </p>
       </main>
-      <SiteFooter source="SOURCES: SENATE COMMITTEE REPORT ON HOUSE BILL 10858 (ANNEX A-4); HOUSE BILL 10858, THIRD READING; DPWH OFFICE-TO-DISTRICT CROSSWALK (DEO2LEG)" />
+      <SiteFooter source={senateDistrictSources(version, 'DPWH OFFICE-TO-DISTRICT CROSSWALK (DEO2LEG)')} />
     </>
   );
 }
@@ -85,13 +97,15 @@ function Change({ to, from }: { to: number; from: number }) {
 const Money = ({ v }: { v: number }) => <td className="num" title={fmt.php(v, { unit: 'full' })}>{fmt.php(v)}</td>;
 
 function Overview({ data }: { data: SenateDistrictsData }) {
-  const { house, senate } = data;
+  const { house, senate, version } = data;
+  const heading = versionHeading(version);
   const all = house.districts;
   const lone = all.filter((d) => d.attribution === 'A').length;
   const shared = all.filter((d) => d.attribution === 'B' || d.attribution === 'mixed').length;
   const none = all.filter((d) => d.attribution === 'none').length;
   const offCard = { house: senate.total.house_php - senate.deo.house_php, senate: senate.total.senate_php - senate.deo.senate_php };
   const cutOnCards = Object.values(senate.offices).reduce((a, o) => ({ rows: a.rows + o.status.cut.rows, php: a.php + o.status.cut.house_php }), { rows: 0, php: 0 });
+  const addedOnCards = senateOnlyOnCards(senate);
   const R = senate.residual;
   const rows: Array<{ key: string; label: string; sub: string; t: SenateTally; strong?: boolean }> = [
     { key: 'deo', label: 'On district cards', sub: 'the DPWH offices that serve legislative districts', t: senate.deo, strong: true },
@@ -109,21 +123,21 @@ function Overview({ data }: { data: SenateDistrictsData }) {
           { label: 'Lone office', value: n(lone), sub: 'districts whose office serves only them, so its figure is the district’s' },
           { label: 'Shared or mixed', value: n(shared), sub: `the office is shared with other districts; the figure is not split${none ? ` · ${n(none)} have no office found` : ''}` },
           {
-            label: 'On district cards · Senate committee report', value: fmt.php(senate.deo.senate_php), tone: 'down',
-            sub: `${fmt.php(Math.abs(senate.deo.senate_php - senate.deo.house_php))} ${senate.deo.senate_php < senate.deo.house_php ? 'less' : 'more'} than the House bill’s ${fmt.php(senate.deo.house_php)}; ${n(cutOnCards.rows)} projects cut to ₱0 (${fmt.php(cutOnCards.php)})`,
+            label: `On district cards · ${heading}`, value: fmt.php(senate.deo.senate_php), tone: senate.deo.senate_php < senate.deo.house_php ? 'down' : 'up',
+            sub: `${fmt.php(Math.abs(senate.deo.senate_php - senate.deo.house_php))} ${senate.deo.senate_php < senate.deo.house_php ? 'less' : 'more'} than the House bill’s ${fmt.php(senate.deo.house_php)}; ${n(cutOnCards.rows)} projects cut to ₱0 (${fmt.php(cutOnCards.php)})${addedOnCards.rows ? `; ${n(addedOnCards.rows)} added by the Senate (${fmt.php(addedOnCards.senate_php)})` : ''}`,
           },
         ]} />
       </div>
 
       <section className="nep-section" aria-labelledby="sdx-where">
         <SectionHead
-          eyebrow="Where the DPWH budget sits · House bill and Senate committee report"
-          headline={<span id="sdx-where">{fmt.php(offCard.senate)} of {fmt.php(senate.total.senate_php)} in the Senate committee report appears on no district card</span>}
-          dek={`That is ${fmt.pct(offCard.senate / senate.total.senate_php, 1)} of the report’s DPWH projects, against ${fmt.pct(offCard.house / senate.total.house_php, 1)} in the House bill. Most of it is listed under the Central Office.`}
+          eyebrow={`Where the DPWH budget sits · House bill and ${heading}`}
+          headline={<span id="sdx-where">{fmt.php(offCard.senate)} of {fmt.php(senate.total.senate_php)} in {version.name} appears on no district card</span>}
+          dek={`That is ${fmt.pct(offCard.senate / senate.total.senate_php, 1)} of the DPWH projects’ budget in ${version.name}, against ${fmt.pct(offCard.house / senate.total.house_php, 1)} in the House bill. Most of it is listed under the Central Office.${addedOnCards.rows ? ' Projects count both the House bill’s and the ones the Senate adds, which the House bill doesn’t have.' : ''}`}
         />
         <div className="nep-table-wrap">
           <table className="nep-table sdx-table">
-            <thead><tr><th scope="col">Where it is listed</th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate committee report</th><th scope="col" className="num">Change</th></tr></thead>
+            <thead><tr><th scope="col">Where it is listed</th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">{heading}</th><th scope="col" className="num">Change</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key} className={r.strong ? 'is-strong' : undefined}>
@@ -147,7 +161,7 @@ function Overview({ data }: { data: SenateDistrictsData }) {
           eyebrow="By region · each office counted once"
           headline={<span id="sdx-regions">DPWH office budget in each region</span>}
           dek="Each row adds up the DEOs serving that region’s legislative districts. An office that serves several districts is counted once."
-          right={<Link className="hgab-ds-seeall" to={senateDistrictsHref('list')}>Browse all {n(all.length)} districts →</Link>}
+          right={<Link className="hgab-ds-seeall" to={senateDistrictsHref('list', version)}>Browse all {n(all.length)} districts →</Link>}
         />
         <RegionTable data={data} />
       </section>
@@ -161,13 +175,14 @@ function RegionTable({ data }: { data: SenateDistrictsData }) {
     .sort((a, b) => (a.key ? REGION_ORDER.indexOf(a.key) : 99) - (b.key ? REGION_ORDER.indexOf(b.key) : 99)), [data]);
   const t = rows.reduce((a, r) => ({ offices: a.offices + r.offices, districts: a.districts + r.districts, house_php: a.house_php + r.house_php, senate_php: a.senate_php + r.senate_php, cut_rows: a.cut_rows + r.cut_rows, cut_php: a.cut_php + r.cut_php }),
     { offices: 0, districts: 0, house_php: 0, senate_php: 0, cut_rows: 0, cut_php: 0 });
+  const list = senateDistrictsHref('list', data.version);
   return (
     <div className="nep-table-wrap">
       <table className="nep-table hgab-dx-rt sdx-table">
         <thead>
           <tr>
             <th scope="col">Region</th><th scope="col" className="num">Districts</th><th scope="col" className="num">Offices</th>
-            <th scope="col" className="num">2027 House bill</th><th scope="col" className="num">Senate committee report</th><th scope="col" className="num">Change</th>
+            <th scope="col" className="num">2027 House bill</th><th scope="col" className="num">{versionHeading(data.version)}</th><th scope="col" className="num">Change</th>
             <th scope="col" className="num">Cut to ₱0</th><th scope="col"><span className="visually-hidden">Districts</span></th>
           </tr>
         </thead>
@@ -183,7 +198,7 @@ function RegionTable({ data }: { data: SenateDistrictsData }) {
                 <Money v={r.senate_php} />
                 <Change to={r.senate_php} from={r.house_php} />
                 <td className="num" title={fmt.php(r.cut_php, { unit: 'full' })}>{n(r.cut_rows)}<small>{fmt.php(r.cut_php)}</small></td>
-                <td><Link to={`${senateDistrictsHref('list')}&region=${encodeURIComponent(r.key ?? r.raw)}`}>See districts →</Link></td>
+                <td><Link to={`${list}&region=${encodeURIComponent(r.key ?? r.raw)}`}>See districts →</Link></td>
               </tr>
             );
           })}
@@ -202,26 +217,28 @@ function RegionTable({ data }: { data: SenateDistrictsData }) {
 
 /** Projects placed in each legislative district (where their titles or their one-district office put them). */
 function PlacedList({ data }: { data: SenateDistrictsData }) {
+  const { version } = data;
   const rows = data.house.districts
     .map((d) => ({ d, key: regionKeyOf(d.region) as RegionKey | null, p: data.senate.placed[d.id] ?? null }))
     .sort((a, b) => ((a.key ? REGION_ORDER.indexOf(a.key) : 99) - (b.key ? REGION_ORDER.indexOf(b.key) : 99)) || a.d.label.localeCompare(b.d.label));
   const t = Object.values(data.senate.placed).reduce((a, p) => ({ rows: a.rows + p.rows, house_php: a.house_php + p.house_php, senate_php: a.senate_php + p.senate_php, cut_rows: a.cut_rows + p.cut_rows }), { rows: 0, house_php: 0, senate_php: 0, cut_rows: 0 });
+  const adds = senateOnlyOnCards(data.senate).rows > 0;
   return (
     <section className="nep-section" aria-labelledby="sdx-placed">
       <SectionHead
         eyebrow="Projects placed in each district"
         headline={<span id="sdx-placed">{n(t.rows)} projects placed in a legislative district</span>}
-        dek="A project is placed by the place its title names, or by its office when that office serves one district. A placement is where the work is, not who asked for it."
+        dek={`A project is placed by the place its title names, or by its office when that office serves one district. A placement is where the work is, not who asked for it.${adds ? ' Only House bill projects are placed; the projects the Senate adds are not.' : ''}`}
       />
       <div className="nep-table-wrap">
         <table className="nep-table sdx-table">
           <thead>
-            <tr><th scope="col">District</th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate committee report</th><th scope="col" className="num">Change</th><th scope="col" className="num">Cut to ₱0</th></tr>
+            <tr><th scope="col">District</th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">{versionHeading(version)}</th><th scope="col" className="num">Change</th><th scope="col" className="num">Cut to ₱0</th></tr>
           </thead>
           <tbody>
             {rows.map(({ d, p }) => (
               <tr key={d.id} id={districtAnchor(d.id)}>
-                <th scope="row"><Link to={senateDistrictPath(d.id)}>{d.label}</Link><small>{[d.representative?.name, d.region].filter(Boolean).join(' · ')}</small></th>
+                <th scope="row"><Link to={senateDistrictPath(d.id, version)}>{d.label}</Link><small>{[d.representative?.name, d.region].filter(Boolean).join(' · ')}</small></th>
                 {p ? <><td className="num">{n(p.rows)}</td><Money v={p.house_php} /><Money v={p.senate_php} /><Change to={p.senate_php} from={p.house_php} />
                   <td className="num" title={fmt.php(p.cut_php, { unit: 'full' })}>{n(p.cut_rows)}<small>{fmt.php(p.cut_php)}</small></td></>
                   : <td colSpan={5} className="hgab-ds-null">No project placed here</td>}

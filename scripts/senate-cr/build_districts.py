@@ -28,7 +28,8 @@ from datetime import datetime, timezone
 import duckdb
 
 HELD_TRACES = ("house_only_candidate", "fuzzy_candidate", "ambiguous")
-STATUSES = ("unchanged", "renamed", "cut", "reduced", "raised")
+# added / restored: a project the Senate inserts (second reading on): no House bill line, so ₱0 in the House column.
+STATUSES = ("unchanged", "renamed", "cut", "reduced", "raised", "added", "restored")
 TOP_CUT = 8
 
 
@@ -86,14 +87,18 @@ def main(site, hgab):
             office_of_label[lab] = oid
     held = {"office_change": set(D["office_change"]["row_ids"]), "no_office": set(D["no_office"]["row_ids"])}
 
+    # Every House bill project, and the Senate's own insertions (placed by the office the annex prints them under).
     rows = duckdb.sql(f"""
-        SELECT s.house_id, s.status, s.office, s.hb_title, s.house_php, s.senate_php, h.trace
+        SELECT s.house_id, s.status, s.office, coalesce(s.hb_title, s.title) hb_title, coalesce(s.house_php, 0) house_php,
+               s.senate_php, h.trace
         FROM '{site}/dpwh/projects.parquet' s
         LEFT JOIN '{hgab}/dpwh/projects.parquet' h ON h.id = s.house_id
-        WHERE s.house_php IS NOT NULL""").df()
-    ensure(rows.trace.notna().all(), "a Senate row has no House bill row")
+        WHERE s.status != 'nep_only'""").df()
+    house = rows[rows.house_id.notna()]
+    ensure(house.trace.notna().all(), "a Senate row has no House bill row")
+    ensure(rows[rows.house_id.isna()].status.isin(["added", "restored"]).all(), "a Senate row with no House id is not an insertion")
     ensure(set(rows.status) <= set(STATUSES), f"unknown statuses {set(rows.status) - set(STATUSES)}")
-    ensure(((rows.status == "cut") == (rows.senate_php == 0)).all(), "a cut row is not at ₱0, or a kept row is")
+    ensure(((house.status == "cut") == (house.senate_php == 0)).all(), "a cut row is not at ₱0, or a kept row is")
 
     by_office = {oid: office_block() for oid in offices}
     cut_rows = {oid: [] for oid in offices}
@@ -189,8 +194,8 @@ def main(site, hgab):
         "checks": [
             "Each office's House bill figure equals the House district index's (fy2027.hgab3_php), to the peso.",
             "The money on no card splits as the House index splits it for the House bill: Central Office, regional offices, offices not placed, office change, no office.",
-            "Offices plus the money on no card equal the DPWH program in the House bill and in the Senate committee report.",
-            "A project the report cuts is at ₱0, and only those.",
+            "Offices plus the money on no card equal the DPWH program in the House bill and in the Senate version.",
+            "A House bill project the Senate cuts is at ₱0, and only those.",
         ],
     }
     json.dump(out, open(f"{site}/districts.json", "w"), ensure_ascii=False, separators=(",", ":"))

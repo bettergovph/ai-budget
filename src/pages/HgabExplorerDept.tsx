@@ -19,7 +19,7 @@ import {
   EXPLORER_ROOT, PROJECTS_DEPT, STATUS_LABEL, STATUS_ORDER, agencyCsvRows, fullPhp, explorerPath, loadExplorerDept, titleCase, toCsv,
   type ExAgency, type ExDept,
 } from '../lib/hgab-explorer';
-import { loadSenateExplorer, senateExplorerPath, senateLookup, type SenateExplorerDept, type SenateLookup } from '../lib/senate';
+import { SENATE_DOC, loadSenateExplorer, senateExplorerPath, senateLookup, type SenateExplorerDept, type SenateLookup } from '../lib/senate';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 
@@ -161,7 +161,7 @@ export default function HgabExplorerDept() {
 
         {senateD && (
           <p className="hgab-ex-gap">
-            The Senate column is the Senate committee report on this bill: {senateD.senate != null ? <>{fmt.shortPhp(senateD.senate)} for the department ({senateD.senate - dept.house >= 0 ? '+' : '−'}{fmt.shortPhp(Math.abs(senateD.senate - dept.house))} vs the House bill)</> : 'its amounts'}.
+            The Senate column is the {SENATE_DOC.label} on this bill: {senateD.senate != null ? <>{fmt.shortPhp(senateD.senate)} for the department ({senateD.senate - dept.house >= 0 ? '+' : '−'}{fmt.shortPhp(Math.abs(senateD.senate - dept.house))} vs the House bill)</> : 'its amounts'}.
             {' '}<Link to={senateExplorerPath(deptId)}>What the Senate changes here →</Link>
           </p>
         )}
@@ -215,7 +215,7 @@ function AgencyBlock({ dept, agency, changedOnly, query, single, senate, senateT
           <span><span className="hgab-ex-fig-label">House bill</span> <strong title={fullPhp(agency.house)}>{fmt.shortPhp(agency.house)}</strong></span>
           <ExChange nep={agency.nep} house={agency.house} />
           {senateTotal != null && (
-            <span title={`Senate committee report: ${fullPhp(senateTotal)}`}><span className="hgab-ex-fig-label">Senate</span> {fmt.shortPhp(senateTotal)}</span>
+            <span title={`${SENATE_DOC.label}: ${fullPhp(senateTotal)}`}><span className="hgab-ex-fig-label">Senate</span> {fmt.shortPhp(senateTotal)}</span>
           )}
           <span className="hgab-ex-sub">{changed ? `${changed.toLocaleString()} of ${agency.lines.toLocaleString()} lines differ` : `${agency.lines.toLocaleString()} lines, all the same`}</span>
           <button

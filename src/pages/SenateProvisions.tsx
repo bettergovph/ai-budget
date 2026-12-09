@@ -1,28 +1,47 @@
 /**
- * `/senate/2027/provisions`: the Senate committee report's amendments to the bill's special and general
- * provisions (Annex B), by department, each with the House bill page and line it amends and its page in the
- * report. Text as published.
+ * `/senate/2027/provisions/<version>`: one Senate version's amendments to the bill's special and general provisions
+ * (its Annex B), by department, each with the House bill page and line it amends and its page in the version's
+ * Annex B. Text as published. Without a version the address opens the newest (useSenateVersion).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { SectionHead } from '../components/shared';
-import { SenateError, SenateHeader, SenateHero, SenateLoading, SenateNotice, SenateReviewBanner } from '../components/SenateBits';
+import { SenateError, SenateHeader, SenateHero, SenateLoading, SenateNotice, SenateReviewBanner, SenateVersionSwitch } from '../components/SenateBits';
 import { pdfUrl } from '../lib/hgab';
 import { titleCase } from '../lib/hgab-explorer';
 import { pageMeta } from '../lib/seo';
-import { SENATE_PROVISIONS_ROOT, loadSenateProvisions, senateExplorerPath, senatePdfUrl, type SenateProvision } from '../lib/senate';
+import { loadSenateOverview, loadSenateProvisions, senateExplorerPath, senatePdfUrl, type SenateOverview, type SenateProvision } from '../lib/senate';
+import { senateVersionPath, versionDate, type SenateVersionKey } from '../lib/senate-versions';
+import { useSenateVersion } from '../lib/use-senate-version';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 
+/**
+ * The version's Annex B document key: its overview's `version.documents` by role (versions.py), else the key the
+ * pipeline gives every version's Annex B.
+ */
+function annexBKey(o: SenateOverview, v: SenateVersionKey): string {
+  const docs = (o as SenateOverview & { version?: { documents?: Array<{ key: string; role: string }> } }).version?.documents;
+  return docs?.find((d) => d.role === 'annex_b')?.key ?? `senate-${v}-annex-b`;
+}
+
 export default function SenateProvisions() {
-  const [d, setD] = useState<SenateProvision[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const { version, redirect } = useSenateVersion('provisions');
+  const [s, setS] = useState<{ v: SenateVersionKey; items: SenateProvision[] | null; annexB: string; err: string | null } | null>(null);
   const [q, setQ] = useState('');
   useEffect(() => {
-    document.title = pageMeta(SENATE_PROVISIONS_ROOT).title;
-    loadSenateProvisions().then((x) => setD(x.amendments)).catch((e) => setErr(String(e?.message || e)));
-  }, []);
+    if (redirect) return;
+    document.title = pageMeta(senateVersionPath('provisions', version)).title;
+    const v = version.key;
+    let live = true;
+    Promise.all([loadSenateProvisions(v), loadSenateOverview(v)])
+      .then(([x, o]) => { if (live) setS({ v, items: x.amendments, annexB: annexBKey(o, v), err: null }); })
+      .catch((e) => { if (live) setS({ v, items: null, annexB: '', err: String(e?.message || e) }); });
+    return () => { live = false; };
+  }, [version, redirect]);
+  const cur = s?.v === version.key ? s : null;
+  const d = cur?.items ?? null;
   const groups = useMemo(() => {
     const m = new Map<string, SenateProvision[]>();
     const needle = q.trim().toLowerCase();
@@ -34,8 +53,9 @@ export default function SenateProvisions() {
     }
     return m;
   }, [d, q]);
-  if (err) return <SenateError message={err} />;
-  if (!d) return <SenateLoading what="the amendments to the provisions" />;
+  if (redirect) return <Navigate to={redirect} replace />;
+  if (cur?.err) return <SenateError message={cur.err} />;
+  if (!d || !cur) return <SenateLoading what="the amendments to the provisions" />;
   return (
     <>
       <SenateHeader crumb="Provisions" />
@@ -44,8 +64,10 @@ export default function SenateProvisions() {
         crumb="Provisions"
         title={`${d.length} Senate amendments to the bill's provisions`}
         dek="The rules attached to the budget: the amounts written into special provisions, conditions on releasing funds, and reports agencies must file. Each amendment cites the House bill page and line it changes."
+        note={<>Annex B of {version.name}, prepared {versionDate(version)}.</>}
       />
       <main className="nep-main hgab-ex-main">
+        <SenateVersionSwitch section="provisions" version={version} />
         <SenateReviewBanner compact />
         <div className="hgab-ex-controls">
           <input className="text-input nep-filter" type="search" placeholder="Find a word, an agency or an amount…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the amendments" />
@@ -72,7 +94,7 @@ export default function SenateProvisions() {
                 )}
                 <p className="senate-refs">
                   {p.hb_doc && p.hb_pdf_page && <a href={pdfUrl(p.hb_doc, p.hb_pdf_page)} target="_blank" rel="noreferrer">House bill page {p.hb_page} →</a>}
-                  <a href={senatePdfUrl('senate-cr-annex-b', p.senate_pdf_page)} target="_blank" rel="noreferrer">Senate report, Annex B page {p.senate_pdf_page} →</a>
+                  <a href={senatePdfUrl(cur.annexB, p.senate_pdf_page)} target="_blank" rel="noreferrer">Senate {version.short.toLowerCase()}, Annex B page {p.senate_pdf_page} →</a>
                 </p>
               </article>
             ))}

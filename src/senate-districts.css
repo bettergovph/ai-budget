@@ -1,4 +1,4 @@
-/* /senate/2027/districts and /senate/2027/districts/:id: the Senate committee report by DPWH office and district. */
+/* /senate/2027/districts/<version> and /senate/2027/districts/<version>/:id: a Senate version by DPWH office and district. */
 .sdx-main { padding-bottom: 32px; }
 .sdx-table th[scope='row'] small, .sdx-table td small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-3, #6b7385); }
 .sdx-table tr.is-strong th, .sdx-table tr.is-strong td { font-weight: 700; }
@@ -11,3 +11,9 @@
 .sdx-cuts span { color: var(--ink-3, #6b7385); font-size: 12.5px; white-space: nowrap; }
 .sdx-more, .sdx-note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); max-width: 90ch; }
 .sdx-note { margin-top: 24px; }
+/* The projects the Senate adds (second reading on), in SENATE_STATUS's colours: its insertions, and NEP lines restored. */
+.is-senate_added { --hgab-group: #2f6fb3; }
+.is-senate_restored { --hgab-group: #1f7f86; }
+/* Not .is-restored: senate.css paints any .is-restored. */
+.sdx-table tr.sdx-row-added .sdx-bar i { background: #2f6fb3; }
+.sdx-table tr.sdx-row-restored .sdx-bar i { background: #1f7f86; }

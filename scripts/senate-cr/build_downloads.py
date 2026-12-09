@@ -1,4 +1,5 @@
-"""The Senate committee report dataset, downloadable and verifiable: <site>/downloads/ (published by upload:senate).
+"""One Senate version's dataset ($SENATE_VERSION, versions.py), downloadable and verifiable: <site>/downloads/
+(published by upload:senate). The committee report's files are senate-2027-*, later versions' senate-2027-<key>-*.
 
   senate-2027-projects.csv / .parquet      every project of the four programs (DPWH, FMR, HFEP, NIA): NEP, House
                                            bill and Senate amounts, status, and the pages that print each amount
@@ -33,13 +34,17 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_versions import EXPECT  # noqa: E402
 from page_check import Pages, prints  # noqa: E402
+from versions import doc as vdoc, get as version  # noqa: E402
 
 SITE_URL = "https://budget.bettergov.ph"
 ASSETS = "https://budget-assets.bettergov.ph"
-STEM = "senate-2027"
-PROGRAMS = {"dpwh": "DPWH projects (Annex A-4)", "fmr": "DA farm-to-market roads (Annex A-1)",
-            "hfep": "DOH Health Facilities Enhancement Program (Annex A-2)", "nia": "NIA projects (Annex A-3)"}
-STATUS_LABEL = {"cut": "Removed", "reduced": "Reduced", "raised": "Raised", "added": "Documented addition",
+VERSION = version()
+VKEY = VERSION["key"]
+STEM = "senate-2027" if VKEY == "cr" else f"senate-2027-{VKEY}"
+ANNEX = {k: vdoc(VERSION, k)["title"].split(":")[0] for k in ("dpwh", "fmr", "hfep", "nia")}
+PROGRAMS = {"dpwh": f"DPWH projects ({ANNEX['dpwh']})", "fmr": f"DA farm-to-market roads ({ANNEX['fmr']})",
+            "hfep": f"DOH Health Facilities Enhancement Program ({ANNEX['hfep']})", "nia": f"NIA projects ({ANNEX['nia']})"}
+STATUS_LABEL = {"cut": "Removed", "reduced": "Reduced", "raised": "Raised", "added": "New Senate project",
                 "restored": "Restored from the NEP",
                 "renamed": "Renamed", "unchanged": "Unchanged", "nep_only": "NEP only"}
 ANNEX_STATUS = {
@@ -77,6 +82,7 @@ def pdf_url(prefix, doc, page):
 
 def main(src, site):
     out = f"{site}/downloads"
+    pdf_dir = os.path.join(os.path.dirname(os.path.abspath(site)), "pdf")
     os.makedirs(out, exist_ok=True)
     for f in glob.glob(f"{out}/*"):
         os.remove(f)
@@ -97,7 +103,7 @@ def main(src, site):
     # --- The source PDFs: the copies we publish are the bytes we read. ---------------------------------------------
     sources = []
     for d in site_manifest["documents"]:
-        path = f"{site}/pdf/{d['key']}.pdf"
+        path = f"{pdf_dir}/{d['key']}.pdf"
         got = sha256(path)
         check(f"Source PDF {d['key']}.pdf: SHA-256 of the copy published", got, d["sha256"], d["file"],
               "the file the pipeline read (its SHA-256 recorded at build) and the copy at budget-assets are the same bytes")
@@ -124,12 +130,12 @@ def main(src, site):
     # Every page link in the project lists opens a page that prints the project (page_check.py). Reported, with the
     # misses listed to check; not blocking, as a miss can be the source's own misprint or OCR.
     pages, misses = Pages(), []
-    hgab_pdf = os.path.join(os.path.dirname(os.path.abspath(site)), "..", "hgab", "2027", "pdf")
+    hgab_pdf = os.path.join(os.path.dirname(os.path.abspath(site)), "..", "..", "hgab", "2027", "pdf")
     hgab_pdf = os.path.normpath(hgab_pdf)
     for key in PROGRAMS:
         rows = p[p.program_key == key]
         for doc_label, dcol, pcol, path_of, names in (
-            ("Senate committee report", "senate_doc", "senate_page", lambda d: f"{site}/pdf/{d}.pdf", lambda r: (r.title, txt(r.hb_title))),
+            (VERSION["name"], "senate_doc", "senate_page", lambda d: f"{pdf_dir}/{d}.pdf", lambda r: (r.title, txt(r.hb_title))),
             ("House bill", "house_doc", "house_page", lambda d: f"{hgab_pdf}/{d}.pdf", lambda r: (txt(r.hb_title) or r.title,)),
             ("NEP", "nep_doc", "nep_page", lambda d: f"{hgab_pdf}/{d}.pdf", lambda r: (txt(r.hb_title) or r.title,)),
         ):
@@ -147,7 +153,7 @@ def main(src, site):
                     misses.append({"program": key, "document": doc_label, "id": r.id, "title": names(r)[0], "doc": doc, "page": int(pg),
                                    "pdf_url": pdf_url("senate/2027" if dcol == "senate_doc" else "hgab/2027", doc, pg)})
             check(f"{PROGRAMS[key]}: {doc_label} page links print their project", ok, n, f"{doc_label} PDFs, page by page",
-                  "misses in senate-2027-page-misses.csv" if ok != n else "", blocking=False)
+                  f"misses in {STEM}-page-misses.csv" if ok != n else "", blocking=False)
     projects = pd.DataFrame({
         "program": p.program_key,
         "id": p.id,
@@ -167,6 +173,8 @@ def main(src, site):
         "vs_house_php": p.change_php.where(p.status != "nep_only"),
         "vs_nep_php": (p.senate_php - p.nep_php).where(p.status != "nep_only"),
         "inserted_by_house": p.nep_php.isna() & p.house_php.notna(),
+        "listed": p.listed.astype(bool),
+        "undocumented": p.undocumented,
         "replaces_id": p.replaces_id,
         "senate_doc": p.senate_doc,
         "senate_page": p.senate_page,
@@ -209,15 +217,22 @@ def main(src, site):
                 "decrease_php": r.get("decrease"), "net_php": r.get("net"), "senate_php": r.get("senate"),
                 "house_doc": doc, "house_pdf_page": pdf, "house_printed_page": printed, "house_line": line,
                 "house_pdf_url": pdf_url("hgab/2027", doc, pdf), "senate_page": r["senate_page"],
-                "senate_pdf_url": pdf_url("senate/2027", "senate-cr-annex-a", r["senate_page"]),
+                "senate_pdf_url": pdf_url("senate/2027", vdoc(VERSION, "annex_a")["key"], r["senate_page"]),
             })
     annex = pd.DataFrame(arows)
     has = annex[annex.house_php.notna() & annex.senate_php.notna() & annex.net_php.notna()]
     ok_rows = int(((has.house_php + has.net_php) == has.senate_php).sum())
     check("Annex A: House bill + net change = Senate, every row that prints all three", ok_rows, len(has), "Annex A, row arithmetic")
     has = annex[annex.net_php.notna()]
-    ok_rows = int(((has.increase_php.fillna(0) + has.decrease_php.fillna(0)) == has.net_php).sum())
-    check("Annex A: increase + decrease = net change, every row", ok_rows, len(has), "Annex A, row arithmetic")
+    # Annex A prints thousands, each column rounded on its own: a row may be off by one printed unit (₱1,000), as
+    # the second reading's BIP access-roads line (p. 178: 23,891,077 + (24,498,939) printed as (607,861)). Those
+    # pass, and the check names them.
+    off = (has.increase_php.fillna(0) + has.decrease_php.fillna(0) - has.net_php).abs()
+    ok_rows = int((off <= 1000).sum())
+    rounding = has[(off > 0) & (off <= 1000)]
+    check("Annex A: increase + decrease = net change, every row", ok_rows, len(has), "Annex A, row arithmetic",
+          f"{len(rounding)} rows off by ₱1,000 as printed (thousands rounded column by column): Annex A p. "
+          + ", ".join(str(int(x)) for x in sorted(set(rounding.senate_page))) if len(rounding) else "")
 
     # --- General Summary --------------------------------------------------------------------------------------------
     gs = json.load(open(f"{site}/departments.json"))
@@ -293,7 +308,7 @@ def main(src, site):
         "house_printed_page": x.get("hb_page"), "house_lines": x.get("line_ref"), "instruction": x.get("instruction"),
         "amended_text": x.get("amended_text") or None, "house_doc": x.get("hb_doc"), "house_pdf_page": x.get("hb_pdf_page"),
         "house_pdf_url": pdf_url("hgab/2027", x.get("hb_doc"), x.get("hb_pdf_page")), "senate_page": x.get("senate_pdf_page"),
-        "senate_pdf_url": pdf_url("senate/2027", "senate-cr-annex-b", x.get("senate_pdf_page")),
+        "senate_pdf_url": pdf_url("senate/2027", vdoc(VERSION, "annex_b")["key"], x.get("senate_pdf_page")),
     } for x in prov])
 
     # --- Write ----------------------------------------------------------------------------------------------------------
@@ -318,7 +333,9 @@ def main(src, site):
     pd.DataFrame(misses, columns=["program", "document", "id", "title", "doc", "page", "pdf_url"]).to_csv(
         f"{out}/{STEM}-page-misses.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(checks).to_csv(f"{out}/{STEM}-checks.csv", index=False, encoding="utf-8-sig")
-    readme = README.format(built=built, commit=commit or "unknown", n_projects=len(projects), n_annex=len(annex),
+    readme = README.format(stem=STEM, name=VERSION["name"], title=VERSION["title"], src=VERSION["src"],
+                           program_annexes=", ".join(f"{ANNEX[k]} ({k.upper()})" for k in ("fmr", "hfep", "nia", "dpwh")),
+                           built=built, commit=commit or "unknown", n_projects=len(projects), n_annex=len(annex),
                            n_summary=len(summary), n_prov=len(provisions), n_checks=len(checks), n_ok=sum(c["ok"] for c in checks),
                            sources="\n".join(f"- {s['title']}: `{s['original_file']}`, SHA-256 `{s['sha256']}`, {s['url']}" for s in sources),
                            programs="\n".join(f"| {k} | {v} |" for k, v in PROGRAMS.items()),
@@ -329,11 +346,11 @@ def main(src, site):
     # Order matters: the manifest, then SHA256SUMS.txt (which covers the manifest), then the zip (which holds both),
     # then index.json, the site's listing of every file with the zip's checksum.
     listed = sorted(os.listdir(out))
-    entries = [{"file": x, "bytes": os.path.getsize(f"{out}/{x}"), "sha256": sha256(f"{out}/{x}"), "url": f"{ASSETS}/senate/2027/downloads/{x}"} for x in listed]
+    entries = [{"file": x, "bytes": os.path.getsize(f"{out}/{x}"), "sha256": sha256(f"{out}/{x}"), "url": f"{ASSETS}/senate/2027/{VKEY}/downloads/{x}"} for x in listed]
     manifest = {
-        "title": "FY2027 Senate committee report on HB 10858: projects, amendments, General Summary and provisions",
-        "built_at": built, "source_commit": commit, "build": "npm run build:senate-cr (scripts/senate-cr/run.sh)",
-        "repository": "https://github.com/bettergovph/ai-reports", "site": f"{SITE_URL}/senate/2027/data",
+        "title": f"FY2027 {VERSION['name']} on HB 10858: projects, amendments, General Summary and provisions",
+        "version": VKEY, "built_at": built, "source_commit": commit, "build": "npm run build:senate (scripts/senate-cr/run.sh)",
+        "repository": "https://github.com/bettergovph/ai-reports", "site": f"{SITE_URL}/senate/2027/data/{VERSION['slug']}",
         "sources": sources, "tables": files, "files": entries,
         "checks": {"run": len(checks), "passed": sum(c["ok"] for c in checks), "blocking_failed": len(failed), "file": f"{STEM}-checks.csv"},
         "under_citizen_review": True,
@@ -346,8 +363,8 @@ def main(src, site):
         for x in sorted(os.listdir(out)):
             if x.endswith(".csv") or x in ("README.md", "manifest.json", "SHA256SUMS.txt"):
                 z.write(f"{out}/{x}", f"{STEM}-dataset/{x}")
-    index = {k: manifest[k] for k in ("title", "built_at", "source_commit", "sources", "tables", "checks", "under_citizen_review")}
-    index["files"] = [{"file": x, "bytes": os.path.getsize(f"{out}/{x}"), "sha256": sha256(f"{out}/{x}"), "url": f"{ASSETS}/senate/2027/downloads/{x}"}
+    index = {k: manifest[k] for k in ("title", "version", "built_at", "source_commit", "sources", "tables", "checks", "under_citizen_review")}
+    index["files"] = [{"file": x, "bytes": os.path.getsize(f"{out}/{x}"), "sha256": sha256(f"{out}/{x}"), "url": f"{ASSETS}/senate/2027/{VKEY}/downloads/{x}"}
                       for x in sorted(os.listdir(out)) if x != "index.json"]
     index["check_rows"] = checks
     json.dump(index, open(f"{out}/index.json", "w"), indent=1, ensure_ascii=False)
@@ -360,12 +377,12 @@ def main(src, site):
         sys.exit(1)
 
 
-PROGRAM_DOC = {"dpwh": "senate-cr-annex-a4", "fmr": "senate-cr-annex-a1", "nia": "senate-cr-annex-a3", "hfep": "senate-cr-annex-a2"}
+PROGRAM_DOC = {k: vdoc(VERSION, k)["key"] for k in ("dpwh", "fmr", "nia", "hfep")}
 
-README = """# FY2027 Senate committee report on HB 10858: the dataset
+README = """# FY2027 {name} on HB 10858: the dataset
 
 Built {built} by budget.bettergov.ph from commit `{commit}` of github.com/bettergovph/ai-reports
-(`npm run build:senate-cr`). Pages: https://budget.bettergov.ph/senate/2027/overview
+(`npm run build:senate`). Pages: https://budget.bettergov.ph/senate/2027/overview
 
 Independent and unofficial: our reading of the Senate Committee on Finance's report, not an official record.
 **Under citizen review**: we have not finished checking every figure. Before you cite one, open the page of the
@@ -376,20 +393,20 @@ committee report are versions of one budget: compare them, never add them.
 
 | File | Rows | What |
 | --- | --- | --- |
-| senate-2027-projects.csv / .parquet | {n_projects:,} | every project of the four programs the report details, by version |
-| senate-2027-annex-a.csv / .parquet | {n_annex:,} | Annex A, the line-by-line amendments, as printed |
-| senate-2027-general-summary.csv / .parquet | {n_summary:,} | the General Summary by department and agency |
-| senate-2027-provisions.csv / .parquet | {n_prov:,} | Annex B, the amendments to the provisions |
-| senate-2027-pairings.csv / .parquet | | insertions paired or flagged, to check (columns as the projects file's) |
-| senate-2027-checks.csv | {n_checks} | the checks this build ran ({n_ok} of {n_checks} passed) |
-| senate-2027-page-misses.csv | | page links whose page doesn't print the project's name, to check by hand |
+| {stem}-projects.csv / .parquet | {n_projects:,} | every project of the four programs the report details, by version |
+| {stem}-annex-a.csv / .parquet | {n_annex:,} | Annex A, the line-by-line amendments, as printed |
+| {stem}-general-summary.csv / .parquet | {n_summary:,} | the General Summary by department and agency |
+| {stem}-provisions.csv / .parquet | {n_prov:,} | Annex B, the amendments to the provisions |
+| {stem}-pairings.csv / .parquet | | insertions paired or flagged, to check (columns as the projects file's) |
+| {stem}-checks.csv | {n_checks} | the checks this build ran ({n_ok} of {n_checks} passed) |
+| {stem}-page-misses.csv | | page links whose page doesn't print the project's name, to check by hand |
 | manifest.json | | sources, files, row counts and SHA-256 |
-| senate-2027-dataset.zip | | the CSVs, the checks, this README, the manifest and SHA256SUMS.txt (its own SHA-256 is on the download page and in index.json) |
+| {stem}-dataset.zip | | the CSVs, the checks, this README, the manifest and SHA256SUMS.txt (its own SHA-256 is on the download page and in index.json) |
 | SHA256SUMS.txt | | SHA-256 of every file and of the source PDFs |
 
 ## Sources
 
-The Senate Committee on Finance's Committee Report on House Bill No. 10858 (FY 2027 General Appropriations Bill):
+The Senate Committee on Finance's {title}:
 born-digital PDFs, read from their text (no OCR, no AI). Our copies, byte for byte:
 
 {sources}
@@ -408,11 +425,11 @@ The House bill (HB 10858, third reading) and the NEP pages cited are at budget-a
    `house_pdf_url` and `nep_pdf_url` open the House bill and the NEP at theirs.
 4. **Every page link prints its project.** For each project the build opens the Senate, House bill and NEP page it
    cites and looks for the project's name there (allowing for OCR misreadings in the NEP). The checks give how many
-   pass; senate-2027-page-misses.csv lists any that don't, to check by hand.
-5. **The totals add up.** senate-2027-checks.csv lists every check the build ran: each program's House bill and
+   pass; {stem}-page-misses.csv lists any that don't, to check by hand.
+5. **The totals add up.** {stem}-checks.csv lists every check the build ran: each program's House bill and
    Senate totals against the totals the annexes print, the row arithmetic, the General Summary's own sums, and our
    line-by-line Senate amounts against the General Summary. The build stops if one fails.
-6. **Rebuild it.** The code is public: `npm run build:senate-cr` with the report's PDFs in /data/senate-cr-2027/raw
+6. **Rebuild it.** The code is public: `npm run build:senate` with the PDFs in {src}
    reproduces these files from commit `{commit}`.
 
 Found a wrong figure? https://github.com/bettergovph/ai-reports/issues (give the file, the row and the page).
@@ -425,9 +442,9 @@ Found a wrong figure? https://github.com/bettergovph/ai-reports/issues (give the
 - CSVs are UTF-8 with a byte-order mark. The Parquet files hold the same rows with their types.
 - Pages: `*_page` is the page of the PDF file (what `#page=` opens); `house_printed_page` is the number printed on it.
 
-## senate-2027-projects
+## {stem}-projects
 
-The four programs whose projects the report lists one by one: Annex A-1 to A-4.
+The four programs whose projects the report lists one by one: {program_annexes}.
 
 | program | |
 | --- | --- |
@@ -439,7 +456,9 @@ The four programs whose projects the report lists one by one: Annex A-1 to A-4.
 | id | our id for the row (a House bill project's id; `senate-<program>-N` for a Senate insertion) |
 | house_id | the House bill project's id; empty for a Senate insertion |
 | status, status_label | what the Senate does to it (below) |
-| title | the project's name in the Senate committee report (the House bill's when it isn't listed) |
+| title | the project's name in the {name} (the House bill's when it isn't listed) |
+| listed | the version's annex prints the row; false: untouched, in none of its files, so at its House bill amount |
+| undocumented | DPWH projects the Senate inserts: true when none of our documents (Senate copies, DPWH Transparency, DPWH's amendment workbooks) are for it; empty for House bill projects and for those restored from the NEP |
 | house_title | the project's name in the House bill |
 | renamed | the report gives it a revised name |
 | matched_by | how the row was matched: the annex's own name (exact, prefix, fuzzy, ...); `rename_pair`, an insertion paired with the removed House project it revises; `restored_nep`, an insertion that is an NEP project the House bill doesn't have; `possible_duplicate` / `same_facility`, an insertion that looks like a House project (not merged) |
@@ -464,12 +483,12 @@ an insertion. We pair them back: an insertion and the removed House project it r
 85 similar, or 75 with the same amount and municipality; or the annex's own link) become one renamed, raised or
 reduced project; an insertion that is an NEP project (names at least 90 similar, or 85 with the NEP amount; HFEP: the
 same facility and component) becomes `restored`. Insertions that still look like a House project are flagged in
-`check_note`, not merged. senate-2027-pairings lists them all.
+`check_note`, not merged. {stem}-pairings lists them all.
 
 A House bill project the annex doesn't list is unchanged: the annexes list every changed or renamed row. NEP-only
 rows are NEP projects with no House bill line; they are in neither the House bill nor the report.
 
-## senate-2027-annex-a
+## {stem}-annex-a
 
 Every row of Annex A, as printed. **Don't add its rows up**: the report prints some amounts at more than one level
 (a new project under its heading, its region and its office, each with the same amount), `TOTAL` rows repeat their
@@ -498,7 +517,7 @@ printed, with an empty `label`.
 | --- | --- |
 {annex_statuses}
 
-## senate-2027-general-summary
+## {stem}-general-summary
 
 | Column | Meaning |
 | --- | --- |
@@ -507,7 +526,7 @@ printed, with an empty `label`.
 | nep_php | the department's NEP total (departments only) |
 | house_php, increase_php, decrease_php, net_php, senate_php | as printed, in pesos |
 
-## senate-2027-provisions
+## {stem}-provisions
 
 | Column | Meaning |
 | --- | --- |
@@ -518,7 +537,7 @@ printed, with an empty `label`.
 | house_doc, house_pdf_page, house_pdf_url | the House bill page |
 | senate_page, senate_pdf_url | the page of Annex B |
 
-## senate-2027-checks
+## {stem}-checks
 
 | Column | Meaning |
 | --- | --- |
