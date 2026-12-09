@@ -86,8 +86,17 @@ OCR'd or read by an LLM. Every amount is checked against a printed total.
   the newest changed from the one before, program by program, each cell a link to the list filtered to it.
 - The top tab reads **Senate 2027** (was "Senate CR 2027"). The House bill pages' Senate column, project box and Line by
   line read the newest version and name it (`SENATE_DOC.label`, "Senate 2nd reading").
+- **The project reviewer's Senate filter** (Jason, 2026-12-09: "under the "Senate" filter dropdown we need to add the latest
+  labels"): `build_review_senate.py` (the last step of run.sh) writes `hgab/2027/documents/senate-versions.json`, every
+  reviewer row's label in the newest version (removed, reduced, raised, renamed, listed unchanged, untouched), what it did
+  against the version before (newly removed, put back, raised since, reduced since) and "removed, then inserted again"
+  (the House line of a `restored_house` insertion). The reviewer's Senate dropdown shows both groups, SENATE:REMOVED follows
+  the newest version (3,540 on second reading), and old `s=senate:removed|kept` links still work. New Senate projects have
+  no House bill row id (`HB10858-3-…`), which the reviewer and the review API require, so they aren't in the reviewer:
+  the dropdown links to them in the Senate's DPWH list. Without the file the reviewer reads `senate.json` (the committee
+  report's removals) as before. Dropdown panels near the right edge now move left to stay on screen.
 - Still the committee report's (their own builds read `data/senate-cr/2027/`): the multi-purpose building pages and map
-  (`build:mpb-senate`), the MPB documents page, the reviewer's SENATE:REMOVED labels (`build:hgab-review-senate`), budget
+  (`build:mpb-senate`), the MPB documents page, budget
   history (`build:hgab-history`) and population per person. They say "committee report", which stays true; rebuild them
   from a version's files to move them on.
 

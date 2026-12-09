@@ -9,7 +9,7 @@
  */
 import {
   FLAG_FAMILIES, NAMED_TYPES, parseHgabId, type DetailFile, type FlagFamily, type LinkMethod, type ReviewDetail, type ReviewIndex,
-  type ReviewIndexFlag, type ReviewIndexOffice, type ReviewSenateIndex,
+  type ReviewIndexFlag, type ReviewIndexOffice, type ReviewSenateIndex, type ReviewSenateVersions,
 } from './hgab-documents';
 import { QUESTION_OF_FLAG, RATINGS, VERDICT_LABEL, readVerdict, worseRating, type Verdict } from './hgab-redflags-team';
 import type { PageChange } from './page-changes';
@@ -86,21 +86,66 @@ export interface ReviewProject {
   senate?: ReviewSenateStatus | null;
   /** For a removed project, the page of the report's annex that lists it. */
   senatePage?: number | null;
+  /**
+   * Its labels in the Senate's newest version and against the one before (documents/senate-versions.json): its status
+   * there, `kept` unless removed, the change (`newly-removed`, `put-back`, `raised-since`, `reduced-since`) and
+   * `reinserted`; null without that file.
+   */
+  senateTags?: ReviewSenateStatus[] | null;
+  /** Where the newest Senate version removes it: "the Senate version on second reading (Annex A-5, page 40)". */
+  senateWhere?: string | null;
 }
 
-/** The Senate committee report's verdict on a House project: cut to zero, or still funded. */
-export const SENATE_STATUSES = ['removed', 'kept'] as const;
+/**
+ * The Senate's verdict on a House project: cut to zero, or still funded; and from documents/senate-versions.json the
+ * newest version's own labels (Jason, 2026-12-09: "under the "Senate" filter dropdown we need to add the latest labels").
+ */
+export const SENATE_STATUSES = ['removed', 'kept', 'reduced', 'raised', 'renamed', 'unchanged', 'untouched',
+  'newly-removed', 'put-back', 'raised-since', 'reduced-since', 'reinserted'] as const;
 export type ReviewSenateStatus = (typeof SENATE_STATUSES)[number];
+/** The newest version's own status, in the Senate dropdown's first group. */
+export const SENATE_NOW_STATUSES: readonly ReviewSenateStatus[] = ['removed', 'reduced', 'raised', 'renamed', 'unchanged', 'untouched'];
+/** What the newest version did against the one before, in its second group. */
+export const SENATE_SINCE_STATUSES: readonly ReviewSenateStatus[] = ['newly-removed', 'put-back', 'raised-since', 'reduced-since', 'reinserted'];
+const SINCE: Record<string, ReviewSenateStatus | undefined> = { removed: 'newly-removed', restored: 'put-back', raised: 'raised-since', reduced: 'reduced-since' };
 /** The label on a project the Senate committee report cuts to zero (Jason, 2026-11-21: "Add 'SENATE:REMOVED'"). */
 export const SENATE_REMOVED_LABEL = 'SENATE:REMOVED';
-export const SENATE_STATUS_LABEL: Record<ReviewSenateStatus, string> = { removed: 'Removed by the Senate', kept: 'Kept by the Senate' };
+export const SENATE_STATUS_LABEL: Record<ReviewSenateStatus, string> = {
+  removed: 'Removed by the Senate', kept: 'Kept by the Senate', reduced: 'Reduced', raised: 'Raised', renamed: 'Renamed',
+  unchanged: 'Listed, unchanged', untouched: 'Untouched', 'newly-removed': 'Newly removed', 'put-back': 'Put back',
+  'raised-since': 'Raised since', 'reduced-since': 'Reduced since', reinserted: 'Removed, then inserted again',
+};
 export const SENATE_STATUS_NOTE: Record<ReviewSenateStatus, string> = {
-  removed: 'Cut to zero in the Senate committee report',
-  kept: 'Still funded in the Senate committee report: unchanged, renamed or with a new amount',
+  removed: 'Cut to zero by the Senate',
+  kept: 'Still funded by the Senate: unchanged, renamed or with a new amount',
+  reduced: 'Still funded, with less', raised: 'Still funded, with more',
+  renamed: 'The same amount under the name the Senate gives it (stations, coordinates, corrected places)',
+  unchanged: 'Printed in the Senate’s DPWH annex with the House bill’s name and amount',
+  untouched: 'In none of the Senate’s files: at its House bill name and amount',
+  'newly-removed': 'Funded in the earlier Senate version, removed in the newest',
+  'put-back': 'Removed in the earlier Senate version, funded again in the newest',
+  'raised-since': 'More in the newest Senate version than in the earlier one',
+  'reduced-since': 'Less in the newest Senate version than in the earlier one',
+  reinserted: 'The Senate removes the House line and inserts the same project as its own line, at its own amount',
 };
 
-export function decodeIndex(ix: ReviewIndex, senate?: ReviewSenateIndex | null): ReviewProject[] {
-  const removed = senate ? new Map(senate.removed) : null;
+export function decodeIndex(ix: ReviewIndex, senate?: ReviewSenateIndex | null, versions?: ReviewSenateVersions | null): ReviewProject[] {
+  // The newest Senate version's labels when its file is there; else the committee report's removals.
+  const removed = versions
+    ? new Map(Object.entries(versions.rows).filter(([, r]) => r[0] === 'removed').map(([id, r]) => [id, r[2]]))
+    : senate ? new Map(senate.removed) : null;
+  const where = (page: number | null | undefined) => (versions
+    ? `${versions.current.name} (${versions.current.annex}${page ? `, page ${page}` : ''})` : null);
+  const tagsOf = (id: string): ReviewSenateStatus[] | null => {
+    const r = versions?.rows[id];
+    if (!r) return null;
+    const t: ReviewSenateStatus[] = [r[0]];
+    if (r[0] !== 'removed') t.push('kept');
+    const since = SINCE[r[1]];
+    if (since) t.push(since);
+    if (r[3]) t.push('reinserted');
+    return t;
+  };
   const ins = ix.flags.findIndex((f) => f.code === INSERTION_FLAG);
   const unchecked = new Set(ix.unchecked?.rows ?? []);
   return ix.rows.map(([hgabId, projectId, title, oi, ri, pi, amount, flags, docs, files, from, sDocs, pDocs, sFiles, pFiles, lDocs, lFiles]) => {
@@ -117,6 +162,7 @@ export function decodeIndex(ix: ReviewIndex, senate?: ReviewSenateIndex | null):
     return {
       hgabId, seq, page, projectId, title, office: ix.offices[oi], region: ix.regions[ri], program: ix.programs[pi], amount, flags, docs, files,
       source: sourceGroup(from ?? 0), insertion: ins >= 0 && flags.includes(ins), auto, bySource, senate: senateStatus, senatePage: removed?.get(hgabId) ?? null,
+      senateTags: tagsOf(hgabId), senateWhere: senateStatus === 'removed' ? where(removed?.get(hgabId)) : null,
       unchecked: unchecked.has(hgabId),
     };
   });
@@ -430,7 +476,7 @@ export function stepTest(s: Step, ctx: StepContext): (p: ReviewProject) => boole
     case 'status': { const v = new Set<string>(s.values); return (p) => v.has(ctx.statusOf(p.hgabId)); }
     case 'source': { const v = new Set<string>(s.values); return (p) => v.has(p.source); }
     // Without the Senate file no project has a Senate status, so the step keeps none.
-    case 'senate': { const v = new Set<string>(s.values); return (p) => !!p.senate && v.has(p.senate); }
+    case 'senate': { const v = new Set<string>(s.values); return (p) => (p.senateTags ? p.senateTags.some((t) => v.has(t)) : !!p.senate && v.has(p.senate)); }
     case 'mine': return (p) => !!ctx.isMine?.(p.hgabId);
   }
 }
@@ -633,7 +679,7 @@ export function stepLabel(s: Step, flags: readonly ReviewIndexFlag[], offices: r
     case 'q': return `Search: “${s.value}”`;
     case 'mine': return 'My reviews';
     case 'source': return s.values.map((v) => SOURCE_GROUP_LABEL[v]).join(' or ');
-    case 'senate': return s.values.length === 1 ? (s.values[0] === 'removed' ? SENATE_REMOVED_LABEL : SENATE_STATUS_LABEL.kept) : 'Removed or kept by the Senate';
+    case 'senate': return s.values.length === 1 && s.values[0] === 'removed' ? SENATE_REMOVED_LABEL : `Senate: ${s.values.map((v) => SENATE_STATUS_LABEL[v]).join(' or ')}`;
     case 'status':
       if (s.values.length === NOT_REVIEWED_STATUSES.length && NOT_REVIEWED_STATUSES.every((v) => s.values.includes(v))) return 'Not yet reviewed';
       return `Review: ${s.values.map((v) => LIST_STATUS_LABEL[v]).join(' or ')}`;

@@ -6,11 +6,12 @@
  * reviewer's Senate filter ("senate", after review status) keeps the projects the Senate committee report cuts to zero
  * (SENATE:REMOVED, documents/senate.json) or keeps funded; it shows only once that file has loaded.
  */
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { FlagFamily, ReviewIndex, ReviewIndexFlag } from '../lib/hgab-documents';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import type { FlagFamily, ReviewIndex, ReviewIndexFlag, ReviewSenateVersions } from '../lib/hgab-documents';
 import {
   DOCS_FILTERS, DOCS_FILTER_LABEL, FAMILY_LABEL, FAMILY_ORDER, LIST_STATUSES, LIST_STATUS_LABEL, NOT_REVIEWED_STATUSES, PRESETS,
-  SENATE_REMOVED_LABEL, SENATE_STATUSES, SENATE_STATUS_LABEL, SENATE_STATUS_NOTE,
+  SENATE_NOW_STATUSES, SENATE_REMOVED_LABEL, SENATE_SINCE_STATUSES, SENATE_STATUSES, SENATE_STATUS_LABEL, SENATE_STATUS_NOTE,
   SOURCE_GROUPS, SOURCE_GROUP_LABEL, SOURCE_GROUP_NOTE, checkedValues, countBy, flagYields, foldText, isReviewed, pesoShort,
   projectsWithout, readerText, runFunnel, setSingle, setValues, stepLabel, stepTest, toggleFlag,
   type ListStatus, type MultiKind, type ReviewProject, type ReviewSenateStatus, type Step, type StepContext,
@@ -27,8 +28,9 @@ const TEAM_TITLES: ReadonlyMap<string, string> = new Map(QUESTIONS.map((q) => [q
  * SENATE:REMOVED, the label on a project the Senate committee report cuts to zero (Jason, 2026-11-21); its tooltip names
  * the Annex A-4 page that lists it.
  */
-export function SenateRemoved({ page }: { page?: number | null }) {
-  const where = `Cut to zero in the Senate committee report${page ? ` (Annex A-4, page ${page})` : ''}`;
+export function SenateRemoved({ page, where: at }: { page?: number | null; where?: string | null }) {
+  // The newest Senate version and its page when known (documents/senate-versions.json), else the committee report's.
+  const where = at ? `Cut to zero in ${at}` : `Cut to zero in the Senate committee report${page ? ` (Annex A-4, page ${page})` : ''}`;
   return <span className="rv-senate" title={where} aria-label={`${SENATE_REMOVED_LABEL}: ${where}`}>{SENATE_REMOVED_LABEL}</span>;
 }
 
@@ -36,6 +38,16 @@ export function SenateRemoved({ page }: { page?: number | null }) {
 export function Dropdown({ label, count, active, wide, children }: { label: string; count?: number; active?: boolean; wide?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // A panel opened near the right edge (the Senate filter's two groups) moves left to stay on screen.
+  const [shift, setShift] = useState(0);
+  useLayoutEffect(() => {
+    if (!open || !panel.current) { setShift(0); return; }
+    const r = panel.current.getBoundingClientRect();
+    const over = r.right + shift - (document.documentElement.clientWidth - 8);
+    setShift(over > 0 ? Math.min(over, Math.max(0, r.left + shift - 8)) : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const click = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -49,7 +61,10 @@ export function Dropdown({ label, count, active, wide, children }: { label: stri
       <button type="button" className="rv-dd-btn" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
         {label}{count ? <b>{count}</b> : null}<span className="rv-dd-caret" aria-hidden="true">▾</span>
       </button>
-      {open && <div className={`rv-dd-panel ${wide ? 'is-wide' : ''}`} role="group" aria-label={label}>{children}</div>}
+      {open && (
+        <div ref={panel} className={`rv-dd-panel ${wide ? 'is-wide' : ''}`} role="group" aria-label={label}
+          style={shift ? { transform: `translateX(-${shift}px)` } : undefined}>{children}</div>
+      )}
     </div>
   );
 }
@@ -114,8 +129,10 @@ function TeamPanel({ all, steps, ctx, onSteps }: { all: ReviewProject[]; steps: 
 const FILTER_PARTS = ['presets', 'flags', 'questions', 'documents', 'hide', 'status', 'senate', 'region', 'office', 'budget', 'extra'] as const;
 export type FilterPart = (typeof FILTER_PARTS)[number];
 
-export function FilterBar({ ix, all, steps, current, ctx, presets, shared, onSteps, extra, only }: {
+export function FilterBar({ ix, all, steps, current, ctx, presets, shared, onSteps, extra, only, senateVersions }: {
   ix: ReviewIndex;
+  /** The newest Senate version's labels (documents/senate-versions.json): the Senate filter's groups and their names. */
+  senateVersions?: ReviewSenateVersions | null;
   /** The filters to show, in this order (default: all, as the reviewer). `extra` places the page's own. */
   only?: readonly FilterPart[];
   /** A page's own filters, shown before the search (the Senate projects' Senate status). */
@@ -182,6 +199,18 @@ export function FilterBar({ ix, all, steps, current, ctx, presets, shared, onSte
   // What the Senate committee report did (SENATE:REMOVED); shown once its file has loaded.
   const senate = multi('senate', (p) => p.senate ?? '');
   const hasSenate = all.some((p) => p.senate);
+  // A project carries several labels from the newest version (its status, a change, reinserted): count each.
+  const senateTagCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of projectsWithout(all, steps, 'senate', ctx)) for (const t of p.senateTags ?? []) m.set(t, (m.get(t) ?? 0) + 1);
+    return m;
+  }, [all, steps, ctx]);
+  const sv = senateVersions;
+  const senateCheck = (v: ReviewSenateStatus) => (
+    <Check key={v} checked={senate.checked.includes(v)} onChange={() => toggleValue('senate', v)}
+      label={v === 'removed' ? <>{SENATE_STATUS_LABEL[v]} <SenateRemoved /></> : SENATE_STATUS_LABEL[v]}
+      note={SENATE_STATUS_NOTE[v]} k={(sv ? senateTagCounts.get(v) : senate.counts.get(v)) ?? 0} max={senate.base} />
+  );
   // "Hide reviewed" is the status step with exactly the not-yet-reviewed statuses.
   const hideOn = status.checked.length === NOT_REVIEWED_STATUSES.length && NOT_REVIEWED_STATUSES.every((v) => status.checked.includes(v));
   const hiddenCount = [...status.counts].filter(([k]) => isReviewed(k as ListStatus)).reduce((a, [, v]) => a + v, 0);
@@ -259,14 +288,29 @@ export function FilterBar({ ix, all, steps, current, ctx, presets, shared, onSte
         </Dropdown>
     ),
     senate: hasSenate && (
-        <Dropdown label="Senate" count={senate.checked.length} active={senate.checked.length > 0}>
-          {SENATE_STATUSES.map((v: ReviewSenateStatus) => (
-            <Check key={v} checked={senate.checked.includes(v)} onChange={() => toggleValue('senate', v)}
-              label={v === 'removed' ? <>{SENATE_STATUS_LABEL[v]} <SenateRemoved /></> : SENATE_STATUS_LABEL[v]}
-              note={SENATE_STATUS_NOTE[v]} k={senate.counts.get(v) ?? 0} max={senate.base} />
-          ))}
+        <Dropdown label="Senate" count={senate.checked.length} active={senate.checked.length > 0} wide={!!sv}>
+          {sv ? (
+            <div className="rv-dd-cols">
+              <div className="rv-dd-group">
+                <h3>In the Senate’s {sv.current.short.toLowerCase()}</h3>
+                {SENATE_NOW_STATUSES.map(senateCheck)}
+              </div>
+              {sv.previous && (
+                <div className="rv-dd-group">
+                  <h3>Since the {sv.previous.short.toLowerCase()}</h3>
+                  {SENATE_SINCE_STATUSES.map(senateCheck)}
+                </div>
+              )}
+            </div>
+          ) : SENATE_STATUSES.slice(0, 2).map(senateCheck)}
           <PanelFoot>
-            <span>From the Senate Committee on Finance’s report on HB 10858: the amendments it proposes (Annex A-4).</span>
+            {sv ? (
+              <span>
+                From {sv.current.name} ({sv.current.annex}). <b>New Senate projects</b> ({n(sv.inserted.n)}, {pesoShort(sv.inserted.budget)};
+                {' '}{n(sv.inserted.undocumented)} undocumented) have no House bill line, so they aren’t in the reviewer:{' '}
+                <Link to="/senate/2027/dpwh?view=projects&chg=added">see them in the Senate’s DPWH list →</Link>
+              </span>
+            ) : <span>From the Senate Committee on Finance’s report on HB 10858: the amendments it proposes (Annex A-4).</span>}
             {senate.checked.length > 0 && <button type="button" onClick={() => onSteps((cur) => setValues(cur, 'senate', []))}>Clear</button>}
           </PanelFoot>
         </Dropdown>
