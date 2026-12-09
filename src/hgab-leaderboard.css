@@ -762,3 +762,6 @@
 
 /* Whole-bill boards: a line's agency under its name. */
 .hgab-lb-line-sub { display: block; margin-top: 2px; font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
+
+/* Senate boards: under an office's Senate amount, the DPWH projects the Senate inserts there (second reading on). */
+.hgab-lb-senate-added { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
