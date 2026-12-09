@@ -5,7 +5,11 @@ increase, decrease, net change and committee report amount, in pesos. Amounts si
 line; its description wraps below (with START:/END: coordinates in A-1). Headings (program, region,
 province) have totals too, and are told apart from projects by their wording, not by indent.
 
-Usage: parse_two_col.py fmr|nia <pdf> <out.json>
+The second reading's copies (A-1 farm-to-market roads, A-4 NIA) print the same table on other page
+positions, and its A-1 has no net-change column: the layout names the positions; a missing net change is
+increase + decrease.
+
+Usage: parse_two_col.py fmr|nia <pdf> <out.json> [layout: cr (default) | 2r]
 """
 import json
 import os
@@ -19,9 +23,11 @@ from pdfwords import amount, page_words, visual_lines  # noqa: E402
 
 COLS = ("gab", "inc", "dec", "net", "sv")
 CONF = {
-    # x where the committee-report description starts, x where amounts start, right edges of the 5 columns
-    "fmr": {"rev_x": 262, "amt_x": 530, "rights": {"gab": 598, "inc": 677, "dec": 761, "net": 841, "sv": 921}},
-    "nia": {"rev_x": 278, "amt_x": 548, "rights": {"gab": 621, "inc": 695, "dec": 771, "net": 848, "sv": 920}},
+    # x where the Senate description starts, x where amounts start, right edges of the amount columns
+    ("fmr", "cr"): {"rev_x": 262, "amt_x": 530, "rights": {"gab": 598, "inc": 677, "dec": 761, "net": 841, "sv": 921}},
+    ("nia", "cr"): {"rev_x": 278, "amt_x": 548, "rights": {"gab": 621, "inc": 695, "dec": 771, "net": 848, "sv": 920}},
+    ("fmr", "2r"): {"rev_x": 275, "amt_x": 540, "rights": {"gab": 602, "inc": 692, "dec": 782, "sv": 879}},
+    ("nia", "2r"): {"rev_x": 230, "amt_x": 470, "rights": {"gab": 521, "inc": 584, "dec": 650, "net": 714, "sv": 775}},
 }
 COORD = re.compile(r"^(START|END)\s*:", re.I)
 NIA_HEAD = re.compile(
@@ -43,14 +49,15 @@ def is_heading(kind, hb, rev):
     return bool(caps) or bool(NIA_HEAD.search(hb or "")) and not rev or t.startswith("GRAND TOTAL")
 
 
-def main(kind, pdf_path, out_path):
-    cf = CONF[kind]
+def main(kind, pdf_path, out_path, layout="cr"):
+    cf = CONF[(kind, layout)]
+    cols = tuple(cf["rights"])
     pdf = pdfplumber.open(pdf_path)
     items = []
     for pi, page in enumerate(pdf.pages):
         words = page_words(page, splits=(cf["rev_x"], cf["amt_x"]), x_tolerance=1.5)
-        if any(w["text"] == "A-3B." for w in words[:40]):
-            break  # Annex A-3B, the watershed list, is a different table
+        if any(w["text"] in ("A-3B.", "A-4B.") for w in words[:40]):
+            break  # the NIA annex's watershed list (A-3B, A-4B in the second reading) is a different table
         hdr = [w for w in words if w["text"] in ("Description", "(Amount)")]
         top = max((w["bottom"] for w in hdr), default=0)
         body = [w for w in words if w["top"] > top + 2 and not re.match(r"^Page$", w["text"])]
@@ -61,7 +68,7 @@ def main(kind, pdf_path, out_path):
                 if w["x0"] >= cf["amt_x"]:
                     a = amount(w["text"])
                     if a is not None:
-                        amts[min(COLS, key=lambda k: abs(cf["rights"][k] - w["x1"]))] = a
+                        amts[min(cols, key=lambda k: abs(cf["rights"][k] - w["x1"]))] = a
                         continue
                 (rev if w["x0"] >= cf["rev_x"] else hb).append(w)
             hbt = " ".join(w["text"] for w in hb)
@@ -83,7 +90,9 @@ def main(kind, pdf_path, out_path):
     # Merge a pending heading line into the item that carries its amounts.
     merged = []
     for it in items:
-        if merged and merged[-1].get("_pending") and not (it["hb"] and it["rev"]):
+        # (A heading printed in both description columns wraps in both: the second reading's A-1 title.)
+        if merged and merged[-1].get("_pending") and (not (it["hb"] and it["rev"])
+                                                      or merged[-1]["hb"] and merged[-1]["rev"]):
             p = merged.pop()
             it = {**it, "hb": p["hb"] + it["hb"], "rev": p["rev"] + it["rev"]}
         merged.append(it)
@@ -98,6 +107,10 @@ def main(kind, pdf_path, out_path):
                     and all(it[k] == nxt[k] for k in ("gab", "sv"))
                     or nhb == hb and nrv and all(it[k] == nxt[k] for k in ("gab", "sv"))):
                 it["_activity"] = True
+    if "net" not in cols:
+        for it in merged:
+            if it["inc"] is not None or it["dec"] is not None:
+                it["net"] = (it["inc"] or 0) + (it["dec"] or 0)
     out, path = [], []
     for it in merged:
         hb = join([l for l in it["hb"] if not COORD.match(l)])
@@ -145,4 +158,4 @@ def join(lines):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

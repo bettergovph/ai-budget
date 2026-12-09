@@ -46,10 +46,12 @@ def columns(words):
         return pick(c, key=lambda w: w["x0"]) if c else None
     gab = find("10858)")
     inc, dec, chg = find("Increase"), find("Decrease"), find("Change")
-    sv = find("10858", max)
+    # The last column's heading ends "HBN 10858" (committee report) or "For Third Reading" / "SV" (second reading):
+    # its right edge is the rightmost heading word.
+    sv = max((w["x1"] for w in hdr if w["x0"] > 540), default=None)
     if not all((gab, inc, dec, chg, sv)):
         return None
-    return {"gab": gab["x1"], "inc": inc["x1"] + 6, "dec": dec["x1"] + 7, "net": chg["x1"] + 4, "sv": sv["x1"] + 3}
+    return {"gab": gab["x1"], "inc": inc["x1"] + 6, "dec": dec["x1"] + 7, "net": chg["x1"] + 4, "sv": sv + 3}
 
 
 def split_line(ln, cols):

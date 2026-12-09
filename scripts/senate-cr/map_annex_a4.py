@@ -137,7 +137,8 @@ def main(annex, parquet, out):
     for i, r in enumerate(sen):
         h, how = match.get(i, (None, None))
         if not how:
-            how = "new" if not r["hb_title"] and not r["gab"] else "unmatched"
+            # No House bill amount: a Senate insertion (the second reading prints its name in both columns).
+            how = "new" if not r["gab"] else "unmatched"
         stats[how] += 1
         senate_title = r["senate_title"] or r["hb_title"]
         renamed = bool(r["senate_title"]) and norm(r["senate_title"]) != norm(r["hb_title"])
