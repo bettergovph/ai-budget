@@ -20,6 +20,7 @@ import { sqlStr } from '../lib/hgab-query';
 import {
   SENATE_ROOT, SENATE_STATUS, coerceSenateProject as coerce, programKey, senateCompareUrl, senatePdfUrl, senateProgramPath, senateRecordPath,
   statusOf, type SenateProject, type SenateStatus,
+  SENATE_PENDING_DOCS,
 } from '../lib/senate';
 import { SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, versionDate, type SenateChange, type SenateVersion } from '../lib/senate-versions';
 
@@ -117,13 +118,13 @@ export default function SenateRecord() {
               : <SenateStatusChip status={statusOf(r)} />}
             {SENATE_PREVIOUS && r.change && r.change !== 'same' && !['restored_house', 'restored_nep'].includes(r.change) && !(r.change === 'added' && r.status === 'added') && <SenateChangeChip change={r.change} />}
             {r.undocumented && (
-              <span className="senate-flags is-undocumented" title="None of our documents are for this project: no Senate copies, DPWH Transparency files or DPWH amendment files.">Undocumented</span>
+              <span className="senate-flags is-undocumented" title={SENATE_PENDING_DOCS.help}>{SENATE_PENDING_DOCS.label}</span>
             )}
             {r.renamed && <span className="hgab-rec-label"><em>Name</em>Revised by the Senate</span>}
           </div>
           <p className="hgab-rec-help">
             {SENATE_STATUS[statusOf(r)].help}
-            {r.undocumented && <> None of our documents are for it: it has no House bill line to carry the Senate copies or DPWH Transparency files, and DPWH’s amendment files don’t name it.</>}
+            {r.undocumented && <> {SENATE_PENDING_DOCS.help} Until then, none of our documents are for it: it has no House bill line to carry the Senate copies or DPWH Transparency files, and DPWH’s amendment files don’t name it.</>}
           </p>
           {r.check_note && (
             <p className="senate-check is-box">

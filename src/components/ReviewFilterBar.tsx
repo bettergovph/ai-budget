@@ -307,7 +307,7 @@ export function FilterBar({ ix, all, steps, current, ctx, presets, shared, onSte
             {sv ? (
               <span>
                 From {sv.current.name} ({sv.current.annex}). <b>New Senate projects</b> ({n(sv.inserted.n)}, {pesoShort(sv.inserted.budget)};
-                {' '}{n(sv.inserted.undocumented)} undocumented) have no House bill line, so they aren’t in the reviewer:{' '}
+                {' '}{n(sv.inserted.undocumented)} with documents pending from the Senate) have no House bill line, so they aren’t in the reviewer:{' '}
                 <Link to="/senate/2027/dpwh?view=projects&chg=added">see them in the Senate’s DPWH list →</Link>
               </span>
             ) : <span>From the Senate Committee on Finance’s report on HB 10858: the amendments it proposes (Annex A-4).</span>}

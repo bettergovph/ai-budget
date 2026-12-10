@@ -347,7 +347,8 @@ export default function SenateRedFlags() {
             {ins.n > 0 && (
               <>
                 {' '}{cap(cur.name)} also inserts {ins.n.toLocaleString()} DPWH projects of its own ({pbcBillions(ins.senate)}); {ins.undocumented_n.toLocaleString()} of
-                them ({pbcBillions(ins.undocumented)}) have none of our documents.
+                them ({pbcBillions(ins.undocumented)}) are pending documents: the Senate has yet to submit their documents to its official portals,
+                and we already have the commitment to receive them.
               </>
             )}
           </p>

@@ -231,8 +231,11 @@ Results (every program to the peso with its printed totals; the dataset's blocki
     to, or an amendment-workbook row with no House line that names it with files. Two such rows name insertions (the CESAR
     road network, ₱75M; a multi-purpose building in San Francisco, Naga City, ₱30M), both OO2A requests with no files.
     `undocumented` is null for the 23 restored from the NEP (our index has no NEP-only projects) and for House projects.
-    The DPWH list flags them (an Undocumented tag, and Changes → Documents → Undocumented, `und=yes`), as do project
-    pages, the dataset (`undocumented`) and the executive report's DPWH page.
+    The DPWH list flags them (a tag, and Changes → Documents, `und=yes`), as do project pages, the dataset
+    (`undocumented`) and the executive report's DPWH page. **Reader label "Pending documents"** (was "Undocumented";
+    Jason, 2026-12-10: "Instead of "UNDOCUMENTED" call it "PENDING DOCUMENTS". Only change the label"), with the
+    description `SENATE_PENDING_DOCS.help` (src/lib/senate.ts): the Senate's documents are pending submission to its
+    official portals, and we are waiting for them with the commitment to receive them. The data keeps `undocumented`.
   - Support lines (support to operations, general administration) move −₱23.30B; Annex A carries them by activity.
 - **FMR:** ₱19.63B → ₱16.16B (₱16.00B). 402 removed, 224 inserted, 175 inserted roads paired with the removed road
   they revise.

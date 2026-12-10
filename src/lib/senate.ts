@@ -54,6 +54,16 @@ export function senatePdfUrl(docKey: string, page?: number | null): string {
 
 export const SENATE_PROGRAMS: readonly DatasetKey[] = ['dpwh', 'fmr', 'hfep', 'nia'];
 
+/**
+ * A DPWH project the Senate inserts with none of our documents (the data's `undocumented`). Jason, 2026-12-10: "Instead
+ * of "UNDOCUMENTED" call it "PENDING DOCUMENTS". Only change the label", with a description that the Senate's document
+ * submissions to its official portals are pending, and that we are waiting for them with the commitment to receive them.
+ */
+export const SENATE_PENDING_DOCS = {
+  label: 'Pending documents',
+  help: 'The Senate’s documents for this project are pending submission to its official portals. We are waiting for them, and we already have the commitment to receive them.',
+} as const;
+
 /** A program's views, named as the House bill section's (HUB_VIEWS); the Senate pages have no map or readings. */
 // No "Changes" view: the project lists filter by change (2026-11-21).
 export const SENATE_PROGRAM_VIEWS = HUB_VIEWS.filter((v) => v.key === 'overview' || v.key === 'projects');
@@ -133,7 +143,7 @@ export const SENATE_STATUS: Record<SenateStatus, { label: string; plural: string
   },
   added: {
     // "New Senate project" (Jason, 2026-12-09; "Documented addition" since 2026-11-21): the Senate's own projects, listed in
-    // its annexes. A DPWH one with none of our documents is also flagged Undocumented (`undocumented`).
+    // its annexes. A DPWH one with none of our documents is also flagged Pending documents (`undocumented`, SENATE_PENDING_DOCS).
     label: 'New Senate project', plural: 'new Senate projects', tone: '#2f6fb3',
     help: 'Not in the House bill; the Senate adds it and lists it in its annex. Some revise a House project it removes (a corrected name or new coordinates).',
   },

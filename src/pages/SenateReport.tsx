@@ -714,7 +714,7 @@ function DpwhPage({ r }: { r: Report }) {
           The Central Office’s projects carry {php(co.removed)} of the removed budget ({n(co.removed_n)} projects{semi(co.prev && was(`${php(co.prev.removed)}, ${n(co.prev.removed_n)} projects`))}).
           Multi-purpose buildings: the Senate removes {n(mpb.removed_n)} of {n(mpb.n)} ({php(mpb.removed)} of {php(mpb.house)}{semi(mpb.prev && was(`${n(mpb.prev.removed_n)}, ${php(mpb.prev.removed)}`))}),
           {' '}{n(mpb.inserted_removed_n)} of them among the {n(mpb.inserted_n)} the House inserted.
-          {ins?.n ? <> The Senate also inserts {n(ins.n)} DPWH projects of its own ({php(ins.senate)}){ins.restored_n ? <>, {n(ins.restored_n)} of them restored from the NEP</> : null}{ins.restored_house_n ? <> and {n(ins.restored_house_n)} House bill projects it removes, inserted again</> : null}: below.{ins.undocumented_n ? <> {n(ins.undocumented_n)} of them ({php(ins.undocumented ?? 0)}) are undocumented: none of our documents are for them.</> : null}</> : null}
+          {ins?.n ? <> The Senate also inserts {n(ins.n)} DPWH projects of its own ({php(ins.senate)}){ins.restored_n ? <>, {n(ins.restored_n)} of them restored from the NEP</> : null}{ins.restored_house_n ? <> and {n(ins.restored_house_n)} House bill projects it removes, inserted again</> : null}: below.{ins.undocumented_n ? <> {n(ins.undocumented_n)} of them ({php(ins.undocumented ?? 0)}) are pending documents: the Senate has yet to submit their documents to its official portals, and we already have the commitment to receive them.</> : null}</> : null}
         </p>
         <div className={`sr-split${before ? ' is-stages' : ''}`}>
           <div>
