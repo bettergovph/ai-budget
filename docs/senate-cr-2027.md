@@ -181,6 +181,41 @@ bc478b6602cfd8c7c557bb5cd411d6ff0e1b63ba4ec7899255c7cd54a30587b0  Annex B - Amen
 56a2661308eb512481f5a6aad75ba97872ff05f40b09681b72176d1dce5a23fb  General Summary of House Bill No. 10858 (For Third Reading).pdf
 ```
 
+Third reading (`/data/senate-3r-2027/raw`, received 2026-12-10; ten are the second reading's files, byte for byte):
+
+```
+2c69760575dbcd8aec4061d95f8e8abee875dd5090e44f17a356838c482dc32e  Annex A - Line-by-Line Amendments (as approved on 3rd Reading).pdf
+ae0813692feaf1168a8b24f74f2c13d236b27dce1c2525b55eed3ac8bc539321  Annex A-1. DA- Details of Farm-to-Market Roads.pdf
+f94c46b16d8b58b424eca9f9e0e015985a7b3b4bd3665aa613d071df074bd3cb  Annex A-2.a. DepEd - Non-Implementing Unit Secondary Schools.pdf
+63ad3b0253b3fc27aad7790d017cf69835520afed476e143d272192e5aaeba4e  Annex A-2.b. DepEd - School Building Program.pdf
+64d5fc3be6850a7e700cc7bfb0ec9ebf1dabbe7be5bac4e137121f5424f335c6  Annex A-2.c. DepEd - Basic Education Facilities - Last Mile Schools Program.pdf
+e43698c7e22c857d048a9718ba00d3ebf1d08996c22d402e64e2e1f0092bae1b  Annex A-3. DOH - Health Facilities Enhancement Program.pdf
+3cfe5b62d52c6a2a211b2f04620589c33963fa75cfbf460d486ca21a8dd8ce16  Annex A-4 Details of NIA Irrigation Projects.pdf
+746d86a1eb9be52e9bbb093a6709a7b92539a69430df5189fba56cf376af85a3  Annex A-5. Details of DPWH's Programs and Projects.pdf
+dce19db90421a53a1e143f5793560f700fcd7dec0f97d057e4748031645f748f  Annex A-6. BSGC-DA- National Tobacco Administration.pdf
+5ca8cd2ff5c88d19300841f759d3791af601d992f075744fb152fab393e79c35  Annex A-7. BSGC- DOT - TIEZA and TPB.pdf
+bc478b6602cfd8c7c557bb5cd411d6ff0e1b63ba4ec7899255c7cd54a30587b0  Annex B - Amendments to the Special and General Provisions (as approved on 3rd Reading).pdf
+34ff0a8c555fea6d37077e50d9f145c6e4cf622af976619a7152f6b36ee7e36e  General Summary of House Bill No. 10858 (as approved on 3rd Reading).pdf
+```
+
+## The third reading (`r3`)
+
+Jason, 2026-12-10: "here's now the third reading, we suspect there's not a lot of changes but it's a requirement to add
+it to the site as a basis for the bicam". First a text-only zip (OCR of 8 of the 12 PDFs; the Senate portal refused
+downloads), then all 12 PDFs, "as approved on 3rd Reading" (Senate budget transparency portal, folder "House Bill No.
+10858 (FY 2027 General Appropriations Bill) as Approved on Third Reading by the Senate").
+
+- **Ten of the twelve PDFs are the second reading's, byte for byte** (same SHA-256): every program annex (A-1 to A-7)
+  and Annex B (its file name now says "as approved on 3rd Reading"; the PDF still says "For Third Reading").
+- **The General Summary and Annex A are reissued** (Annex A created 2026-12-10): page by page, every amount on every
+  page is the second reading's, and the only words that differ are the headers ("For Third Reading" → "Approved on
+  Third Reading") and a printed time (12:07 → 12:08).
+- So the third reading is the second reading's text, passed. It is its own version (`r3`, slug `third-reading`) all the
+  same: the site's newest version, the Senate's side in the bicameral conference, its PDFs published as received.
+  Every "since the version before" figure is zero; the pages say so.
+- Built with the second reading's layout (`layout: "2r"`) and printed totals. Its build folder is on /data
+  (`data/senate-build/2027/r3` → `/data/senate-3r-2027/build`): the root disk had 445 MB free.
+
 ## The second reading (`r2`)
 
 12 PDFs, prepared 2026-12-05 to 12-08 ("For Third Reading"), each stating the Senate version against the House bill. The

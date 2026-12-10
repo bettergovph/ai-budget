@@ -937,6 +937,15 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>10 December 2026</h3>
+<ul>
+  <li><b>The Senate's third reading.</b> The Senate section adds the version the Senate approved on third reading
+      (<code>/senate/2027/leaderboard/third-reading</code>, ...), now the newest version everywhere and the Senate's side in
+      the bicameral conference. Its amounts and amendments are the second reading's, unchanged: ten of its twelve
+      documents are the second reading's files, and the other two are reissued with only their headers changed. Data:
+      <code>senate/2027/r3/</code>, and the twelve PDFs as received in <code>senate/2027/pdf/</code>. The API did not change.</li>
+</ul>
+
 <h3>9 December 2026</h3>
 <ul>
   <li><b>Red flags in the Senate.</b> <a href="${SITE}/senate/2027/red-flags">A page</a> that follows the People's Budget

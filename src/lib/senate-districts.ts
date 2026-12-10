@@ -46,12 +46,13 @@ export const versionHeading = (v: SenateVersion) => `Senate ${v.short[0].toLower
 export const versionNameCap = (v: SenateVersion) => `${v.name[0].toUpperCase()}${v.name.slice(1)}`;
 
 /** The annex that lists a version's DPWH projects (scripts/senate-cr/versions.py `docs`, role `dpwh`). */
-const DPWH_ANNEX: Partial<Record<SenateVersionKey, string>> = { cr: 'Annex A-4', r2: 'Annex A-5' };
+const DPWH_ANNEX: Partial<Record<SenateVersionKey, string>> = { cr: 'Annex A-4', r2: 'Annex A-5', r3: 'Annex A-5' };
 export const dpwhAnnex = (v: SenateVersion) => DPWH_ANNEX[v.key] ?? 'its DPWH annex';
 /** The document the district figures come from, for source lines (versions.py `title`). */
 const DPWH_SOURCE: Partial<Record<SenateVersionKey, string>> = {
   cr: 'the Senate committee report on House Bill 10858',
   r2: 'the Senate committee report (including amendments) on House Bill 10858, for third reading',
+  r3: 'the Senate committee report (including amendments) on House Bill 10858, approved on third reading',
 };
 export const versionSource = (v: SenateVersion) => `${DPWH_SOURCE[v.key] ?? `${v.name} of House Bill 10858`} (${dpwhAnnex(v)})`;
 /** A page footer's sources: the version's document and the House bill, then the page's `rest`. */

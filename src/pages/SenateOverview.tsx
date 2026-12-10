@@ -318,6 +318,19 @@ function VersionChanges({ vs }: { vs: SenateVersionsFile }) {
   const from = senateVersion(ch.from);
   const order: SenateChange[] = ['restored', 'removed', 'raised', 'reduced', 'added', 'restored_house', 'restored_nep', 'dropped'];
   const delta = (x: { from_php: number; to_php: number }) => x.to_php - x.from_php;
+  // A version that changes nothing (the third reading: the second reading's text, passed) says so instead of a table of dashes.
+  const none = SENATE_PROGRAMS.every((k) => order.every((c) => !ch.programs[k]?.[c]?.count));
+  if (none) {
+    return (
+      <section className="nep-section">
+        <SectionHead
+          eyebrow={`From the ${from.short.toLowerCase()} to the ${SENATE_CURRENT.short.toLowerCase()}`}
+          headline={`Nothing changed on ${SENATE_CURRENT.label.toLowerCase()}`}
+          dek={`${SENATE_CURRENT.about} Every project in every program has the same amount in ${SENATE_CURRENT.name} as in ${from.name}.`}
+        />
+      </section>
+    );
+  }
   return (
     <section className="nep-section">
       <SectionHead

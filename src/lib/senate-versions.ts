@@ -12,7 +12,7 @@
  * pages) show every version as a column.
  */
 
-export type SenateVersionKey = 'cr' | 'r2';
+export type SenateVersionKey = 'cr' | 'r2' | 'r3';
 
 export interface SenateVersion {
   key: SenateVersionKey;
@@ -41,6 +41,14 @@ export const SENATE_VERSIONS: readonly SenateVersion[] = [
     name: 'the Senate version on second reading', date: '2026-12-08',
     about:
       'The committee report with the amendments the Senate adopted on second reading: the text printed "For Third Reading", which the Senate votes on next.',
+  },
+  {
+    // Received 2026-12-10: ten of its twelve PDFs are the second reading's, byte for byte; the General Summary and
+    // Annex A are reissued as "Approved on Third Reading" with every name and amount unchanged.
+    key: 'r3', slug: 'third-reading', label: 'Third reading', short: '3rd reading',
+    name: 'the Senate version approved on third reading', date: '2026-12-10',
+    about:
+      'The bill as the Senate passed it on third reading, the Senate’s side in the bicameral conference. Its amounts and amendments are the second reading’s, unchanged: only the documents’ headers now say "Approved on Third Reading".',
   },
 ];
 

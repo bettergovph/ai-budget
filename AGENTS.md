@@ -264,7 +264,11 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   (School Building Program ₱7.112B, Last Mile Schools ₱1.963B) are parsed and checked but not on pages yet.
 - **Provenance:** the second reading's 12 PDFs are on R2 `senate/2027/pdf/senate-r2-*.pdf` (uploaded 2026-12-09, byte
   for byte). Site data per version (`senate/2027/{cr,r2,compare,versions.json}`, 245 files, 57.8 MB) uploaded 2026-12-09 (Jason: "upload them"); re-uploaded the same day with the New Senate project flags, the per-department line lists (`compare/lines/`) and the report's committee report column (98 files, "okay upload").
-- **Adding the third reading:** docs/senate-cr-2027.md, "Adding a version".
+- **Third reading (2026-12-10, branch `senate-third-reading`):** version `r3` (slug `third-reading`), PDFs in
+  `/data/senate-3r-2027/raw`. Ten of its 12 PDFs are the second reading's byte for byte; the General Summary and Annex A
+  are reissued with every amount unchanged (only headers differ), so every figure equals the second reading's. Newest
+  version everywhere; budget-stage.ts marks the Senate done and the bicameral conference next. Adding a fourth version
+  (if any): docs/senate-cr-2027.md, "Adding a version".
 - **Reviewer Senate filter:** `documents/senate-versions.json` (`build_review_senate.py`): the newest version's labels and
   changes since the one before for every reviewer row; SENATE:REMOVED follows the newest. New Senate projects aren't
   reviewable (no `HB10858-3-…` id; the review API checks it): the dropdown links to the Senate list.

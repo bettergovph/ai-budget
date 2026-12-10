@@ -84,6 +84,7 @@ export const nameAtStart = (v: SenateVersion) => `${v.name[0].toUpperCase()}${v.
 const CITES: Record<SenateVersionKey, { doc: string; dpwhAnnex: string }> = {
   cr: { doc: 'Senate committee report on HB 10858', dpwhAnnex: 'Annex A-4' },
   r2: { doc: 'Senate version of HB 10858 on second reading', dpwhAnnex: 'Annex A-5' },
+  r3: { doc: 'Senate version of HB 10858 approved on third reading', dpwhAnnex: 'Annex A-5' },
 };
 
 /** "Senate committee report on HB 10858": the version's documents, for the masthead and the images' source line. */

@@ -191,8 +191,8 @@ export function SenateReviewBanner({ compact = false }: { compact?: boolean }) {
       <p className="hgab-review-tag">Under citizen review</p>
       <p className="hgab-review-head">We have not finished checking the Senate figures.</p>
       <p>
-        Every figure was read from the Senate's documents (the committee report, then the version amended on second
-        reading) by computer and matched to the House bill by the page, line, name and amount they cite. Every total adds
+        Every figure was read from the Senate's documents (the committee report, the version amended on second reading
+        and the version approved on third reading) by computer and matched to the House bill by the page, line, name and amount they cite. Every total adds
         up to the document's own, but a single line may still be paired wrongly. Before you cite a figure, open its page
         of the Senate's document and confirm it.
       </p>
@@ -336,7 +336,7 @@ export function SenateVersionSwitch({ section, version, rest, search = '' }: {
 }
 
 /** A version's short tag in page lists: "CR p.4", "2R p.12". */
-const VERSION_TAG: Record<SenateVersionKey, string> = { cr: 'CR', r2: '2R' };
+const VERSION_TAG: Record<SenateVersionKey, string> = { cr: 'CR', r2: '2R', r3: '3R' };
 
 /** What the newest Senate version did to a row against the one before it (build_compare.py `change`). */
 export function SenateChangeChip({ change }: { change: SenateChange }) {

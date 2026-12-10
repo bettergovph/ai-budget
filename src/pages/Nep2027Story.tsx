@@ -317,12 +317,12 @@ function StageNotice() {
           Notice · Where the 2027 budget is now
         </p>
         <h2 id="story-notice-title" className="story-notice-title">
-          The Senate has amended the 2027 budget on second reading.
+          The Senate has approved the 2027 budget on third reading.
         </h2>
         <p className="story-notice-body">
-          The Senate amends House Bill No. 10858, which the House approved on third reading: first its Finance Committee's
-          report, then the amendments adopted on second reading. It votes on third reading next. You are reading the NEP,
-          where the budget started.
+          The Senate amended House Bill No. 10858, which the House approved on third reading: first its Finance Committee's
+          report, then the amendments adopted on second reading, and it approved the bill on third reading. Both chambers now
+          settle one text in the bicameral conference. You are reading the NEP, where the budget started.
         </p>
       </div>
       <Link className="story-notice-cta" to="/senate/2027/overview">
