@@ -150,7 +150,7 @@ export default function BudgetOverview() {
           "Use our blue hero background on the hero section for dramatic effect"). */}
       <header className="nep-dept-hero bo-hero">
         <div className="nep-dept-hero-inner">
-          <p className="nep-dept-hero-eyebrow">The story so far · as of {new Date().toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })}</p>
+          <p className="nep-dept-hero-eyebrow">The story so far · as of the Senate’s {SENATE_CURRENT.short.toLowerCase()}, {versionDate(SENATE_CURRENT)}</p>
           <h1 className="nep-dept-hero-title bo-title">National Budget 2027</h1>
           <p className="bo-subtitle">From the President’s proposal to the bicameral conference</p>
           <p className="bo-dek">
