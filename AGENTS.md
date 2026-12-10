@@ -145,6 +145,21 @@ Newest work is listed last within each area. PR numbers are on [bettergovph/ai-b
 - Multi-purpose buildings (`/gaa/multi-purpose`: budget by year, `/map`, `/nep-vs-house-bill`, `/per-person`, `/documents`) and flood control (`/gaa/flood-control`) moved here from `/hgab/2027/…` on 2026-11-23 (Jason: "Next is we move the MPBs as well, Flood Control there as well"), same branch. They are a dropdown and a tab in the Infrastructure tabs (the GAA tabs until 2026-12-01) and left the House bill nav. The old addresses, which posters print, answer 301 from the Worker and redirect in the app (`src/lib/moved-pages.ts`, `npm run test:moved-pages`); add any further move there. The pages keep their files, data paths (`hgab/2027/mpb-years/`, `flood-compare/`, …) and look; only the masthead and the breadcrumb (`HgabHero section="gaa"`) changed.
 - Known quirk: the department extract files special purpose funds under department 01. So `/d/01` shows Congress at about ₱294B (FY2020), while the Explorer shows ₱27B. The chart carries a note; this is not fixed upstream.
 
+### The landing page: the 2027 budget's story so far (`/`, 2026-12-10)
+
+Jason: "Let's create a new landing page "Overview" as we prepare for the Bicam. Make it a storytelling page to go
+through the highlights and progress of the budget. Then reverse the order of the menu to Overview | Senate 2027 | House
+2027 | NEP 2027. Make it very thorough." `src/pages/BudgetOverview.tsx` (styles `src/budget-overview.css`) at `/`
+(`/overview` redirects there; the NEP's own overview stays at `/2027/overview`, its canonical no longer `/`). Six
+chapters: the NEP, the House hearings, the House bill, the Senate's versions, what the bicameral conference has to
+settle (departments that differ, DPWH projects in one version only, foreign-assisted, aid programs, provisions), and
+where to follow it. No data of its own: it reads the NEP index and hearings index (Worker API), the House bill's
+`explorer/summary.json`, `overview.json` (`candidate_changes`) and `fap.json`, `hgab-redflags.ts`, and the Senate's
+`versions.json`, current `overview.json` and `departments.json`, `compare/fap.json` and `compare/redflags.json`; each
+chapter renders when its files are in. Top nav (SiteHeader.tsx, and the drawer): Overview, Senate 2027, House Bill 2027,
+NEP 2027, then the rest; ten tabs keep one row down to 1,100px. When the bicameral conference reports, add it as a
+chapter and move the stage strip (budget-stage.ts).
+
 ### FY2027 NEP microsite (`/2027`)
 
 - The NEP measured line by line against the FY2026 GAA. Docs: `docs/nep-2027-import.md`; commands `import:nep2027`, `verify:nep2027`, `upload:nep2027`.

@@ -48,6 +48,7 @@ const SenateProgram = lazy(() => import('./pages/SenateProgram'));
 const SenateRecord = lazy(() => import('./pages/SenateRecord'));
 const SenateProvisions = lazy(() => import('./pages/SenateProvisions'));
 const SenateFap = lazy(() => import('./pages/SenateFap'));
+const BudgetOverview = lazy(() => import('./pages/BudgetOverview'));
 const SenateRedFlags = lazy(() => import('./pages/SenateRedFlags'));
 const SenateAbout = lazy(() => import('./pages/SenateAbout'));
 const SenateData = lazy(() => import('./pages/SenateData'));
@@ -141,7 +142,9 @@ export default function App() {
       <RouteMeta />
       <Suspense fallback={<PageFallback />}>
         <Routes>
-          <Route path="/" element={<Navigate to="/2027/overview" replace />} />
+          {/* The landing page: the 2027 budget's story so far (2026-12-10); the NEP's own overview stays at /2027/overview. */}
+          <Route path="/" element={<BudgetOverview />} />
+          <Route path="/overview" element={<Navigate to="/" replace />} />
           {/* Short addresses (the Worker redirects them too; these catch links inside the app). */}
           {SHORT_PATHS.map((p) => <Route key={p} path={p} element={<ShortLink />} />)}
           <Route path="/review/:id" element={<ShortLink />} />

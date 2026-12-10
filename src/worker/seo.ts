@@ -86,7 +86,8 @@ async function enhanceWithDeptName(env: Env, pathname: string, meta: PageMeta): 
     into their targets so duplicate routes don't compete in search. */
 function canonicalFor(pathname: string): string {
   let p = pathname.replace(/\/+$/, "") || "/";
-  if (p === "/" || p === "/2027") p = "/2027/overview";
+  if (p === "/2027") p = "/2027/overview";
+  if (p === "/overview") p = "/";
   if (p === "/2027/explore") p = "/2027/search";
   if (p === "/hgab" || p === "/hgab/2027" || p === "/hgab/2027/intro") p = "/hgab/2027/overview";
   if (p === "/senate" || p === "/senate/2027") p = "/senate/2027/overview";
@@ -156,6 +157,7 @@ export function robotsTxt(): Response {
 }
 
 const STATIC_SITEMAP_PATHS = [
+  "/",
   "/2027/overview",
   "/2027/browse",
   "/2027/search",

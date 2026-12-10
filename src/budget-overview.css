@@ -1,0 +1,108 @@
+/* The 2027 budget's story so far (/, BudgetOverview.tsx): a long read in chapters, built on the site's tokens. */
+.bo-main { padding-top: 8px; }
+
+/* The opening, on the site's blue hero band (nep-dept-hero), larger than a section's. */
+.bo-hero .nep-dept-hero-inner { padding-top: 56px; padding-bottom: 60px; }
+.bo-hero .bo-title { max-width: 18ch; font-size: clamp(36px, 5.6vw, 76px); line-height: 1.0; letter-spacing: -0.03em; color: #fff; }
+.bo-subtitle { margin: 14px 0 0; font-family: var(--font-hero); font-size: clamp(22px, 2.6vw, 34px); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: rgba(255, 255, 255, 0.92); max-width: 32ch; }
+.bo-dek { margin: 22px 0 26px; font-size: 19px; line-height: 1.55; color: rgba(255, 255, 255, 0.86); max-width: 66ch; }
+.bo-toc { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.bo-toc a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 6px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; font-size: 13.5px; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.06); }
+.bo-toc a span { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--accent-deep); font: 600 11px/20px var(--font-mono); text-align: center; }
+.bo-toc a:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.7); }
+
+/* The four stages, side by side. */
+.bo-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 22px 0 8px; }
+.bo-stage { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+.bo-stage.is-next { border-style: dashed; background: transparent; }
+.bo-stage-when { margin: 0; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mute); }
+.bo-stage h3 { margin: 2px 0 0; font-size: 15px; color: var(--ink); }
+.bo-stage > b { font-family: var(--font-mono); font-size: 26px; font-weight: 600; color: var(--ink); letter-spacing: -0.01em; }
+.bo-stage p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-3); flex: 1; }
+.bo-stage a { margin-top: 6px; font-size: 13px; color: var(--accent-deep); }
+.bo-note { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-mute); }
+
+/* Chapters. */
+.bo-chapter { margin-top: 56px; padding-top: 24px; border-top: 2px solid var(--ink); }
+.bo-chapter-kicker { margin: 0 0 8px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute); }
+.bo-chapter-no { color: var(--accent-deep); font-weight: 600; }
+.bo-chapter-title { margin: 0 0 12px; font-size: clamp(24px, 3vw, 34px); line-height: 1.12; letter-spacing: -0.015em; color: var(--ink); max-width: 30ch; }
+.bo-chapter-lede { margin: 0 0 18px; font-size: 16.5px; line-height: 1.6; color: var(--ink-2); max-width: 72ch; }
+.bo-text { margin: 12px 0; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); max-width: 80ch; }
+.bo-h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.bo-more { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font-size: 13.5px; }
+.bo-more a { color: var(--accent-deep); }
+.bo-waiting { margin: 10px 0; font-size: 13.5px; color: var(--ink-mute); }
+
+/* Big figures in a row. */
+.bo-figures { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.bo-figures li { padding: 12px 14px; border-left: 1px solid var(--rule-soft); }
+.bo-figures li:first-child { border-left: 0; padding-left: 0; }
+.bo-figures b { display: block; font-family: var(--font-mono); font-size: 24px; font-weight: 600; color: var(--ink); }
+.bo-figures span { font-size: 12.5px; color: var(--ink-3); }
+
+/* Findings. */
+.bo-points { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.bo-point { padding: 14px 16px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+.bo-point h3 { margin: 0 0 6px; font-size: 15px; line-height: 1.35; color: var(--ink); }
+.bo-point p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.55; color: var(--ink-3); }
+.bo-point a { font-size: 12.5px; color: var(--accent-deep); }
+
+/* Ranked bars. */
+.bo-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
+.bo-ranked { list-style: none; margin: 0; padding: 0; }
+.bo-ranked li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--rule-soft); }
+.bo-ranked-label { font-size: 13.5px; line-height: 1.3; color: var(--ink); min-width: 0; }
+.bo-ranked-label a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--rule); }
+.bo-ranked-label a:hover { color: var(--accent-deep); }
+.bo-ranked-label small { display: block; font-size: 11px; color: var(--ink-mute); }
+.bo-ranked-bar { height: 8px; background: var(--paper-3); border-radius: 2px; overflow: hidden; }
+.bo-ranked-bar i { display: block; height: 100%; }
+.bo-ranked.is-up .bo-ranked-bar i { background: var(--positive); }
+.bo-ranked.is-down .bo-ranked-bar i { background: var(--negative); }
+.bo-ranked.is-neutral .bo-ranked-bar i { background: var(--ink-3); }
+.bo-ranked-val { font-family: var(--font-mono); font-size: 13px; font-weight: 600; text-align: right; white-space: nowrap; }
+.bo-ranked.is-up .bo-ranked-val { color: var(--positive); }
+.bo-ranked.is-down .bo-ranked-val { color: var(--negative); }
+.bo-ranked-val small { font-weight: 400; color: var(--ink-mute); }
+
+/* The Senate's versions as a row. */
+.bo-versions { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.bo-versions li { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 6px; }
+.bo-versions li.is-current { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.bo-versions p { margin: 0; font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-mute); }
+.bo-versions h3 { margin: 0; font-size: 15px; color: var(--ink); }
+.bo-versions span { font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
+.bo-versions .bo-versions-dpwh { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); }
+.bo-versions a { margin-top: auto; padding-top: 4px; font-size: 12.5px; color: var(--accent-deep); }
+
+.bo-table td.bo-down { color: var(--negative); }
+.bo-table td.bo-up { color: var(--positive); }
+
+/* Where to go next. */
+.bo-follow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.bo-follow a { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 6px; text-decoration: none; background: var(--paper); }
+.bo-follow a:hover { border-color: var(--accent); }
+.bo-follow b { font-size: 15px; color: var(--ink); }
+.bo-follow span { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+
+.bo-sources { margin: 56px 0 24px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--ink-3); max-width: 90ch; }
+.bo-sources h2 { font-size: 15px; margin: 0 0 8px; color: var(--ink); }
+.bo-sources ul { margin: 0 0 10px; padding-left: 18px; line-height: 1.6; }
+.bo-sources a { color: var(--accent-deep); }
+
+@media (max-width: 900px) {
+  .bo-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bo-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .bo-hero .nep-dept-hero-inner { padding-top: 30px; padding-bottom: 34px; }
+  .bo-hero .bo-title { font-size: 40px; }
+  .bo-subtitle { font-size: 20px; }
+  .bo-dek { font-size: 16px; margin: 14px 0 18px; }
+}
+@media (max-width: 560px) {
+  .bo-stages { grid-template-columns: 1fr; }
+  .bo-points { grid-template-columns: 1fr; }
+  .bo-figures li { border-left: 0; padding-left: 0; }
+}
