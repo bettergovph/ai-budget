@@ -939,6 +939,10 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>10 December 2026</h3>
 <ul>
+  <li><b>A new landing page: the 2027 budget so far.</b> <a href="${SITE}/">The home page</a> now tells the budget's story
+      stage by stage, ahead of the bicameral conference: the President's proposal, the House hearings, the House bill, the
+      Senate's versions, what the conference has to settle and where to follow it. The top tabs now run Overview, Senate
+      2027, House Bill 2027, NEP 2027. The NEP's overview is still at <code>/2027/overview</code>. The API did not change.</li>
   <li><b>The Senate's third reading.</b> The Senate section adds the version the Senate approved on third reading
       (<code>/senate/2027/leaderboard/third-reading</code>, ...), now the newest version everywhere and the Senate's side in
       the bicameral conference. Its amounts and amendments are the second reading's, unchanged: ten of its twelve

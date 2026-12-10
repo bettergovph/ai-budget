@@ -90,6 +90,8 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
     ? 'FY 2027 House bill'
     : location.pathname.startsWith('/senate')
     ? 'FY 2027 Senate'
+    : location.pathname === '/' || location.pathname === '/overview'
+    ? 'FY 2027 budget'
     : 'FY 2027 NEP';
 
   const today = useMemo(
@@ -182,14 +184,22 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
           </div>
 
           <nav className="primary-nav" aria-label="Primary">
-            {/* The budget's stages (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027"; the Senate tab public;
-                "Senate 2027" since the Senate has versions, 2026-12-09); the House's budget hearings sit under the House bill. */}
+            {/* The budget's stages, newest first after the Overview (Jason, 2026-12-10: "Overview | Senate 2027 | House 2027 |
+                NEP 2027"; before, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027"). The Overview is the landing page,
+                the 2027 budget's story so far; the House's budget hearings sit under the House bill. */}
             <Link
-              to="/2027"
-              title="National Expenditure Program 2027"
-              className={`primary-nav-link ${location.pathname.startsWith('/2027') ? 'active' : ''}`}
+              to="/"
+              title="The 2027 budget so far: from the NEP to the bicameral conference"
+              className={`primary-nav-link ${location.pathname === '/' || location.pathname === '/overview' ? 'active' : ''}`}
             >
-              NEP 2027
+              Overview
+            </Link>
+            <Link
+              to="/senate/2027/overview"
+              title="The Senate's versions of the 2027 budget: committee report, second and third reading"
+              className={`primary-nav-link ${location.pathname.startsWith('/senate') ? 'active' : ''}`}
+            >
+              Senate 2027
             </Link>
             <Link
               to="/hgab"
@@ -199,11 +209,11 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
               House Bill 2027
             </Link>
             <Link
-              to="/senate/2027/overview"
-              title="The Senate's versions of the 2027 budget: committee report, second reading"
-              className={`primary-nav-link ${location.pathname.startsWith('/senate') ? 'active' : ''}`}
+              to="/2027"
+              title="National Expenditure Program 2027"
+              className={`primary-nav-link ${location.pathname.startsWith('/2027') ? 'active' : ''}`}
             >
-              Senate 2027
+              NEP 2027
             </Link>
             {/* Jason (2026-12-01): "another link called "Infrastructure"", before the GAA: DPWH projects (Senate first),
                 roads and bridges, multi-purpose buildings, flood control and schools (lib/infrastructure.ts). */}
@@ -281,14 +291,17 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
           </button>
         </div>
         <nav className="drawer-nav" aria-label="Site sections">
-          <Link className="drawer-link" to="/2027" onClick={() => setMenuOpen(false)}>
-            NEP 2027 <span className="drawer-link-arrow">→</span>
+          <Link className="drawer-link" to="/" onClick={() => setMenuOpen(false)}>
+            Overview <span className="drawer-link-arrow">→</span>
+          </Link>
+          <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
+            Senate 2027 <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/hgab" onClick={() => setMenuOpen(false)}>
             House Bill 2027 <span className="drawer-link-arrow">→</span>
           </Link>
-          <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
-            Senate 2027 <span className="drawer-link-arrow">→</span>
+          <Link className="drawer-link" to="/2027" onClick={() => setMenuOpen(false)}>
+            NEP 2027 <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to={INFRA_ROOT} onClick={() => setMenuOpen(false)}>
             {INFRA_TITLE} <span className="drawer-link-arrow">→</span>

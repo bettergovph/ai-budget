@@ -151,7 +151,16 @@ const PORTAL_VIEWS: Record<string, string> = {
 export function pageMeta(pathname: string): PageMeta {
   const p = pathname.replace(/\/+$/, "") || "/";
 
-  if (p === "/" || p === "/2027" || p === "/2027/overview") {
+  // The landing page (BudgetOverview.tsx, 2026-12-10): the 2027 budget's story so far.
+  if (p === "/" || p === "/overview") {
+    return {
+      title: `The 2027 Philippine Budget So Far — from the NEP to the Bicameral Conference · ${SITE}`,
+      description:
+        "The FY 2027 national budget, stage by stage: the President's ₱7.20 trillion proposal, the House hearings, the House bill, " +
+        "the Senate's versions through third reading, and what the bicameral conference has to settle, department by department and project by project.",
+    };
+  }
+  if (p === "/2027" || p === "/2027/overview") {
     return {
       title: `FY 2027 Philippine Budget Proposal — the ₱7.20T NEP · ${SITE}`,
       description:
