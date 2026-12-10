@@ -145,12 +145,13 @@ export default function BudgetOverview() {
 
   return (
     <>
-      <SiteHeader crumb="Overview" compiledMeta="The 2027 budget so far: NEP, House bill, Senate" />
-      <main className="nep-main bo-main">
-        {/* ---------------------------------------------------------------- hero */}
-        <header className="bo-hero">
-          <p className="bo-eyebrow">The 2027 national budget · the story so far</p>
-          <h1 className="bo-title">From the President’s proposal to the bicameral conference</h1>
+      <SiteHeader crumb="Overview" compiledMeta="The 2027 budget so far: NEP, House bill, Senate" headerClassName="masthead-hero-blend" />
+      {/* The site's blue hero band, full width under the masthead, for the story's opening (Jason, 2026-12-10:
+          "Use our blue hero background on the hero section for dramatic effect"). */}
+      <header className="nep-dept-hero bo-hero">
+        <div className="nep-dept-hero-inner">
+          <p className="nep-dept-hero-eyebrow">The 2027 national budget · the story so far</p>
+          <h1 className="nep-dept-hero-title bo-title">From the President’s proposal to the bicameral conference</h1>
           <p className="bo-dek">
             The 2027 budget has passed both chambers of Congress. The House approved its bill on third reading; the Senate
             amended it and approved its own version on third reading. The two versions now go to a bicameral conference,
@@ -163,8 +164,9 @@ export default function BudgetOverview() {
               <a key={id} href={`#${id}`}><span>{i + 1}</span>{label}</a>
             ))}
           </nav>
-        </header>
-
+        </div>
+      </header>
+      <main className="nep-main bo-main">
         <HgabStageStrip here="" />
 
         {/* -------------------------------------------------- the three documents */}

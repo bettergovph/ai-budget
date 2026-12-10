@@ -1,14 +1,14 @@
 /* The 2027 budget's story so far (/, BudgetOverview.tsx): a long read in chapters, built on the site's tokens. */
-.bo-main { padding-top: 28px; }
+.bo-main { padding-top: 8px; }
 
-.bo-hero { max-width: 880px; margin: 0 0 18px; }
-.bo-eyebrow { margin: 0 0 10px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-deep); }
-.bo-title { margin: 0 0 14px; font-size: clamp(30px, 4.4vw, 50px); line-height: 1.06; letter-spacing: -0.02em; color: var(--ink); }
-.bo-dek { margin: 0 0 18px; font-size: 18px; line-height: 1.55; color: var(--ink-2); max-width: 70ch; }
-.bo-toc { display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.bo-toc a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 1px solid var(--rule); border-radius: 999px; font-size: 13px; color: var(--ink-2); text-decoration: none; background: var(--paper); }
-.bo-toc a span { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 600 10.5px/18px var(--font-mono); text-align: center; }
-.bo-toc a:hover { border-color: var(--accent); color: var(--accent-deep); }
+/* The opening, on the site's blue hero band (nep-dept-hero), larger than a section's. */
+.bo-hero .nep-dept-hero-inner { padding-top: 56px; padding-bottom: 60px; }
+.bo-hero .bo-title { max-width: 18ch; font-size: clamp(36px, 5.6vw, 76px); line-height: 1.0; letter-spacing: -0.03em; color: #fff; }
+.bo-dek { margin: 22px 0 26px; font-size: 19px; line-height: 1.55; color: rgba(255, 255, 255, 0.86); max-width: 66ch; }
+.bo-toc { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.bo-toc a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 6px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; font-size: 13.5px; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.06); }
+.bo-toc a span { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--accent-deep); font: 600 11px/20px var(--font-mono); text-align: center; }
+.bo-toc a:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.7); }
 
 /* The four stages, side by side. */
 .bo-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 22px 0 8px; }
@@ -93,6 +93,11 @@
 @media (max-width: 900px) {
   .bo-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bo-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .bo-hero .nep-dept-hero-inner { padding-top: 30px; padding-bottom: 34px; }
+  .bo-hero .bo-title { font-size: 34px; }
+  .bo-dek { font-size: 16px; margin: 14px 0 18px; }
 }
 @media (max-width: 560px) {
   .bo-stages { grid-template-columns: 1fr; }
