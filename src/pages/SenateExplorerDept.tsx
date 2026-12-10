@@ -29,7 +29,7 @@ import {
 import { SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, type SenateVersionKey } from '../lib/senate-versions';
 
 /** A version's tag in page links: "CR 146", "2R 146". */
-const TAG: Record<SenateVersionKey, string> = { cr: 'CR', r2: '2R' };
+const TAG: Record<SenateVersionKey, string> = { cr: 'CR', r2: '2R', r3: '3R' };
 import '../nep2027.css';
 import '../hgab-explorer.css';
 

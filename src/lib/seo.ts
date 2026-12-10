@@ -343,8 +343,8 @@ export function pageMeta(pathname: string): PageMeta {
       return {
         title: `Senate Budget Analysis 2027 — the Senate's versions vs the House bill · ${SITE}`,
         description:
-          "The Senate's versions of the FY 2027 budget (House Bill 10858): its Finance Committee's report and the " +
-          "version amended on second reading, line by line against the House bill: what each cuts, raises, adds and " +
+          "The Senate's versions of the FY 2027 budget (House Bill 10858): its Finance Committee's report, the version " +
+          "amended on second reading and the version approved on third reading, line by line against the House bill: what each cuts, raises, adds and " +
           "renames, department by department and project by project for DPWH, farm-to-market roads, health facilities and irrigation.",
       };
     }

@@ -44,7 +44,7 @@ export const SENATE_DOC = {
   label: `Senate ${SENATE_CURRENT.short}`,
   long: `${SENATE_CURRENT.name[0].toUpperCase()}${SENATE_CURRENT.name.slice(1)} of House Bill 10858`,
   plain:
-    "The Senate's amendments to the House bill: first its Committee on Finance's report, then the amendments the Senate adopts on second reading. The Senate votes on it at third reading, and both chambers then settle one text in the bicameral conference.",
+    "The Senate's amendments to the House bill: first its Committee on Finance's report, then the amendments the Senate adopted on second reading, and the bill it approved on third reading. Both chambers then settle one text in the bicameral conference.",
 };
 
 export function senatePdfUrl(docKey: string, page?: number | null): string {
