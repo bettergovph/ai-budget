@@ -11,16 +11,6 @@
 .bo-toc a span { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--accent-deep); font: 600 11px/20px var(--font-mono); text-align: center; }
 .bo-toc a:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.7); }
 
-/* The four stages, side by side. */
-.bo-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 22px 0 8px; }
-.bo-stage { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
-.bo-stage.is-next { border-style: dashed; background: transparent; }
-.bo-stage-when { margin: 0; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mute); }
-.bo-stage h3 { margin: 2px 0 0; font-size: 15px; color: var(--ink); }
-.bo-stage > b { font-family: var(--font-mono); font-size: 26px; font-weight: 600; color: var(--ink); letter-spacing: -0.01em; }
-.bo-stage p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-3); flex: 1; }
-.bo-stage a { margin-top: 6px; font-size: 13px; color: var(--accent-deep); }
-.bo-note { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-mute); }
 
 /* Chapters. */
 .bo-chapter { margin-top: 56px; padding-top: 24px; border-top: 2px solid var(--ink); }
@@ -92,7 +82,6 @@
 .bo-sources a { color: var(--accent-deep); }
 
 @media (max-width: 900px) {
-  .bo-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bo-split { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
@@ -102,7 +91,6 @@
   .bo-dek { font-size: 16px; margin: 14px 0 18px; }
 }
 @media (max-width: 560px) {
-  .bo-stages { grid-template-columns: 1fr; }
   .bo-points { grid-template-columns: 1fr; }
   .bo-figures li { border-left: 0; padding-left: 0; }
 }

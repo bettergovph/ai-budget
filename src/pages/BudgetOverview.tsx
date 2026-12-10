@@ -142,6 +142,7 @@ export default function BudgetOverview() {
   const dpwhS = so.data?.programs.find((p) => p.key === 'dpwh');
   const dpwhH = ho.data?.candidate_changes?.programs.find((p) => p.key === 'dpwh');
   const bicam = STAGE('Bicameral');
+  const tbS = srf.data?.taken_back.by[cur.key];
 
   return (
     <>
@@ -170,43 +171,6 @@ export default function BudgetOverview() {
       <main className="nep-main bo-main">
         <HgabStageStrip here="" />
 
-        {/* -------------------------------------------------- the three documents */}
-        <section className="bo-stages" aria-label="The budget at each stage">
-          <div className="bo-stage">
-            <p className="bo-stage-when">{STAGE('NEP')?.when ?? 'Aug 2026'} · the President</p>
-            <h3>National Expenditure Program</h3>
-            <b>{nep.data ? short(nep.data.national.amount) : '…'}</b>
-            <p>in all, {nep.data ? `${pct(nep.data.national.amount - nep.data.national.base_amount, nep.data.national.base_amount)} more than 2026` : ''}.
-              {hs.data ? <> The part Congress votes on line by line: <b>{short(hs.data.totals.nep_php)}</b>.</> : null}</p>
-            <Link to="/2027/overview">The NEP →</Link>
-          </div>
-          <div className="bo-stage">
-            <p className="bo-stage-when">{STAGE('House bill')?.when ?? 'Approved'} · the House</p>
-            <h3>House Bill 10858</h3>
-            <b>{hs.data ? short(hs.data.totals.house_bill_programmed_php) : '…'}</b>
-            <p>{hs.data ? <>the same total as the NEP, to the peso, with <b>{short(hs.data.moved.raised_php)}</b> moved between lines.</> : null}</p>
-            <Link to="/hgab/2027/overview">The House bill →</Link>
-          </div>
-          <div className="bo-stage">
-            <p className="bo-stage-when">{versionDate(cur)} · the Senate</p>
-            <h3>Senate version, {cur.short}</h3>
-            <b>{prog?.senate != null ? short(prog.senate) : '…'}</b>
-            <p>{prog ? <>the same total again, with <b>{short(prog.increase)}</b> moved between lines.</> : null}</p>
-            <Link to="/senate/2027/overview">The Senate’s version →</Link>
-          </div>
-          <div className="bo-stage is-next">
-            <p className="bo-stage-when">{bicam?.when ?? 'Next'} · both chambers</p>
-            <h3>Bicameral conference</h3>
-            <b>One text</b>
-            <p>Both chambers’ versions, reconciled, ratified, then signed by the President into the 2027 General Appropriations Act.</p>
-            <a href="#bo-bicam">What it has to settle ↓</a>
-          </div>
-        </section>
-        <p className="bo-note">
-          Amounts are what each document appropriates for 2027: budget, not spending. Each stage is a version of the same budget.
-          Compare them, never add them.
-        </p>
-
         {/* ---------------------------------------------------- chapter 1: NEP */}
         <Chapter
           id="bo-nep" no={1} when={STAGE('NEP')?.when ?? 'August 2026'}
@@ -234,10 +198,11 @@ export default function BudgetOverview() {
         {/* ---------------------------------------------- chapter 3: House bill */}
         <Chapter
           id="bo-house" no={3} when="House Bill 10858, approved on third reading"
-          title={hs.data ? <>The House keeps the total and moves {words(hs.data.moved.raised_php)}</> : 'The House writes its bill'}
+          title={hs.data ? <>The House moves {words(hs.data.moved.raised_php)}, and raises the red-flag lines by {words(RED_FLAG_TOTALS.all.change)}</> : 'The House writes its bill'}
           lede={hs.data ? <>
-            The House bill appropriates {words(hs.data.totals.house_bill_programmed_php)}, the NEP’s total to the peso. What changes is where
-            it goes: the House cuts {words(hs.data.moved.cut_php)} from some lines and adds the same to others.
+            The Constitution doesn’t let Congress raise the budget the President recommends, so what the House decides is where it goes. It cuts{' '}
+            {words(hs.data.moved.cut_php)} from some lines and puts the same into others, and the lines the People’s Budget Coalition flags as
+            red flags come out {words(RED_FLAG_TOTALS.all.change)} higher in all than in the NEP: some raised, a few cut.
           </> : undefined}
           more={[
             { to: '/hgab/2027/overview', label: 'The House bill' }, { to: '/hgab/2027/explorer', label: 'Every line against the NEP' },
@@ -250,11 +215,14 @@ export default function BudgetOverview() {
         {/* --------------------------------------------------- chapter 4: Senate */}
         <Chapter
           id="bo-senate" no={4} when={SENATE_VERSIONS.map((v) => `${v.label.toLowerCase()} ${versionDate(v)}`).join(' · ')}
-          title={prog ? <>The Senate keeps the total and moves {words(prog.increase)}</> : 'The Senate amends the House bill'}
+          title={prog ? (
+            <>The Senate moves {words(prog.increase)}{tbS?.share != null ? <>, and takes back {Math.round(tbS.share * 100)}% of the House’s red-flag additions</> : null}</>
+          ) : 'The Senate amends the House bill'}
           lede={prog ? <>
             The Senate amends the House bill in stages: first its Committee on Finance’s report ({versionDate(first)}), then the amendments
-            adopted on second reading, then the bill it approved on third reading. Its version appropriates the same{' '}
-            {words(prog.senate)} and moves {words(prog.increase)} between lines, more than the House did.
+            adopted on second reading, then the bill it approved on third reading. Under the same constitutional limit, it moves{' '}
+            {words(prog.increase)} between lines, more than the House did{tbS?.share != null && srf.data ? <>, and of the {words(srf.data.taken_back.added)} the House
+            added to the red-flag lines it raised, it takes back {words(tbS.back)}</> : null}.
           </> : undefined}
           more={[
             { to: '/senate/2027/overview', label: 'The Senate’s version' }, { to: SENATE_EXPLORER_ROOT, label: 'Every Senate amendment, line by line' },
@@ -270,8 +238,8 @@ export default function BudgetOverview() {
           title="What the bicameral conference has to settle"
           lede={<>
             The conference committee, members of both chambers, reconciles the House bill and the Senate’s version into one text. Both chambers
-            then ratify it, and the President signs it into law and may veto items. Because the two versions agree on the total, the conference
-            is about where the budget goes, line by line and project by project.
+            then ratify it, and the President signs it into law and may veto items. Neither version may go above what the President recommended,
+            so the conference is about where the budget goes, line by line and project by project, red-flag lines included.
           </>}
           more={[{ to: '/senate/2027/explorer', label: 'Every department, House bill against Senate' }, { to: SENATE_RED_FLAGS_ROOT, label: 'Red flags in both versions' }]}
         >
@@ -561,13 +529,13 @@ function BicamChapter({ deps, o, dpwh, fap, rf }: {
   const gap = differ.reduce((a, d) => a + Math.abs((d.senate ?? 0) - (d.house ?? 0)), 0);
   const top = [...differ].sort((a, b) => Math.abs((b.senate ?? 0) - (b.house ?? 0)) - Math.abs((a.senate ?? 0) - (a.house ?? 0))).slice(0, 12);
   const st = dpwh?.status;
-  const prog = o.totals['PROGRAMMED APPROPRIATIONS'];
   const pat = rf?.groups.find((g) => g.key === 'patronage');
   const conv = rf?.lines.find((l) => l.key === 'dpwh-convergence');
+  const rfDiffer = rf ? rf.lines.filter((l) => l.by && l.by[cur.key] !== l.house).length : 0;
   return (
     <>
       <ul className="bo-figures">
-        <li><b>{prog.net === 0 ? 'Same' : signed(prog.net ?? 0)}</b><span>programmed total in both: {short(prog.senate)}</span></li>
+        {rf && <li><b>{n(rfDiffer)}</b><span>of PBC’s {n(rf.lines.filter((l) => l.by).length)} red-flag lines differ</span></li>}
         <li><b>{n(differ.length)}</b><span>of {n(rows.length)} departments and funds differ</span></li>
         <li><b>{short(gap / 2)}</b><span>moved between departments and funds, House bill to Senate</span></li>
         <li><b>{n(o.provisions)}</b><span>Senate amendments to the provisions</span></li>
