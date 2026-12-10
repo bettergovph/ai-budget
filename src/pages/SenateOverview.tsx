@@ -12,7 +12,7 @@ import { SectionHead } from '../components/shared';
 import { KpiStrip } from '../components/Nep2027Bits';
 import { HgabStageStrip } from '../components/HgabBits';
 import {
-  SenateError, SenateHeader, SenateHero, SenateLoading, SenateNotice, SenateReviewBanner, SignedChange,
+  SenateError, SenateHeader, SenateHero, SenateLoading, SenateNotice, SignedChange,
 } from '../components/SenateBits';
 import * as fmt from '../lib/format';
 import { pageMeta } from '../lib/seo';
@@ -26,6 +26,8 @@ import {
   SENATE_CHANGE, SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, senateVersion, senateVersionPath, versionDate,
   type SenateChange,
 } from '../lib/senate-versions';
+import { SENATE_FAP_ROOT } from '../lib/senate-fap';
+import { SENATE_RED_FLAGS_ROOT, loadSenateRedFlags, type SenateRedFlagsData } from '../lib/senate-redflags';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 import '../hgab-overview.css';
@@ -35,8 +37,10 @@ export default function SenateOverview() {
   const [vs, setVs] = useState<SenateVersionsFile | null>(null);
   const [deps, setDeps] = useState<SenateDepartments | null>(null);
   const [prevDeps, setPrevDeps] = useState<SenateDepartments | null>(null);
+  const [rf, setRf] = useState<SenateRedFlagsData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
+    loadSenateRedFlags().then(setRf).catch(() => { /* the red flags line is optional */ });
     document.title = pageMeta(`${SENATE_ROOT}/overview`).title;
     loadSenateOverview().then(setO).catch((e) => setErr(String(e?.message || e)));
     loadSenateVersions().then(setVs).catch(() => { /* the timeline is optional */ });
@@ -68,6 +72,7 @@ export default function SenateOverview() {
             {SENATE_CURRENT.name[0].toUpperCase()}{SENATE_CURRENT.name.slice(1)} keeps the House bill's programmed total at{' '}
             {fmt.shortPhp(prog.senate ?? 0, 'T')}, and moves {fmt.shortPhp(prog.increase ?? 0, 'B')} between lines.
             {dpwh ? <> DPWH projects fall {fmt.shortPhp(Math.abs(dpwh.change_php), 'B')}, from {fmt.shortPhp(dpwh.house_php)} in the House bill to {fmt.shortPhp(dpwh.senate_php)}.</> : null}
+            {' '}This is the Senate's side in the bicameral conference.
           </p>
           <p className="hgab-ov-scope">
             {SENATE_DOC.plain} Each Senate version is kept: every table shows them side by side, and the leaderboards,
@@ -75,9 +80,7 @@ export default function SenateOverview() {
             <Link to={SENATE_EXPLORER_ROOT}>Line by line</Link> pages, and four programs project by project, further down.
           </p>
         </div>
-        <HgabStageStrip here="Senate" />
-        <SenateReviewBanner />
-        {vs && <VersionTimeline vs={vs} />}
+        <WhatHappened o={o} rf={rf} />
         <KpiStrip
           items={[
             { label: `Programmed, ${SENATE_CURRENT.short}`, value: fmt.shortPhp(prog.senate ?? 0, 'T'), sub: prog.net === 0 ? 'the same as the House bill, to the peso' : `${fmt.shortPhp(prog.net ?? 0)} vs the House bill` },
@@ -86,6 +89,8 @@ export default function SenateOverview() {
             { label: 'Unprogrammed', value: fmt.shortPhp(unprog.senate ?? 0, 'B'), sub: `${(unprog.net ?? 0) < 0 ? '−' : '+'}${fmt.shortPhp(Math.abs(unprog.net ?? 0))} vs the House bill` },
           ]}
         />
+        <HgabStageStrip here="Senate" />
+        {vs && <VersionTimeline vs={vs} />}
 
         {vs && SENATE_PREVIOUS && vs.changes[SENATE_CURRENT.key] && <VersionChanges vs={vs} />}
 
@@ -167,6 +172,80 @@ export default function SenateOverview() {
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/**
+ * What the Senate did to the House bill, in its newest version (Jason, 2026-12-10: "our senate overview summary should
+ * highlight the difference of the house bill to the senate's 3rd reading ... the first portion of the overview of what
+ * happened"). Six findings, each computed from the version's data and linked to the page that shows it.
+ */
+function WhatHappened({ o, rf }: { o: Overview; rf: SenateRedFlagsData | null }) {
+  const B = (v: number | null | undefined) => fmt.shortPhp(Math.abs(v ?? 0), 'B');
+  const sgn = (v: number) => `${v < 0 ? '−' : '+'}${B(v)}`;
+  const name = (n: string) => titleCase(n).replace(/^Department of (the )?/i, '').replace(/^Budgetary Support to Government Corporations$/i, 'Government corporations');
+  const prog = o.totals['PROGRAMMED APPROPRIATIONS'];
+  const unprog = o.totals['UNPROGRAMMED APPROPRIATIONS'];
+  const cuts = o.biggest.filter((d) => d.net < 0).slice(0, 3);
+  const raises = [...o.biggest].filter((d) => d.net > 0).reverse().slice(0, 3);
+  const P = (k: string) => o.programs.find((p) => p.key === k);
+  const dpwh = P('dpwh');
+  const st = dpwh?.status;
+  const others = (['fmr', 'hfep', 'nia'] as const).map(P).filter((p): p is SenateProgramRow => !!p);
+  const tb = rf?.taken_back.by[SENATE_CURRENT.key];
+  const items: { head: React.ReactNode; body: React.ReactNode; to: string; link: string }[] = [
+    {
+      head: <>Largest cuts: {cuts.map((d, i) => <span key={d.name}>{i ? ', ' : ''}{name(d.name)} <b className="is-down">{sgn(d.net)}</b></span>)}</>,
+      body: <>Of {o.departments} departments and funds, {o.departments_changed} change. The Senate cuts {B(prog.increase)} from some lines and adds the same to others, so the programmed total doesn't move.</>,
+      to: SENATE_EXPLORER_ROOT, link: 'Every department, line by line',
+    },
+    {
+      head: <>Largest increases: {raises.map((d, i) => <span key={d.name}>{i ? ', ' : ''}{name(d.name)} <b className="is-up">{sgn(d.net)}</b></span>)}</>,
+      body: <>Departments lose {B(o.totals.DEPARTMENTS.net)} in all, and the special purpose funds gain the same.</>,
+      to: SENATE_EXPLORER_ROOT, link: 'Every department, line by line',
+    },
+    ...(dpwh && st ? [{
+      head: <>DPWH projects: {B(dpwh.house_php)} in the House bill, <b>{B(dpwh.senate_php)}</b> in the Senate</>,
+      body: <>
+        The Senate removes {(st.cut?.count ?? 0).toLocaleString()} House projects ({B(st.cut?.house_php)}), and puts in {(st.added?.count ?? 0).toLocaleString()} new
+        projects of its own ({B(st.added?.senate_php)}){st.restored?.count ? <> and {st.restored.count} NEP projects the House had dropped ({B(st.restored.senate_php)})</> : null}.
+        {' '}{(st.raised?.count ?? 0)} are raised and {(st.reduced?.count ?? 0)} reduced.
+      </>,
+      to: senateProgramPath('dpwh', 'projects'), link: 'Every DPWH project',
+    }] : []),
+    {
+      head: <>{others.map((p, i) => <span key={p.key}>{i ? '; ' : ''}{PROGRAM_SHORT[p.key]} {B(p.house_php)} → <b>{B(p.senate_php)}</b></span>)}</>,
+      body: <>The other three programs the Senate lists project by project. {others.filter((p) => p.change_php > 0).map((p) => PROGRAM_SHORT[p.key]).join(' and ') || 'None'} rise; {others.filter((p) => p.change_php < 0).map((p) => PROGRAM_SHORT[p.key]).join(' and ') || 'none'} fall.</>,
+      to: senateProgramPath('hfep', 'projects'), link: 'Health facilities, project by project',
+    },
+    {
+      head: <>Unprogrammed appropriations: {B(unprog.house)} → <b>{B(unprog.senate)}</b></>,
+      body: <>Almost the same total, put to different uses: the Senate takes out the House bill’s standby for foreign-assisted projects, one amount with no list, and lists the projects one by one instead.</>,
+      to: SENATE_FAP_ROOT, link: 'Foreign-assisted projects',
+    },
+    ...(tb?.share != null ? [{
+      head: <>Red flags: the Senate takes back <b>{Math.round(tb.share * 100)}%</b> of what the House added</>,
+      body: <>Of the {B(rf!.taken_back.added)} the House added to {rf!.taken_back.lines} of the People’s Budget Coalition’s red-flag lines over the NEP, line by line. A red flag is a reason to look closer, not a finding.</>,
+      to: SENATE_RED_FLAGS_ROOT, link: 'Red flags in the Senate',
+    }] : []),
+  ];
+  return (
+    <section className="nep-section senate-what" aria-labelledby="senate-what">
+      <SectionHead
+        eyebrow={`The House bill → the Senate's ${SENATE_CURRENT.short.toLowerCase()}`}
+        headline={<span id="senate-what">What the Senate did to the House bill</span>}
+        dek={`${SENATE_CURRENT.name[0].toUpperCase()}${SENATE_CURRENT.name.slice(1)} against House Bill 10858 as the House approved it.`}
+      />
+      <ol className="senate-what-list">
+        {items.map((it, i) => (
+          <li key={i}>
+            <h3>{it.head}</h3>
+            <p>{it.body}</p>
+            <Link to={it.to}>{it.link} →</Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
