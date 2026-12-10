@@ -77,6 +77,37 @@ VERSIONS = [
             "hfep": (10_021_659_000, 18_073_409_000),     # Annex A HFEP CO line; Annex A-3 lists the +8,051,750,000
         },
     },
+    {
+        # "Committee Report (Including Amendments) ... Approved on Third Reading" (received 2026-12-10): the version the
+        # Senate passed, the basis for the bicameral conference. Ten of its twelve PDFs are the second reading's, byte
+        # for byte; the General Summary and Annex A are reissued with "Approved on Third Reading" in their headers and
+        # every name and amount unchanged (checked page by page). Its own entry all the same, so the site names it.
+        "key": "r3", "slug": "third-reading", "label": "Third reading", "short": "3rd reading",
+        "name": "Senate version approved on third reading",
+        "title": "Committee Report (Including Amendments) on House Bill No. 10858 (FY 2027 General Appropriations Bill), Approved on Third Reading",
+        "source": "Senate Committee on Finance, Committee Report (Including Amendments) on HB 10858 (FY 2027 GAB), Approved on Third Reading",
+        "date": "2026-12-10", "prepared": "2026-12-10", "src": "/data/senate-3r-2027/raw", "layout": "2r",
+        "docs": [
+            {"key": "senate-r3-general-summary", "role": "summary", "glob": "General Summary", "title": "General Summary"},
+            {"key": "senate-r3-annex-a", "role": "annex_a", "glob": "Annex A - Line", "title": "Annex A: Line-by-line amendments"},
+            {"key": "senate-r3-annex-a1", "role": "fmr", "glob": "Annex A-1.", "title": "Annex A-1: DA farm-to-market roads"},
+            {"key": "senate-r3-annex-a2a", "role": "deped_niu", "glob": "Annex A-2.a.", "title": "Annex A-2.a: DepEd non-implementing unit secondary schools"},
+            {"key": "senate-r3-annex-a2b", "role": "deped_sbp", "glob": "Annex A-2.b.", "title": "Annex A-2.b: DepEd School Building Program"},
+            {"key": "senate-r3-annex-a2c", "role": "deped_lms", "glob": "Annex A-2.c.", "title": "Annex A-2.c: DepEd Last Mile Schools Program"},
+            {"key": "senate-r3-annex-a3", "role": "hfep", "glob": "Annex A-3.", "title": "Annex A-3: DOH Health Facilities Enhancement Program"},
+            {"key": "senate-r3-annex-a4", "role": "nia", "glob": "Annex A-4 ", "title": "Annex A-4: NIA projects"},
+            {"key": "senate-r3-annex-a5", "role": "dpwh", "glob": "Annex A-5.", "title": "Annex A-5: DPWH programs and projects"},
+            {"key": "senate-r3-annex-a6", "role": "nta", "glob": "Annex A-6.", "title": "Annex A-6: National Tobacco Administration"},
+            {"key": "senate-r3-annex-a7", "role": "tieza", "glob": "Annex A-7.", "title": "Annex A-7: TIEZA and Tourism Promotions Board"},
+            {"key": "senate-r3-annex-b", "role": "annex_b", "glob": "Annex B", "title": "Annex B: Special and general provisions"},
+        ],
+        "expect": {
+            "dpwh": (587_075_661_000, 563_000_064_790),
+            "fmr": (19_628_100_000, 16_160_000_000),
+            "nia": (17_999_305_000, 17_953_181_000),
+            "hfep": (10_021_659_000, 18_073_409_000),
+        },
+    },
 ]
 BY_KEY = {v["key"]: v for v in VERSIONS}
 
