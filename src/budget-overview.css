@@ -4,6 +4,7 @@
 /* The opening, on the site's blue hero band (nep-dept-hero), larger than a section's. */
 .bo-hero .nep-dept-hero-inner { padding-top: 56px; padding-bottom: 60px; }
 .bo-hero .bo-title { max-width: 18ch; font-size: clamp(36px, 5.6vw, 76px); line-height: 1.0; letter-spacing: -0.03em; color: #fff; }
+.bo-subtitle { margin: 14px 0 0; font-family: var(--font-hero); font-size: clamp(22px, 2.6vw, 34px); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: rgba(255, 255, 255, 0.92); max-width: 32ch; }
 .bo-dek { margin: 22px 0 26px; font-size: 19px; line-height: 1.55; color: rgba(255, 255, 255, 0.86); max-width: 66ch; }
 .bo-toc { display: flex; flex-wrap: wrap; gap: 8px 10px; }
 .bo-toc a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 6px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; font-size: 13.5px; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.06); }
@@ -96,7 +97,8 @@
 }
 @media (max-width: 720px) {
   .bo-hero .nep-dept-hero-inner { padding-top: 30px; padding-bottom: 34px; }
-  .bo-hero .bo-title { font-size: 34px; }
+  .bo-hero .bo-title { font-size: 40px; }
+  .bo-subtitle { font-size: 20px; }
   .bo-dek { font-size: 16px; margin: 14px 0 18px; }
 }
 @media (max-width: 560px) {
