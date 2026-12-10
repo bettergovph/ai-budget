@@ -30,6 +30,7 @@ import { fetchStatus } from '../lib/hgab-review-api';
 import {
   SENATE_STATUS, SENATE_STATUS_ORDER, senateCompareUrl, senateRecordPath, statusOf as senateStatusOf, versionPages,
   type SenateStatus, type VersionPage,
+  SENATE_PENDING_DOCS,
 } from '../lib/senate';
 import {
   SENATE_CHANGE, SENATE_CHANGE_ORDER, SENATE_CURRENT, SENATE_PREVIOUS, SENATE_VERSIONS, type SenateChange,
@@ -155,7 +156,7 @@ export default function SenateDpwhProjects() {
   const sv = useMemo(() => (params.get('sv') ?? '').split('|').filter((v): v is SenateStatus => (SENATE_STATUS_ORDER as readonly string[]).includes(v)), [params]);
   const chg = useMemo(() => (params.get('chg') ?? '').split('|').filter((v): v is SenateChange => v in SENATE_CHANGE), [params]);
   const ins = useMemo(() => (params.get('ins') ?? '').split('|').filter((v): v is Ins => v === 'yes' || v === 'no'), [params]);
-  // Undocumented (`und=yes`): the projects the Senate inserts with none of our documents.
+  // Pending documents (`und=yes`, the data's `undocumented`): the projects the Senate inserts with none of our documents.
   const und = params.get('und') === 'yes';
   const senateOf = useCallback((p: ReviewProject) => bySenate.get(p.projectId) ?? null, [bySenate]);
   const statusIn = useCallback((p: ReviewProject): SenateStatus => { const s = senateOf(p); return s ? senateStatusOf(s) : 'untouched'; }, [senateOf]);
@@ -273,7 +274,7 @@ export default function SenateDpwhProjects() {
                 <div className="rv-dd-group">
                   <h3>Documents</h3>
                   <Check checked={und} onChange={() => update((p) => { if (und) p.delete('und'); else p.set('und', 'yes'); p.delete('pg'); })}
-                    label="Undocumented" note="A project the Senate inserts with none of our documents (Senate copies, DPWH Transparency, DPWH's amendment workbooks)."
+                    label={SENATE_PENDING_DOCS.label} note={`A project the Senate inserts with none of our documents yet (Senate copies, DPWH Transparency, DPWH's amendment workbooks). ${SENATE_PENDING_DOCS.help}`}
                     k={undCount} max={Math.max(1, afterSteps.length)} />
                   <h3>In the House bill</h3>
                   <Check checked={ins.includes('yes')} onChange={() => toggle('ins', ins, 'yes')} label="Inserted by the House"
@@ -335,7 +336,7 @@ export default function SenateDpwhProjects() {
                       {p.office.name === 'Central Office' ? 'DPWH Central Office' : p.office.name.replace(/\bDistrict Engineering Office\b/, 'DEO')} · {p.region}
                     </span>
                     {p.flags.length > 0 && <span className="senate-flags" title={p.flags.map((i) => index.flags[i].label).join('\n')}>{p.flags.length} red flag{p.flags.length === 1 ? '' : 's'}</span>}
-                    {s?.undocumented && <span className="senate-flags is-undocumented" title="None of our documents are for this project: no Senate copies, DPWH Transparency files or DPWH amendment files. It has no House bill line to carry them.">Undocumented</span>}
+                    {s?.undocumented && <span className="senate-flags is-undocumented" title={`${SENATE_PENDING_DOCS.help} Until then, none of our documents are for it: no Senate copies, DPWH Transparency files or DPWH amendment files.`}>{SENATE_PENDING_DOCS.label}</span>}
                     {s?.check_note && (s.matched_by === 'restored_house' || s.matched_by === 'adds_to_house' || !s.house_id) && (
                       <span className="senate-check">
                         {s.check_note}{s.check_id && (s.matched_by === 'restored_house' || s.matched_by === 'adds_to_house') && <> · <Link to={senateRecordPath('dpwh', s.check_id)}>House bill project</Link></>}

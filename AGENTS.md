@@ -257,7 +257,8 @@ full Senate version against the House bill; the third reading (`r3`) is expected
 - **Untouched** = in none of a version's files (`listed` false); the site splits it from "listed, unchanged" (`statusOf`).
 - **New Senate project** (the status `added` and the change `added`; was "Documented addition" / "New insertion"): checked
   against every earlier version. DPWH ones carry `undocumented` (1,062 on second reading: none of our documents, which
-  belong to House lines) and `matched_by` `restored_house` (2: a removed House line inserted again) or `adds_to_house` (4).
+  belong to House lines; reader label "Pending documents" since 2026-12-10, `SENATE_PENDING_DOCS`: the Senate's
+  submissions to its official portals are pending, with the commitment to receive them) and `matched_by` `restored_house` (2: a removed House line inserted again) or `adds_to_house` (4).
 - **Second reading:** DPWH projects ₱587.08B → ₱563.00B (CR ₱520.88B); 3,540 House projects removed; **1,089 Senate
   insertions, ₱56.94B** (CR: none), shown in the DPWH list, leaderboards, districts and report. New DepEd annexes
   (School Building Program ₱7.112B, Last Mile Schools ₱1.963B) are parsed and checked but not on pages yet.
@@ -275,8 +276,8 @@ full Senate version against the House bill; the third reading (`r3`) is expected
 - **Red flags (2026-12-09, branch `senate-redflags`):** `/senate/2027/red-flags` (`SenateRedFlags.tsx`, `senate-redflags.ts`),
   sub-nav after Line by line: PBC's basket through every version (`redflags_basket.ts` + `build_redflags.py` in run.sh →
   `senate/2027/compare/redflags.{json,csv}`), "taken back" line by line (committee report 64%, second reading 52% of the
-  House's +₱158.2B), and the reviewer's flagged DPWH projects each version removes. Upload the two files before the merge.
-  Gap found on the way: Senate DPWH insertions have no `program` in the project files (build_site.py); the page reads it
+  House's +₱158.2B), and the reviewer's flagged DPWH projects each version removes. Both files uploaded
+  2026-12-09 after the merge (live). Gap found on the way: Senate DPWH insertions have no `program` in the project files (build_site.py); the page reads it
   from the annex headings. Docs: docs/senate-cr-2027.md, "The site".
 - Still the committee report's: MPB pages/map, MPB documents, budget history (their own builds).
 
