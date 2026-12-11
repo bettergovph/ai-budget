@@ -33,7 +33,7 @@ Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.
     the peso (₱587,075,661,000).
   - Farm-to-market roads (Annex A-1), HFEP (A-3), NIA (A-4): under the line they break down. Such a line's bicameral
     amount follows its projects: where it starts, plus what its projects move.
-- **The bicameral amount ("Bicam (SGAB)")** of every line and project: the newest edit's, else where it starts: the
+- **The bicameral amount ("Bicam"; first labelled "Bicam (SGAB)", then Jason: "change the sgab to just bicam")** of every line and project: the newest edit's, else where it starts: the
   Senate's amount or the House bill's (an admin's setting, for the whole bill and per department; until set, the
   Senate's version). Put an item back by typing its amount; remove it by setting 0.
 - **Navigation follows the documents**: General Summary; Volume I-A and I-B, department by department in the bill's

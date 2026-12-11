@@ -1,6 +1,6 @@
 /**
  * Live Bicam: the FY2027 budget line by line, the NEP, the House bill and the Senate's version beside the bicameral
- * amount (SGAB) the team encodes, live. Jason, 2026-12-11: "a line by line encoder of the adjustments to be made during
+ * amount ("Bicam"; Jason first called it SGAB, then "change the sgab to just bicam") the team encodes, live. Jason, 2026-12-11: "a line by line encoder of the adjustments to be made during
  * the bicam ... display the NEP, HGAB, SENATE, then the SGAB (bicam) value ... defaulted to its HGAB or Senate values",
  * the annexes too ("ALL items from the versions ... even if they're removed"), every edit logged, "navigatable per how
  * the files are"; then "a public view and editor view", the editor "does not need the header and have a different url",
@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import SiteHeader from './SiteHeader';
+import SiteFooter from './SiteFooter';
 import { useMember } from '../lib/hgab-review-member';
 import {
   BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_ROOT, BICAM_TITLE, BicamApiError, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
@@ -296,7 +297,7 @@ function TopBar() {
           <span className="bc-total-v">{short(overview.totals.programmed.senate)}</span>
         </div>
         <div className="bc-total bc-total-bicam">
-          <span className="bc-total-k">{editorView ? 'Bicam (SGAB)' : 'Bicam so far'}</span>
+          <span className="bc-total-k">{editorView ? 'Bicam' : 'Bicam so far'}</span>
           <span className="bc-total-v" title={`₱${peso(bicam)}`}>{short(bicam)}</span>
         </div>
         <div className={`bc-total ${room < 0 ? 'bc-over' : room === 0 ? 'bc-even' : 'bc-under'}`}>
@@ -439,6 +440,7 @@ function Shell({ mode }: { mode: BicamMode }) {
           <Files onPick={() => setMenu(false)} />
           <main className="bc-main">{overview ? view : !live.error && <p className="bc-empty">Loading…</p>}</main>
         </div>
+        {!editorView && <SiteFooter />}
         <Toasts toasts={live.toasts} />
       </div>
     </LiveContext.Provider>
@@ -479,7 +481,7 @@ function Summary() {
         <h2>General Summary</h2>
         {editorView ? (
           <p className="bc-note">
-            Every department in the order the bill prints it, in pesos. The bicameral amount (SGAB) of every line starts
+            Every department in the order the bill prints it, in pesos. The bicameral amount of every line starts
             from the {base}’s amount until an encoder sets it; a department can start from the other version. Congress
             can’t appropriate more than the NEP’s programmed total, so the bicameral programmed total is shown against it.
           </p>
@@ -826,7 +828,7 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
             <tr>
               <th>{annex ? 'Program › activity › region › office › project' : 'Line'}</th>
               <th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th>
-              <th className="num bc-col-bicam">Bicam (SGAB)</th><th className="num">vs House</th><th className="num">vs Senate</th><th className={canEdit ? 'bc-act-h' : 'bc-act-h-ro'} />
+              <th className="num bc-col-bicam">Bicam</th><th className="num">vs House</th><th className="num">vs Senate</th><th className={canEdit ? 'bc-act-h' : 'bc-act-h-ro'} />
             </tr>
           </thead>
           <tbody>{rows}</tbody>
@@ -1058,7 +1060,7 @@ function ItemPanel({ x, label, dept, base, onClose }: { x: BItem; label: string;
           <div><dt>NEP</dt><dd>{peso(x.n)}</dd></div>
           <div><dt>House bill</dt><dd>{peso(x.h)}</dd></div>
           <div><dt>Senate</dt><dd>{peso(x.s)}</dd></div>
-          <div className="bc-dept-bicam"><dt>Bicam (SGAB)</dt><dd>{peso(v)}</dd></div>
+          <div className="bc-dept-bicam"><dt>Bicam</dt><dd>{peso(v)}</dd></div>
         </dl>
         <p className="bc-muted">
           {entry?.value != null
