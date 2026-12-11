@@ -1499,7 +1499,7 @@ export default {
     }
     // ---- Bicameral conference encoder: every edit of the bicameral amounts (D1 bicam_log) ----
     if (url.pathname.startsWith(`${BICAM_API}/`)) {
-      return handleBicam(request, env, url);
+      return handleBicam(request, env, url, ctx);
     }
     // DPWH Transparency's PDFs, passed through for the reviewer's phone view (their host sends no CORS headers).
     if (url.pathname === DOCUMENT_PROXY_API) {

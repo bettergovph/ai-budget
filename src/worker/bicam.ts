@@ -17,12 +17,15 @@
  *   POST /api/bicam/2027/settings             { key: "base" | "base:<dept>", value: "house" | "senate" | null, prev }:
  *                                             the version amounts start from; admins only
  *
- * Reading is open (the page is linked from nowhere, like the review report); writing needs the project reviewer's
- * sign-in (Clerk) by a member whose email is in `bicam_editors`. Emails and member ids are never returned. Locally,
- * BICAM_DEV_EDITOR in .dev.vars (a name) makes every request an admin with that name, for trying the page without
- * Clerk; never set it on the Worker.
+ * Two audiences (Jason, 2026-12-11: "a public view and editor view"):
+ *   - the public page (/bicam/2027, "Live Bicam" in the menu) reads without signing in: entries without the encoder's
+ *     name or note, cached at the edge for a few seconds so many readers polling don't each reach D1;
+ *   - the editor (/bicam/2027/editor) sends the project reviewer's Clerk session token; a member whose verified email is
+ *     in `bicam_editors` reads everything (names, notes; never cached) and writes.
+ * Emails and member ids are never returned. Locally, BICAM_DEV_EDITOR in .dev.vars (a name) makes a request with
+ * `Authorization: Bearer dev` an admin with that name, for trying the editor without Clerk; never set it on the Worker.
  */
-import { closed, fail, login, memberFor, message, missingTable, reply, type ReviewEnv } from "./hgab-reviews";
+import { fail, login, memberFor, message, missingTable, reply, type ReviewEnv } from "./hgab-reviews";
 
 export type BicamEnv = ReviewEnv & { BICAM_DEV_EDITOR?: string };
 
@@ -36,9 +39,38 @@ const ENTRY_COLS = "seq, item, dept, label, value, text, prev, prev_text, nep, h
 
 interface Editor { memberId: string; name: string; admin: boolean }
 
-/** The editor behind the request, or the response to send instead. */
+const bearer = (request: Request) => /^Bearer\s+(\S+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
+const devEditor = (request: Request, env: BicamEnv): Editor | null =>
+  env.BICAM_DEV_EDITOR && bearer(request) === "dev" ? { memberId: "dev", name: env.BICAM_DEV_EDITOR, admin: true } : null;
+
+/**
+ * Whether a reading request comes from an editor, without touching their last-seen times (the editor polls): the
+ * session token, its sign-in account, and the account's email in bicam_editors. Anything less reads as the public.
+ */
+async function readsAsEditor(request: Request, env: BicamEnv, url: URL): Promise<boolean> {
+  if (!bearer(request)) return false;
+  if (devEditor(request, env)) return true;
+  if (!env.CLERK_SECRET_KEY) return false;
+  const who = await login(request, env, url);
+  if (who instanceof Response) return false;
+  const row = await env.DB.prepare(
+    `SELECT 1 AS ok FROM review_member_logins l JOIN review_members m ON m.member_id = l.member_id
+     JOIN bicam_editors e ON e.email = m.email AND e.removed_at IS NULL
+     WHERE l.issuer = ?1 AND l.subject = ?2`,
+  ).bind(who.issuer, who.subject).first<{ ok: number }>();
+  return !!row;
+}
+
+/** What the public sees of an entry: not who made it, nor their note. */
+function forPublic<T extends Record<string, unknown>>(rows: T[]): T[] {
+  return rows.map((r) => { const { name: _n, note: _t, ...rest } = r; void _n; void _t; return rest as T; });
+}
+
+/** The editor behind a writing request, or the response to send instead. */
 async function editor(request: Request, env: BicamEnv, url: URL): Promise<Editor | Response> {
-  if (env.BICAM_DEV_EDITOR) return { memberId: "dev", name: env.BICAM_DEV_EDITOR, admin: true };
+  const dev = devEditor(request, env);
+  if (dev) return dev;
+  if (!env.CLERK_SECRET_KEY) return fail(503, "sign_in_off", "Sign-in isn’t set up on this server.");
   const who = await login(request, env, url);
   if (who instanceof Response) return who;
   const memberId = await memberFor(env, who, new Date().toISOString());
@@ -146,7 +178,7 @@ async function settings(request: Request, env: BicamEnv, fy: number, ed: Editor)
   });
 }
 
-async function state(env: BicamEnv, fy: number): Promise<Response> {
+async function state(env: BicamEnv, fy: number, full: boolean): Promise<Response> {
   const [items, top, recent] = await env.DB.batch([
     env.DB.prepare(
       `SELECT l.seq, l.item, l.dept, l.value, l.text, l.nep, l.house, l.senate, l.name, l.at, l.note FROM bicam_log l
@@ -156,10 +188,13 @@ async function state(env: BicamEnv, fy: number): Promise<Response> {
     env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 ORDER BY seq DESC LIMIT 50`).bind(fy),
   ]);
   const t = (top.results?.[0] ?? { seq: 0, n: 0 }) as { seq: number; n: number };
-  return reply({ fy, seq: t.seq, entries: t.n, items: items.results ?? [], recent: recent.results ?? [] });
+  const its = (items.results ?? []) as Record<string, unknown>[];
+  const rec = (recent.results ?? []) as Record<string, unknown>[];
+  return reply({ fy, seq: t.seq, entries: t.n, items: full ? its : forPublic(its), recent: full ? rec : forPublic(rec) });
 }
 
-async function log(env: BicamEnv, fy: number, url: URL): Promise<Response> {
+async function log(env: BicamEnv, fy: number, url: URL, full: boolean): Promise<Response> {
+  const out = (rows: unknown[] | undefined) => (full ? rows ?? [] : forPublic((rows ?? []) as Record<string, unknown>[]));
   const q = url.searchParams;
   const limit = Math.min(Math.max(Number(q.get("limit")) || 200, 1), 1000);
   const where = ["fy = ?1"];
@@ -172,24 +207,44 @@ async function log(env: BicamEnv, fy: number, url: URL): Promise<Response> {
   if (since != null) {
     where.push(`seq > ?${args.push(Number(since) || 0)}`);
     const { results } = await env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE ${where.join(" AND ")} ORDER BY seq ASC LIMIT ${limit}`).bind(...args).all();
-    return reply({ entries: results ?? [], more: (results?.length ?? 0) === limit });
+    return reply({ entries: out(results), more: (results?.length ?? 0) === limit });
   }
   const before = q.get("before");
   if (before != null) where.push(`seq < ?${args.push(Number(before) || 0)}`);
   const { results } = await env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE ${where.join(" AND ")} ORDER BY seq DESC LIMIT ${limit}`).bind(...args).all();
-  return reply({ entries: results ?? [], more: (results?.length ?? 0) === limit });
+  return reply({ entries: out(results), more: (results?.length ?? 0) === limit });
 }
 
-export async function handleBicam(request: Request, env: BicamEnv, url: URL): Promise<Response> {
+/** A public read, from the edge cache when another reader asked the same in the last few seconds. */
+async function publicRead(url: URL, ctx: ExecutionContext | undefined, make: () => Promise<Response>): Promise<Response> {
+  const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
+  const key = new Request(url.toString(), { method: "GET" });
+  const hit = cache ? await cache.match(key) : undefined;
+  if (hit) return hit;
+  const res = await make();
+  if (!res.ok) return res;
+  const fresh = new Response(res.body, res);
+  fresh.headers.set("Cache-Control", `public, max-age=${PUBLIC_TTL}`);
+  if (cache) {
+    const put = cache.put(key, fresh.clone());
+    if (ctx) ctx.waitUntil(put); else await put;
+  }
+  return fresh;
+}
+const PUBLIC_TTL = 5;
+
+export async function handleBicam(request: Request, env: BicamEnv, url: URL, ctx?: ExecutionContext): Promise<Response> {
   const m = /^\/api\/bicam\/(\d{4})\/([a-z]+)$/.exec(url.pathname.replace(/\/+$/, ""));
   if (!m || !YEARS.has(Number(m[1]))) return fail(404, "not_found", "No such bicam route.");
   const fy = Number(m[1]);
   const route = m[2];
   const method = request.method;
   try {
-    if (route === "state" && method === "GET") return await state(env, fy);
-    if (route === "log" && method === "GET") return await log(env, fy, url);
-    if (!env.CLERK_SECRET_KEY && !env.BICAM_DEV_EDITOR) return closed();
+    if ((route === "state" || route === "log") && method === "GET") {
+      const read = (full: boolean) => (route === "state" ? state(env, fy, full) : log(env, fy, url, full));
+      if (await readsAsEditor(request, env, url)) return await read(true);
+      return await publicRead(url, ctx, () => read(false));
+    }
     if (route === "me" && method === "GET") {
       const ed = await editor(request, env, url);
       if (ed instanceof Response) return ed.status === 403 ? reply({ editor: false, admin: false, name: null }) : ed;
