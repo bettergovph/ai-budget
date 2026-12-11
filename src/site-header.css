@@ -206,14 +206,6 @@
   background: var(--paper-2);
   color: var(--accent-deep);
 }
-.primary-nav-external {
-  margin-left: auto;
-  border-right: none;
-  border-left: 1px solid var(--rule-soft);
-  color: var(--ink-3);
-}
-.primary-nav-external .util-arrow { color: var(--accent); }
-
 /* ---- Page-specific sub-nav (rendered below primary nav by consumers) ---- */
 .primary-subnav {
   padding: 0;
@@ -251,19 +243,10 @@
   .primary-nav { margin-left: -10px; }
   .primary-nav-link { padding-left: 10px; padding-right: 10px; }
 }
-/* Eleven tabs since "Live Bicam" (2026-12-11): below 1400px, 15px type, so they keep one row down to 1280px. */
-@media (min-width: 1025px) and (max-width: 1399px) {
-  .primary-nav { margin-left: -8px; }
-  .primary-nav-link { padding-left: 8px; padding-right: 8px; font-size: 15px; }
-}
-/* Below 1300px the external link says "2026 Tracker", so the section tabs keep one row. */
-@media (min-width: 1025px) and (max-width: 1299px) {
-  .primary-nav-long { display: none; }
-}
-/* Below 1200px, tighter still so they keep one row down to 1100px. */
+/* Nine tabs since "Infrastructure" (2026-12-01): below 1200px, tighter still so they keep one row down to 1100px. */
 @media (min-width: 1025px) and (max-width: 1199px) {
-  .primary-nav { margin-left: -5px; }
-  .primary-nav-link { padding-left: 5px; padding-right: 5px; font-size: 14px; }
+  .primary-nav { margin-left: -6px; }
+  .primary-nav-link { padding-left: 6px; padding-right: 6px; font-size: 15px; }
 }
 
 /* ---- Tablet (≤ 1024px): tighten padding ---- */

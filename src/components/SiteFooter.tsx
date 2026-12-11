@@ -66,6 +66,13 @@ export default function SiteFooter({ source }: SiteFooterProps = {}) {
               BetterGov’s Open Data Portal · data.bettergov.ph ↗
             </a>
           </li>
+          <li>
+            {/* Moved here from the top tabs (Jason, 2026-12-11: "The nav is too packed now"). */}
+            <span className="sf-links-label">The 2026 budget</span>
+            <a href="https://2026-budget.bettergov.ph" target="_blank" rel="noopener">
+              The 2026 Budget Tracker · 2026-budget.bettergov.ph ↗
+            </a>
+          </li>
         </ul>
         <p className="sf-credit">
           Site by People’s Budget Coalition ×{' '}
