@@ -14,7 +14,7 @@ and "make the input visible immediately instead of inline editing".
 
 | View | Address | What |
 |---|---|---|
-| Public | `/bicam/2027` ("Live Bicam", the tab after Overview; in the sitemap) | read only; the site's header; amounts the conference hasn't changed in grey (the starting version's); no encoder's name or note |
+| Public | `/bicam/2027` ("Live Bicam", the tab after Overview; in the sitemap) | read only; the site's header; a line the conference hasn't decided shows **—** (pending), and totals add up only what's decided ("3 of 40 decided"), their change measured on those lines (Jason, 2026-12-11: "it should be zeroed out or use '--' to indicate that it's still pending"); the top bar counts the decided lines and what they moved; no encoder's name or note |
 | Editor | `/bicam/2027/editor` (linked from nowhere, noindex) | no site header; Clerk sign-in first, then the Worker checks `bicam_editors`; an input per amount |
 
 Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.tsx` and `src/pages/BicamEditor.tsx`
@@ -48,8 +48,9 @@ Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.
   or "-5M" changes the current amount); Enter saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, and
   leaving the input saves. Row buttons: **H** (the House bill's amount), **S** (the Senate's), **0** (remove), **↺**
   (back to where it starts), **⋯** (the item's history, a note, undo).
-- **Filters**: House ≠ Senate (what the conference has to settle), removed by the Senate, inserted by the Senate,
-  dropped by the House (NEP only), edited; and a search of headings, titles, places and offices.
+- **Filters**: All, House ≠ Senate (what the conference has to settle), and Decided (the public) / Edited (the editor),
+  and a search of headings, titles, places and offices. (Removed by the Senate, inserted by the Senate and dropped by the
+  House went 2026-12-11: "we don't need" them.)
 - **CSV**: a department or an annex, every line of the bill (General Summary), the edit log.
 
 ## The log (D1)
@@ -124,3 +125,9 @@ publishable key the editor sends `Authorization: Bearer dev`, which the Worker t
   DepEd lines Annex A inserts.
 - A department's bicameral total on the General Summary is computed from the log (each entry carries its item's
   amounts); a department page sums its lines. They agree unless an entry was made against older static data.
+
+## The tab
+
+"Live Bicam" is the top tab after Overview, with a flashing green dot (`.live-dot` in `src/site-header.css`; still for
+readers who ask for less motion). Since 2026-12-11 the nav has nine tabs: Review moved to the links at the top right and
+the 2026 Budget Tracker to the footer.

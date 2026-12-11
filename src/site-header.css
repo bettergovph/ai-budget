@@ -206,6 +206,19 @@
   background: var(--paper-2);
   color: var(--accent-deep);
 }
+/* "Live Bicam": a green dot that flashes, as a live broadcast's (2026-12-11). Still for readers who ask for less motion. */
+.live-dot {
+  display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; flex: none;
+  background: #22b14c; box-shadow: 0 0 0 0 rgba(34, 177, 76, 0.55); vertical-align: 1px;
+  animation: live-dot 1.6s ease-in-out infinite;
+}
+@keyframes live-dot {
+  0% { opacity: 1; box-shadow: 0 0 0 0 rgba(34, 177, 76, 0.55); }
+  50% { opacity: 0.35; box-shadow: 0 0 0 5px rgba(34, 177, 76, 0); }
+  100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34, 177, 76, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
 /* ---- Page-specific sub-nav (rendered below primary nav by consumers) ---- */
 .primary-subnav {
   padding: 0;
