@@ -11,6 +11,9 @@ import { dataUrl } from './data-url';
 
 export const BICAM_FY = 2027;
 export const BICAM_ROOT = `/bicam/${BICAM_FY}`;
+/** The encoders' own address: no site header, Clerk sign-in (Jason, 2026-12-11: "a different url"). */
+export const BICAM_EDITOR_ROOT = `${BICAM_ROOT}/editor`;
+export const BICAM_TITLE = 'Live Bicam';
 export const BICAM_API = `/api/bicam/${BICAM_FY}`;
 const BASE = `bicam/${BICAM_FY}`;
 
@@ -137,8 +140,9 @@ export interface BEntry {
   nep: number | null;
   house: number | null;
   senate: number | null;
-  note: string;
-  name: string;
+  /** Only for editors; the public's entries have neither. */
+  note?: string;
+  name?: string;
   at: string;
   undoes: number | null;
 }
@@ -166,15 +170,16 @@ async function api<T>(path: string, init: RequestInit = {}, token?: string | nul
   if (!r.ok) throw new BicamApiError(r.status, String(body.error ?? 'failed'), String(body.message ?? `The server answered ${r.status}.`), body);
   return body as T;
 }
-export const fetchState = () => api<BState>('state');
-export const fetchLogSince = (seq: number) => api<{ entries: BEntry[]; more: boolean }>(`log?since=${seq}&limit=1000`);
-export const fetchLog = (q: { before?: number; item?: string; dept?: string; limit?: number }) => {
+/** Reads: with an editor's token, every entry's encoder and note; without, what the public sees. */
+export const fetchState = (token?: string | null) => api<BState>('state', {}, token);
+export const fetchLogSince = (seq: number, token?: string | null) => api<{ entries: BEntry[]; more: boolean }>(`log?since=${seq}&limit=1000`, {}, token);
+export const fetchLog = (q: { before?: number; item?: string; dept?: string; limit?: number }, token?: string | null) => {
   const p = new URLSearchParams();
   if (q.before != null) p.set('before', String(q.before));
   if (q.item) p.set('item', q.item);
   if (q.dept) p.set('dept', q.dept);
   p.set('limit', String(q.limit ?? 200));
-  return api<{ entries: BEntry[]; more: boolean }>(`log?${p}`);
+  return api<{ entries: BEntry[]; more: boolean }>(`log?${p}`, {}, token);
 };
 export const fetchMe = (token: string | null) => api<BMe>('me', {}, token);
 export interface EditBody {

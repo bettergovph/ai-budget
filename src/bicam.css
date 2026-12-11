@@ -163,20 +163,21 @@
 .bc-up { color: var(--positive); }
 .bc-down { color: var(--negative); }
 
-/* Editing */
-.bc-amount {
-  font: inherit; font-variant-numeric: tabular-nums; background: none; border: 1px dashed transparent; border-radius: 4px;
-  padding: 0.05rem 0.3rem; margin: -0.05rem -0.3rem; cursor: text; color: inherit; width: 100%; text-align: right;
-}
-.bc-editable:hover .bc-amount { border-color: #d9b94d; background: #fff; }
-.bc-amount:focus-visible, .bc-amount:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: #fff; }
+/* Editing: an input per amount, always there */
 .bc-input {
-  font: inherit; font-variant-numeric: tabular-nums; width: 9.5rem; text-align: right; padding: 0.1rem 0.3rem;
-  border: 1.5px solid var(--accent); border-radius: 4px;
+  font: inherit; font-variant-numeric: tabular-nums; width: 100%; min-width: 8.5rem; box-sizing: border-box; text-align: right;
+  padding: 0.12rem 0.35rem; border: 1px solid #d9c27a; border-radius: 4px; background: #fff; color: var(--ink);
 }
+.bc-input:hover { border-color: #b8963a; }
+.bc-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.bc-input.dirty { background: #eef4ff; }
 .bc-input.bad { border-color: var(--negative); background: #fdecea; }
+.bc-item.bc-edited .bc-input { background: #fff3c4; border-color: #c9a33a; font-weight: 600; }
+.bc-item.bc-edited .bc-input:focus { background: #fff; }
+.bc-unset, .bc-unset .bc-input { color: var(--ink-mute); }
 .bc-act { white-space: nowrap; text-align: right; }
 .bc-act-h { width: 7rem; }
+.bc-act-h-ro { width: 2rem; }
 .bc-act button {
   font: inherit; font-family: var(--font-mono); font-size: 0.66rem; width: 1.45rem; height: 1.35rem; padding: 0; margin-left: 0.1rem;
   border: 1px solid var(--rule); border-radius: 4px; background: #fff; color: var(--ink-2); cursor: pointer;
@@ -184,6 +185,31 @@
 .bc-act button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .bc-act button:disabled { opacity: 0.3; cursor: default; }
 .bc-item:not(:hover):not(:focus-within) .bc-act button:not(:last-child) { visibility: hidden; }
+
+.bc-notice { background: #fff7db; border: 1px solid #f0d98c; color: #5c4600; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.86rem; max-width: 62rem; }
+
+/* The editor's own header (no site header) */
+.bc-mode-editor .bc-head { background: #0b1f44; color: #fff; border-bottom-color: #0b1f44; }
+.bc-mode-editor .bc-head h1 { color: #fff; }
+.bc-mode-editor .bc-head-sub { color: #b9c6e4; }
+.bc-mode-editor .bc-total { background: #13295a; border-color: #23407e; }
+.bc-mode-editor .bc-total-k { color: #a9b8db; }
+.bc-mode-editor .bc-total-bicam { background: #4a3c08; border-color: #8a6f12; }
+.bc-mode-editor .bc-total.bc-over { background: #5a1a12; border-color: #a33b2c; color: #ffb4a8; }
+.bc-mode-editor .bc-total.bc-under, .bc-mode-editor .bc-total.bc-even { background: #123f24; border-color: #2a6e43; }
+.bc-mode-editor .bc-head .bc-controls, .bc-mode-editor .bc-head .bc-base, .bc-mode-editor .bc-head .bc-me { color: #dbe3f5; }
+.bc-mode-editor .bc-head .bc-link { color: #9cc0ff; }
+.bc-brand { font-family: var(--font-hero); font-weight: 700; color: #9cc0ff; text-decoration: none; font-size: 0.9rem; }
+.bc-public-link { margin-left: auto; color: #9cc0ff; font-size: 0.8rem; }
+.bc-mode-editor .bc-files { top: var(--bc-head-h, 6rem); max-height: calc(100svh - var(--bc-head-h, 6rem)); }
+
+/* The sign-in gate */
+.bc-gate { min-height: 100svh; display: grid; place-items: center; background: #0b1f44; padding: 2rem 1rem; font-family: var(--font-body); }
+.bc-gate-card { background: #fff; border-radius: 10px; padding: 1.4rem 1.6rem; max-width: 30rem; width: 100%; box-shadow: 0 10px 40px #0005; display: grid; gap: 0.6rem; justify-items: start; }
+.bc-gate-card h1 { font-family: var(--font-hero); font-size: 1.3rem; margin: 0; }
+.bc-gate-brand { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); }
+.bc-gate-brand a { color: var(--accent); text-decoration: none; }
+.bc-gate-foot { font-size: 0.82rem; margin: 0.4rem 0 0; }
 
 /* The item panel */
 .bc-panel-bg { position: fixed; inset: 0; background: #11151c33; z-index: 50; display: flex; justify-content: flex-end; }
