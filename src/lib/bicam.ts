@@ -248,6 +248,40 @@ export function nodeSums(node: BNode, values: Values, base: Base, cache: WeakMap
 }
 
 /**
+ * What the conference has decided, for the public view (Jason, 2026-12-11: "it should be zeroed out or use '--' to
+ * indicate that it's still pending"): only items with an entry count. `b` their bicameral amounts, `h`/`s` the House
+ * and Senate amounts of the same items (so a change is measured on what was decided), `k` how many are decided, `t` how
+ * many there are.
+ */
+export interface Decided { b: number; h: number; s: number; k: number; t: number }
+export const NONE: Decided = { b: 0, h: 0, s: 0, k: 0, t: 0 };
+const add = (a: Decided, d: Decided): Decided => ({ b: a.b + d.b, h: a.h + d.h, s: a.s + d.s, k: a.k + d.k, t: a.t + d.t });
+export function itemDecided(x: BItem, values: Values): Decided {
+  if (!isProject(x) && x.pj?.length) return x.pj.reduce((a, p) => add(a, itemDecided(p, values)), NONE);
+  const v = values.get(x.id)?.value;
+  return v == null ? { ...NONE, t: 1 } : { b: v, h: x.h, s: x.s, k: 1, t: 1 };
+}
+export function nodeDecided(node: BNode, values: Values, cache: WeakMap<object, Decided>): Decided {
+  const hit = cache.get(node);
+  if (hit) return hit;
+  let t = NONE;
+  for (const x of node.x ?? []) t = add(t, itemDecided(x, values));
+  for (const c of node.c ?? []) t = add(t, nodeDecided(c, values, cache));
+  cache.set(node, t);
+  return t;
+}
+/** A department's decisions from the log alone (each entry carries its item's House and Senate amounts). */
+export function deptDecided(dept: string, values: Values): Decided {
+  let t = NONE;
+  for (const v of values.values()) {
+    if (v.dept !== dept || v.value == null || v.item.startsWith('set:')) continue;
+    t = add(t, { b: v.value, h: v.house ?? 0, s: v.senate ?? 0, k: 1, t: 0 });
+  }
+  return t;
+}
+export const sumDecided = (ds: Decided[]) => ds.reduce(add, NONE);
+
+/**
  * A department's bicameral total without its file: where it starts plus what each of its edited items moves. Each entry
  * carries its item's House and Senate amounts, so any starting version works.
  */

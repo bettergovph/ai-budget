@@ -32,7 +32,8 @@
 .bc-base select, .bc-toolbar select { font: inherit; font-size: 0.8rem; padding: 0.2rem 0.35rem; border: 1px solid var(--rule); border-radius: 5px; background: #fff; }
 .bc-live { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; }
 .bc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-mute); }
-.bc-live.on .bc-dot { background: #2fa84f; box-shadow: 0 0 0 3px #2fa84f33; }
+.bc-live.on .bc-dot { background: #22b14c; animation: live-dot 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bc-live.on .bc-dot { animation: none; } }
 .bc-live.off { color: var(--negative); }
 .bc-live.off .bc-dot { background: var(--negative); }
 .bc-me { color: var(--ink-2); display: inline-flex; gap: 0.5rem; align-items: center; }
@@ -175,6 +176,7 @@
 .bc-item.bc-edited .bc-input { background: #fff3c4; border-color: #c9a33a; font-weight: 600; }
 .bc-item.bc-edited .bc-input:focus { background: #fff; }
 .bc-unset, .bc-unset .bc-input { color: var(--ink-mute); }
+.bc-pending { color: var(--ink-mute); }
 .bc-act { white-space: nowrap; text-align: right; }
 .bc-act-h { width: 7rem; }
 .bc-act-h-ro { width: 2rem; }
