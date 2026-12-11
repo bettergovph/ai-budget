@@ -8,7 +8,18 @@ the option to put back (by adding the number) and further remove items (if they 
 editing. Each editing needs to be logged. I want the page navigatable per how the files are so they have a familiar
 interface."
 
-**Unlinked on purpose** (no menu, no sitemap, noindex) while the team uses it.
+Then, the same day: "Let's have a public view and editor view, for editors, let's support the clerk authentication.
+Let's have a "Live Bicam" just after Overview. The live bicam editor does not need the header and have a different url",
+and "make the input visible immediately instead of inline editing".
+
+| View | Address | What |
+|---|---|---|
+| Public | `/bicam/2027` ("Live Bicam", the tab after Overview; in the sitemap) | read only; the site's header; amounts the conference hasn't changed in grey (the starting version's); no encoder's name or note |
+| Editor | `/bicam/2027/editor` (linked from nowhere, noindex) | no site header; Clerk sign-in first, then the Worker checks `bicam_editors`; an input per amount |
+
+Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.tsx` and `src/pages/BicamEditor.tsx`
+(the sign-in gate, the only one that loads Clerk). Sub-pages: `/d/<dept>`, `/annex/<key>`, and the log: the public's
+`/changes` (every change, no names), the editor's `/log` (every edit, names, notes, undo).
 
 ## What it is
 
@@ -33,9 +44,10 @@ interface."
 
 ## Editing
 
-- Click a bicam amount, type pesos ("1,234,000", "1.5B", "250M", "75k"; "+5M" or "-5M" changes the current amount),
-  Enter to save, Tab to the next line, Esc to cancel. Row buttons: **H** (the House bill's amount), **S** (the
-  Senate's), **0** (remove), **↺** (back to where it starts), **⋯** (the item's history, a note, undo).
+- Every amount the editor may set is an input, always there. Type pesos ("1,234,000", "1.5B", "250M", "75k"; "+5M"
+  or "-5M" changes the current amount); Enter saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, and
+  leaving the input saves. Row buttons: **H** (the House bill's amount), **S** (the Senate's), **0** (remove), **↺**
+  (back to where it starts), **⋯** (the item's history, a note, undo).
 - **Filters**: House ≠ Senate (what the conference has to settle), removed by the Senate, inserted by the Senate,
   dropped by the House (NEP only), edited; and a search of headings, titles, places and offices.
 - **CSV**: a department or an annex, every line of the bill (General Summary), the edit log.
@@ -50,8 +62,9 @@ entry's. An edit names the entry it follows (`prev`): if someone else edited the
 (409) and the page shows their amount.
 
 Who may edit: members signed in with the project reviewer's sign-in (Clerk) whose verified email is in
-`bicam_editors` (`role` 'editor' or 'admin'; admins also set the starting version). Reading is open (unlinked).
-Emails and member ids are never returned.
+`bicam_editors` (`role` 'editor' or 'admin'; admins also set the starting version). Reading is open: without an
+editor's token, `state` and `log` leave out each entry's encoder and note, and are cached at the edge for 5 seconds
+(the public page polls every 10 seconds, the editor every 4). Emails and member ids are never returned.
 
 API (src/worker/bicam.ts): `GET /api/bicam/2027/state`, `GET /api/bicam/2027/log?since=|before=&item=&dept=`,
 `GET /api/bicam/2027/me`, `POST /api/bicam/2027/edit | undo | settings`.
@@ -97,11 +110,12 @@ equal the General Summary's):
 2. `npx wrangler d1 execute budget --remote --file=scripts/bicam/bicam-schema.sql`.
 3. Add the encoders (their sign-in email, a name for the log, a role):
    `npx wrangler d1 execute budget --remote --command "INSERT INTO bicam_editors (email, name, role, added_at) VALUES ('…', '…', 'admin', datetime('now'))"`.
-4. Merge; the page reads R2 and D1.
+4. Merge; the pages read R2 and D1. The public page works without step 2 (it shows the versions' amounts and says the
+   live amounts couldn't load); the editor needs it.
 
-Locally: `npm run db:bicam` (the tables in the local D1) and `BICAM_DEV_EDITOR=<a name>` in `.dev.vars` (every request is
-an admin with that name, no Clerk; never set it on the Worker). Bind the dev server to the Tailscale address, not
-0.0.0.0, while that's set.
+Locally: `npm run db:bicam` (the tables in the local D1) and `BICAM_DEV_EDITOR=<a name>` in `.dev.vars`: without a Clerk
+publishable key the editor sends `Authorization: Bearer dev`, which the Worker then answers as an admin with that name
+(never set it on the Worker). Bind the dev server to the Tailscale address, not 0.0.0.0, while that's set.
 
 ## Not yet
 
