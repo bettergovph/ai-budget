@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Builds the bicameral conference encoder's static files (data/bicam/2027) from the House bill and Senate builds.
+#   npm run build:bicam                      (after build:hgab-lines and build:senate)
+#   HGAB=... SENATE=... SENATE_BUILD=... npm run build:bicam   (inputs elsewhere, e.g. another worktree's data/)
+# Needs python3 with duckdb (the Senate pipeline's venv has it: SENATE_PY=/tmp/senate-cr-venv/bin/python).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+PY="${SENATE_PY:-python3}"
+SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/2027}/versions.json'))['current'])")"
+"$PY" scripts/bicam/build_bicam.py \
+  --hgab "${HGAB:-data/hgab/2027}" \
+  --senate "${SENATE:-data/senate/2027}" \
+  --senate-build "${SENATE_BUILD:-data/senate-build/2027/$SENATE_KEY}" \
+  --out data/bicam/2027
