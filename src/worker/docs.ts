@@ -937,6 +937,16 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>11 December 2026</h3>
+<ul>
+  <li><b>Live Bicam.</b> <a href="${SITE}/bicam/2027">Live Bicam</a>, a new top tab after the Overview, follows the bicameral
+      conference line by line: every line of the bill and every DPWH, farm-to-market road, NIA and HFEP project in any
+      version, with the NEP, the House bill and the Senate's version beside the bicameral amount as BetterGov's encoders
+      record what the conference changes, live, against the NEP's ceiling. It reads like the documents: the General
+      Summary, Volume I-A and I-B department by department, the project annexes, and every change. Data:
+      <code>bicam/2027/</code> (the versions' amounts; the changes come from the site's own log). Not part of the API.</li>
+</ul>
+
 <h3>10 December 2026</h3>
 <ul>
   <li><b>A new landing page: the 2027 budget so far.</b> <a href="${SITE}/">The home page</a> now tells the budget's story

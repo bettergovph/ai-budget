@@ -196,6 +196,14 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             >
               Overview
             </Link>
+            {/* Jason, 2026-12-11: "a "Live Bicam" just after Overview": the bicameral conference, line by line, live. */}
+            <Link
+              to="/bicam/2027"
+              title="The 2027 budget in the bicameral conference, line by line, live"
+              className={`primary-nav-link ${location.pathname.startsWith('/bicam') ? 'active' : ''}`}
+            >
+              Live Bicam
+            </Link>
             <Link
               to="/senate/2027/overview"
               title="The Senate's versions of the 2027 budget: committee report, second and third reading"
@@ -256,8 +264,9 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
               target="_blank"
               rel="noopener noreferrer"
               className="primary-nav-link primary-nav-external"
+              title="The 2026 Budget Tracker"
             >
-              2026 Budget Tracker <span className="util-arrow">↗</span>
+              2026 <span className="primary-nav-long">Budget </span>Tracker <span className="util-arrow">↗</span>
             </a>
           </nav>
 
@@ -295,6 +304,9 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
         <nav className="drawer-nav" aria-label="Site sections">
           <Link className="drawer-link" to="/" onClick={() => setMenuOpen(false)}>
             Overview <span className="drawer-link-arrow">→</span>
+          </Link>
+          <Link className="drawer-link" to="/bicam/2027" onClick={() => setMenuOpen(false)}>
+            Live Bicam <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
             Senate 2027 <span className="drawer-link-arrow">→</span>
