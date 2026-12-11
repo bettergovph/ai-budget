@@ -92,6 +92,8 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
     ? 'FY 2027 Senate'
     : location.pathname === '/' || location.pathname === '/overview'
     ? 'FY 2027 budget'
+    : location.pathname.startsWith('/bicam')
+    ? 'FY 2027 bicameral conference'
     : 'FY 2027 NEP';
 
   const today = useMemo(
@@ -131,6 +133,12 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
                   <span className="masthead-meta-sep masthead-util-sep">·</span>
                 </>
               )}
+              <span className="masthead-util-item">
+                <Link to="/review" className="masthead-util-link" title="Review the DPWH projects in the 2027 House bill, with their documents">
+                  Review
+                </Link>
+                <span className="masthead-meta-sep">·</span>
+              </span>
               {DEV_LINKS.map((l) => (
                 <span key={l.label} className="masthead-util-item">
                   <a href={l.href} className="masthead-util-link">
@@ -194,6 +202,14 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             >
               Overview
             </Link>
+            {/* Jason, 2026-12-11: "a "Live Bicam" just after Overview": the bicameral conference, line by line, live. */}
+            <Link
+              to="/bicam/2027"
+              title="The 2027 budget in the bicameral conference, line by line, live"
+              className={`primary-nav-link ${location.pathname.startsWith('/bicam') ? 'active' : ''}`}
+            >
+              Live Bicam
+            </Link>
             <Link
               to="/senate/2027/overview"
               title="The Senate's versions of the 2027 budget: committee report, second and third reading"
@@ -243,20 +259,8 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             >
               Learn
             </Link>
-            <Link
-              to="/review"
-              className={`primary-nav-link`}
-            >
-              Review
-            </Link>
-            <a
-              href="https://2026-budget.bettergov.ph"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="primary-nav-link primary-nav-external"
-            >
-              2026 Budget Tracker <span className="util-arrow">↗</span>
-            </a>
+            {/* Jason, 2026-12-11 ("The nav is too packed now"): Review moved to the links at the top right, the 2026 Budget
+                Tracker to the footer. */}
           </nav>
 
         </div>
@@ -294,6 +298,9 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
           <Link className="drawer-link" to="/" onClick={() => setMenuOpen(false)}>
             Overview <span className="drawer-link-arrow">→</span>
           </Link>
+          <Link className="drawer-link" to="/bicam/2027" onClick={() => setMenuOpen(false)}>
+            Live Bicam <span className="drawer-link-arrow">→</span>
+          </Link>
           <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
             Senate 2027 <span className="drawer-link-arrow">→</span>
           </Link>
@@ -315,15 +322,9 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
           <Link className="drawer-link" to="/learn" onClick={() => setMenuOpen(false)}>
             Learn <span className="drawer-link-arrow">→</span>
           </Link>
-          <a
-            className="drawer-link"
-            href="https://2026-budget.bettergov.ph"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setMenuOpen(false)}
-          >
-            2026 Budget Tracker <span className="drawer-link-arrow">↗</span>
-          </a>
+          <Link className="drawer-link" to="/review" onClick={() => setMenuOpen(false)}>
+            Review <span className="drawer-link-arrow">→</span>
+          </Link>
         </nav>
 
         {drawerExtras && <div className="drawer-extras">{drawerExtras}</div>}
@@ -360,6 +361,15 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
               {l.label} <span className="drawer-link-arrow">↗</span>
             </a>
           ))}
+          <a
+            className="drawer-link drawer-link-cross"
+            href="https://2026-budget.bettergov.ph"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMenuOpen(false)}
+          >
+            2026 Budget Tracker <span className="drawer-link-arrow">↗</span>
+          </a>
         </div>
       </aside>
     </>

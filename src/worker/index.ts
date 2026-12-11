@@ -38,6 +38,7 @@ import { handlePublicApi } from "./public-api";
 import { handleMcp } from "./mcp";
 import { handleHearings } from "./hearings";
 import { REVIEWS_API, handleReviews } from "./hgab-reviews";
+import { BICAM_API, handleBicam } from "./bicam";
 import { SCHOOLS_API, handleSchools } from "./schools-api";
 import { handleDocumentProxy } from "./hgab-document-proxy";
 import { DOCUMENT_PROXY_API } from "../lib/hgab-review-api";
@@ -1495,6 +1496,10 @@ export default {
     // ---- Project reviewer: reviews sent by signed-in members (D1) ----
     if (url.pathname === REVIEWS_API || url.pathname.startsWith(`${REVIEWS_API}/`)) {
       return handleReviews(request, env, url);
+    }
+    // ---- Bicameral conference encoder: every edit of the bicameral amounts (D1 bicam_log) ----
+    if (url.pathname.startsWith(`${BICAM_API}/`)) {
+      return handleBicam(request, env, url, ctx);
     }
     // DPWH Transparency's PDFs, passed through for the reviewer's phone view (their host sends no CORS headers).
     if (url.pathname === DOCUMENT_PROXY_API) {

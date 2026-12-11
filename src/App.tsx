@@ -78,6 +78,8 @@ const HgabParties = lazy(() => import('./pages/HgabParties'));
 const HgabParty = lazy(() => import('./pages/HgabParty'));
 const HgabRedFlags = lazy(() => import('./pages/HgabRedFlags'));
 const HgabReview = lazy(() => import('./pages/HgabReview'));
+const Bicam = lazy(() => import('./pages/Bicam'));
+const BicamEditor = lazy(() => import('./pages/BicamEditor'));
 const HgabReviewReport = lazy(() => import('./pages/HgabReviewReport'));
 const HgabReviewHowto = lazy(() => import('./pages/HgabReviewHowto'));
 const HgabFap = lazy(() => import('./pages/HgabFap'));
@@ -242,6 +244,11 @@ export default function App() {
           <Route path={REVIEW_ROOT} element={<HgabReview />} />
           {/* The team's report, one page each: hidden (no menu, not in the sitemap, noindex). */}
           <Route path={`${REPORT_ROOT}/*`} element={<HgabReviewReport />} />
+          {/* Live Bicam: the public view ("Live Bicam" in the menu), and the encoders' own address (Clerk sign-in, no site
+              header, noindex). */}
+          <Route path="/bicam" element={<Navigate to="/bicam/2027" replace />} />
+          <Route path="/bicam/2027/editor/*" element={<BicamEditor />} />
+          <Route path="/bicam/2027/*" element={<Bicam />} />
           {/* How to review a project, step by step with screenshots; linked from the reviewer. */}
           <Route path={HOWTO_ROOT} element={<HgabReviewHowto />} />
           {/* Every inserted and adjusted project as one list, no site chrome. */}

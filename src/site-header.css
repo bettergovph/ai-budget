@@ -206,14 +206,6 @@
   background: var(--paper-2);
   color: var(--accent-deep);
 }
-.primary-nav-external {
-  margin-left: auto;
-  border-right: none;
-  border-left: 1px solid var(--rule-soft);
-  color: var(--ink-3);
-}
-.primary-nav-external .util-arrow { color: var(--accent); }
-
 /* ---- Page-specific sub-nav (rendered below primary nav by consumers) ---- */
 .primary-subnav {
   padding: 0;

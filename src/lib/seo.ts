@@ -151,6 +151,24 @@ const PORTAL_VIEWS: Record<string, string> = {
 export function pageMeta(pathname: string): PageMeta {
   const p = pathname.replace(/\/+$/, "") || "/";
 
+  // Live Bicam: the encoders' view (BicamEditor.tsx) is hidden (no menu, not in the sitemap) and noindex; the public view
+  // (Bicam.tsx, "Live Bicam" in the menu) is a page like any other.
+  if (p === "/bicam/2027/editor" || p.startsWith("/bicam/2027/editor/")) {
+    return {
+      title: `Live Bicam Editor: FY 2027 · ${SITE}`,
+      description: "For the BetterGov team: encoding the bicameral conference's changes to the FY 2027 budget, line by line.",
+      noindex: true,
+    };
+  }
+  if (p === "/bicam" || p.startsWith("/bicam/")) {
+    return {
+      title: `Live Bicam: the 2027 Budget in the Bicameral Conference, Line by Line · ${SITE}`,
+      description:
+        "The FY 2027 budget in the bicameral conference, live: every line and project with the NEP, the House bill and the Senate's " +
+        "version beside what the conference changes, against the NEP's ceiling, department by department and project by project.",
+    };
+  }
+
   // The landing page (BudgetOverview.tsx, 2026-12-10): the 2027 budget's story so far.
   if (p === "/" || p === "/overview") {
     return {
