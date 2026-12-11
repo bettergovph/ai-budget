@@ -338,6 +338,16 @@ Every amount reconciles with the report's printed totals. Docs: `docs/senate-cr-
   document tally, 5 of 5 to 0 of 5, with Senate budget and removals per row): **unlinked on purpose** (no menu, no sitemap, noindex) until
   Jason says; figures from `report.json` (`build_report.py`, from the dataset). Docs: "Executive report (unlinked)".
 
+### Bicameral conference encoder (`/bicam/2027`, started 2026-12-11)
+
+The team's live, line-by-line encoder of the bicameral amounts ("SGAB"): every line of the bill and every project of
+the four project annexes (DPWH, FMR, NIA, HFEP) in any version, NEP / House / Senate / Bicam, in the bill's hierarchy,
+navigated like the documents (General Summary, Volume I-A, I-B, the annexes, the log). Inline editing; every edit an
+entry in an append-only D1 log (`bicam_log`, `scripts/bicam/bicam-schema.sql`); editors are reviewer sign-ins listed
+in `bicam_editors`; pages poll the log to stay live. **Unlinked on purpose** (no menu, no sitemap, noindex). Static
+data `npm run build:bicam` → R2 `bicam/2027/` (`upload:bicam`). Code: `src/pages/Bicam.tsx`, `src/lib/bicam.ts`,
+`src/worker/bicam.ts`, `scripts/bicam/`. Docs: `docs/bicam-2027.md` (placement, reconciling lines, setup).
+
 ### Citizen Reports (`/citizen-reports`, #53)
 
 Cards for budget analyses on other sites, with screenshots (`npm run build:citizen-reports`). The list is in `src/lib/citizen-reports.ts`. Bylines name only people the site names publicly.

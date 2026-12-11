@@ -1,0 +1,112 @@
+# The bicameral conference encoder (`/bicam/2027`)
+
+Jason, 2026-12-11: "a live bicam editor/tracker where we will have a line by line encoder of the adjustments to be made
+during the bicam. We need to maintain the hierarchy. ... display the NEP, HGAB, SENATE, then the SGAB (bicam) value.
+It's the SGAB value that needs to be set, defaulted to its HGAB or Senate values. Then we have the annexes editing as
+well. It should display ALL items from the versions by the NEP, the house, and senate even if they're removed and with
+the option to put back (by adding the number) and further remove items (if they zero it out). It should support inline
+editing. Each editing needs to be logged. I want the page navigatable per how the files are so they have a familiar
+interface."
+
+**Unlinked on purpose** (no menu, no sitemap, noindex) while the team uses it.
+
+## What it is
+
+- **Every line of the FY2027 budget** (an expense class at the deepest level the bill prints: PS, MOOE, FinEx, CO),
+  with its NEP, House bill (HB 10858, third reading) and Senate (its newest version, the third reading) amounts, in the
+  bill's own hierarchy: department, agency, section, program, activity, region, office. Lines the House dropped from
+  the NEP, and lines the Senate inserts, are there too, tagged.
+- **Every project of the four project annexes in any version** (NEP, House, Senate; removed ones included):
+  - DPWH (House Volume I-C, Senate Annex A-5): 18,679 projects, in the annex's own hierarchy: program, activity,
+    region, office, project. They replace the House tables' DPWH project lines, which add up to the same projects to
+    the peso (₱587,075,661,000).
+  - Farm-to-market roads (Annex A-1), HFEP (A-3), NIA (A-4): under the line they break down. Such a line's bicameral
+    amount follows its projects: where it starts, plus what its projects move.
+- **The bicameral amount ("Bicam (SGAB)")** of every line and project: the newest edit's, else where it starts: the
+  Senate's amount or the House bill's (an admin's setting, for the whole bill and per department; until set, the
+  Senate's version). Put an item back by typing its amount; remove it by setting 0.
+- **Navigation follows the documents**: General Summary; Volume I-A and I-B, department by department in the bill's
+  order (roman numerals); the annexes; the edit log.
+- **Live**: every page polls the log every 4 seconds (15 in a background tab); others' edits flash; totals follow.
+- **The ceiling**: the programmed total against the NEP's (₱4,494,082,001,000): Congress can't appropriate more
+  than the President proposes. The bar shows over, at or under.
+
+## Editing
+
+- Click a bicam amount, type pesos ("1,234,000", "1.5B", "250M", "75k"; "+5M" or "-5M" changes the current amount),
+  Enter to save, Tab to the next line, Esc to cancel. Row buttons: **H** (the House bill's amount), **S** (the
+  Senate's), **0** (remove), **↺** (back to where it starts), **⋯** (the item's history, a note, undo).
+- **Filters**: House ≠ Senate (what the conference has to settle), removed by the Senate, inserted by the Senate,
+  dropped by the House (NEP only), edited; and a search of headings, titles, places and offices.
+- **CSV**: a department or an annex, every line of the bill (General Summary), the edit log.
+
+## The log (D1)
+
+`bicam_log` (scripts/bicam/bicam-schema.sql) is append-only (triggers refuse UPDATE and DELETE): one entry per edit
+with the item, its department, the amount (NULL: back to where it starts), the amount before, the item's NEP, House
+and Senate amounts as the page had them (so a department's bicameral total is computable from the log alone), a
+note, the editor's name and the time. An undo is an entry of its own (`undoes`). An item's amount is its newest
+entry's. An edit names the entry it follows (`prev`): if someone else edited the item since, the Worker refuses it
+(409) and the page shows their amount.
+
+Who may edit: members signed in with the project reviewer's sign-in (Clerk) whose verified email is in
+`bicam_editors` (`role` 'editor' or 'admin'; admins also set the starting version). Reading is open (unlinked).
+Emails and member ids are never returned.
+
+API (src/worker/bicam.ts): `GET /api/bicam/2027/state`, `GET /api/bicam/2027/log?since=|before=&item=&dept=`,
+`GET /api/bicam/2027/me`, `POST /api/bicam/2027/edit | undo | settings`.
+
+## Static data (R2 `bicam/2027/`)
+
+`npm run build:bicam` (scripts/bicam/run.sh → build_bicam.py; needs duckdb: `SENATE_PY=/tmp/senate-cr-venv/bin/python`)
+reads what the House and Senate builds already made (nothing is parsed here):
+
+- `hgab/2027/explorer/d/<dept>.json`: every House line with its NEP and House amounts;
+- `senate/2027/<current>/explorer/<dept>.json` (the Senate amount of every House line it changes, and each agency's
+  General Summary total) and `senate/2027/compare/lines/<dept>.json` (Annex A's rows);
+- `senate/2027/compare/<program>/projects.parquet`: every project in any version; and the current version's
+  `annex_a4.json` (the heading path of each DPWH project the Senate inserts).
+
+It writes `overview.json` (volumes, departments, agencies, annexes, totals, the build's checks), `manifest.json`, and
+`d/<dept>.json` (one department's tree). Ids are stable across rebuilds: a House line `ia:<pdf page>:<line>:<class>`
+(as the Senate explorer keys it), a line without a House page `n:` + a hash of its path, a Senate line `s:` + a hash,
+a reconciling line `r:`, a project `<annex>:<side-by-side id>`.
+
+Placement and checks (the build stops unless the programmed NEP, House and Senate totals and the unprogrammed totals
+equal the General Summary's):
+
+- A Senate line Annex A inserts (status new / new_class; its "TOTAL" rows and objects of expenditure aside) goes where
+  Annex A says: an added class under the House heading it cites; an inserted heading after the House line at the page
+  and line its instruction names ("Between lines 50 and 51"). Rows Annex A prints at two levels (a region's total above
+  its one office, "1. Support to Foreign-Assisted Projects" above its lettered lines) count once: a row whose amount the
+  next rows at deeper headings add up to.
+- A row Annex A amends a House line with but couldn't key to it (the Unprogrammed Appropriations' first purpose, PDIC
+  ₱57B → 0) is applied to the House line of the same agency and class with that House amount under a heading that reads
+  the same.
+- **Reconciling lines**: whatever an agency's Senate total (the General Summary) still differs from its lines by is one
+  line, "Rest of the Senate’s change to this agency" (largest: DOTr −₱665M, CHED −₱255M, PNP +₱207M, SRA +₱350M; DepEd
+  +₱1.89B, a row citing a House amount that differs from the bill). The DPWH NEP's project list differs from its tables
+  by −₱2.18B: one NEP line. Agencies the Senate adds (the National Tobacco Administration) are new agencies.
+- DPWH projects follow the House tables' conventions: every Central Office project under NCR > Central Office; "BIP -
+  X" is "Basic Infrastructure Program (BIP) - X"; a House activity covering several annex headings (water supply,
+  septage, rainwater) by its words.
+
+## Setting it up (production; ask first)
+
+1. `npm run build:bicam`, then `npm run upload:bicam` (R2 `bicam/2027/`).
+2. `npx wrangler d1 execute budget --remote --file=scripts/bicam/bicam-schema.sql`.
+3. Add the encoders (their sign-in email, a name for the log, a role):
+   `npx wrangler d1 execute budget --remote --command "INSERT INTO bicam_editors (email, name, role, added_at) VALUES ('…', '…', 'admin', datetime('now'))"`.
+4. Merge; the page reads R2 and D1.
+
+Locally: `npm run db:bicam` (the tables in the local D1) and `BICAM_DEV_EDITOR=<a name>` in `.dev.vars` (every request is
+an admin with that name, no Clerk; never set it on the Worker). Bind the dev server to the Tailscale address, not
+0.0.0.0, while that's set.
+
+## Not yet
+
+- Special and general provisions (Annex B): text, not amounts.
+- The DepEd school lists the Senate prints (Annex A-2.a to A-2.c) are not items of their own: their amounts are in the
+  DepEd lines Annex A inserts.
+- A department's bicameral total on the General Summary is computed from the log (each entry carries its item's
+  amounts); a department page sums its lines. They agree unless an entry was made against older static data.
