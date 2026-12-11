@@ -6,8 +6,9 @@
  * Six chapters, in the order the budget went: the President's proposal (NEP), the House hearings, the House bill, the
  * Senate's versions, what the bicameral conference has to settle, and how to follow it. Every figure is computed from
  * files the stage sections already publish (no data of its own): the NEP index and the hearings index (Worker API),
- * the House bill's line-by-line summary, overview and foreign-assisted file, PBC's red-flag basket (hgab-redflags.ts),
- * and the Senate's versions, overview, departments, foreign-assisted and red-flag files. A chapter whose data doesn't
+ * the House bill's line-by-line summary, PBC's red-flag basket (hgab-redflags.ts), and the Senate's versions, overview,
+ * departments and red-flag files. No finding cards (Jason, 2026-12-11: "we can't do that otherwise we will be selective and
+ * biased, let's remove all cards for now"): the chapters show figures, rankings and tables only. A chapter whose data doesn't
  * load says so and the rest still read. Versions are compared, never added.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -19,15 +20,12 @@ import { BUDGET_2027_STAGES } from '../lib/budget-stage';
 import { fetchHearings, type Hearing } from '../lib/hearings';
 import { loadNepIndex, type NepNationalIndex } from '../lib/nep2027';
 import { loadExplorerSummary, titleCase, type ExSummary } from '../lib/hgab-explorer';
-import { loadHgabFap, loadHgabOverview, type HgabCandidateProgram, type HgabOverview } from '../lib/hgab';
-import { FAP_ROOT, type FapData } from '../lib/hgab-fap';
-import { RED_FLAGS_ROOT, RED_FLAG_GROUPS, RED_FLAG_TOTALS, RED_FLAG_UNPROGRAMMED } from '../lib/hgab-redflags';
+import { RED_FLAGS_ROOT, RED_FLAG_TOTALS } from '../lib/hgab-redflags';
 import {
   SENATE_EXPLORER_ROOT, loadSenateDepartments, loadSenateOverview, loadSenateVersions, senateProgramPath,
   type SenateDepartments, type SenateOverview, type SenateVersionsFile,
 } from '../lib/senate';
 import { SENATE_CURRENT, SENATE_VERSIONS, senateVersionPath, versionDate } from '../lib/senate-versions';
-import { SENATE_FAP_ROOT, loadSenateFap, type SenateFapData } from '../lib/senate-fap';
 import { SENATE_RED_FLAGS_ROOT, loadSenateRedFlags, type SenateRedFlagsData } from '../lib/senate-redflags';
 import { pageMeta } from '../lib/seo';
 import '../nep2027.css';
@@ -93,17 +91,6 @@ function Waiting({ failed, what }: { failed: boolean; what: string }) {
   return <p className="bo-waiting" role="status">{failed ? `Couldn't load ${what} just now. The rest of the story still reads; try again later.` : `Loading ${what}…`}</p>;
 }
 
-/** A finding: a short bold claim, a sentence or two, and optionally a link. */
-function Point({ head, children, to, link }: { head: ReactNode; children?: ReactNode; to?: string; link?: string }) {
-  return (
-    <li className="bo-point">
-      <h3>{head}</h3>
-      {children && <p>{children}</p>}
-      {to && link && <Link to={to}>{link} →</Link>}
-    </li>
-  );
-}
-
 /** Ranked rows with a bar on one scale: label, amount, change. */
 function Ranked({ rows, tone }: { rows: { label: string; sub?: string; value: number; to?: string; note?: string }[]; tone: 'up' | 'down' | 'neutral' }) {
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
@@ -128,19 +115,14 @@ export default function BudgetOverview() {
   const nep = useLoad<NepNationalIndex>(loadNepIndex);
   const hear = useLoad<Hearing[]>(fetchHearings);
   const hs = useLoad<ExSummary>(loadExplorerSummary);
-  const ho = useLoad<HgabOverview>(loadHgabOverview);
-  const hfap = useLoad<FapData>(loadHgabFap);
   const sv = useLoad<SenateVersionsFile>(loadSenateVersions);
   const so = useLoad<SenateOverview>(() => loadSenateOverview());
   const sd = useLoad<SenateDepartments>(() => loadSenateDepartments());
-  const sfap = useLoad<SenateFapData>(loadSenateFap);
   const srf = useLoad<SenateRedFlagsData>(loadSenateRedFlags);
 
   const cur = SENATE_CURRENT;
   const first = SENATE_VERSIONS[0];
   const prog = so.data?.totals['PROGRAMMED APPROPRIATIONS'];
-  const dpwhS = so.data?.programs.find((p) => p.key === 'dpwh');
-  const dpwhH = ho.data?.candidate_changes?.programs.find((p) => p.key === 'dpwh');
   const bicam = STAGE('Bicameral');
   const tbS = srf.data?.taken_back.by[cur.key];
 
@@ -182,7 +164,7 @@ export default function BudgetOverview() {
           </> : undefined}
           more={[{ to: '/2027/overview', label: 'The NEP, department by department' }, { to: '/2027/search', label: 'Search every NEP line' }]}
         >
-          {nep.data ? <NepChapter nep={nep.data} hs={hs.data} /> : <Waiting failed={nep.failed} what="the NEP" />}
+          {nep.data ? <NepChapter nep={nep.data} /> : <Waiting failed={nep.failed} what="the NEP" />}
         </Chapter>
 
         {/* ----------------------------------------------- chapter 2: hearings */}
@@ -209,7 +191,7 @@ export default function BudgetOverview() {
             { to: '/hgab/2027/dpwh?view=projects', label: 'Every DPWH project' },
           ]}
         >
-          {hs.data ? <HouseChapter hs={hs.data} dpwh={dpwhH} fap={hfap.data} /> : <Waiting failed={hs.failed} what="the House bill" />}
+          {hs.data ? <HouseChapter hs={hs.data} /> : <Waiting failed={hs.failed} what="the House bill" />}
         </Chapter>
 
         {/* --------------------------------------------------- chapter 4: Senate */}
@@ -229,7 +211,7 @@ export default function BudgetOverview() {
             { to: senateProgramPath('dpwh', 'projects'), label: 'DPWH projects in the Senate' },
           ]}
         >
-          {so.data ? <SenateChapter o={so.data} vs={sv.data} fap={sfap.data} rf={srf.data} /> : <Waiting failed={so.failed} what="the Senate’s version" />}
+          {so.data ? <SenateChapter o={so.data} vs={sv.data} /> : <Waiting failed={so.failed} what="the Senate’s version" />}
         </Chapter>
 
         {/* ---------------------------------------------- chapter 5: bicameral */}
@@ -244,7 +226,7 @@ export default function BudgetOverview() {
           more={[{ to: '/senate/2027/explorer', label: 'Every department, House bill against Senate' }, { to: SENATE_RED_FLAGS_ROOT, label: 'Red flags in both versions' }]}
         >
           {sd.data && so.data ? (
-            <BicamChapter deps={sd.data} o={so.data} dpwh={dpwhS} fap={sfap.data} rf={srf.data} />
+            <BicamChapter deps={sd.data} o={so.data} rf={srf.data} />
           ) : <Waiting failed={sd.failed || so.failed} what="the two versions" />}
         </Chapter>
 
@@ -291,34 +273,12 @@ export default function BudgetOverview() {
 // Chapter 1: the NEP
 // ---------------------------------------------------------------------------
 
-function NepChapter({ nep, hs }: { nep: NepNationalIndex; hs: ExSummary | null }) {
+function NepChapter({ nep }: { nep: NepNationalIndex }) {
   const depts = nep.departments.filter((d) => d.section === '1');
-  const auto = nep.departments.find((d) => d.id === 'AUTO');
-  const biggest = [...depts].sort((a, b) => b.amount - a.amount).slice(0, 6);
   const up = [...depts].sort((a, b) => (b.amount - b.base_amount) - (a.amount - a.base_amount)).slice(0, 5);
   const down = [...depts].sort((a, b) => (a.amount - a.base_amount) - (b.amount - b.base_amount)).slice(0, 5);
-  const ps = nep.expense_classes.find((e) => e.code === '1');
-  const co = nep.expense_classes.find((e) => e.code === '6');
   return (
     <>
-      <ul className="bo-points">
-        <Point head={<>The largest agency budget: {deptName(biggest[0].description)}, {short(biggest[0].amount)}</>}>
-          Then {biggest.slice(1, 5).map((d, i) => <span key={d.id}>{i ? ', ' : ''}{deptName(d.description)} ({short(d.amount)})</span>)}.
-        </Point>
-        {auto && (
-          <Point head={<>{words(auto.amount)} is automatic</>}>
-            Automatic appropriations (the local governments’ share of national taxes, interest on the debt and others) are set by existing
-            laws, so Congress doesn’t vote on them line by line.{hs ? <> What it does vote on, the new programmed appropriations, comes to {words(hs.totals.nep_php)},
-            plus {words(hs.totals.unprogrammed_php)} in unprogrammed appropriations, standby budget released only if extra revenue or new loans come in.</> : null}
-          </Point>
-        )}
-        {ps && co && (
-          <Point head={<>Salaries {short(ps.amount)}; capital outlays {short(co.amount)}</>}>
-            Personnel services rise {pct(ps.amount - ps.base_amount, ps.base_amount)} from {nep.baseline_year}; capital outlays, the budget for
-            buildings, roads and equipment, {co.amount >= co.base_amount ? 'rise' : 'fall'} {pct(Math.abs(co.amount - co.base_amount), co.base_amount)}.
-          </Point>
-        )}
-      </ul>
       <div className="bo-split">
         <div>
           <h3 className="bo-h3">The largest increases over {nep.baseline_year}</h3>
@@ -368,10 +328,8 @@ function HearingsChapter({ hearings }: { hearings: Hearing[] }) {
 // Chapter 3: the House bill
 // ---------------------------------------------------------------------------
 
-function HouseChapter({ hs, dpwh, fap }: { hs: ExSummary; dpwh: HgabCandidateProgram | undefined; fap: FapData | null }) {
+function HouseChapter({ hs }: { hs: ExSummary }) {
   const st = hs.lines.status;
-  const rf = RED_FLAG_TOTALS;
-  const pat = RED_FLAG_GROUPS.find((g) => g.key === 'patronage');
   return (
     <>
       <ul className="bo-figures">
@@ -400,30 +358,6 @@ function HouseChapter({ hs, dpwh, fap }: { hs: ExSummary; dpwh: HgabCandidatePro
           <Ranked tone="down" rows={hs.lines_down.slice(0, 5).map((d) => ({ label: d.label.replace(/\s+(JICA|ADB|IBRD|WB|KEDCF|Korea EDCF)\b.*$/, ''), sub: d.sub ?? undefined, value: d.delta_php, to: d.href ?? undefined }))} />
         </div>
       </div>
-      <ul className="bo-points">
-        {dpwh && (
-          <Point head={<>DPWH projects: {n(dpwh.insertions.comparison_rows)} the NEP didn’t have, worth {short(dpwh.insertions.amount_php)}</>}
-            to="/hgab/2027/dpwh?view=projects" link="Every DPWH project in the House bill">
-            The NEP listed {n(dpwh.sources.nep.count)} DPWH projects ({short(dpwh.sources.nep.amount_php)}); the House bill lists {n(dpwh.sources.house.count)} ({short(dpwh.sources.house.amount_php)}).
-            The House drops {n(dpwh.deletions.comparison_rows)} NEP projects ({short(dpwh.deletions.amount_php)}) and inserts {n(dpwh.insertions.comparison_rows)} of its own.
-          </Point>
-        )}
-        {hs.new_lines.count > 0 && (
-          <Point head={<>{n(hs.new_lines.count)} new budget lines, {short(hs.new_lines.php)}</>} to="/hgab/2027/explorer" link="Every line against the NEP">
-            The largest: {hs.new_lines.top.slice(0, 3).map((d, i) => <span key={d.label}>{i ? '; ' : ''}{d.label} ({short(d.delta_php)})</span>)}.
-          </Point>
-        )}
-        {fap && (
-          <Point head={<>Foreign-assisted projects cut from {short(fap.totals.all.nep_php)} to {short(fap.totals.all.house_php)}</>} to={FAP_ROOT} link="Foreign-assisted projects">
-            Loan- and grant-financed projects lose {words(fap.totals.all.nep_php - fap.totals.all.house_php)}, the largest single cut in the bill. The House keeps
-            the NEP’s {words(RED_FLAG_UNPROGRAMMED.house)} in unprogrammed appropriations, which hold a standby for these projects.
-          </Point>
-        )}
-        <Point head={<>Red flags: PBC’s red-flag lines rise {words(rf.all.change)}</>} to={RED_FLAGS_ROOT} link="₱1 trillion in red flags">
-          The People’s Budget Coalition flags a fixed set of lines by default, because budgets like them have faced risks before. In the House
-          bill they come to {words(rf.all.house)}, against {words(rf.all.nep)} in the NEP{pat ? <>; the aid programs among them rise from {words(pat.nep)} to {words(pat.house)}</> : null}.
-        </Point>
-      </ul>
     </>
   );
 }
@@ -432,17 +366,10 @@ function HouseChapter({ hs, dpwh, fap }: { hs: ExSummary; dpwh: HgabCandidatePro
 // Chapter 4: the Senate
 // ---------------------------------------------------------------------------
 
-function SenateChapter({ o, vs, fap, rf }: { o: SenateOverview; vs: SenateVersionsFile | null; fap: SenateFapData | null; rf: SenateRedFlagsData | null }) {
+function SenateChapter({ o, vs }: { o: SenateOverview; vs: SenateVersionsFile | null }) {
   const cur = SENATE_CURRENT;
   const cuts = o.biggest.filter((d) => d.net < 0).slice(0, 5);
   const raises = [...o.biggest].filter((d) => d.net > 0).reverse().slice(0, 5);
-  const dpwh = o.programs.find((p) => p.key === 'dpwh');
-  const st = dpwh?.status;
-  const others = (['fmr', 'hfep', 'nia'] as const).map((k) => o.programs.find((p) => p.key === k)).filter((p): p is NonNullable<typeof p> => !!p);
-  const progName: Record<string, string> = { fmr: 'Farm-to-market roads', hfep: 'Health facilities', nia: 'Irrigation' };
-  const tb = rf?.taken_back.by[cur.key];
-  const ins = rf?.projects.inserted[cur.key];
-  const unprog = o.totals['UNPROGRAMMED APPROPRIATIONS'];
   const lastChange = vs?.changes?.[cur.key];
   const nothingSince = lastChange ? Object.values(lastChange.programs).every((p) => Object.values(p ?? {}).every((x) => !x || !x.count)) : false;
   return (
@@ -477,41 +404,6 @@ function SenateChapter({ o, vs, fap, rf }: { o: SenateOverview; vs: SenateVersio
           <Ranked tone="up" rows={raises.map((d) => ({ label: deptName(d.name), value: d.net, to: d.id ? `/senate/2027/explorer/${d.id}` : undefined }))} />
         </div>
       </div>
-      <ul className="bo-points">
-        {dpwh && st && (
-          <Point head={<>DPWH projects: {short(dpwh.house_php)} in the House bill, {short(dpwh.senate_php)} in the Senate</>}
-            to={senateProgramPath('dpwh', 'projects')} link="Every DPWH project in the Senate">
-            The Senate removes {n(st.cut?.count)} House projects ({short(st.cut?.house_php)}) and inserts {n(st.added?.count)} projects of its own
-            ({short(st.added?.senate_php)}){st.restored?.count ? <>, plus {n(st.restored.count)} NEP projects the House had dropped ({short(st.restored.senate_php)})</> : null}.
-            {ins?.undocumented_n ? <> {n(ins.undocumented_n)} of the Senate’s projects have documents pending: the Senate has yet to submit them to its official portals.</> : null}
-          </Point>
-        )}
-        {others.length > 0 && (
-          <Point head={<>{others.map((p, i) => <span key={p.key}>{i ? '; ' : ''}{progName[p.key]} {short(p.house_php)} → {short(p.senate_php)}</span>)}</>}
-            to={senateProgramPath('hfep', 'projects')} link="The four infrastructure programs">
-            The other programs the Senate lists project by project.{' '}
-            {others.filter((p) => p.change_php > 0).map((p) => `${progName[p.key]} ${signed(p.change_php)}`).join(', ')}
-            {others.some((p) => p.change_php > 0) && others.some((p) => p.change_php < 0) ? '; ' : ''}
-            {others.filter((p) => p.change_php < 0).map((p) => `${progName[p.key]} ${signed(p.change_php)}`).join(', ')}.
-          </Point>
-        )}
-        {fap && (
-          <Point head={<>Foreign-assisted projects: {short(fap.totals.house_php)} → {short(fap.totals.by[cur.key])}</>} to={SENATE_FAP_ROOT} link="Foreign-assisted projects in the Senate">
-            The Senate puts back {words(fap.totals.by[cur.key] - fap.totals.house_php)} of the House’s cut, and replaces the House’s{' '}
-            {words(fap.unprogrammed.house_lump_php)} unprogrammed standby, one amount with no list, with {words(fap.unprogrammed.by[cur.key].listed_php)} listed
-            project by project.
-          </Point>
-        )}
-        {tb?.share != null && rf && (
-          <Point head={<>Red flags: the Senate takes back {Math.round(tb.share * 100)}% of what the House added</>} to={SENATE_RED_FLAGS_ROOT} link="Red flags in the Senate">
-            Of the {words(rf.taken_back.added)} the House added to {rf.taken_back.lines} of PBC’s red-flag lines, line by line. The aid programs go back to the NEP
-            or below; much of the infrastructure stays, because the second reading inserts new projects where the committee report had cut.
-          </Point>
-        )}
-        <Point head={<>Unprogrammed appropriations: {short(unprog.house)} → {short(unprog.senate)}</>} to="/senate/2027/explorer/unprogrammed-appropriations" link="Unprogrammed appropriations in the Senate">
-          Almost the same total, put to different uses. And beyond the amounts, the Senate makes {n(o.provisions)} amendments to the bill’s special and general provisions.
-        </Point>
-      </ul>
     </>
   );
 }
@@ -520,17 +412,12 @@ function SenateChapter({ o, vs, fap, rf }: { o: SenateOverview; vs: SenateVersio
 // Chapter 5: the bicameral conference
 // ---------------------------------------------------------------------------
 
-function BicamChapter({ deps, o, dpwh, fap, rf }: {
-  deps: SenateDepartments; o: SenateOverview; dpwh: SenateOverview['programs'][number] | undefined; fap: SenateFapData | null; rf: SenateRedFlagsData | null;
-}) {
+function BicamChapter({ deps, o, rf }: { deps: SenateDepartments; o: SenateOverview; rf: SenateRedFlagsData | null }) {
   const cur = SENATE_CURRENT;
   const rows = deps.departments.filter((d) => d.roman && d.house != null && d.senate != null);
   const differ = rows.filter((d) => (d.senate ?? 0) !== (d.house ?? 0));
   const gap = differ.reduce((a, d) => a + Math.abs((d.senate ?? 0) - (d.house ?? 0)), 0);
   const top = [...differ].sort((a, b) => Math.abs((b.senate ?? 0) - (b.house ?? 0)) - Math.abs((a.senate ?? 0) - (a.house ?? 0))).slice(0, 12);
-  const st = dpwh?.status;
-  const pat = rf?.groups.find((g) => g.key === 'patronage');
-  const conv = rf?.lines.find((l) => l.key === 'dpwh-convergence');
   const rfDiffer = rf ? rf.lines.filter((l) => l.by && l.by[cur.key] !== l.house).length : 0;
   return (
     <>
@@ -562,31 +449,6 @@ function BicamChapter({ deps, o, dpwh, fap, rf }: {
           </tbody>
         </table>
       </div>
-      <ul className="bo-points">
-        {dpwh && st && (
-          <Point head={<>DPWH: {n((st.cut?.count ?? 0) + (st.added?.count ?? 0) + (st.restored?.count ?? 0))} projects are in one version only</>}
-            to={senateProgramPath('dpwh', 'projects')} link="Every DPWH project, both versions">
-            {n(st.cut?.count)} House projects ({short(st.cut?.house_php)}) that the Senate removes, and {n((st.added?.count ?? 0) + (st.restored?.count ?? 0))} Senate projects
-            ({short((st.added?.senate_php ?? 0) + (st.restored?.senate_php ?? 0))}) that the House bill doesn’t have. Another {n(st.raised?.count)} are raised and {n(st.reduced?.count)} reduced.
-            DPWH’s projects come to {short(dpwh.house_php)} in the House bill and {short(dpwh.senate_php)} in the Senate.
-          </Point>
-        )}
-        {fap && (
-          <Point head={<>Foreign-assisted projects: {short(fap.totals.house_php)} or {short(fap.totals.by[cur.key])}</>} to={SENATE_FAP_ROOT} link="Foreign-assisted projects">
-            And how their standby is written: one {words(fap.unprogrammed.house_lump_php)} amount in the House bill, or {fap.unprogrammed.by[cur.key].items.length} projects listed in the Senate’s.
-          </Point>
-        )}
-        {pat && (
-          <Point head={<>Aid programs: {short(pat.house)} in the House bill, {short(pat.by[cur.key])} in the Senate</>} to={SENATE_RED_FLAGS_ROOT} link="Red flags in both versions">
-            The patronage-risk programs in PBC’s red-flag basket (aid to individuals, medical assistance, assistance to farmers, financial assistance
-            to local governments){conv ? <>; and DPWH’s convergence program (BIP, SIPAG): {short(conv.house)} in the House bill, {short(conv.by?.[cur.key])} in the Senate</> : null}.
-          </Point>
-        )}
-        <Point head="Provisions: the rules attached to the budget" to={senateVersionPath('provisions', cur)} link="The Senate’s amendments to the provisions">
-          The {n(o.provisions)} Senate amendments to the special and general provisions (amounts set aside within lines, conditions on releases,
-          reports agencies must file) are also for the conference to keep or drop.
-        </Point>
-      </ul>
     </>
   );
 }

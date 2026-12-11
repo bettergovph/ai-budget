@@ -31,13 +31,6 @@
 .bo-figures b { display: block; font-family: var(--font-mono); font-size: 24px; font-weight: 600; color: var(--ink); }
 .bo-figures span { font-size: 12.5px; color: var(--ink-3); }
 
-/* Findings. */
-.bo-points { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
-.bo-point { padding: 14px 16px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
-.bo-point h3 { margin: 0 0 6px; font-size: 15px; line-height: 1.35; color: var(--ink); }
-.bo-point p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.55; color: var(--ink-3); }
-.bo-point a { font-size: 12.5px; color: var(--accent-deep); }
-
 /* Ranked bars. */
 .bo-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
 .bo-ranked { list-style: none; margin: 0; padding: 0; }
@@ -91,6 +84,5 @@
   .bo-dek { font-size: 16px; margin: 14px 0 18px; }
 }
 @media (max-width: 560px) {
-  .bo-points { grid-template-columns: 1fr; }
   .bo-figures li { border-left: 0; padding-left: 0; }
 }
