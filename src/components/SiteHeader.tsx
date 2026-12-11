@@ -92,6 +92,8 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
     ? 'FY 2027 Senate'
     : location.pathname === '/' || location.pathname === '/overview'
     ? 'FY 2027 budget'
+    : location.pathname.startsWith('/bicam')
+    ? 'FY 2027 bicameral conference'
     : 'FY 2027 NEP';
 
   const today = useMemo(

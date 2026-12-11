@@ -151,6 +151,15 @@ const PORTAL_VIEWS: Record<string, string> = {
 export function pageMeta(pathname: string): PageMeta {
   const p = pathname.replace(/\/+$/, "") || "/";
 
+  // The bicameral conference encoder (Bicam.tsx): the team's tool, hidden (no menu, not in the sitemap) and noindex.
+  if (p === "/bicam" || p.startsWith("/bicam/")) {
+    return {
+      title: `Bicameral Conference Encoder: FY 2027 · ${SITE}`,
+      description: "For the BetterGov team: the FY 2027 budget line by line, NEP, House bill and Senate, with the bicameral amounts as encoded.",
+      noindex: true,
+    };
+  }
+
   // The landing page (BudgetOverview.tsx, 2026-12-10): the 2027 budget's story so far.
   if (p === "/" || p === "/overview") {
     return {
