@@ -1,0 +1,208 @@
+/**
+ * The bicameral conference encoder's live amounts (`/bicam/2027`): editors set each line's and each project's bicameral
+ * amount, every edit is an entry in an append-only log (D1 `bicam_log`, scripts/bicam/bicam-schema.sql), and an item's
+ * amount is its newest entry's. The lines themselves (NEP, House bill, Senate) are static files on R2 (`bicam/2027/`,
+ * scripts/bicam/build_bicam.py). Internal to the site, like /api/hgab/2027/reviews: not part of /api/v1.
+ *
+ *   GET  /api/bicam/2027/state                every item with a bicameral amount (its newest entry), the settings, the
+ *                                             newest entry's seq, and the latest entries
+ *   GET  /api/bicam/2027/log?since=<seq>      entries after `since`, oldest first (the pages poll this to stay live)
+ *   GET  /api/bicam/2027/log?before=<seq>     entries before `before`, newest first; `item=`, `dept=` narrow it
+ *   GET  /api/bicam/2027/me                   whether the signed-in member is an editor (or an admin), and their name
+ *   POST /api/bicam/2027/edit                 { item, dept, label, nep, house, senate, value, note, prev }: one entry.
+ *                                             `value` null puts the item back to the starting version's amount. 409
+ *                                             when the item has a newer entry than `prev` (someone else edited it).
+ *   POST /api/bicam/2027/undo                 { seq }: puts that entry's item back to what it was before it (409 unless
+ *                                             it is still the item's newest entry)
+ *   POST /api/bicam/2027/settings             { key: "base" | "base:<dept>", value: "house" | "senate" | null, prev }:
+ *                                             the version amounts start from; admins only
+ *
+ * Reading is open (the page is linked from nowhere, like the review report); writing needs the project reviewer's
+ * sign-in (Clerk) by a member whose email is in `bicam_editors`. Emails and member ids are never returned. Locally,
+ * BICAM_DEV_EDITOR in .dev.vars (a name) makes every request an admin with that name, for trying the page without
+ * Clerk; never set it on the Worker.
+ */
+import { closed, fail, login, memberFor, message, missingTable, reply, type ReviewEnv } from "./hgab-reviews";
+
+export type BicamEnv = ReviewEnv & { BICAM_DEV_EDITOR?: string };
+
+export const BICAM_API = "/api/bicam";
+const YEARS = new Set([2027]);
+const MAX_BODY = 16 * 1024;
+const MAX_AMOUNT = 10_000_000_000_000; // ₱10 trillion
+const ITEM_RE = /^[A-Za-z0-9:._-]{1,160}$/;
+const DEPT_RE = /^[a-z0-9-]{1,100}$/;
+const ENTRY_COLS = "seq, item, dept, label, value, text, prev, prev_text, nep, house, senate, note, name, at, undoes";
+
+interface Editor { memberId: string; name: string; admin: boolean }
+
+/** The editor behind the request, or the response to send instead. */
+async function editor(request: Request, env: BicamEnv, url: URL): Promise<Editor | Response> {
+  if (env.BICAM_DEV_EDITOR) return { memberId: "dev", name: env.BICAM_DEV_EDITOR, admin: true };
+  const who = await login(request, env, url);
+  if (who instanceof Response) return who;
+  const memberId = await memberFor(env, who, new Date().toISOString());
+  if (memberId instanceof Response) return memberId;
+  const row = await env.DB.prepare(
+    `SELECT e.name, e.role FROM bicam_editors e JOIN review_members m ON m.email = e.email
+     WHERE m.member_id = ?1 AND e.removed_at IS NULL`,
+  ).bind(memberId).first<{ name: string; role: string }>();
+  if (!row) return fail(403, "not_editor", "You’re signed in, but not as one of the encoders. Ask the team to add you.");
+  return { memberId, name: row.name, admin: row.role === "admin" };
+}
+
+const int = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) ? v : null);
+const str = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+async function readJson(request: Request): Promise<Record<string, unknown> | Response> {
+  const len = Number(request.headers.get("Content-Length") ?? 0);
+  if (len > MAX_BODY) return fail(413, "too_large", "That edit is too large.");
+  try {
+    const body = await request.json();
+    return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : fail(400, "bad_body", "Send a JSON object.");
+  } catch {
+    return fail(400, "bad_body", "Send a JSON object.");
+  }
+}
+
+async function current(env: BicamEnv, fy: number, item: string) {
+  return env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 AND item = ?2 ORDER BY seq DESC LIMIT 1`)
+    .bind(fy, item).first<Record<string, unknown>>();
+}
+
+/** Appends one entry if the item's newest entry is still `prev` (0: none). Returns the entry, or a 409. */
+async function append(env: BicamEnv, fy: number, ed: Editor, e: {
+  item: string; dept: string | null; label: string; value: number | null; text: string | null;
+  nep: number | null; house: number | null; senate: number | null; note: string; prev: number; undoes: number | null;
+}): Promise<Response> {
+  const at = new Date().toISOString();
+  const row = await env.DB.prepare(
+    `INSERT INTO bicam_log (fy, item, dept, label, value, text, prev, prev_text, nep, house, senate, note, member_id, name, at, undoes)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6,
+            (SELECT value FROM bicam_log WHERE fy = ?1 AND item = ?2 ORDER BY seq DESC LIMIT 1),
+            (SELECT text FROM bicam_log WHERE fy = ?1 AND item = ?2 ORDER BY seq DESC LIMIT 1),
+            ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14
+     WHERE COALESCE((SELECT MAX(seq) FROM bicam_log WHERE fy = ?1 AND item = ?2), 0) = ?15
+     RETURNING ${ENTRY_COLS}`,
+  ).bind(fy, e.item, e.dept, e.label, e.value, e.text, e.nep, e.house, e.senate, e.note, ed.memberId, ed.name, at, e.undoes, e.prev)
+    .first<Record<string, unknown>>();
+  if (row) return reply({ entry: row }, 201);
+  return fail(409, "changed", "Someone else changed this since you opened it. Their amount is shown now; edit it again if you still mean to.", {
+    current: await current(env, fy, e.item),
+  });
+}
+
+async function edit(request: Request, env: BicamEnv, fy: number, ed: Editor): Promise<Response> {
+  const b = await readJson(request);
+  if (b instanceof Response) return b;
+  const item = str(b.item, 200);
+  if (!ITEM_RE.test(item) || item.startsWith("set:")) return fail(400, "bad_item", "Unknown line or project.");
+  const dept = str(b.dept, 120);
+  if (!DEPT_RE.test(dept)) return fail(400, "bad_dept", "Unknown department.");
+  const value = b.value === null ? null : int(b.value);
+  if (b.value !== null && (value === null || Math.abs(value) > MAX_AMOUNT)) return fail(400, "bad_value", "The amount must be a whole number of pesos.");
+  const prev = int(b.prev);
+  if (prev === null || prev < 0) return fail(400, "bad_prev", "Missing the entry this edit follows.");
+  const cur = await current(env, fy, item);
+  if (cur && cur.seq === prev && cur.value === value) return reply({ entry: cur, unchanged: true });
+  return append(env, fy, ed, {
+    item, dept, label: str(b.label, 300), value, text: null,
+    nep: int(b.nep), house: int(b.house), senate: int(b.senate), note: str(b.note, 1000), prev, undoes: null,
+  });
+}
+
+async function undo(request: Request, env: BicamEnv, fy: number, ed: Editor): Promise<Response> {
+  const b = await readJson(request);
+  if (b instanceof Response) return b;
+  const seq = int(b.seq);
+  if (seq === null) return fail(400, "bad_seq", "Which entry?");
+  const e = await env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 AND seq = ?2`).bind(fy, seq).first<Record<string, unknown>>();
+  if (!e) return fail(404, "not_found", "No such entry.");
+  const item = String(e.item);
+  if (item.startsWith("set:") && !ed.admin) return fail(403, "admin_only", "Only an admin changes the starting version.");
+  return append(env, fy, ed, {
+    item, dept: (e.dept as string | null) ?? null, label: String(e.label ?? ""),
+    value: (e.prev as number | null) ?? null, text: (e.prev_text as string | null) ?? null,
+    nep: (e.nep as number | null) ?? null, house: (e.house as number | null) ?? null, senate: (e.senate as number | null) ?? null,
+    note: str(b.note, 1000) || `Undo of entry #${seq}`, prev: seq, undoes: seq,
+  });
+}
+
+async function settings(request: Request, env: BicamEnv, fy: number, ed: Editor): Promise<Response> {
+  if (!ed.admin) return fail(403, "admin_only", "Only an admin changes the starting version.");
+  const b = await readJson(request);
+  if (b instanceof Response) return b;
+  const key = str(b.key, 120);
+  const m = /^base(?::([a-z0-9-]{1,100}))?$/.exec(key);
+  if (!m) return fail(400, "bad_key", "Unknown setting.");
+  const value = b.value === null ? null : str(b.value, 10);
+  if (value !== null && value !== "house" && value !== "senate") return fail(400, "bad_value", "Start from the House bill or the Senate’s version.");
+  if (value === null && !m[1]) return fail(400, "bad_value", "The whole bill needs a starting version.");
+  const prev = int(b.prev);
+  if (prev === null || prev < 0) return fail(400, "bad_prev", "Missing the entry this follows.");
+  return append(env, fy, ed, {
+    item: `set:${key}`, dept: m[1] ?? null, label: m[1] ? `Starting version for ${m[1]}` : "Starting version",
+    value: null, text: value, nep: null, house: null, senate: null, note: str(b.note, 1000), prev, undoes: null,
+  });
+}
+
+async function state(env: BicamEnv, fy: number): Promise<Response> {
+  const [items, top, recent] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT l.seq, l.item, l.dept, l.value, l.text, l.nep, l.house, l.senate, l.name, l.at, l.note FROM bicam_log l
+       JOIN (SELECT item, MAX(seq) AS seq FROM bicam_log WHERE fy = ?1 GROUP BY item) m ON m.seq = l.seq`,
+    ).bind(fy),
+    env.DB.prepare("SELECT COALESCE(MAX(seq), 0) AS seq, COUNT(*) AS n FROM bicam_log WHERE fy = ?1").bind(fy),
+    env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 ORDER BY seq DESC LIMIT 50`).bind(fy),
+  ]);
+  const t = (top.results?.[0] ?? { seq: 0, n: 0 }) as { seq: number; n: number };
+  return reply({ fy, seq: t.seq, entries: t.n, items: items.results ?? [], recent: recent.results ?? [] });
+}
+
+async function log(env: BicamEnv, fy: number, url: URL): Promise<Response> {
+  const q = url.searchParams;
+  const limit = Math.min(Math.max(Number(q.get("limit")) || 200, 1), 1000);
+  const where = ["fy = ?1"];
+  const args: unknown[] = [fy];
+  const item = q.get("item");
+  if (item) { if (!ITEM_RE.test(item)) return fail(400, "bad_item", "Unknown item."); where.push(`item = ?${args.push(item)}`); }
+  const dept = q.get("dept");
+  if (dept) { if (!DEPT_RE.test(dept)) return fail(400, "bad_dept", "Unknown department."); where.push(`dept = ?${args.push(dept)}`); }
+  const since = q.get("since");
+  if (since != null) {
+    where.push(`seq > ?${args.push(Number(since) || 0)}`);
+    const { results } = await env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE ${where.join(" AND ")} ORDER BY seq ASC LIMIT ${limit}`).bind(...args).all();
+    return reply({ entries: results ?? [], more: (results?.length ?? 0) === limit });
+  }
+  const before = q.get("before");
+  if (before != null) where.push(`seq < ?${args.push(Number(before) || 0)}`);
+  const { results } = await env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE ${where.join(" AND ")} ORDER BY seq DESC LIMIT ${limit}`).bind(...args).all();
+  return reply({ entries: results ?? [], more: (results?.length ?? 0) === limit });
+}
+
+export async function handleBicam(request: Request, env: BicamEnv, url: URL): Promise<Response> {
+  const m = /^\/api\/bicam\/(\d{4})\/([a-z]+)$/.exec(url.pathname.replace(/\/+$/, ""));
+  if (!m || !YEARS.has(Number(m[1]))) return fail(404, "not_found", "No such bicam route.");
+  const fy = Number(m[1]);
+  const route = m[2];
+  const method = request.method;
+  try {
+    if (route === "state" && method === "GET") return await state(env, fy);
+    if (route === "log" && method === "GET") return await log(env, fy, url);
+    if (!env.CLERK_SECRET_KEY && !env.BICAM_DEV_EDITOR) return closed();
+    if (route === "me" && method === "GET") {
+      const ed = await editor(request, env, url);
+      if (ed instanceof Response) return ed.status === 403 ? reply({ editor: false, admin: false, name: null }) : ed;
+      return reply({ editor: true, admin: ed.admin, name: ed.name });
+    }
+    if (method !== "POST" || !["edit", "undo", "settings"].includes(route)) return fail(404, "not_found", "No such bicam route.");
+    const ed = await editor(request, env, url);
+    if (ed instanceof Response) return ed;
+    if (route === "edit") return await edit(request, env, fy, ed);
+    if (route === "undo") return await undo(request, env, fy, ed);
+    return await settings(request, env, fy, ed);
+  } catch (e) {
+    if (missingTable(e)) return fail(503, "bicam_closed", "The encoder isn’t set up on this database yet.");
+    return fail(500, "failed", message(e));
+  }
+}
