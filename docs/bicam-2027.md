@@ -34,8 +34,8 @@ Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.
   - Farm-to-market roads (Annex A-1), HFEP (A-3), NIA (A-4): under the line they break down. Such a line's bicameral
     amount follows its projects: where it starts, plus what its projects move.
 - **The bicameral amount ("Bicam"; first labelled "Bicam (SGAB)", then Jason: "change the sgab to just bicam")** of every line and project: the newest edit's, else where it starts: the
-  Senate's amount or the House bill's (an admin's setting, for the whole bill and per department; until set, the
-  Senate's version). Put an item back by typing its amount; remove it by setting 0.
+  House bill's amount or the Senate's (an admin's setting, for the whole bill and per department; until set, the
+  House bill's: Jason, 2026-12-12, "let the numbers default to the hgab version"; it was the Senate's at first). Put an item back by typing its amount; remove it by setting 0.
 - **Navigation follows the documents**: General Summary; Volume I-A and I-B, department by department in the bill's
   order (roman numerals); the annexes; the edit log.
 - **Live**: every page polls the log every 4 seconds (15 in a background tab); others' edits flash; totals follow.

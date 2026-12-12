@@ -19,8 +19,11 @@ const BASE = `bicam/${BICAM_FY}`;
 
 export type Base = 'house' | 'senate';
 export const BASE_LABEL: Record<Base, string> = { house: 'House bill', senate: 'Senate' };
-/** Until an admin chooses, amounts start from the Senate's version (the later text, which states every House line it keeps). */
-export const DEFAULT_BASE: Base = 'senate';
+/**
+ * Until an admin chooses, amounts start from the House bill's (Jason, 2026-12-12: "let the numbers default to the hgab
+ * version"; at first the Senate's).
+ */
+export const DEFAULT_BASE: Base = 'house';
 
 // --------------------------------------------------------------------------------------------------------------------
 // Static data

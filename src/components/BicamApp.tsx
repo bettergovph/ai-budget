@@ -356,8 +356,8 @@ function TopBar() {
             <span>Start from</span>
             <select value={base} disabled={!me?.admin} onChange={(e) => void setBase('base', e.target.value as Base)}
               title={me?.admin ? 'Every line and project the encoders haven’t set starts from this version.' : 'Only an admin changes this.'}>
-              <option value="senate">Senate’s version</option>
               <option value="house">House bill</option>
+              <option value="senate">Senate’s version</option>
             </select>
           </label>
         )}
@@ -937,8 +937,8 @@ function DeptBase({ deptId }: { deptId: string }) {
       <span>Start from</span>
       <select value={own ?? ''} onChange={(e) => void setBase(`base:${deptId}`, (e.target.value || null) as Base | null)}>
         <option value="">Like the whole bill ({BASE_LABEL[g]})</option>
-        <option value="senate">Senate’s version</option>
         <option value="house">House bill</option>
+        <option value="senate">Senate’s version</option>
       </select>
     </label>
   );
