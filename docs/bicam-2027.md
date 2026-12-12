@@ -94,6 +94,22 @@ editor's token, `state` and `log` leave out each entry's encoder and note, and a
 API (src/worker/bicam.ts): `GET /api/bicam/2027/state`, `GET /api/bicam/2027/log?since=|before=&item=&dept=`,
 `GET /api/bicam/2027/me`, `POST /api/bicam/2027/edit | undo | settings`.
 
+## Public API and MCP (2026-12-12)
+
+Jason: "add an api endpoint". `src/worker/bicam-api.ts`, in the public API (`/api/v1`, CORS-open, read-only,
+documented at `/docs#bicam`, in the OpenAPI spec under the tag `bicam-2027`), by the public page's rules (decided
+lines at their approved amounts, the rest carried over; totals the whole amount as it stands; no drafts, names or
+notes), cached 15 seconds:
+
+| Endpoint | MCP tool | What |
+|---|---|---|
+| `GET /api/v1/bicam/2027` | `get_bicam_2027_overview` | totals per version, the ceiling, lines decided, every department, the annexes |
+| `GET /api/v1/bicam/2027/departments/{id}` | `get_bicam_2027_department` | lines and projects with NEP/House/Senate/bicam, `decided`, headings, PDF pages; `decided`, `differ` (`nep-house`, `house-senate`), `q`, `limit`, `cursor` |
+| `GET /api/v1/bicam/2027/changes` | `list_bicam_2027_changes` | decisions and withdrawals, newest first; `department`, `since` (seq), `limit`, `cursor` |
+
+The amounts are R2's `bicam/2027/` files (the `DATA_BUCKET` binding; without it, the public copy), the decisions D1's
+`bicam_log`. A department request reads its whole file (DPWH's is 6.7 MB) and pages the rows.
+
 ## Static data (R2 `bicam/2027/`)
 
 `npm run build:bicam` (scripts/bicam/run.sh → build_bicam.py; needs duckdb: `SENATE_PY=/tmp/senate-cr-venv/bin/python`)

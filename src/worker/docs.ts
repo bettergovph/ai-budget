@@ -155,6 +155,11 @@ export function docsHtml(origin: string): string {
   <a href="#hearings-search">Search what was said</a>
   <a href="#hearings-topics">Deliberation record by topic</a>
   <a href="#hearings-timeline">Timeline &amp; transcript</a>
+  <h4>Live Bicam FY2027</h4>
+  <a href="#bicam">Rules</a>
+  <a href="#bicam-overview">Overview</a>
+  <a href="#bicam-department">Department, line by line</a>
+  <a href="#bicam-changes">Decisions</a>
   <h4>House bill FY2027</h4>
   <a href="#hgab-rules">Rules &amp; terms</a>
   <a href="#hgab-disclaimers">Disclaimers</a>
@@ -760,6 +765,61 @@ SELECT title, region, trace, nep_php, hgab3_php, delta_php
 FROM read_parquet('${DATA}/hgab/2027/dpwh/projects.parquet')
 WHERE trace = 'candidate_increase' ORDER BY delta_php DESC LIMIT 25;</code></pre>
 
+<h2 id="bicam">Live Bicam FY2027 (bicam/2027)</h2>
+<p>The FY2027 budget in the bicameral conference, line by line, as on <a href="${SITE}/bicam/2027">Live Bicam</a>:
+every line of the bill and every DPWH, farm-to-market road, NIA and HFEP project, with its NEP, House bill (HB 10858)
+and Senate (third reading) amounts and its bicameral amount as it stands. Answers are cached for 15 seconds.</p>
+<div class="note"><b>Rules.</b>
+(1)&nbsp;Amounts are integer pesos.
+(2)&nbsp;<code>bicam_php</code> is the conference's decision once BetterGov's encoders approve it
+(<code>decided: true</code>, with <code>decided_at</code>); until then it is the line's starting amount carried over
+(the House bill's, or the Senate's where <code>starting_version</code> says so).
+(3)&nbsp;A total is the whole amount as it stands: decided lines at their decisions, the rest at their starting
+amounts.
+(4)&nbsp;Only approved decisions are public; encoders' drafts, names and notes are not.
+(5)&nbsp;The conference is still in session: any amount may change until its report is signed and both chambers
+ratify it. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
+(6)&nbsp;The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.</div>
+
+<div class="ep" id="bicam-overview"><span class="method">GET</span><code>/api/v1/bicam/2027</code></div>
+<p>Start here. Programmed and unprogrammed totals per version, the bicam's programmed total against the NEP's
+(<code>ceiling.status</code>: <code>under</code>, <code>at</code> or <code>over</code>; Congress can't appropriate
+more), how many lines are decided and when last, every department's totals with its <code>id</code>, and the project
+annexes.</p>
+<pre><code>curl ${O}/api/v1/bicam/2027</code></pre>
+<pre><code>{
+  "meta": { "dataset": "bicam", "fiscal_year": 2027, "starting_version": "house_bill",
+            "senate_version": { "key": "r3", "label": "Third reading", "date": "2026-12-10" },
+            "last_decision_at": "…", "notice": "The bicameral conference is still in session, …" },
+  "data": {
+    "totals": { "programmed": { "nep_php": 4494082001000, "house_php": 4494082001000,
+                                "senate_php": 4494082001000, "bicam_php": … },
+                "ceiling": { "nep_programmed_php": 4494082001000, "under_ceiling_php": …, "status": "under" } },
+    "decided": { "lines": …, "last_decision_at": "…" },
+    "departments": [ { "id": "department-of-health", "roman": "XIV", "house_php": 276260493000,
+                       "senate_php": 281191056000, "bicam_php": …, "decided": …, "api_url": "…" }, … ]
+  }
+}</code></pre>
+
+<div class="ep" id="bicam-department"><span class="method">GET</span><code>/api/v1/bicam/2027/departments/{id}</code></div>
+<p>One department's lines (an expense class at the deepest level the bill prints) and projects (DPWH's one by one;
+farm-to-market roads, NIA and HFEP under the line they make up, <code>parent_id</code>), each with its headings, the
+four amounts, <code>decided</code> / <code>decided_at</code> and PDF pages (<code>pdf_pages.nep</code>,
+<code>.house</code>, <code>.senate</code>). Parameters: <code>decided</code> (<code>true</code> or <code>false</code>),
+<code>differ</code> (<code>nep-house</code> or <code>house-senate</code>: only lines where those two versions differ),
+<code>q</code> (words in the headings, a project's title, office or region), <code>limit</code> (500, at most 5,000)
+and <code>cursor</code> (<code>next_cursor</code> from the page before).</p>
+<pre><code>curl "${O}/api/v1/bicam/2027/departments/department-of-health?differ=house-senate&amp;limit=50"
+curl "${O}/api/v1/bicam/2027/departments/department-of-public-works-and-highways?decided=true"</code></pre>
+
+<div class="ep" id="bicam-changes"><span class="method">GET</span><code>/api/v1/bicam/2027/changes</code></div>
+<p>The conference's decisions as approved, newest first: each line or project, <code>change</code>
+(<code>decided</code>, or <code>withdrawn</code> when a decision is taken back and the line is pending again), its
+<code>bicam_php</code> beside the NEP, House and Senate amounts, <code>at</code> and <code>seq</code>. Parameters:
+<code>department</code>, <code>since</code> (only changes after this <code>seq</code>: poll with the last one you
+have), <code>limit</code> (100, at most 1,000), <code>cursor</code>.</p>
+<pre><code>curl "${O}/api/v1/bicam/2027/changes?since=0&amp;limit=20"</code></pre>
+
 <h2 id="openapi">OpenAPI specification</h2>
 <p>A machine-readable OpenAPI 3.1 description of every endpoint, parameter, and schema:</p>
 <pre><code>${O}/api/v1/openapi.json</code></pre>
@@ -936,6 +996,15 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <h2 id="changelog">What's new</h2>
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
+
+<h3>12 December 2026</h3>
+<ul>
+  <li><b>Live Bicam in the API.</b> Three endpoints and three MCP tools (<code>get_bicam_2027_overview</code>,
+      <code>get_bicam_2027_department</code>, <code>list_bicam_2027_changes</code>): the bicameral conference as it
+      stands, <a href="#bicam-overview">overall</a>, <a href="#bicam-department">department by department, line by
+      line</a>, and <a href="#bicam-changes">decision by decision</a>, by the same rules as the
+      <a href="${SITE}/bicam/2027">Live Bicam</a> page.</li>
+</ul>
 
 <h3>11 December 2026</h3>
 <ul>
