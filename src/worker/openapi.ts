@@ -879,6 +879,62 @@ const HGAB_SCHEMAS = {
   },
 } as const;
 
+const bicamOk = (description: string) => ({
+  description,
+  content: { "application/json": { schema: { type: "object", additionalProperties: true } } },
+}) as const;
+const bicamCursor = { name: "cursor", in: "query", schema: { type: "string" }, description: "next_cursor from the previous page" } as const;
+
+/** Live Bicam (src/worker/bicam-api.ts). */
+const BICAM_PATHS = {
+  "/api/v1/bicam/2027": {
+    get: {
+      tags: ["bicam-2027"],
+      operationId: "getBicam2027Overview",
+      summary: "Live Bicam overview",
+      description:
+        "The FY2027 budget in the bicameral conference as it stands: programmed and unprogrammed totals for the NEP, the " +
+        "House bill, the Senate's version and the bicam; the bicam against the NEP's ceiling; how many lines are decided; " +
+        "every department's totals and id; the project annexes.",
+      responses: { "200": bicamOk("OK"), "503": errorResponse },
+    },
+  },
+  "/api/v1/bicam/2027/departments/{id}": {
+    get: {
+      tags: ["bicam-2027"],
+      operationId: "getBicam2027Department",
+      summary: "One department, line by line",
+      description:
+        "Every line and project of one department with its NEP, House bill, Senate and bicam amounts, whether the " +
+        "conference decided it, its headings and PDF pages.",
+      parameters: [
+        { name: "id", in: "path", required: true, schema: { type: "string" }, description: "Department id, e.g. department-of-health" },
+        { name: "decided", in: "query", schema: { type: "boolean" }, description: "Only decided (true) or undecided (false) lines" },
+        { name: "differ", in: "query", schema: { type: "string", enum: ["nep-house", "house-senate"] }, description: "Only lines where these two versions differ" },
+        { name: "q", in: "query", schema: { type: "string" }, description: "Words in the headings, a project's title, office or region" },
+        { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 5000, default: 500 } },
+        bicamCursor,
+      ],
+      responses: { "200": bicamOk("OK; next_cursor beside data when there are more rows"), "400": errorResponse, "404": errorResponse, "503": errorResponse },
+    },
+  },
+  "/api/v1/bicam/2027/changes": {
+    get: {
+      tags: ["bicam-2027"],
+      operationId: "listBicam2027Changes",
+      summary: "The conference's decisions, newest first",
+      description: "Every decision as approved (and every withdrawn one), newest first.",
+      parameters: [
+        { name: "department", in: "query", schema: { type: "string" }, description: "Department id" },
+        { name: "since", in: "query", schema: { type: "integer", minimum: 0 }, description: "Only changes after this seq" },
+        { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 1000, default: 100 } },
+        bicamCursor,
+      ],
+      responses: { "200": bicamOk("OK"), "400": errorResponse, "503": errorResponse },
+    },
+  },
+} as const;
+
 export const OPENAPI_SPEC = {
   openapi: "3.1.0",
   info: {
@@ -917,6 +973,13 @@ export const OPENAPI_SPEC = {
     { name: "nep-2027", description: "FY2027 National Expenditure Program (proposed) vs FY2026 GAA baseline" },
     { name: "budget-cycle", description: "NEP → GAA → execution stages for covered departments" },
     { name: "hearings", description: "House budget hearings: per-topic deliberation records, timelines, transcripts" },
+    {
+      name: "bicam-2027",
+      description:
+        "Live Bicam: the FY2027 budget in the bicameral conference, line by line, with the NEP, the House bill, the " +
+        "Senate's version and the bicameral amount as it stands (the conference's decision once approved, else the " +
+        "line's starting amount). The conference is still in session; amounts may change until it reports.",
+    },
     {
       name: "hgab-2027",
       description:
@@ -1383,6 +1446,7 @@ export const OPENAPI_SPEC = {
       },
     },
     ...HGAB_PATHS,
+    ...BICAM_PATHS,
   },
   components: {
     parameters: {

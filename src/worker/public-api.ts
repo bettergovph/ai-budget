@@ -13,6 +13,7 @@
  *   budget-cycle  NEP → GAA → execution stages for selected departments
  *   hearings      House budget hearings (hearings-api.ts)
  *   hgab/2027     FY2027 House bill vs the NEP, project by project (hgab-api.ts)
+ *   bicam/2027    Live Bicam: the bicameral conference line by line, NEP / House / Senate / bicam (bicam-api.ts)
  *
  * Conventions:
  *   - Envelope: { meta: {...}, data: ... } (+ next_cursor on paginated lists)
@@ -46,6 +47,7 @@ import {
   hgabReconciliation,
   hgabRegions,
 } from "./hgab-api";
+import { bicamChanges, bicamDepartment, bicamOverview } from "./bicam-api";
 
 export const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026] as const;
 
@@ -985,6 +987,11 @@ export function preflight(): Response {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
+/** Live data (Live Bicam): a few seconds' cache, here and at the edge. */
+function okLive(body: unknown): Response {
+  return Response.json(body, { headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=15, s-maxage=15" } });
+}
+
 function ok(body: unknown, cacheSeconds = 300): Response {
   return Response.json(body, {
     headers: {
@@ -1062,6 +1069,11 @@ function apiIndex(origin: string) {
         "GET /api/v1/hgab/2027/reconciliation",
         "GET /api/v1/hgab/2027/districts",
         "GET /api/v1/hgab/2027/districts/{id}",
+      ],
+      bicam_2027: [
+        "GET /api/v1/bicam/2027",
+        "GET /api/v1/bicam/2027/departments/{id}",
+        "GET /api/v1/bicam/2027/changes",
       ],
     },
   };
@@ -1205,6 +1217,33 @@ export async function handlePublicApi(request: Request, env: Env, url: URL): Pro
     }
 
     // ---- House bill FY2027 (HGAB) ----
+    // ---- Live Bicam ----
+    if (path === "/api/v1/bicam/2027") return okLive(await bicamOverview(env));
+    if (path === "/api/v1/bicam/2027/changes") {
+      const since = sp.get("since");
+      return okLive(await bicamChanges(env, {
+        department: sp.get("department") ?? undefined,
+        since: since != null && since !== "" ? intParam(since, 0, 0, Number.MAX_SAFE_INTEGER) : undefined,
+        limit: intParam(sp.get("limit"), 100, 1, 1000),
+        cursor: sp.get("cursor"),
+      }));
+    }
+    m = /^\/api\/v1\/bicam\/2027\/departments\/([^/]+)$/.exec(path);
+    if (m) {
+      const decided = sp.get("decided");
+      const differ = sp.get("differ");
+      if (differ && differ !== "nep-house" && differ !== "house-senate") {
+        throw new ApiError(400, "bad_differ", "differ is nep-house or house-senate");
+      }
+      return okLive(await bicamDepartment(env, pathSegment(m[1]), {
+        decided: decided === "true" ? true : decided === "false" ? false : undefined,
+        differ: (differ ?? undefined) as "nep-house" | "house-senate" | undefined,
+        query: sp.get("q") ?? undefined,
+        limit: intParam(sp.get("limit"), 500, 1, 5000),
+        cursor: sp.get("cursor"),
+      }));
+    }
+
     if (path === "/api/v1/hgab/2027") return ok(await hgabOverview(env));
     if (path === "/api/v1/hgab/2027/datasets") return ok(await hgabDatasets(env));
     if (path === "/api/v1/hgab/2027/documents") return ok(await hgabDocuments(env));

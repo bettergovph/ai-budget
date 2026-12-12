@@ -66,6 +66,7 @@ import {
   hgabProjects,
 } from "./hgab-api";
 import { OFFICE_VIEW_DISCLAIMERS, disclaimerText } from "../lib/hgab-disclaimers";
+import { bicamChanges, bicamDepartment, bicamOverview } from "./bicam-api";
 
 const SERVER_INFO = {
   name: "ph-budget-data",
@@ -742,6 +743,71 @@ const TOOLS: Tool[] = [
       required: ["id"],
     },
     handler: (env, a) => hgabDistrict(env, requireStr(a, "id")),
+  },
+  {
+    name: "get_bicam_2027_overview",
+    title: "Live Bicam: the FY2027 bicameral conference, live",
+    description:
+      "The FY2027 budget in the bicameral conference as it stands: the programmed and unprogrammed totals for the NEP, " +
+      "the House bill, the Senate's version and the bicam; the bicam's programmed total against the NEP's ceiling " +
+      "(Congress can't appropriate more); how many lines the conference has decided and when last; and every " +
+      "department's totals with its id. A line's bicam amount is the conference's decision once approved (decided), " +
+      "else its starting amount (the House bill's unless the meta says otherwise). The conference is still in session: " +
+      "say so when you report a figure. Start here for any bicameral conference question.",
+    inputSchema: { type: "object", properties: {} },
+    handler: (env) => bicamOverview(env),
+  },
+  {
+    name: "get_bicam_2027_department",
+    title: "Live Bicam: one department, line by line",
+    description:
+      "One department's lines and projects (DPWH's projects one by one) with the NEP, House bill, Senate and bicam " +
+      "amounts, whether the conference decided each (and when), its headings and PDF pages. Filter to decided lines, to " +
+      "lines where two versions differ, or by words; page with cursor. Department ids come from get_bicam_2027_overview.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Department id, e.g. 'department-of-health'" },
+        decided: { type: "boolean", description: "true: only lines the conference decided; false: only those it hasn't" },
+        differ: { type: "string", enum: ["nep-house", "house-senate"], description: "Only lines where these two versions differ" },
+        query: { type: "string", description: "Words in the headings, a project's title, office or region" },
+        limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
+        cursor: { type: "string", description: "next_cursor from the previous page" },
+      },
+      required: ["id"],
+    },
+    handler: (env, a) =>
+      bicamDepartment(env, requireStr(a, "id"), {
+        decided: typeof a.decided === "boolean" ? a.decided : undefined,
+        differ: str(a, "differ") === "nep-house" || str(a, "differ") === "house-senate" ? (str(a, "differ") as "nep-house" | "house-senate") : undefined,
+        query: str(a, "query"),
+        limit: Math.min(Math.max(num(a, "limit") ?? 500, 1), 5000),
+        cursor: str(a, "cursor") ?? null,
+      }),
+  },
+  {
+    name: "list_bicam_2027_changes",
+    title: "Live Bicam: the conference's decisions",
+    description:
+      "The bicameral conference's decisions as BetterGov's encoders approved them, newest first: each line or project, " +
+      "its decided amount beside the NEP, House bill and Senate amounts, and when; a withdrawn decision (the line is " +
+      "pending again) and corrections too. Filter by department, or take only the changes after a seq you already have.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        department: { type: "string", description: "Department id, e.g. 'department-of-public-works-and-highways'" },
+        since: { type: "integer", minimum: 0, description: "Only changes after this seq" },
+        limit: { type: "integer", minimum: 1, maximum: 1000, default: 100 },
+        cursor: { type: "string", description: "next_cursor from the previous page" },
+      },
+    },
+    handler: (env, a) =>
+      bicamChanges(env, {
+        department: str(a, "department"),
+        since: num(a, "since"),
+        limit: Math.min(Math.max(num(a, "limit") ?? 100, 1), 1000),
+        cursor: str(a, "cursor") ?? null,
+      }),
   },
 ];
 
