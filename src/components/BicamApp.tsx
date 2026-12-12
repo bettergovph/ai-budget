@@ -676,9 +676,11 @@ function Summary() {
 // A department, an annex
 
 // Jason, 2026-12-11: "we don't need the "removed by senate" and "inserted by senate", "dropped by the house"".
-type Filter = 'all' | 'differ' | 'unapproved' | 'approved';
+type Filter = 'all' | 'nep' | 'differ' | 'unapproved' | 'approved';
 const FILTERS: { key: Filter; label: string; title: string; editor?: true }[] = [
   { key: 'all', label: 'All', title: 'Every line' },
+  // Jason, 2026-12-12: "we need the NEP ≠ House as well".
+  { key: 'nep', label: 'NEP ≠ House', title: 'Where the House bill changed the NEP' },
   { key: 'differ', label: 'House ≠ Senate', title: 'Where the House bill and the Senate disagree: what the conference has to settle' },
   { key: 'unapproved', label: 'To approve', title: 'Lines and projects not approved yet', editor: true },
   { key: 'approved', label: 'Decided', title: 'Lines and projects the bicameral conference has decided' },
@@ -688,6 +690,7 @@ const asFilter = (f: string | null): Filter => (f === 'edited' ? 'approved' : FI
 function itemMatches(x: BItem, f: Filter, values: Values): boolean {
   switch (f) {
     case 'all': return true;
+    case 'nep': return x.n !== x.h;
     case 'differ': return x.h !== x.s;
     case 'approved': return isApproved(x, values);
     case 'unapproved': return isEditable(x) && !isApproved(x, values);
@@ -936,7 +939,7 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
           <p className="bc-note">{vis.count.toLocaleString()} {vis.count === 1 ? 'line or project matches' : 'lines and projects match'}{vis.auto ? '.' : ': open the headings to see them.'}</p>
         )}
         {canEdit ? (
-          <p className="bc-note bc-keys">Every amount starts at the {BASE_LABEL[base]}’s. <b>House</b> or <b>Senate</b> applies that version’s amount, or type one (pesos, or 1.5B, 250M, +5M; Enter saves and goes to the next line, ↑ ↓ move, Esc puts it back). Then tick <b>Approve</b>: <b>only approved amounts are public</b>; until then a line is a draft. Changing an approved amount takes its approval away until it’s approved again.</p>
+          <p className="bc-note bc-keys">Every amount starts at the {BASE_LABEL[base]}’s. <b>NEP</b>, <b>House</b> or <b>Senate</b> applies that version’s amount, or type one (pesos, or 1.5B, 250M, +5M; Enter saves and goes to the next line, ↑ ↓ move, Esc puts it back). Then tick <b>Approve</b>: <b>only approved amounts are public</b>; until then a line is a draft. Changing an approved amount takes its approval away until it’s approved again.</p>
         ) : !editorView && (
           <p className="bc-note bc-keys"><b>—</b> pending: the bicameral conference hasn’t decided it yet. A total adds up what’s decided under it (“3 of 40 decided”), and its change is measured on those lines.</p>
         )}
@@ -1093,11 +1096,18 @@ function ItemRow({ x, depth, dept, base, label, target, onPanel, pjOpen, onPj }:
         {editable && (
           <span className="bc-apply">
             {/* Jason, 2026-12-12: "an apply button on either house or senate button to indicate which one", "a checkbox to
-                approve it". The button whose amount the line has is lit. */}
+                approve it"; then the NEP too ("we need the NEP ≠ House as well included and support changes"). The button
+                whose amount the line has is lit. */}
+            <button type="button" className={`bc-apply-btn ${v === x.n ? 'on' : ''}`} onClick={() => set(x.n)}
+              title={`Apply the NEP’s amount (${peso(x.n)})`} aria-pressed={v === x.n}>NEP</button>
             <button type="button" className={`bc-apply-btn ${v === x.h ? 'on' : ''}`} onClick={() => set(x.h)}
               title={`Apply the House bill’s amount (${peso(x.h)})`} aria-pressed={v === x.h}>House</button>
             <button type="button" className={`bc-apply-btn ${v === x.s ? 'on' : ''}`} onClick={() => set(x.s)}
               title={`Apply the Senate’s amount (${peso(x.s)})`} aria-pressed={v === x.s}>Senate</button>
+          </span>
+        )}
+        {editable && (
+          <span className="bc-apply">
             <label className={`bc-approve ${approved ? 'on' : ''}`} title={approved ? 'Approved: the public sees this amount. Untick to withdraw.' : `Approve ${peso(v)}: the public will see it`}>
               <input type="checkbox" checked={approved} onChange={(e) => approve(e.target.checked)} />Approve
             </label>
@@ -1225,6 +1235,7 @@ function ItemPanel({ x, label, dept, base, onClose }: { x: BItem; label: string;
             </label>
             <div className="bc-panel-btns">
               <button type="submit" className="bc-btn bc-btn-primary" disabled={busy || typed == null}>Save</button>
+              <button type="button" className="bc-btn" disabled={busy} onClick={() => void save(x.n)}>NEP ({short(x.n)})</button>
               <button type="button" className="bc-btn" disabled={busy} onClick={() => void save(x.h)}>House ({short(x.h)})</button>
               <button type="button" className="bc-btn" disabled={busy} onClick={() => void save(x.s)}>Senate ({short(x.s)})</button>
               <button type="button" className="bc-btn" disabled={busy} onClick={() => void save(0)}>Remove (0)</button>

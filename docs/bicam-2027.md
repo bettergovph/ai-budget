@@ -49,8 +49,9 @@ senate button to indicate which one. We need a checkbox to approve it."
 
 - Every amount starts at the House bill's (an admin can start a department, or the bill, from the Senate's).
 - Under every amount the editor may set: its input (type pesos, "1.5B", "250M", "75k"; "+5M" or "-5M" changes it; Enter
-  saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, leaving the input saves), then **House** and
-  **Senate**, which apply that version's amount (the one the line has is lit), and **Approve**.
+  saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, leaving the input saves), then **NEP**, **House** and
+  **Senate**, which apply that version's amount (the one the line has is lit; NEP added 2026-12-12: "we need the NEP ≠
+  House as well included and support changes"), and **Approve** under them.
 - **Approval is what the public sees.** The public view shows an amount only once it's approved; everything else reads
   — (pending). Approving names the amount it approves (an untouched line is approved at its starting amount). Changing
   an approved amount (typing, House, Senate, the panel) takes the approval away until someone approves it again;
@@ -65,7 +66,8 @@ senate button to indicate which one. We need a checkbox to approve it."
   reads — until then), and any amount may still change until the report is signed and both chambers ratify it.
 - **⋯** opens the item's history (drafts, approvals, withdrawals), a note, Remove (0), Back to start, and Approve /
   Withdraw approval.
-- **Filters**: All, House ≠ Senate, To approve and Approved (the editor); All, House ≠ Senate and Decided (the public),
+- **Filters**: All, NEP ≠ House, House ≠ Senate, To approve and Approved (the editor); All, NEP ≠ House, House ≠ Senate
+  and Decided (the public),
   and a search of headings, titles, places and offices.
 - **CSV**: a department or an annex, every line of the bill (General Summary), the log; the editor's carry `approved`.
 - Below 1366px the editor's files fold behind the Files button so the table keeps its controls in view.
