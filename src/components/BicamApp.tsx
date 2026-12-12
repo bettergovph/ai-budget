@@ -401,15 +401,22 @@ function TopBar() {
         </>}
       </div>
       <div className="bc-controls">
-        {editorView && (
+        {/* Only an admin switches it; an encoder reads which version (a greyed-out menu looked like a placeholder:
+            Jason, 2026-12-12). To take the Senate's amount on a line, an encoder uses its Senate button. */}
+        {editorView && me?.admin && (
           <label className="bc-base">
             <span>Start from</span>
-            <select value={base} disabled={!me?.admin} onChange={(e) => void setBase('base', e.target.value as Base)}
-              title={me?.admin ? 'Every line and project the encoders haven’t set starts from this version.' : 'Only an admin changes this.'}>
+            <select value={base} onChange={(e) => void setBase('base', e.target.value as Base)}
+              title="Every line and project the encoders haven’t set starts from this version.">
               <option value="house">House bill</option>
               <option value="senate">Senate’s version</option>
             </select>
           </label>
+        )}
+        {editorView && !me?.admin && (
+          <span className="bc-base" title="Every line and project nobody has set starts from this version. Only an admin switches it; on a line, the Senate button takes the Senate’s amount.">
+            Starts from the <b>{BASE_LABEL[base]}</b><span className="bc-base-note">(admins switch this)</span>
+          </span>
         )}
         <span className={`bc-live bc-pulse ${online ? 'on' : 'off'}`} title={online ? `Live: entry #${seq}` : 'Offline: retrying'}>
           <span className="bc-dot" />{online ? 'Live' : 'Offline'}
