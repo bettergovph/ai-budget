@@ -211,6 +211,21 @@
 .bc-btn-approve { background: #2e8b4e; border-color: #2e8b4e; color: #fff; }
 .bc-btn-approve:hover:not(:disabled) { background: #256f3e; color: #fff; border-color: #256f3e; }
 
+.bc-draft { display: block; font-size: 0.64rem; color: #8a4b00; font-weight: 600; margin-top: 0.15rem; }
+.bc-mode-editor .bc-total-drafts { background: #5a3a08; border-color: #a0701c; }
+
+/* The public's notice: the conference is ongoing */
+.bc-ongoing {
+  display: flex; gap: 0.75rem; align-items: flex-start; margin: 0; padding: 0.6rem 1rem;
+  background: #eef8f0; border-bottom: 1px solid #bfe3c8; color: #1d4d2b; font-size: 0.86rem;
+}
+.bc-ongoing p { margin: 0; max-width: 72rem; line-height: 1.45; }
+.bc-ongoing-tag {
+  flex: none; display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 0.66rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em; color: #1d6b37; background: #fff; border: 1px solid #9fd3ae;
+  border-radius: 999px; padding: 0.15rem 0.55rem; margin-top: 0.05rem;
+}
+
 .bc-notice { background: #fff7db; border: 1px solid #f0d98c; color: #5c4600; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.86rem; max-width: 62rem; }
 
 /* The editor's own header (no site header) */

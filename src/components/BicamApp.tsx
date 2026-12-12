@@ -282,6 +282,25 @@ function DecidedCells({ d, bold = false }: { d: Decided; bold?: boolean }) {
   </>);
 }
 
+/**
+ * The public's notice (Jason, 2026-12-12: "add an info about that it's ongoing and changes are in progress"): the
+ * conference is still going, and every amount here is a change in progress until its report is signed and ratified.
+ */
+function Ongoing() {
+  const { recent } = useLive();
+  const last = recent.find((e) => !e.item.startsWith('set:'));
+  return (
+    <div className="bc-ongoing" role="status">
+      <span className="bc-ongoing-tag"><span className="live-dot" aria-hidden="true" />Ongoing</span>
+      <p>
+        <b>The bicameral conference is still in session, and these changes are in progress.</b> BetterGov’s encoders post
+        each decision as it’s approved; until then a line reads —. Any amount here may still change until the conference
+        report is signed and both chambers ratify it.{last && <> Last change {ago(last.at)}.</>}
+      </p>
+    </div>
+  );
+}
+
 /** The editor's two changes in one cell, House above Senate, so the apply and approve controls fit. */
 function DiffsCell({ b, h, s }: { b: number; h: number; s: number }) {
   return <td className="num bc-diffs"><span title="vs House"><Diff v={b - h} /></span><span title="vs Senate"><Diff v={b - s} /></span></td>;
@@ -352,9 +371,21 @@ function TopBar() {
         })()}
         {editorView && <>
         <div className="bc-total bc-total-approved">
-          <span className="bc-total-k">Approved</span>
+          <span className="bc-total-k">Approved (public)</span>
           <span className="bc-total-v">{sumDecided(overview.depts.map((x) => deptDecided(x.id, values))).k.toLocaleString()}</span>
         </div>
+        {(() => {
+          // Amounts set but not approved: the public doesn't see them (Jason, 2026-12-12: "I have made changes on the
+          // live site but it's not showing up in the public pages").
+          let n = 0;
+          for (const e of values.values()) if (e.value != null && e.approved !== 1 && !e.item.startsWith('set:')) n++;
+          return (
+            <div className={`bc-total ${n ? 'bc-total-drafts' : ''}`} title="Amounts set but not approved yet: the public doesn’t see them until someone ticks Approve">
+              <span className="bc-total-k">Drafts, not public</span>
+              <span className="bc-total-v">{n.toLocaleString()}</span>
+            </div>
+          );
+        })()}
         <div className="bc-total bc-total-bicam">
           <span className="bc-total-k">Bicam</span>
           <span className="bc-total-v" title={`₱${peso(bicam)}`}>{short(bicam)}</span>
@@ -495,6 +526,7 @@ function Shell({ mode }: { mode: BicamMode }) {
           <TopBar />
         </div>
         {live.error && !overview && <p className="bc-error">{live.error}</p>}
+        {!editorView && overview && <Ongoing />}
         {live.error && overview && <p className="bc-warn">The live amounts couldn’t load: {live.error} The page shows each version’s amounts only.</p>}
         <div className={`bc-body ${menu ? 'bc-menu-open' : ''}`}>
           <Files onPick={() => setMenu(false)} />
@@ -897,7 +929,7 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
           <p className="bc-note">{vis.count.toLocaleString()} {vis.count === 1 ? 'line or project matches' : 'lines and projects match'}{vis.auto ? '.' : ': open the headings to see them.'}</p>
         )}
         {canEdit ? (
-          <p className="bc-note bc-keys">Every amount starts at the {BASE_LABEL[base]}’s. <b>House</b> or <b>Senate</b> applies that version’s amount, or type one (pesos, or 1.5B, 250M, +5M; Enter saves and goes to the next line, ↑ ↓ move, Esc puts it back). Then tick <b>Approve</b>: only approved amounts are public. Changing an approved amount takes its approval away until it’s approved again.</p>
+          <p className="bc-note bc-keys">Every amount starts at the {BASE_LABEL[base]}’s. <b>House</b> or <b>Senate</b> applies that version’s amount, or type one (pesos, or 1.5B, 250M, +5M; Enter saves and goes to the next line, ↑ ↓ move, Esc puts it back). Then tick <b>Approve</b>: <b>only approved amounts are public</b>; until then a line is a draft. Changing an approved amount takes its approval away until it’s approved again.</p>
         ) : !editorView && (
           <p className="bc-note bc-keys"><b>—</b> pending: the bicameral conference hasn’t decided it yet. A total adds up what’s decided under it (“3 of 40 decided”), and its change is measured on those lines.</p>
         )}
@@ -1067,6 +1099,9 @@ function ItemRow({ x, depth, dept, base, label, target, onPanel, pjOpen, onPj }:
         {editorView && !editable && !isProject(x) && x.pj?.length ? (
           <span className={`bc-approve-ro ${approved ? 'on' : ''}`}>{approved ? '✓ approved' : 'by its projects'}</span>
         ) : null}
+        {entry && entry.value != null && entry.approved !== 1 && (
+          <span className="bc-draft" title="Saved, but the public doesn’t see it until someone ticks Approve">Draft · not public until approved</span>
+        )}
         {entry && entry.value != null && (entry.name
           ? <span className="bc-who" title={`${entry.name}, ${new Date(entry.at).toLocaleString('en-PH')}${entry.note ? `: ${entry.note}` : ''}`}>{entry.name} · {ago(entry.at)}</span>
           : <span className="bc-who" title={new Date(entry.at).toLocaleString('en-PH')}>changed {ago(entry.at)}</span>)}

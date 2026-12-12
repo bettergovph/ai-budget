@@ -55,8 +55,14 @@ senate button to indicate which one. We need a checkbox to approve it."
   — (pending). Approving names the amount it approves (an untouched line is approved at its starting amount). Changing
   an approved amount (typing, House, Senate, the panel) takes the approval away until someone approves it again;
   unticking withdraws it, and the public line goes back to —.
+- A set amount nobody approved yet says **"Draft · not public until approved"**, and the bar counts them ("Drafts, not
+  public") beside "Approved (public)" (2026-12-12, after the first edits on the live site stayed off the public pages
+  because none was approved).
 - Headings show their progress ("3 of 40 approved", "✓ all approved"); the bar counts the approved lines. A line its
   projects set (FMR, NIA, HFEP) is approved when all its projects are.
+- **The public pages** carry an "Ongoing" notice under the bar (Jason, 2026-12-12: "add an info about that it's ongoing
+  and changes are in progress"): the conference is still in session, decisions are posted as they're approved (a line
+  reads — until then), and any amount may still change until the report is signed and both chambers ratify it.
 - **⋯** opens the item's history (drafts, approvals, withdrawals), a note, Remove (0), Back to start, and Approve /
   Withdraw approval.
 - **Filters**: All, House ≠ Senate, To approve and Approved (the editor); All, House ≠ Senate and Decided (the public),
