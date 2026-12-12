@@ -35,7 +35,12 @@ const MAX_BODY = 16 * 1024;
 const MAX_AMOUNT = 10_000_000_000_000; // ₱10 trillion
 const ITEM_RE = /^[A-Za-z0-9:._-]{1,160}$/;
 const DEPT_RE = /^[a-z0-9-]{1,100}$/;
-const ENTRY_COLS = "seq, item, dept, label, value, text, prev, prev_text, nep, house, senate, note, name, at, undoes";
+const ENTRY_COLS = "seq, item, dept, label, value, approved, text, prev, prev_approved, prev_text, nep, house, senate, note, name, at, undoes";
+/**
+ * What the public sees (Jason, 2026-12-12: "a checkbox to approve it"): approved amounts, and the entries that
+ * withdraw an approval (so a page showing the amount turns it back to pending). Encoders' drafts stay in the editor.
+ */
+const PUBLIC_ENTRY = "(approved = 1 OR prev_approved = 1) AND item NOT LIKE 'set:%'";
 
 interface Editor { memberId: string; name: string; admin: boolean }
 
@@ -61,9 +66,17 @@ async function readsAsEditor(request: Request, env: BicamEnv, url: URL): Promise
   return !!row;
 }
 
-/** What the public sees of an entry: not who made it, nor their note. */
+/** What the public sees of an entry: not who made it, nor their note, nor an amount nobody approved (an entry that
+ *  withdraws an approval reads as pending). */
 function forPublic<T extends Record<string, unknown>>(rows: T[]): T[] {
-  return rows.map((r) => { const { name: _n, note: _t, ...rest } = r; void _n; void _t; return rest as T; });
+  return rows.map((r) => {
+    const { name: _n, note: _t, ...rest } = r;
+    void _n; void _t;
+    const out: Record<string, unknown> = rest;
+    if (out.approved !== 1 && "value" in out) out.value = null;
+    if (out.prev_approved !== 1 && "prev" in out) out.prev = null;
+    return out as T;
+  });
 }
 
 /** The editor behind a writing request, or the response to send instead. */
@@ -104,19 +117,21 @@ async function current(env: BicamEnv, fy: number, item: string) {
 
 /** Appends one entry if the item's newest entry is still `prev` (0: none). Returns the entry, or a 409. */
 async function append(env: BicamEnv, fy: number, ed: Editor, e: {
-  item: string; dept: string | null; label: string; value: number | null; text: string | null;
+  item: string; dept: string | null; label: string; value: number | null; approved: 0 | 1; text: string | null;
   nep: number | null; house: number | null; senate: number | null; note: string; prev: number; undoes: number | null;
 }): Promise<Response> {
   const at = new Date().toISOString();
   const row = await env.DB.prepare(
-    `INSERT INTO bicam_log (fy, item, dept, label, value, text, prev, prev_text, nep, house, senate, note, member_id, name, at, undoes)
+    `INSERT INTO bicam_log (fy, item, dept, label, value, text, prev, prev_text, nep, house, senate, note, member_id, name, at, undoes,
+                            approved, prev_approved)
      SELECT ?1, ?2, ?3, ?4, ?5, ?6,
             (SELECT value FROM bicam_log WHERE fy = ?1 AND item = ?2 ORDER BY seq DESC LIMIT 1),
             (SELECT text FROM bicam_log WHERE fy = ?1 AND item = ?2 ORDER BY seq DESC LIMIT 1),
-            ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14
+            ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?16,
+            COALESCE((SELECT approved FROM bicam_log WHERE fy = ?1 AND item = ?2 ORDER BY seq DESC LIMIT 1), 0)
      WHERE COALESCE((SELECT MAX(seq) FROM bicam_log WHERE fy = ?1 AND item = ?2), 0) = ?15
      RETURNING ${ENTRY_COLS}`,
-  ).bind(fy, e.item, e.dept, e.label, e.value, e.text, e.nep, e.house, e.senate, e.note, ed.memberId, ed.name, at, e.undoes, e.prev)
+  ).bind(fy, e.item, e.dept, e.label, e.value, e.text, e.nep, e.house, e.senate, e.note, ed.memberId, ed.name, at, e.undoes, e.prev, e.approved)
     .first<Record<string, unknown>>();
   if (row) return reply({ entry: row }, 201);
   return fail(409, "changed", "Someone else changed this since you opened it. Their amount is shown now; edit it again if you still mean to.", {
@@ -135,10 +150,13 @@ async function edit(request: Request, env: BicamEnv, fy: number, ed: Editor): Pr
   if (b.value !== null && (value === null || Math.abs(value) > MAX_AMOUNT)) return fail(400, "bad_value", "The amount must be a whole number of pesos.");
   const prev = int(b.prev);
   if (prev === null || prev < 0) return fail(400, "bad_prev", "Missing the entry this edit follows.");
+  // Approval is of an amount: an approved entry names it. A new amount is a draft until someone approves it.
+  const approved = b.approved === true ? 1 : 0;
+  if (approved && value === null) return fail(400, "bad_value", "Approve an amount.");
   const cur = await current(env, fy, item);
-  if (cur && cur.seq === prev && cur.value === value) return reply({ entry: cur, unchanged: true });
+  if (cur && cur.seq === prev && cur.value === value && Number(cur.approved ?? 0) === approved) return reply({ entry: cur, unchanged: true });
   return append(env, fy, ed, {
-    item, dept, label: str(b.label, 300), value, text: null,
+    item, dept, label: str(b.label, 300), value, approved, text: null,
     nep: int(b.nep), house: int(b.house), senate: int(b.senate), note: str(b.note, 1000), prev, undoes: null,
   });
 }
@@ -154,7 +172,8 @@ async function undo(request: Request, env: BicamEnv, fy: number, ed: Editor): Pr
   if (item.startsWith("set:") && !ed.admin) return fail(403, "admin_only", "Only an admin changes the starting version.");
   return append(env, fy, ed, {
     item, dept: (e.dept as string | null) ?? null, label: String(e.label ?? ""),
-    value: (e.prev as number | null) ?? null, text: (e.prev_text as string | null) ?? null,
+    value: (e.prev as number | null) ?? null, approved: Number(e.prev_approved ?? 0) && e.prev != null ? 1 : 0,
+    text: (e.prev_text as string | null) ?? null,
     nep: (e.nep as number | null) ?? null, house: (e.house as number | null) ?? null, senate: (e.senate as number | null) ?? null,
     note: str(b.note, 1000) || `Undo of entry #${seq}`, prev: seq, undoes: seq,
   });
@@ -174,18 +193,19 @@ async function settings(request: Request, env: BicamEnv, fy: number, ed: Editor)
   if (prev === null || prev < 0) return fail(400, "bad_prev", "Missing the entry this follows.");
   return append(env, fy, ed, {
     item: `set:${key}`, dept: m[1] ?? null, label: m[1] ? `Starting version for ${m[1]}` : "Starting version",
-    value: null, text: value, nep: null, house: null, senate: null, note: str(b.note, 1000), prev, undoes: null,
+    value: null, approved: 0, text: value, nep: null, house: null, senate: null, note: str(b.note, 1000), prev, undoes: null,
   });
 }
 
 async function state(env: BicamEnv, fy: number, full: boolean): Promise<Response> {
   const [items, top, recent] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT l.seq, l.item, l.dept, l.value, l.text, l.nep, l.house, l.senate, l.name, l.at, l.note FROM bicam_log l
-       JOIN (SELECT item, MAX(seq) AS seq FROM bicam_log WHERE fy = ?1 GROUP BY item) m ON m.seq = l.seq`,
+      `SELECT l.seq, l.item, l.dept, l.value, l.approved, l.text, l.nep, l.house, l.senate, l.name, l.at, l.note FROM bicam_log l
+       JOIN (SELECT item, MAX(seq) AS seq FROM bicam_log WHERE fy = ?1 GROUP BY item) m ON m.seq = l.seq
+       ${full ? "" : "WHERE l.approved = 1 AND l.item NOT LIKE 'set:%'"}`,
     ).bind(fy),
     env.DB.prepare("SELECT COALESCE(MAX(seq), 0) AS seq, COUNT(*) AS n FROM bicam_log WHERE fy = ?1").bind(fy),
-    env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 ORDER BY seq DESC LIMIT 50`).bind(fy),
+    env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 ${full ? "" : `AND ${PUBLIC_ENTRY}`} ORDER BY seq DESC LIMIT 50`).bind(fy),
   ]);
   const t = (top.results?.[0] ?? { seq: 0, n: 0 }) as { seq: number; n: number };
   const its = (items.results ?? []) as Record<string, unknown>[];
@@ -198,6 +218,7 @@ async function log(env: BicamEnv, fy: number, url: URL, full: boolean): Promise<
   const q = url.searchParams;
   const limit = Math.min(Math.max(Number(q.get("limit")) || 200, 1), 1000);
   const where = ["fy = ?1"];
+  if (!full) where.push(PUBLIC_ENTRY);
   const args: unknown[] = [fy];
   const item = q.get("item");
   if (item) { if (!ITEM_RE.test(item)) return fail(400, "bad_item", "Unknown item."); where.push(`item = ?${args.push(item)}`); }

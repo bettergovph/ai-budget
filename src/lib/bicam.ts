@@ -19,8 +19,11 @@ const BASE = `bicam/${BICAM_FY}`;
 
 export type Base = 'house' | 'senate';
 export const BASE_LABEL: Record<Base, string> = { house: 'House bill', senate: 'Senate' };
-/** Until an admin chooses, amounts start from the Senate's version (the later text, which states every House line it keeps). */
-export const DEFAULT_BASE: Base = 'senate';
+/**
+ * Until an admin chooses, amounts start from the House bill's (Jason, 2026-12-12: "let the numbers default to the hgab
+ * version"; at first the Senate's).
+ */
+export const DEFAULT_BASE: Base = 'house';
 
 // --------------------------------------------------------------------------------------------------------------------
 // Static data
@@ -134,6 +137,10 @@ export interface BEntry {
   dept: string | null;
   label: string;
   value: number | null;
+  /** 1: an encoder approved this amount; the public sees only approved amounts. */
+  approved?: 0 | 1;
+  /** Whether the item was approved before this entry (an entry that withdraws an approval reaches the public too). */
+  prev_approved?: 0 | 1;
   text: string | null;
   prev: number | null;
   prev_text: string | null;
@@ -147,7 +154,7 @@ export interface BEntry {
   undoes: number | null;
 }
 /** An item's newest entry. */
-export type BValue = Pick<BEntry, 'seq' | 'item' | 'dept' | 'value' | 'text' | 'nep' | 'house' | 'senate' | 'name' | 'at' | 'note'>;
+export type BValue = Pick<BEntry, 'seq' | 'item' | 'dept' | 'value' | 'approved' | 'text' | 'nep' | 'house' | 'senate' | 'name' | 'at' | 'note'>;
 export interface BState { fy: number; seq: number; entries: number; items: BValue[]; recent: BEntry[] }
 export interface BMe { editor: boolean; admin: boolean; name: string | null }
 
@@ -184,7 +191,7 @@ export const fetchLog = (q: { before?: number; item?: string; dept?: string; lim
 export const fetchMe = (token: string | null) => api<BMe>('me', {}, token);
 export interface EditBody {
   item: string; dept: string; label: string; nep: number; house: number; senate: number;
-  value: number | null; note: string; prev: number;
+  value: number | null; approved: boolean; note: string; prev: number;
 }
 export const postEdit = (b: EditBody, token: string | null) =>
   api<{ entry: BEntry; unchanged?: boolean }>('edit', { method: 'POST', body: JSON.stringify(b) }, token);
@@ -233,6 +240,13 @@ export function lineFromProjects(x: BLine, values: Values, base: Base): number {
   return v;
 }
 export const isEdited = (x: BItem, values: Values) => values.get(x.id)?.value != null;
+/** An encoder approved its amount (Jason, 2026-12-12: "a checkbox to approve it"). A line its projects set is approved
+ *  when every one of them is. */
+export function isApproved(x: BItem, values: Values): boolean {
+  if (!isProject(x) && x.pj?.length) return x.pj.every((p) => isApproved(p, values));
+  const v = values.get(x.id);
+  return !!v && v.value != null && v.approved === 1;
+}
 export const isEditable = (x: BItem) => isProject(x) || !x.pj?.length;
 
 export interface Sums { n: number; h: number; s: number; b: number }
@@ -249,7 +263,7 @@ export function nodeSums(node: BNode, values: Values, base: Base, cache: WeakMap
 
 /**
  * What the conference has decided, for the public view (Jason, 2026-12-11: "it should be zeroed out or use '--' to
- * indicate that it's still pending"): only items with an entry count. `b` their bicameral amounts, `h`/`s` the House
+ * indicate that it's still pending"): only approved items count (2026-12-12), in the editor too (its progress). `b` their bicameral amounts, `h`/`s` the House
  * and Senate amounts of the same items (so a change is measured on what was decided), `k` how many are decided, `t` how
  * many there are.
  */
@@ -258,8 +272,8 @@ export const NONE: Decided = { b: 0, h: 0, s: 0, k: 0, t: 0 };
 const add = (a: Decided, d: Decided): Decided => ({ b: a.b + d.b, h: a.h + d.h, s: a.s + d.s, k: a.k + d.k, t: a.t + d.t });
 export function itemDecided(x: BItem, values: Values): Decided {
   if (!isProject(x) && x.pj?.length) return x.pj.reduce((a, p) => add(a, itemDecided(p, values)), NONE);
-  const v = values.get(x.id)?.value;
-  return v == null ? { ...NONE, t: 1 } : { b: v, h: x.h, s: x.s, k: 1, t: 1 };
+  const e = values.get(x.id);
+  return e && e.value != null && e.approved === 1 ? { b: e.value, h: x.h, s: x.s, k: 1, t: 1 } : { ...NONE, t: 1 };
 }
 export function nodeDecided(node: BNode, values: Values, cache: WeakMap<object, Decided>): Decided {
   const hit = cache.get(node);
@@ -274,7 +288,7 @@ export function nodeDecided(node: BNode, values: Values, cache: WeakMap<object, 
 export function deptDecided(dept: string, values: Values): Decided {
   let t = NONE;
   for (const v of values.values()) {
-    if (v.dept !== dept || v.value == null || v.item.startsWith('set:')) continue;
+    if (v.dept !== dept || v.value == null || v.approved !== 1 || v.item.startsWith('set:')) continue;
     t = add(t, { b: v.value, h: v.house ?? 0, s: v.senate ?? 0, k: 1, t: 0 });
   }
   return t;
@@ -294,9 +308,11 @@ export function deptTotal(d: { id: string; house: number; senate: number }, valu
   }
   return t;
 }
-export function editedCount(dept: string, values: Values): number {
+export function editedCount(dept: string, values: Values, approvedOnly = false): number {
   let n = 0;
-  for (const v of values.values()) if (v.dept === dept && v.value != null && !v.item.startsWith('set:')) n++;
+  for (const v of values.values()) {
+    if (v.dept === dept && v.value != null && !v.item.startsWith('set:') && (!approvedOnly || v.approved === 1)) n++;
+  }
   return n;
 }
 

@@ -23,7 +23,7 @@ import { useMember } from '../lib/hgab-review-member';
 import {
   BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_ROOT, BICAM_TITLE, BicamApiError, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
   NONE, applyEntries, baseFor, deptDecided, deptTotal, editedCount, itemDecided, nodeDecided, sumDecided, fetchLog, fetchLogSince, fetchMe, fetchState, globalBase, isEditable,
-  isEdited, isProject, itemLabel, itemValue, loadDept, loadOverview, nodeSums, parseAmount, pdfHref, peso, postEdit,
+  isApproved, isEdited, isProject, itemLabel, itemValue, loadDept, loadOverview, nodeSums, parseAmount, pdfHref, peso, postEdit,
   postSetting, postUndo, short, signedShort, startOf, walkItems,
   type BAnnex, type BDept, type BEntry, type BItem, type BLine, type BMe, type BNode, type BOverview, type BProject,
   type Base, type Decided, type Sums, type Values,
@@ -52,7 +52,8 @@ interface Live {
   /** Items others changed in the last seconds, for a flash. */
   flashes: Map<string, number>;
   token: () => Promise<string | null>;
-  edit: (x: BItem, dept: string, label: string, value: number | null, note?: string) => Promise<boolean>;
+  /** Sets an amount (a draft) or, with `approved`, approves (or withdraws approval of) one. */
+  edit: (x: BItem, dept: string, label: string, value: number | null, opts?: { note?: string; approved?: boolean }) => Promise<boolean>;
   undo: (seq: number) => Promise<boolean>;
   setBase: (key: string, value: Base | null) => Promise<void>;
   toast: (msg: string, kind?: 'ok' | 'error') => void;
@@ -66,7 +67,7 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
   const [overview, setOverview] = useState<BOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [values, setValues] = useState<Values>(new Map());
-  const [pending, setPending] = useState<Map<string, number | null>>(new Map());
+  const [pending, setPending] = useState<Map<string, { value: number | null; approved: 0 | 1 }>>(new Map());
   const [recent, setRecent] = useState<BEntry[]>([]);
   const [online, setOnline] = useState(false);
   const [me, setMe] = useState<BMe | null>(null);
@@ -171,19 +172,22 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
   const effective = useMemo(() => {
     if (!pending.size) return values;
     const n = new Map(values);
-    for (const [item, value] of pending) {
+    for (const [item, p] of pending) {
       const cur = n.get(item);
-      n.set(item, { ...(cur ?? { seq: 0, item, dept: null, text: null, nep: null, house: null, senate: null, at: '' }), value });
+      n.set(item, { ...(cur ?? { seq: 0, item, dept: null, text: null, nep: null, house: null, senate: null, at: '' }), ...p });
     }
     return n;
   }, [values, pending]);
 
-  const edit = useCallback(async (x: BItem, dept: string, label: string, value: number | null, note = '') => {
+  const edit = useCallback(async (x: BItem, dept: string, label: string, value: number | null, opts: { note?: string; approved?: boolean } = {}) => {
     const cur = values.get(x.id);
-    if ((cur?.value ?? null) === value && !note) return true;
-    setPending((p) => new Map(p).set(x.id, value));
+    const note = opts.note ?? '';
+    // A new amount is a draft: setting one clears an approval; approving names the amount it approves.
+    const approved = !!opts.approved && value != null;
+    if ((cur?.value ?? null) === value && (cur?.approved === 1) === approved && !note) return true;
+    setPending((p) => new Map(p).set(x.id, { value, approved: approved ? 1 : 0 }));
     try {
-      const r = await postEdit({ item: x.id, dept, label, nep: x.n, house: x.h, senate: x.s, value, note, prev: cur?.seq ?? 0 }, await token());
+      const r = await postEdit({ item: x.id, dept, label, nep: x.n, house: x.h, senate: x.s, value, approved, note, prev: cur?.seq ?? 0 }, await token());
       mine.current.add(r.entry.seq);
       take([r.entry]);
       return true;
@@ -278,6 +282,17 @@ function DecidedCells({ d, bold = false }: { d: Decided; bold?: boolean }) {
   </>);
 }
 
+/** The editor's two changes in one cell, House above Senate, so the apply and approve controls fit. */
+function DiffsCell({ b, h, s }: { b: number; h: number; s: number }) {
+  return <td className="num bc-diffs"><span title="vs House"><Diff v={b - h} /></span><span title="vs Senate"><Diff v={b - s} /></span></td>;
+}
+
+/** The editor's progress under a heading: how many of its lines are approved. */
+function Progress({ d }: { d: Decided }) {
+  if (!d.t) return null;
+  return <span className={`bc-who bc-progress ${d.k === d.t ? 'all' : ''}`}>{d.k === d.t ? '✓ all approved' : `${d.k.toLocaleString()} of ${d.t.toLocaleString()} approved`}</span>;
+}
+
 function Toasts({ toasts }: { toasts: { id: number; msg: string; kind: string }[] }) {
   return (
     <div className="bc-toasts" role="status" aria-live="polite">
@@ -336,6 +351,10 @@ function TopBar() {
           );
         })()}
         {editorView && <>
+        <div className="bc-total bc-total-approved">
+          <span className="bc-total-k">Approved</span>
+          <span className="bc-total-v">{sumDecided(overview.depts.map((x) => deptDecided(x.id, values))).k.toLocaleString()}</span>
+        </div>
         <div className="bc-total bc-total-bicam">
           <span className="bc-total-k">Bicam</span>
           <span className="bc-total-v" title={`₱${peso(bicam)}`}>{short(bicam)}</span>
@@ -356,8 +375,8 @@ function TopBar() {
             <span>Start from</span>
             <select value={base} disabled={!me?.admin} onChange={(e) => void setBase('base', e.target.value as Base)}
               title={me?.admin ? 'Every line and project the encoders haven’t set starts from this version.' : 'Only an admin changes this.'}>
-              <option value="senate">Senate’s version</option>
               <option value="house">House bill</option>
+              <option value="senate">Senate’s version</option>
             </select>
           </label>
         )}
@@ -390,12 +409,12 @@ function Files({ onPick }: { onPick?: () => void }) {
           <div className="bc-vol-h">{v.name}</div>
           {v.depts.map((id) => {
             const d = rows.get(id)!;
-            const n = editedCount(id, values);
+            const n = editedCount(id, values, true);
             return (
               <Link key={id} to={paths.dept(id)} className={`bc-file ${on(paths.dept(id))}`} onClick={onPick}>
                 <span className="bc-roman">{d.roman}</span>
                 <span className="bc-file-name">{titleCase(d.name)}</span>
-                {n > 0 && <span className="bc-count" title={`${n} ${editorView ? 'edited' : 'decided'}`}>{n}</span>}
+                {n > 0 && <span className="bc-count" title={`${n} ${editorView ? 'approved' : 'decided'}`}>{n}</span>}
               </Link>
             );
           })}
@@ -496,7 +515,7 @@ export default function BicamApp({ mode }: { mode: BicamMode }) {
 // General Summary
 
 function Summary() {
-  const { overview, values, paths, editorView, entries } = useLive();
+  const { overview, values, paths, editorView } = useLive();
   const [exporting, setExporting] = useState<string | null>(null);
   const o = overview!;
   const rows = new Map(o.depts.map((d) => [d.id, d]));
@@ -535,7 +554,7 @@ function Summary() {
               <b> —</b> (pending); a total adds up only what’s decided, and its change is measured on those same lines.
               Congress can’t appropriate more than the NEP’s programmed total.
             </p>
-            {entries === 0 && <p className="bc-notice">No decisions from the bicameral conference yet: every line is pending (—).</p>}
+            {sumDecided(o.depts.map((d) => deptDecided(d.id, values))).k === 0 && <p className="bc-notice">No decisions from the bicameral conference yet: every line is pending (—).</p>}
           </>
         )}
         <div className="bc-actions">
@@ -546,7 +565,7 @@ function Summary() {
       </div>
       <table className="bc-table bc-sum-table">
         <thead>
-          <tr><th>Department</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th><th className="num bc-col-bicam">Bicam</th><th className="num">vs House</th><th className="num">vs Senate</th><th className="num">{editorView ? 'Edited' : 'Decided'}</th></tr>
+          <tr><th>Department</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th><th className="num bc-col-bicam">Bicam</th><th className="num">vs House</th><th className="num">vs Senate</th><th className="num">{editorView ? 'Approved' : 'Decided'}</th></tr>
         </thead>
         <tbody>
           {o.volumes.map((v) => (
@@ -555,7 +574,7 @@ function Summary() {
               {v.depts.map((id) => {
                 const d = rows.get(id)!;
                 const b = deptTotal(d, values);
-                const n = editedCount(id, values);
+                const n = editedCount(id, values, true);
                 const own = baseFor(values, id);
                 const dd = deptDecided(id, values);
                 return (
@@ -618,19 +637,21 @@ function Summary() {
 // A department, an annex
 
 // Jason, 2026-12-11: "we don't need the "removed by senate" and "inserted by senate", "dropped by the house"".
-type Filter = 'all' | 'differ' | 'edited';
-const FILTERS: { key: Filter; label: string; title: string }[] = [
+type Filter = 'all' | 'differ' | 'unapproved' | 'approved';
+const FILTERS: { key: Filter; label: string; title: string; editor?: true }[] = [
   { key: 'all', label: 'All', title: 'Every line' },
   { key: 'differ', label: 'House ≠ Senate', title: 'Where the House bill and the Senate disagree: what the conference has to settle' },
-  { key: 'edited', label: 'Decided', title: 'Lines and projects the bicameral conference has decided' },
+  { key: 'unapproved', label: 'To approve', title: 'Lines and projects not approved yet', editor: true },
+  { key: 'approved', label: 'Decided', title: 'Lines and projects the bicameral conference has decided' },
 ];
-const asFilter = (f: string | null): Filter => (FILTERS.some((x) => x.key === f) ? (f as Filter) : 'all');
+const asFilter = (f: string | null): Filter => (f === 'edited' ? 'approved' : FILTERS.some((x) => x.key === f) ? (f as Filter) : 'all');
 
 function itemMatches(x: BItem, f: Filter, values: Values): boolean {
   switch (f) {
     case 'all': return true;
     case 'differ': return x.h !== x.s;
-    case 'edited': return isEdited(x, values);
+    case 'approved': return isApproved(x, values);
+    case 'unapproved': return isEditable(x) && !isApproved(x, values);
   }
 }
 
@@ -745,7 +766,7 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
   const dcache = useMemo(() => new WeakMap<object, Decided>(), [values]); // eslint-disable-line react-hooks/exhaustive-deps
   const vis = useMemo(() => (dept ? visibility(dept, { filter, q, focus: focus ?? null }, values) : null),
     // The changed filter follows the values; the rest don't.
-    [dept, filter, q, focus, filter === 'edited' ? values : null]); // eslint-disable-line react-hooks/exhaustive-deps
+    [dept, filter, q, focus, filter === 'approved' || filter === 'unapproved' ? values : null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <p className="bc-error">{err}</p>;
   if (!dept || !row || !vis) return <p className="bc-empty">Loading {row ? titleCase(row.name) : 'the department'}…</p>;
@@ -773,8 +794,8 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
         </td>
         <td className="num">{peso(t.n)}</td><td className="num">{peso(t.h)}</td><td className="num">{peso(t.s)}</td>
         {editorView ? (<>
-          <td className="num bc-col-bicam bc-sum">{peso(t.b)}</td>
-          <td className="num"><Diff v={t.b - t.h} /></td><td className="num"><Diff v={t.b - t.s} /></td>
+          <td className="num bc-col-bicam bc-sum">{peso(t.b)}<Progress d={nodeDecided(n, values, dcache)} /></td>
+          <DiffsCell b={t.b} h={t.h} s={t.s} />
         </>) : <DecidedCells d={nodeDecided(n, values, dcache)} bold />}
         <td />
       </tr>,
@@ -831,8 +852,8 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
         </td>
         <td className="num">{peso(t.n)}</td><td className="num">{peso(t.h)}</td><td className="num">{peso(t.s)}</td>
         {editorView ? (<>
-          <td className="num bc-col-bicam bc-sum">{peso(t.b)}</td>
-          <td className="num"><Diff v={t.b - t.h} /></td><td className="num"><Diff v={t.b - t.s} /></td>
+          <td className="num bc-col-bicam bc-sum">{peso(t.b)}<Progress d={ad} /></td>
+          <DiffsCell b={t.b} h={t.h} s={t.s} />
         </>) : <DecidedCells d={ad} bold />}
         <td />
       </tr>,
@@ -841,7 +862,8 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
   }
 
   const volume = overview!.volumes.find((v) => v.key === dept.volume)?.name;
-  const filters = FILTERS.map((f) => (f.key === 'edited' && editorView ? { ...f, label: 'Edited', title: 'Lines and projects an encoder has set' } : f));
+  const filters = FILTERS.filter((f) => editorView || !f.editor)
+    .map((f) => (f.key === 'approved' && editorView ? { ...f, label: 'Approved', title: 'Lines and projects an encoder approved' } : f));
   return (
     <div className="bc-dept">
       <div className="bc-view-head">
@@ -875,7 +897,7 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
           <p className="bc-note">{vis.count.toLocaleString()} {vis.count === 1 ? 'line or project matches' : 'lines and projects match'}{vis.auto ? '.' : ': open the headings to see them.'}</p>
         )}
         {canEdit ? (
-          <p className="bc-note bc-keys">Type in a bicam amount: pesos, or 1.5B, 250M, +5M. Enter saves and goes to the next line; ↑ ↓ move; Esc puts it back. H, S and 0 take the House amount, the Senate’s, or remove the line; ↺ back to where it starts.</p>
+          <p className="bc-note bc-keys">Every amount starts at the {BASE_LABEL[base]}’s. <b>House</b> or <b>Senate</b> applies that version’s amount, or type one (pesos, or 1.5B, 250M, +5M; Enter saves and goes to the next line, ↑ ↓ move, Esc puts it back). Then tick <b>Approve</b>: only approved amounts are public. Changing an approved amount takes its approval away until it’s approved again.</p>
         ) : !editorView && (
           <p className="bc-note bc-keys"><b>—</b> pending: the bicameral conference hasn’t decided it yet. A total adds up what’s decided under it (“3 of 40 decided”), and its change is measured on those lines.</p>
         )}
@@ -886,7 +908,9 @@ function DeptView({ deptId, focus, annex }: { deptId: string; focus?: ViewOpts['
             <tr>
               <th>{annex ? 'Program › activity › region › office › project' : 'Line'}</th>
               <th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th>
-              <th className="num bc-col-bicam">Bicam</th><th className="num">vs House</th><th className="num">vs Senate</th><th className={canEdit ? 'bc-act-h' : 'bc-act-h-ro'} />
+              <th className="num bc-col-bicam">Bicam</th>
+              {editorView ? <th className="num" title="The bicam amount against the House bill’s, and against the Senate’s">vs House · Senate</th> : <><th className="num">vs House</th><th className="num">vs Senate</th></>}
+              <th className="bc-act-h-ro" />
             </tr>
           </thead>
           <tbody>{rows}</tbody>
@@ -937,8 +961,8 @@ function DeptBase({ deptId }: { deptId: string }) {
       <span>Start from</span>
       <select value={own ?? ''} onChange={(e) => void setBase(`base:${deptId}`, (e.target.value || null) as Base | null)}>
         <option value="">Like the whole bill ({BASE_LABEL[g]})</option>
-        <option value="senate">Senate’s version</option>
         <option value="house">House bill</option>
+        <option value="senate">Senate’s version</option>
       </select>
     </label>
   );
@@ -1002,9 +1026,11 @@ function ItemRow({ x, depth, dept, base, label, target, onPanel, pjOpen, onPj }:
   const editable = canEdit && isEditable(x);
   const flash = flashes.has(x.id);
   const childEdited = !isProject(x) && !!x.pj?.some((p) => isEdited(p, values));
+  const approved = isApproved(x, values);
   const set = (value: number | null) => void edit(x, dept, label, value);
+  const approve = (on: boolean) => void edit(x, dept, label, v, { approved: on });
   return (
-    <tr data-item={x.id} className={`bc-item ${isProject(x) ? 'bc-proj' : 'bc-line'} ${edited ? 'bc-edited' : ''} ${flash ? 'bc-flash' : ''} ${target ? 'bc-target' : ''} ${x.h !== x.s ? 'bc-differs' : ''}`}>
+    <tr data-item={x.id} className={`bc-item ${isProject(x) ? 'bc-proj' : 'bc-line'} ${edited ? 'bc-edited' : ''} ${editorView && approved ? 'bc-approved' : ''} ${flash ? 'bc-flash' : ''} ${target ? 'bc-target' : ''} ${x.h !== x.s ? 'bc-differs' : ''}`}>
       <td className="bc-label" style={{ paddingLeft: `${0.5 + depth * 1.1}rem` }}>
         {pjOpen !== undefined && <button type="button" className="bc-caret" aria-expanded={pjOpen} onClick={onPj} title="Its projects">{pjOpen ? '▾' : '▸'}</button>}
         {isProject(x) ? (
@@ -1025,23 +1051,30 @@ function ItemRow({ x, depth, dept, base, label, target, onPanel, pjOpen, onPj }:
       <td className={`num bc-col-bicam ${editable ? 'bc-editable' : ''} ${edited || childEdited ? '' : 'bc-unset'}`}>
         {editable ? <AmountInput value={v} onSave={set} x={x} />
           : <span className={childEdited ? 'bc-from-pj' : ''} title={!isProject(x) && x.pj?.length ? 'Its projects set it.' : undefined}>{peso(v)}</span>}
+        {editable && (
+          <span className="bc-apply">
+            {/* Jason, 2026-12-12: "an apply button on either house or senate button to indicate which one", "a checkbox to
+                approve it". The button whose amount the line has is lit. */}
+            <button type="button" className={`bc-apply-btn ${v === x.h ? 'on' : ''}`} onClick={() => set(x.h)}
+              title={`Apply the House bill’s amount (${peso(x.h)})`} aria-pressed={v === x.h}>House</button>
+            <button type="button" className={`bc-apply-btn ${v === x.s ? 'on' : ''}`} onClick={() => set(x.s)}
+              title={`Apply the Senate’s amount (${peso(x.s)})`} aria-pressed={v === x.s}>Senate</button>
+            <label className={`bc-approve ${approved ? 'on' : ''}`} title={approved ? 'Approved: the public sees this amount. Untick to withdraw.' : `Approve ${peso(v)}: the public will see it`}>
+              <input type="checkbox" checked={approved} onChange={(e) => approve(e.target.checked)} />Approve
+            </label>
+          </span>
+        )}
+        {editorView && !editable && !isProject(x) && x.pj?.length ? (
+          <span className={`bc-approve-ro ${approved ? 'on' : ''}`}>{approved ? '✓ approved' : 'by its projects'}</span>
+        ) : null}
         {entry && entry.value != null && (entry.name
           ? <span className="bc-who" title={`${entry.name}, ${new Date(entry.at).toLocaleString('en-PH')}${entry.note ? `: ${entry.note}` : ''}`}>{entry.name} · {ago(entry.at)}</span>
           : <span className="bc-who" title={new Date(entry.at).toLocaleString('en-PH')}>changed {ago(entry.at)}</span>)}
       </td>
-      <td className="num"><Diff v={v - x.h} /></td>
-      <td className="num"><Diff v={v - x.s} /></td>
+      <DiffsCell b={v} h={x.h} s={x.s} />
       </>)}
       <td className="bc-act">
-        {editable && (
-          <>
-            <button type="button" title={`Take the House bill’s amount (${peso(x.h)})`} onClick={() => set(x.h)} disabled={v === x.h}>H</button>
-            <button type="button" title={`Take the Senate’s amount (${peso(x.s)})`} onClick={() => set(x.s)} disabled={v === x.s}>S</button>
-            <button type="button" title="Remove: set it to zero" onClick={() => set(0)} disabled={v === 0}>0</button>
-            <button type="button" title={`Back to where it starts (${BASE_LABEL[base]}: ${peso(startOf(x, base))})`} onClick={() => set(null)} disabled={!edited}>↺</button>
-          </>
-        )}
-        <button type="button" title={canEdit ? 'History and notes' : 'History'} onClick={onPanel}>⋯</button>
+        <button type="button" className="bc-more-btn" title={canEdit ? 'History, notes, remove, back to start' : 'History'} onClick={onPanel}>⋯</button>
       </td>
     </tr>
   );
@@ -1114,7 +1147,7 @@ function ItemPanel({ x, label, dept, base, onClose }: { x: BItem; label: string;
   }, [onClose]);
   const save = async (value: number | null) => {
     setBusy(true);
-    const ok = await edit(x, dept, label, value, note.trim());
+    const ok = await edit(x, dept, label, value, { note: note.trim() });
     setBusy(false);
     if (ok) { setText(''); setNote(''); }
   };
@@ -1154,6 +1187,10 @@ function ItemPanel({ x, label, dept, base, onClose }: { x: BItem; label: string;
               <button type="button" className="bc-btn" disabled={busy} onClick={() => void save(x.s)}>Senate ({short(x.s)})</button>
               <button type="button" className="bc-btn" disabled={busy} onClick={() => void save(0)}>Remove (0)</button>
               <button type="button" className="bc-btn" disabled={busy || entry?.value == null} onClick={() => void save(null)}>Back to start</button>
+              <button type="button" className={`bc-btn ${isApproved(x, values) ? '' : 'bc-btn-approve'}`} disabled={busy}
+                onClick={async () => { setBusy(true); await edit(x, dept, label, v, { approved: !isApproved(x, values), note: note.trim() }); setBusy(false); setNote(''); }}>
+                {isApproved(x, values) ? 'Withdraw approval' : `Approve ${short(v)}`}
+              </button>
             </div>
           </form>
         )}
@@ -1165,6 +1202,8 @@ function ItemPanel({ x, label, dept, base, onClose }: { x: BItem; label: string;
               <li key={e.seq}>
                 <span className="bc-muted">#{e.seq} · {new Date(e.at).toLocaleString('en-PH')}</span> {e.name && <b>{e.name}</b>}{' '}
                 {e.prev == null ? 'start' : peso(e.prev)} → {e.value == null ? 'back to start' : peso(e.value)}
+                {e.approved === 1 && <span className="bc-chip bc-chip-ok">approved</span>}
+                {e.approved !== 1 && e.prev_approved === 1 && <span className="bc-chip">approval withdrawn</span>}
                 {e.undoes && <span className="bc-chip">undo of #{e.undoes}</span>}
                 {e.note && <div className="bc-hist-note">{e.note}</div>}
                 {canEdit && i === 0 && entry?.seq === e.seq && <button type="button" className="bc-link" onClick={() => void undo(e.seq)}>Undo</button>}
@@ -1203,9 +1242,9 @@ function LogView() {
   };
   const names = new Map(overview!.depts.map((d) => [d.id, titleCase(d.name)]));
   const csv = () => download(`bettergov-bicam-2027-${editorView ? 'edit-log' : 'changes'}.csv`, [
-    ['entry', 'at', ...(editorView ? ['encoder'] : []), 'department', 'item', 'what', 'from', 'to', 'nep', 'house', 'senate', ...(editorView ? ['note'] : []), 'undoes'],
+    ['entry', 'at', ...(editorView ? ['encoder'] : []), 'department', 'item', 'what', 'from', 'to', 'approved', 'nep', 'house', 'senate', ...(editorView ? ['note'] : []), 'undoes'],
     ...(entries ?? []).map((e) => [String(e.seq), e.at, ...(editorView ? [e.name ?? ''] : []), e.dept ?? '', e.item, e.label,
-      e.prev == null ? (e.prev_text ?? '') : String(e.prev), e.value == null ? (e.text ?? '') : String(e.value),
+      e.prev == null ? (e.prev_text ?? '') : String(e.prev), e.value == null ? (e.text ?? '') : String(e.value), e.approved === 1 ? 'yes' : 'no',
       String(e.nep ?? ''), String(e.house ?? ''), String(e.senate ?? ''), ...(editorView ? [e.note ?? ''] : []), String(e.undoes ?? '')]),
   ]);
   return (
@@ -1213,8 +1252,8 @@ function LogView() {
       <div className="bc-view-head">
         <h2>{editorView ? 'Edit log' : 'Every change'}</h2>
         <p className="bc-note">{editorView
-          ? 'Every edit, newest first. Nothing is deleted: an undo is an entry of its own.'
-          : 'Every change the bicameral conference has made to a line or a project, as encoded, newest first. A correction is a change of its own.'}</p>
+          ? 'Every edit, newest first, drafts and approvals. Nothing is deleted: an undo is an entry of its own.'
+          : 'Every decision of the bicameral conference on a line or a project, as approved by BetterGov’s encoders, newest first. A correction is a decision of its own.'}</p>
         <div className="bc-toolbar">
           <select value={dept} onChange={(e) => setDept(e.target.value)}>
             <option value="">Every department</option>
@@ -1225,7 +1264,7 @@ function LogView() {
       </div>
       {entries == null ? <p className="bc-empty">Loading…</p> : entries.length === 0 ? <p className="bc-empty">No changes yet.</p> : (
         <table className="bc-table bc-log-table">
-          <thead><tr><th>#</th><th>When</th>{editorView && <th>Who</th>}<th>What</th><th className="num">From</th><th className="num">To</th>{editorView && <><th>Note</th><th /></>}</tr></thead>
+          <thead><tr><th>#</th><th>When</th>{editorView && <th>Who</th>}<th>What</th><th className="num">From</th><th className="num">To</th>{editorView && <><th>Approved</th><th>Note</th><th /></>}</tr></thead>
           <tbody>
             {entries.map((e) => {
               const setting = e.item.startsWith('set:');
@@ -1243,9 +1282,10 @@ function LogView() {
                     {!editorView && e.undoes && <span className="bc-chip">correction</span>}
                   </td>
                   <td className="num">{setting ? (e.prev_text ?? 'default') : e.prev == null ? 'start' : peso(e.prev)}</td>
-                  <td className="num">{setting ? (e.text ?? 'default') : e.value == null ? 'back to start' : peso(e.value)}</td>
+                  <td className="num">{setting ? (e.text ?? 'default') : !editorView && e.approved !== 1 ? 'withdrawn: pending again' : e.value == null ? 'back to start' : peso(e.value)}</td>
                   {editorView && (
                     <>
+                      <td>{e.approved === 1 ? <span className="bc-chip bc-chip-ok">approved</span> : e.prev_approved === 1 ? <span className="bc-chip">withdrawn</span> : ''}</td>
                       <td>{e.note}{e.undoes && <span className="bc-chip">undo of #{e.undoes}</span>}</td>
                       <td>{canEdit && latest && <button type="button" className="bc-link" onClick={() => void undo(e.seq)}>Undo</button>}</td>
                     </>
@@ -1266,7 +1306,7 @@ function LogView() {
 
 // The public's bicam column is empty while a line is pending.
 const csvHead = (full: boolean) => ['department', 'agency', 'headings', 'item_id', 'kind', 'class', 'title', 'nep', 'house', 'senate', 'bicam',
-  'changed_at', ...(full ? ['edited_by', 'note'] : [])];
+  'changed_at', ...(full ? ['approved', 'edited_by', 'note'] : [])];
 function deptCsvRows(d: BDept, values: Values, full: boolean, focus?: ViewOpts['focus']): string[][] {
   const base = baseFor(values, d.id);
   const out: string[][] = [];
@@ -1280,7 +1320,7 @@ function deptCsvRows(d: BDept, values: Values, full: boolean, focus?: ViewOpts['
         isProject(x) ? '' : CLASS_LABEL[(x as BLine).e], isProject(x) ? (x as BProject).t : '',
         String(x.n), String(x.h), String(x.s),
         full ? String(itemValue(x, values, base)) : (() => { const dd = itemDecided(x, values); return dd.k ? String(dd.b) : ''; })(),
-        set ? e!.at : '', ...(full ? [set ? e!.name ?? '' : '', set ? e!.note ?? '' : ''] : []),
+        set ? e!.at : '', ...(full ? [isApproved(x, values) ? 'yes' : 'no', set ? e!.name ?? '' : '', set ? e!.note ?? '' : ''] : []),
       ]);
     }
   }

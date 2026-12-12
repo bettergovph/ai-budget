@@ -34,8 +34,8 @@ Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.
   - Farm-to-market roads (Annex A-1), HFEP (A-3), NIA (A-4): under the line they break down. Such a line's bicameral
     amount follows its projects: where it starts, plus what its projects move.
 - **The bicameral amount ("Bicam"; first labelled "Bicam (SGAB)", then Jason: "change the sgab to just bicam")** of every line and project: the newest edit's, else where it starts: the
-  Senate's amount or the House bill's (an admin's setting, for the whole bill and per department; until set, the
-  Senate's version). Put an item back by typing its amount; remove it by setting 0.
+  House bill's amount or the Senate's (an admin's setting, for the whole bill and per department; until set, the
+  House bill's: Jason, 2026-12-12, "let the numbers default to the hgab version"; it was the Senate's at first). Put an item back by typing its amount; remove it by setting 0.
 - **Navigation follows the documents**: General Summary; Volume I-A and I-B, department by department in the bill's
   order (roman numerals); the annexes; the edit log.
 - **Live**: every page polls the log every 4 seconds (15 in a background tab); others' edits flash; totals follow.
@@ -44,23 +44,38 @@ Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.
 
 ## Editing
 
-- Every amount the editor may set is an input, always there. Type pesos ("1,234,000", "1.5B", "250M", "75k"; "+5M"
-  or "-5M" changes the current amount); Enter saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, and
-  leaving the input saves. Row buttons: **H** (the House bill's amount), **S** (the Senate's), **0** (remove), **↺**
-  (back to where it starts), **⋯** (the item's history, a note, undo).
-- **Filters**: All, House ≠ Senate (what the conference has to settle), and Decided (the public) / Edited (the editor),
-  and a search of headings, titles, places and offices. (Removed by the Senate, inserted by the Senate and dropped by the
-  House went 2026-12-11: "we don't need" them.)
-- **CSV**: a department or an annex, every line of the bill (General Summary), the edit log.
+Jason, 2026-12-12: "We need to make the hgab values by default. We need to have an apply button on either house or
+senate button to indicate which one. We need a checkbox to approve it."
+
+- Every amount starts at the House bill's (an admin can start a department, or the bill, from the Senate's).
+- Under every amount the editor may set: its input (type pesos, "1.5B", "250M", "75k"; "+5M" or "-5M" changes it; Enter
+  saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, leaving the input saves), then **House** and
+  **Senate**, which apply that version's amount (the one the line has is lit), and **Approve**.
+- **Approval is what the public sees.** The public view shows an amount only once it's approved; everything else reads
+  — (pending). Approving names the amount it approves (an untouched line is approved at its starting amount). Changing
+  an approved amount (typing, House, Senate, the panel) takes the approval away until someone approves it again;
+  unticking withdraws it, and the public line goes back to —.
+- Headings show their progress ("3 of 40 approved", "✓ all approved"); the bar counts the approved lines. A line its
+  projects set (FMR, NIA, HFEP) is approved when all its projects are.
+- **⋯** opens the item's history (drafts, approvals, withdrawals), a note, Remove (0), Back to start, and Approve /
+  Withdraw approval.
+- **Filters**: All, House ≠ Senate, To approve and Approved (the editor); All, House ≠ Senate and Decided (the public),
+  and a search of headings, titles, places and offices.
+- **CSV**: a department or an annex, every line of the bill (General Summary), the log; the editor's carry `approved`.
+- Below 1366px the editor's files fold behind the Files button so the table keeps its controls in view.
 
 ## The log (D1)
 
-`bicam_log` (scripts/bicam/bicam-schema.sql) is append-only (triggers refuse UPDATE and DELETE): one entry per edit
+`bicam_log` (scripts/bicam/bicam-schema.sql; an older log gets `approved` and `prev_approved` from
+`migrate-001-approved.sql`, run before the code that reads them is deployed) is append-only (triggers refuse UPDATE and DELETE): one entry per edit
 with the item, its department, the amount (NULL: back to where it starts), the amount before, the item's NEP, House
 and Senate amounts as the page had them (so a department's bicameral total is computable from the log alone), a
 note, the editor's name and the time. An undo is an entry of its own (`undoes`). An item's amount is its newest
 entry's. An edit names the entry it follows (`prev`): if someone else edited the item since, the Worker refuses it
 (409) and the page shows their amount.
+
+The public reads only approved amounts: `state` returns an item only if its newest entry is approved, and `log` only
+approvals and the entries that withdraw one (with no amount). Drafts never leave the editor.
 
 Who may edit: members signed in with the project reviewer's sign-in (Clerk) whose verified email is in
 `bicam_editors` (`role` 'editor' or 'admin'; admins also set the starting version). Reading is open: without an
