@@ -30,6 +30,7 @@
 .bc-controls { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.82rem; }
 .bc-base { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--ink-2); }
 .bc-base select, .bc-toolbar select { font: inherit; font-size: 0.8rem; padding: 0.2rem 0.35rem; border: 1px solid var(--rule); border-radius: 5px; background: #fff; }
+.bc-base-note { margin-left: 0.35rem; opacity: 0.7; font-size: 0.72rem; }
 .bc-live { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; }
 .bc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-mute); }
 .bc-live.on .bc-dot { background: #22b14c; animation: live-dot 1.6s ease-in-out infinite; }
@@ -210,6 +211,21 @@
 .bc-chip-ok { background: #e3f5e8; color: #1d6b37; }
 .bc-btn-approve { background: #2e8b4e; border-color: #2e8b4e; color: #fff; }
 .bc-btn-approve:hover:not(:disabled) { background: #256f3e; color: #fff; border-color: #256f3e; }
+
+.bc-draft { display: block; font-size: 0.64rem; color: #8a4b00; font-weight: 600; margin-top: 0.15rem; }
+.bc-mode-editor .bc-total-drafts { background: #5a3a08; border-color: #a0701c; }
+
+/* The public's notice: the conference is ongoing */
+.bc-ongoing {
+  display: flex; gap: 0.75rem; align-items: flex-start; margin: 0; padding: 0.6rem 1rem;
+  background: #eef8f0; border-bottom: 1px solid #bfe3c8; color: #1d4d2b; font-size: 0.86rem;
+}
+.bc-ongoing p { margin: 0; max-width: 72rem; line-height: 1.45; }
+.bc-ongoing-tag {
+  flex: none; display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 0.66rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em; color: #1d6b37; background: #fff; border: 1px solid #9fd3ae;
+  border-radius: 999px; padding: 0.15rem 0.55rem; margin-top: 0.05rem;
+}
 
 .bc-notice { background: #fff7db; border: 1px solid #f0d98c; color: #5c4600; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.86rem; max-width: 62rem; }
 

@@ -14,7 +14,7 @@ and "make the input visible immediately instead of inline editing".
 
 | View | Address | What |
 |---|---|---|
-| Public | `/bicam/2027` ("Live Bicam", the tab after Overview; in the sitemap) | read only; the site's header; a line the conference hasn't decided shows **—** (pending), and totals add up only what's decided ("3 of 40 decided"), their change measured on those lines (Jason, 2026-12-11: "it should be zeroed out or use '--' to indicate that it's still pending"); the top bar counts the decided lines and what they moved; no encoder's name or note |
+| Public | `/bicam/2027` ("Live Bicam", the tab after Overview; in the sitemap) | read only; the site's header; a line the conference hasn't decided carries over its starting amount (the House bill's) in grey, a decided one is black (Jason, 2026-12-12: "the pending lines can carry over the previous values now"; it read — from 2026-12-11); totals are the whole amount as it stands, decided lines at their decisions and the rest at their starting amounts ("it should sum all and not just the changes"), with "3 of 40 decided"; the bar shows the bicam total against the ceiling and how many lines are decided; no encoder's name or note |
 | Editor | `/bicam/2027/editor` (linked from nowhere, noindex) | no site header; Clerk sign-in first, then the Worker checks `bicam_editors`; an input per amount |
 
 Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.tsx` and `src/pages/BicamEditor.tsx`
@@ -49,17 +49,25 @@ senate button to indicate which one. We need a checkbox to approve it."
 
 - Every amount starts at the House bill's (an admin can start a department, or the bill, from the Senate's).
 - Under every amount the editor may set: its input (type pesos, "1.5B", "250M", "75k"; "+5M" or "-5M" changes it; Enter
-  saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, leaving the input saves), then **House** and
-  **Senate**, which apply that version's amount (the one the line has is lit), and **Approve**.
-- **Approval is what the public sees.** The public view shows an amount only once it's approved; everything else reads
-  — (pending). Approving names the amount it approves (an untouched line is approved at its starting amount). Changing
+  saves and goes to the next line, ↑ ↓ save and move, Esc puts it back, leaving the input saves), then **NEP**, **House** and
+  **Senate**, which apply that version's amount (the one the line has is lit; NEP added 2026-12-12: "we need the NEP ≠
+  House as well included and support changes"), and **Approve** under them.
+- **Approval is what the public sees.** The public view shows a line's decided amount only once it's approved; until
+  then the line carries over its starting amount, in grey. Approving names the amount it approves (an untouched line is approved at its starting amount). Changing
   an approved amount (typing, House, Senate, the panel) takes the approval away until someone approves it again;
-  unticking withdraws it, and the public line goes back to —.
+  unticking withdraws it, and the public line goes back to its starting amount, in grey.
+- A set amount nobody approved yet says **"Draft · not public until approved"**, and the bar counts them ("Drafts, not
+  public") beside "Approved (public)" (2026-12-12, after the first edits on the live site stayed off the public pages
+  because none was approved).
 - Headings show their progress ("3 of 40 approved", "✓ all approved"); the bar counts the approved lines. A line its
   projects set (FMR, NIA, HFEP) is approved when all its projects are.
+- **The public pages** carry an "Ongoing" notice under the bar (Jason, 2026-12-12: "add an info about that it's ongoing
+  and changes are in progress"): the conference is still in session, decisions are posted as they're approved (a line
+  carries over its starting amount until then), and any amount may still change until the report is signed and both chambers ratify it.
 - **⋯** opens the item's history (drafts, approvals, withdrawals), a note, Remove (0), Back to start, and Approve /
   Withdraw approval.
-- **Filters**: All, House ≠ Senate, To approve and Approved (the editor); All, House ≠ Senate and Decided (the public),
+- **Filters**: All, NEP ≠ House, House ≠ Senate, To approve and Approved (the editor); All, NEP ≠ House, House ≠ Senate
+  and Decided (the public),
   and a search of headings, titles, places and offices.
 - **CSV**: a department or an annex, every line of the bill (General Summary), the log; the editor's carry `approved`.
 - Below 1366px the editor's files fold behind the Files button so the table keeps its controls in view.
@@ -74,8 +82,9 @@ note, the editor's name and the time. An undo is an entry of its own (`undoes`).
 entry's. An edit names the entry it follows (`prev`): if someone else edited the item since, the Worker refuses it
 (409) and the page shows their amount.
 
-The public reads only approved amounts: `state` returns an item only if its newest entry is approved, and `log` only
-approvals and the entries that withdraw one (with no amount). Drafts never leave the editor.
+The public reads only approved amounts and the starting-version settings: `state` returns an item only if its newest
+entry is approved (or a setting), and `log` only approvals, the entries that withdraw one (with no amount), and
+settings. Drafts never leave the editor.
 
 Who may edit: members signed in with the project reviewer's sign-in (Clerk) whose verified email is in
 `bicam_editors` (`role` 'editor' or 'admin'; admins also set the starting version). Reading is open: without an

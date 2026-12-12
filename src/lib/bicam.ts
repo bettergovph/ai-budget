@@ -296,14 +296,49 @@ export function deptDecided(dept: string, values: Values): Decided {
 export const sumDecided = (ds: Decided[]) => ds.reduce(add, NONE);
 
 /**
+ * The public's amount for an item: its approved amount, else where it starts (a line its projects set: where it starts,
+ * moved by its approved projects). The public's totals add these up: the whole budget as it stands, decided lines at
+ * their decisions and the rest at their starting amounts (Jason, 2026-12-12: "it should sum all and not just the
+ * changes"). A pending item itself still reads —.
+ */
+export function publicValue(x: BItem, values: Values, base: Base): number {
+  if (!isProject(x) && x.pj?.length) {
+    let v = startOf(x, base);
+    for (const p of x.pj) {
+      const e = values.get(p.id);
+      if (e && e.value != null && e.approved === 1) v += e.value - startOf(p, base);
+    }
+    return v;
+  }
+  const e = values.get(x.id);
+  return e && e.value != null && e.approved === 1 ? e.value : startOf(x, base);
+}
+export interface PublicSums { b: number; k: number; t: number }
+export function nodePublic(node: BNode, values: Values, base: Base, cache: WeakMap<object, PublicSums>): PublicSums {
+  const hit = cache.get(node);
+  if (hit) return hit;
+  const r: PublicSums = { b: 0, k: 0, t: 0 };
+  for (const x of node.x ?? []) {
+    const d = itemDecided(x, values);
+    r.b += publicValue(x, values, base); r.k += d.k; r.t += d.t;
+  }
+  for (const c of node.c ?? []) {
+    const d = nodePublic(c, values, base, cache);
+    r.b += d.b; r.k += d.k; r.t += d.t;
+  }
+  cache.set(node, r);
+  return r;
+}
+
+/**
  * A department's bicameral total without its file: where it starts plus what each of its edited items moves. Each entry
  * carries its item's House and Senate amounts, so any starting version works.
  */
-export function deptTotal(d: { id: string; house: number; senate: number }, values: Values): number {
+export function deptTotal(d: { id: string; house: number; senate: number }, values: Values, approvedOnly = false): number {
   const base = baseFor(values, d.id);
   let t = base === 'house' ? d.house : d.senate;
   for (const v of values.values()) {
-    if (v.dept !== d.id || v.value == null || v.item.startsWith('set:')) continue;
+    if (v.dept !== d.id || v.value == null || v.item.startsWith('set:') || (approvedOnly && v.approved !== 1)) continue;
     t += v.value - ((base === 'house' ? v.house : v.senate) ?? 0);
   }
   return t;
