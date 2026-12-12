@@ -345,7 +345,7 @@ FMR, NIA, HFEP) in any version, NEP / House / Senate / Bicam, in the bill's hier
 documents (General Summary, Volume I-A, I-B, the annexes, the log). Two views of one component
 (`src/components/BicamApp.tsx`): the **public** `/bicam/2027` ("Live Bicam", the top tab after Overview; read only, no
 encoder names or notes) and the **editor** `/bicam/2027/editor` (no site header, Clerk sign-in gate in
-`src/pages/BicamEditor.tsx`, an input per amount; unlinked, noindex). Every edit is an entry in an append-only D1 log
+`src/pages/BicamEditor.tsx`, an input per amount with House / Senate apply buttons and an Approve checkbox; amounts start at the House bill's; unlinked, noindex). **The public sees only approved amounts**; the rest read —. Every edit is an entry in an append-only D1 log
 (`bicam_log`, `scripts/bicam/bicam-schema.sql`); editors are reviewer sign-ins listed in `bicam_editors`; pages poll
 the log (public reads edge-cached 5 s). Static data `npm run build:bicam` → R2 `bicam/2027/` (`upload:bicam`). API:
 `src/worker/bicam.ts`. Docs: `docs/bicam-2027.md` (placement, reconciling lines, setup).

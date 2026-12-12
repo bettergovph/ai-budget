@@ -8,6 +8,8 @@
 --   local:      npm run db:bicam
 --   production: npx wrangler d1 execute budget --remote --file=scripts/bicam/bicam-schema.sql   (ask first)
 --
+-- An existing log gets the approval columns from migrate-001-approved.sql (2026-12-12).
+--
 -- Editors are added by hand, by the verified email they sign in with (the project reviewer's sign-in):
 --   npx wrangler d1 execute budget --remote --command "INSERT INTO bicam_editors (email, name, role, added_at)
 --     VALUES ('someone@example.org', 'Their name', 'editor', datetime('now'))"
@@ -30,6 +32,8 @@ CREATE TABLE IF NOT EXISTS bicam_log (
   dept        TEXT,                           -- the department file the item is in
   label       TEXT NOT NULL DEFAULT '',       -- what the item is, as the editor's page named it
   value       INTEGER,                        -- the bicameral amount, pesos; NULL: back to the starting version's
+  approved    INTEGER NOT NULL DEFAULT 0,     -- 1: an encoder approved this amount (the public sees only approved ones)
+  prev_approved INTEGER NOT NULL DEFAULT 0,   -- whether the item was approved before this entry
   text        TEXT,                           -- a setting's value: 'house' | 'senate' | NULL
   prev        INTEGER,                        -- the item before this entry (NULL: the starting version's)
   prev_text   TEXT,
