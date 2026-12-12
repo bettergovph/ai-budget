@@ -40,7 +40,9 @@ const ENTRY_COLS = "seq, item, dept, label, value, approved, text, prev, prev_ap
  * What the public sees (Jason, 2026-12-12: "a checkbox to approve it"): approved amounts, and the entries that
  * withdraw an approval (so a page showing the amount turns it back to pending). Encoders' drafts stay in the editor.
  */
-const PUBLIC_ENTRY = "(approved = 1 OR prev_approved = 1) AND item NOT LIKE 'set:%'";
+// The starting version is public too: the public's totals count a pending line at its starting amount (Jason,
+// 2026-12-12: "the bicam totals ... should sum all and not just the changes").
+const PUBLIC_ENTRY = "(approved = 1 OR prev_approved = 1 OR item LIKE 'set:%')";
 
 interface Editor { memberId: string; name: string; admin: boolean }
 
@@ -202,7 +204,7 @@ async function state(env: BicamEnv, fy: number, full: boolean): Promise<Response
     env.DB.prepare(
       `SELECT l.seq, l.item, l.dept, l.value, l.approved, l.text, l.nep, l.house, l.senate, l.name, l.at, l.note FROM bicam_log l
        JOIN (SELECT item, MAX(seq) AS seq FROM bicam_log WHERE fy = ?1 GROUP BY item) m ON m.seq = l.seq
-       ${full ? "" : "WHERE l.approved = 1 AND l.item NOT LIKE 'set:%'"}`,
+       ${full ? "" : "WHERE l.approved = 1 OR l.item LIKE 'set:%'"}`,
     ).bind(fy),
     env.DB.prepare("SELECT COALESCE(MAX(seq), 0) AS seq, COUNT(*) AS n FROM bicam_log WHERE fy = ?1").bind(fy),
     env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 ${full ? "" : `AND ${PUBLIC_ENTRY}`} ORDER BY seq DESC LIMIT 50`).bind(fy),
