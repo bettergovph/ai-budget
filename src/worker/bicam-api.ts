@@ -17,7 +17,7 @@
  */
 import { ApiError } from "./public-api";
 import {
-  CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED, applyEntries, approvalCounts, baseFor, deptTotal, isProject, itemDecided,
+  CLASS_LABEL, DELAYED_TEXT, STATUS_LABEL, UNPROGRAMMED, applyEntries, delayedOf, approvalCounts, baseFor, deptTotal, isProject, itemDecided,
   publicValue, walkItems,
   type BDept, type BItem, type BOverview, type BValue, type Values,
 } from "../lib/bicam";
@@ -132,6 +132,8 @@ export async function bicamOverview(env: BicamApiEnv) {
       decided: approvalCounts(d.id, values).decided,
       carried_over: approvalCounts(d.id, values).carried,
       starting_version: startingName(baseFor(values, d.id)),
+      // Decided by the conference, but the encoders are still reconciling it before posting (Jason, 2026-12-13).
+      posting_delayed: !!delayedOf(values, d.id),
       url: `${SITE}/bicam/${FY}/d/${d.id}`,
       api_url: `${SITE}/api/v1/bicam/${FY}/departments/${d.id}`,
     };
@@ -259,6 +261,8 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       bicam_php: bicamTotal,
       decided: decidedHere,
       carried_over: carriedHere,
+      posting_delayed: !!delayedOf(values, id),
+      posting_delayed_note: delayedOf(values, id) ? DELAYED_TEXT : null,
       items: { total: rows.length, returned: page.length, offset },
       rows: page,
       url: `${SITE}/bicam/${FY}/d/${row.id}`,

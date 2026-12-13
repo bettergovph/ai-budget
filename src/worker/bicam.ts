@@ -18,6 +18,8 @@
  *                                             senate, value, prev }] }: carry pending lines over at their starting amounts
  *                                             (approved 2), or take a carry-over back (up to 500 a request); each entry is
  *                                             written only if its item's newest entry is still `prev`
+ *                                             (settings also take `delayed:<dept>` "on" | null: decided, posting delayed;
+ *                                             any encoder)
  *   POST /api/bicam/2027/settings             { key: "base" | "base:<dept>", value: "house" | "senate" | null, prev }:
  *                                             the version amounts start from; admins only
  *
@@ -178,7 +180,7 @@ async function undo(request: Request, env: BicamEnv, fy: number, ed: Editor): Pr
   const e = await env.DB.prepare(`SELECT ${ENTRY_COLS} FROM bicam_log WHERE fy = ?1 AND seq = ?2`).bind(fy, seq).first<Record<string, unknown>>();
   if (!e) return fail(404, "not_found", "No such entry.");
   const item = String(e.item);
-  if (item.startsWith("set:") && !ed.admin) return fail(403, "admin_only", "Only an admin changes the starting version.");
+  if (item.startsWith("set:base") && !ed.admin) return fail(403, "admin_only", "Only an admin changes the starting version.");
   return append(env, fy, ed, {
     item, dept: (e.dept as string | null) ?? null, label: String(e.label ?? ""),
     value: (e.prev as number | null) ?? null,
@@ -239,18 +241,33 @@ async function bulk(request: Request, env: BicamEnv, fy: number, ed: Editor): Pr
   return reply({ entries, written: entries.length, skipped: items.filter((i) => !written.has(i)) }, 201);
 }
 
+/**
+ * Settings: `base` / `base:<dept>`, the version amounts start from (admins); `delayed:<dept>`, a department the
+ * conference decided but whose posting is delayed while the encoders reconcile it (any encoder; Jason, 2026-12-13: "a
+ * toggle from the editor that says that the budget has been decided but delayed on our end due to some reconciliation
+ * difficulties"). Both are entries of the log, so the public sees them and every change is kept.
+ */
 async function settings(request: Request, env: BicamEnv, fy: number, ed: Editor): Promise<Response> {
-  if (!ed.admin) return fail(403, "admin_only", "Only an admin changes the starting version.");
   const b = await readJson(request);
   if (b instanceof Response) return b;
   const key = str(b.key, 120);
+  const prev = int(b.prev);
+  if (prev === null || prev < 0) return fail(400, "bad_prev", "Missing the entry this follows.");
+  const delayed = /^delayed:([a-z0-9-]{1,100})$/.exec(key);
+  if (delayed) {
+    const value = b.value === null ? null : str(b.value, 10);
+    if (value !== null && value !== "on") return fail(400, "bad_value", "Turn it on, or off.");
+    return append(env, fy, ed, {
+      item: `set:${key}`, dept: delayed[1], label: `Decided, posting delayed: ${delayed[1]}`,
+      value: null, approved: 0, text: value, nep: null, house: null, senate: null, note: str(b.note, 1000), prev, undoes: null,
+    });
+  }
+  if (!ed.admin) return fail(403, "admin_only", "Only an admin changes the starting version.");
   const m = /^base(?::([a-z0-9-]{1,100}))?$/.exec(key);
   if (!m) return fail(400, "bad_key", "Unknown setting.");
   const value = b.value === null ? null : str(b.value, 10);
   if (value !== null && value !== "house" && value !== "senate") return fail(400, "bad_value", "Start from the House bill or the Senate’s version.");
   if (value === null && !m[1]) return fail(400, "bad_value", "The whole bill needs a starting version.");
-  const prev = int(b.prev);
-  if (prev === null || prev < 0) return fail(400, "bad_prev", "Missing the entry this follows.");
   return append(env, fy, ed, {
     item: `set:${key}`, dept: m[1] ?? null, label: m[1] ? `Starting version for ${m[1]}` : "Starting version",
     value: null, approved: 0, text: value, nep: null, house: null, senate: null, note: str(b.note, 1000), prev, undoes: null,

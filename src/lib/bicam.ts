@@ -202,7 +202,20 @@ export interface BulkEntry { item: string; label: string; nep: number; house: nu
 /** Carries lines over at their starting amounts, or takes a carry-over back; at most 500 a call. */
 export const postBulk = (dept: string, mode: 'carry' | 'uncarry', entries: BulkEntry[], token: string | null) =>
   api<{ entries: BEntry[]; written: number; skipped: string[] }>('bulk', { method: 'POST', body: JSON.stringify({ dept, mode, entries }) }, token);
-export const postSetting = (key: string, value: Base | null, prev: number, token: string | null) =>
+/**
+ * A department the conference decided but whose posting is delayed while the encoders reconcile it: the encoders'
+ * toggle (Jason, 2026-12-13), and who set it when.
+ */
+export function delayedOf(values: Values, dept: string): BValue | null {
+  const v = values.get(`set:delayed:${dept}`);
+  return v && v.text === 'on' ? v : null;
+}
+export const DELAYED_LABEL = 'Decided, posting delayed';
+export const DELAYED_TEXT =
+  'The bicameral conference has decided this department’s budget. Posting it here is delayed while BetterGov reconciles ' +
+  'the figures; until then its lines may still read as pending or carried over.';
+
+export const postSetting = (key: string, value: Base | 'on' | null, prev: number, token: string | null) =>
   api<{ entry: BEntry }>('settings', { method: 'POST', body: JSON.stringify({ key, value, prev }) }, token);
 
 /** Every item's newest entry, by item; settings included (`set:base`, `set:base:<dept>`). */

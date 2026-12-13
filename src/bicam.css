@@ -250,6 +250,23 @@
 .bc-approved-dept .bc-dept-totals { padding: 0.4rem 0.8rem 0; }
 .bc-approved-dept .bc-table-wrap { border: 0; border-top: 1px solid var(--rule-soft); border-radius: 0; }
 
+/* Decided, posting delayed (a department the encoders are still reconciling) */
+.bc-delayed {
+  margin: 0.3rem 0 0.5rem; padding: 0.5rem 0.75rem; border-radius: 6px; background: #fdf1e3; border: 1px solid #f0c48c;
+  color: #6b3d00; font-size: 0.86rem; max-width: 62rem;
+}
+.bc-delayed-tag, .bc-chip-delayed {
+  font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600;
+  background: #f7d9b0; color: #6b3d00; border-radius: 4px; padding: 0.08rem 0.4rem; margin-right: 0.35rem;
+}
+.bc-delayed-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e08a1e; margin-left: 0.35rem; vertical-align: 1px; }
+.bc-delayed-toggle {
+  display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; padding: 0.22rem 0.55rem;
+  border: 1px solid var(--rule); border-radius: 5px; background: #fff; cursor: pointer; color: var(--ink-2);
+}
+.bc-delayed-toggle input { margin: 0; accent-color: #c06f10; }
+.bc-delayed-toggle.on { background: #fdf1e3; border-color: #f0c48c; color: #6b3d00; font-weight: 600; }
+
 .bc-notice { background: #fff7db; border: 1px solid #f0d98c; color: #5c4600; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.86rem; max-width: 62rem; }
 
 /* The editor's own header (no site header) */
