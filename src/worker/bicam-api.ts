@@ -8,8 +8,8 @@
  *   GET /api/v1/bicam/2027/changes               the conference's decisions as encoded, newest first
  *
  * The same rules as the public page (src/components/BicamApp.tsx, mode "public"; src/lib/bicam.ts):
- *   - a line's `bicam` is its approved amount once the conference decided it (`decided: true`), else its starting
- *     amount carried over (the House bill's unless an admin starts the bill or the department from the Senate's);
+ *   - a line's `bicam` is its approved amount (`status` decided, or carried_over where the conference didn't debate it
+ *     and it was approved unchanged), else its starting amount, pending (the House bill's unless an admin starts the bill or the department from the Senate's);
  *   - a total is the whole amount as it stands: decided lines at their decisions, the rest at their starting amounts;
  *   - only approved amounts are public: encoders' drafts, names and notes never are.
  * Static amounts come from R2 (`bicam/2027/overview.json`, `d/<dept>.json`, scripts/bicam/build_bicam.py); decisions
@@ -17,7 +17,7 @@
  */
 import { ApiError } from "./public-api";
 import {
-  CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED, applyEntries, baseFor, deptTotal, editedCount, isProject, itemDecided,
+  CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED, applyEntries, approvalCounts, baseFor, deptTotal, isProject, itemDecided,
   publicValue, walkItems,
   type BDept, type BItem, type BOverview, type BValue, type Values,
 } from "../lib/bicam";
@@ -38,7 +38,7 @@ export const BICAM_NOTICE =
 
 const RULES = [
   "Amounts are integer pesos.",
-  "bicam: the conference's decision once approved (decided: true), else the line's starting amount carried over (starting_version).",
+  "bicam: the conference's decision once approved (status decided), the starting amount approved unchanged where the conference didn't debate the line (status carried_over), else the starting amount pending (status pending).",
   "A total is the whole amount as it stands: decided lines at their decisions, the rest at their starting amounts.",
   "Only approved decisions are public; encoders' drafts are not.",
   "Congress can't appropriate more than the NEP's programmed total: ceiling compares the bicam's programmed total with it.",
@@ -74,11 +74,11 @@ async function decisions(env: BicamApiEnv): Promise<{ values: Values; last: stri
       env.DB.prepare(
         `SELECT l.seq, l.item, l.dept, l.value, l.approved, l.text, l.nep, l.house, l.senate, l.at FROM bicam_log l
          JOIN (SELECT item, MAX(seq) AS seq FROM bicam_log WHERE fy = ?1 GROUP BY item) m ON m.seq = l.seq
-         WHERE l.approved = 1 OR l.item LIKE 'set:%'`,
+         WHERE l.approved > 0 OR l.item LIKE 'set:%'`,
       ).bind(FY),
       env.DB.prepare(
         `SELECT COALESCE(MAX(seq), 0) AS seq, MAX(at) AS last FROM bicam_log
-         WHERE fy = ?1 AND (approved = 1 OR prev_approved = 1) AND item NOT LIKE 'set:%'`,
+         WHERE fy = ?1 AND (approved > 0 OR prev_approved > 0) AND item NOT LIKE 'set:%'`,
       ).bind(FY),
     ]);
     const t = (top.results?.[0] ?? {}) as { seq?: number; last?: string | null };
@@ -129,7 +129,8 @@ export async function bicamOverview(env: BicamApiEnv) {
       bicam_php: bicam,
       bicam_minus_house_php: bicam - d.house,
       bicam_minus_senate_php: bicam - d.senate,
-      decided: editedCount(d.id, values, true),
+      decided: approvalCounts(d.id, values).decided,
+      carried_over: approvalCounts(d.id, values).carried,
       starting_version: startingName(baseFor(values, d.id)),
       url: `${SITE}/bicam/${FY}/d/${d.id}`,
       api_url: `${SITE}/api/v1/bicam/${FY}/departments/${d.id}`,
@@ -162,7 +163,7 @@ export async function bicamOverview(env: BicamApiEnv) {
           status: room > 0 ? "under" : room === 0 ? "at" : "over",
         },
       },
-      decided: { lines: depts.reduce((a, d) => a + d.decided, 0), last_decision_at: last },
+      decided: { lines: depts.reduce((a, d) => a + d.decided, 0), carried_over: depts.reduce((a, d) => a + d.carried_over, 0), last_decision_at: last },
       departments: depts,
       annexes: o.annexes.map((a) => ({
         key: a.key, title: a.title, department_id: a.dept, senate_document: a.senate_doc, house_document: a.house_doc,
@@ -213,14 +214,17 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
   type Row = Record<string, unknown>;
   const rows: Row[] = [];
   let decidedHere = 0;
+  let carriedHere = 0;
   for (const a of dept.agencies) {
     for (const { x, path, parent } of walkItems(a.tree)) {
       const d = itemDecided(x, values);
       const isProj = isProject(x);
       const setByProjects = !isProj && !!x.pj?.length;
       // A line its projects set is decided when all of them are; its decisions are counted on its projects.
-      const decided = setByProjects ? d.t > 0 && d.k === d.t : d.k > 0;
-      if (!setByProjects) decidedHere += d.k;
+      const approvedAll = setByProjects ? d.t > 0 && d.k + d.c === d.t : d.k + d.c > 0;
+      const status = !approvedAll ? "pending" : d.k > 0 ? "decided" : "carried_over";
+      const decided = status !== "pending";
+      if (!setByProjects) { decidedHere += d.k; carriedHere += d.c; }
       if (opts.decided != null && decided !== opts.decided) continue;
       if (opts.differ === "nep-house" && x.n === x.h) continue;
       if (opts.differ === "house-senate" && x.h === x.s) continue;
@@ -232,7 +236,8 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       const e = values.get(x.id);
       rows.push(itemRow(x, {
         agency: a.name, headings, parent: parent?.id ?? null, bicam: publicValue(x, values, base), decided,
-        projectsDecided: setByProjects ? d.k : null, decidedAt: e?.approved === 1 ? e.at : null, annexA,
+        projectsDecided: setByProjects ? d.k + d.c : null, decidedAt: e && (e.approved === 1 || e.approved === 2) ? e.at : null, annexA,
+        status,
       }));
     }
   }
@@ -253,6 +258,7 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       senate_php: row.senate,
       bicam_php: bicamTotal,
       decided: decidedHere,
+      carried_over: carriedHere,
       items: { total: rows.length, returned: page.length, offset },
       rows: page,
       url: `${SITE}/bicam/${FY}/d/${row.id}`,
@@ -263,7 +269,7 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
 
 function itemRow(x: BItem, c: {
   agency: string; headings: string[]; parent: string | null; bicam: number; decided: boolean; projectsDecided: number | null;
-  decidedAt: string | null; annexA: string | null;
+  decidedAt: string | null; annexA: string | null; status: string;
 }) {
   const pages: Record<string, string> = {};
   if (isProject(x)) {
@@ -276,7 +282,7 @@ function itemRow(x: BItem, c: {
       senate_status: x.st ?? null, senate_status_label: x.st ? STATUS_LABEL[x.st] ?? x.st : null,
       senate_documents_pending: x.u === 1,
       nep_php: x.n, house_php: x.h, senate_php: x.s, bicam_php: c.bicam,
-      decided: c.decided, decided_at: c.decidedAt, pdf_pages: pages,
+      status: c.status, approved: c.decided, approved_at: c.decidedAt, pdf_pages: pages,
     };
   }
   if (x.q) pages.nep = pdf(x.q[0], x.q[1]);
@@ -287,7 +293,7 @@ function itemRow(x: BItem, c: {
     expense_class: CLASS_LABEL[x.e] || null,
     only_in: x.o ?? null, set_by_projects: !!x.pj?.length, projects: x.pj?.length ?? 0, projects_decided: c.projectsDecided,
     nep_php: x.n, house_php: x.h, senate_php: x.s, bicam_php: c.bicam,
-    decided: c.decided, decided_at: c.decidedAt, pdf_pages: pages,
+    status: c.status, approved: c.decided, approved_at: c.decidedAt, pdf_pages: pages,
   };
 }
 
@@ -304,7 +310,7 @@ export async function bicamChanges(env: BicamApiEnv, opts: BicamChangesOpts) {
     try { const n = Number(JSON.parse(atob(opts.cursor)).b); if (Number.isSafeInteger(n)) return n; } catch { /* below */ }
     throw new ApiError(400, "bad_cursor", "cursor is not a cursor this API issued");
   })() : null;
-  const where = ["fy = ?1", "(approved = 1 OR prev_approved = 1)", "item NOT LIKE 'set:%'"];
+  const where = ["fy = ?1", "(approved > 0 OR prev_approved > 0)", "item NOT LIKE 'set:%'"];
   const args: unknown[] = [FY];
   if (opts.department) where.push(`dept = ?${args.push(opts.department)}`);
   if (opts.since != null) where.push(`seq > ?${args.push(opts.since)}`);
@@ -326,7 +332,7 @@ export async function bicamChanges(env: BicamApiEnv, opts: BicamChangesOpts) {
   return {
     meta: meta(o, last, values),
     data: page.map((r) => {
-      const approved = r.approved === 1;
+      const approved = r.approved === 1 || r.approved === 2;
       return {
         seq: r.seq,
         at: r.at,
@@ -334,9 +340,9 @@ export async function bicamChanges(env: BicamApiEnv, opts: BicamChangesOpts) {
         department_id: r.dept,
         department: r.dept ? names.get(String(r.dept)) ?? null : null,
         what: r.label,
-        change: approved ? "decided" : "withdrawn",
+        change: r.approved === 1 ? "decided" : r.approved === 2 ? "carried_over" : "withdrawn",
         bicam_php: approved ? r.value : null,
-        previous_decision_php: r.prev_approved === 1 ? r.prev : null,
+        previous_decision_php: r.prev_approved === 1 || r.prev_approved === 2 ? r.prev : null,
         nep_php: r.nep, house_php: r.house, senate_php: r.senate,
         correction_of_seq: r.undoes ?? null,
         url: r.dept ? `${SITE}/bicam/${FY}/d/${r.dept}?item=${encodeURIComponent(String(r.item))}` : null,

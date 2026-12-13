@@ -137,10 +137,11 @@ export interface BEntry {
   dept: string | null;
   label: string;
   value: number | null;
-  /** 1: an encoder approved this amount; the public sees only approved amounts. */
-  approved?: 0 | 1;
-  /** Whether the item was approved before this entry (an entry that withdraws an approval reaches the public too). */
-  prev_approved?: 0 | 1;
+  /** 0 a draft; 1 decided by the conference; 2 carried over unchanged from the starting version. The public sees only
+   *  approved (1 or 2) amounts. */
+  approved?: 0 | 1 | 2;
+  /** The item's approval before this entry (an entry that withdraws an approval reaches the public too). */
+  prev_approved?: 0 | 1 | 2;
   text: string | null;
   prev: number | null;
   prev_text: string | null;
@@ -191,12 +192,16 @@ export const fetchLog = (q: { before?: number; item?: string; dept?: string; lim
 export const fetchMe = (token: string | null) => api<BMe>('me', {}, token);
 export interface EditBody {
   item: string; dept: string; label: string; nep: number; house: number; senate: number;
-  value: number | null; approved: boolean; note: string; prev: number;
+  value: number | null; approved: boolean; carried?: boolean; note: string; prev: number;
 }
 export const postEdit = (b: EditBody, token: string | null) =>
   api<{ entry: BEntry; unchanged?: boolean }>('edit', { method: 'POST', body: JSON.stringify(b) }, token);
 export const postUndo = (seq: number, token: string | null) =>
   api<{ entry: BEntry }>('undo', { method: 'POST', body: JSON.stringify({ seq }) }, token);
+export interface BulkEntry { item: string; label: string; nep: number; house: number; senate: number; value: number | null; prev: number }
+/** Carries lines over at their starting amounts, or takes a carry-over back; at most 500 a call. */
+export const postBulk = (dept: string, mode: 'carry' | 'uncarry', entries: BulkEntry[], token: string | null) =>
+  api<{ entries: BEntry[]; written: number; skipped: string[] }>('bulk', { method: 'POST', body: JSON.stringify({ dept, mode, entries }) }, token);
 export const postSetting = (key: string, value: Base | null, prev: number, token: string | null) =>
   api<{ entry: BEntry }>('settings', { method: 'POST', body: JSON.stringify({ key, value, prev }) }, token);
 
@@ -245,7 +250,19 @@ export const isEdited = (x: BItem, values: Values) => values.get(x.id)?.value !=
 export function isApproved(x: BItem, values: Values): boolean {
   if (!isProject(x) && x.pj?.length) return x.pj.every((p) => isApproved(p, values));
   const v = values.get(x.id);
+  return !!v && v.value != null && (v.approved === 1 || v.approved === 2);
+}
+/** Decided by the conference (a line its projects set: any of them). */
+export function isDecided(x: BItem, values: Values): boolean {
+  if (!isProject(x) && x.pj?.length) return x.pj.some((p) => isDecided(p, values));
+  const v = values.get(x.id);
   return !!v && v.value != null && v.approved === 1;
+}
+/** Carried over unchanged (a line its projects set: all of them). */
+export function isCarried(x: BItem, values: Values): boolean {
+  if (!isProject(x) && x.pj?.length) return x.pj.every((p) => isCarried(p, values));
+  const v = values.get(x.id);
+  return !!v && v.value != null && v.approved === 2;
 }
 export const isEditable = (x: BItem) => isProject(x) || !x.pj?.length;
 
@@ -267,13 +284,14 @@ export function nodeSums(node: BNode, values: Values, base: Base, cache: WeakMap
  * and Senate amounts of the same items (so a change is measured on what was decided), `k` how many are decided, `t` how
  * many there are.
  */
-export interface Decided { b: number; h: number; s: number; k: number; t: number }
-export const NONE: Decided = { b: 0, h: 0, s: 0, k: 0, t: 0 };
-const add = (a: Decided, d: Decided): Decided => ({ b: a.b + d.b, h: a.h + d.h, s: a.s + d.s, k: a.k + d.k, t: a.t + d.t });
+export interface Decided { b: number; h: number; s: number; k: number; c: number; t: number }
+export const NONE: Decided = { b: 0, h: 0, s: 0, k: 0, c: 0, t: 0 };
+const add = (a: Decided, d: Decided): Decided => ({ b: a.b + d.b, h: a.h + d.h, s: a.s + d.s, k: a.k + d.k, c: a.c + d.c, t: a.t + d.t });
 export function itemDecided(x: BItem, values: Values): Decided {
   if (!isProject(x) && x.pj?.length) return x.pj.reduce((a, p) => add(a, itemDecided(p, values)), NONE);
   const e = values.get(x.id);
-  return e && e.value != null && e.approved === 1 ? { b: e.value, h: x.h, s: x.s, k: 1, t: 1 } : { ...NONE, t: 1 };
+  if (!e || e.value == null || !(e.approved === 1 || e.approved === 2)) return { ...NONE, t: 1 };
+  return { b: e.value, h: x.h, s: x.s, k: e.approved === 1 ? 1 : 0, c: e.approved === 2 ? 1 : 0, t: 1 };
 }
 export function nodeDecided(node: BNode, values: Values, cache: WeakMap<object, Decided>): Decided {
   const hit = cache.get(node);
@@ -288,8 +306,8 @@ export function nodeDecided(node: BNode, values: Values, cache: WeakMap<object, 
 export function deptDecided(dept: string, values: Values): Decided {
   let t = NONE;
   for (const v of values.values()) {
-    if (v.dept !== dept || v.value == null || v.approved !== 1 || v.item.startsWith('set:')) continue;
-    t = add(t, { b: v.value, h: v.house ?? 0, s: v.senate ?? 0, k: 1, t: 0 });
+    if (v.dept !== dept || v.value == null || !(v.approved === 1 || v.approved === 2) || v.item.startsWith('set:')) continue;
+    t = add(t, { b: v.value, h: v.house ?? 0, s: v.senate ?? 0, k: v.approved === 1 ? 1 : 0, c: v.approved === 2 ? 1 : 0, t: 0 });
   }
   return t;
 }
@@ -306,25 +324,25 @@ export function publicValue(x: BItem, values: Values, base: Base): number {
     let v = startOf(x, base);
     for (const p of x.pj) {
       const e = values.get(p.id);
-      if (e && e.value != null && e.approved === 1) v += e.value - startOf(p, base);
+      if (e && e.value != null && (e.approved === 1 || e.approved === 2)) v += e.value - startOf(p, base);
     }
     return v;
   }
   const e = values.get(x.id);
-  return e && e.value != null && e.approved === 1 ? e.value : startOf(x, base);
+  return e && e.value != null && (e.approved === 1 || e.approved === 2) ? e.value : startOf(x, base);
 }
-export interface PublicSums { b: number; k: number; t: number }
+export interface PublicSums { b: number; k: number; c: number; t: number }
 export function nodePublic(node: BNode, values: Values, base: Base, cache: WeakMap<object, PublicSums>): PublicSums {
   const hit = cache.get(node);
   if (hit) return hit;
-  const r: PublicSums = { b: 0, k: 0, t: 0 };
+  const r: PublicSums = { b: 0, k: 0, c: 0, t: 0 };
   for (const x of node.x ?? []) {
     const d = itemDecided(x, values);
-    r.b += publicValue(x, values, base); r.k += d.k; r.t += d.t;
+    r.b += publicValue(x, values, base); r.k += d.k; r.c += d.c; r.t += d.t;
   }
   for (const c of node.c ?? []) {
     const d = nodePublic(c, values, base, cache);
-    r.b += d.b; r.k += d.k; r.t += d.t;
+    r.b += d.b; r.k += d.k; r.c += d.c; r.t += d.t;
   }
   cache.set(node, r);
   return r;
@@ -334,11 +352,21 @@ export function nodePublic(node: BNode, values: Values, base: Base, cache: WeakM
  * A department's bicameral total without its file: where it starts plus what each of its edited items moves. Each entry
  * carries its item's House and Senate amounts, so any starting version works.
  */
+/** A department's approvals from the log alone: decided by the conference, and carried over. */
+export function approvalCounts(dept: string, values: Values): { decided: number; carried: number } {
+  let decided = 0; let carried = 0;
+  for (const v of values.values()) {
+    if (v.dept !== dept || v.value == null || v.item.startsWith('set:')) continue;
+    if (v.approved === 1) decided++; else if (v.approved === 2) carried++;
+  }
+  return { decided, carried };
+}
+
 export function deptTotal(d: { id: string; house: number; senate: number }, values: Values, approvedOnly = false): number {
   const base = baseFor(values, d.id);
   let t = base === 'house' ? d.house : d.senate;
   for (const v of values.values()) {
-    if (v.dept !== d.id || v.value == null || v.item.startsWith('set:') || (approvedOnly && v.approved !== 1)) continue;
+    if (v.dept !== d.id || v.value == null || v.item.startsWith('set:') || (approvedOnly && !(v.approved === 1 || v.approved === 2))) continue;
     t += v.value - ((base === 'house' ? v.house : v.senate) ?? 0);
   }
   return t;
@@ -346,7 +374,7 @@ export function deptTotal(d: { id: string; house: number; senate: number }, valu
 export function editedCount(dept: string, values: Values, approvedOnly = false): number {
   let n = 0;
   for (const v of values.values()) {
-    if (v.dept === dept && v.value != null && !v.item.startsWith('set:') && (!approvedOnly || v.approved === 1)) n++;
+    if (v.dept === dept && v.value != null && !v.item.startsWith('set:') && (!approvedOnly || v.approved === 1 || v.approved === 2)) n++;
   }
   return n;
 }
