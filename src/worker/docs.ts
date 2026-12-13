@@ -771,9 +771,10 @@ every line of the bill and every DPWH, farm-to-market road, NIA and HFEP project
 and Senate (third reading) amounts and its bicameral amount as it stands. Answers are cached for 15 seconds.</p>
 <div class="note"><b>Rules.</b>
 (1)&nbsp;Amounts are integer pesos.
-(2)&nbsp;<code>bicam_php</code> is the conference's decision once BetterGov's encoders approve it
-(<code>decided: true</code>, with <code>decided_at</code>); until then it is the line's starting amount carried over
-(the House bill's, or the Senate's where <code>starting_version</code> says so).
+(2)&nbsp;<code>bicam_php</code> is a line's approved amount once BetterGov's encoders approve it: <code>status</code>
+<code>decided</code> (the conference's decision) or <code>carried_over</code> (approved unchanged where the conference
+didn't debate it), with <code>approved_at</code>; until then it is the line's starting amount, <code>status</code>
+<code>pending</code> (the House bill's, or the Senate's where <code>starting_version</code> says so).
 (3)&nbsp;A total is the whole amount as it stands: decided lines at their decisions, the rest at their starting
 amounts.
 (4)&nbsp;Only approved decisions are public; encoders' drafts, names and notes are not.
@@ -804,8 +805,8 @@ annexes.</p>
 <div class="ep" id="bicam-department"><span class="method">GET</span><code>/api/v1/bicam/2027/departments/{id}</code></div>
 <p>One department's lines (an expense class at the deepest level the bill prints) and projects (DPWH's one by one;
 farm-to-market roads, NIA and HFEP under the line they make up, <code>parent_id</code>), each with its headings, the
-four amounts, <code>decided</code> / <code>decided_at</code> and PDF pages (<code>pdf_pages.nep</code>,
-<code>.house</code>, <code>.senate</code>). Parameters: <code>decided</code> (<code>true</code> or <code>false</code>),
+four amounts, <code>status</code> (<code>decided</code>, <code>carried_over</code>, <code>pending</code>) / <code>approved_at</code> and PDF pages (<code>pdf_pages.nep</code>,
+<code>.house</code>, <code>.senate</code>). Parameters: <code>decided</code> (<code>true</code>: approved, decided or carried over; <code>false</code>: pending),
 <code>differ</code> (<code>nep-house</code> or <code>house-senate</code>: only lines where those two versions differ),
 <code>q</code> (words in the headings, a project's title, office or region), <code>limit</code> (500, at most 5,000)
 and <code>cursor</code> (<code>next_cursor</code> from the page before).</p>
@@ -814,7 +815,7 @@ curl "${O}/api/v1/bicam/2027/departments/department-of-public-works-and-highways
 
 <div class="ep" id="bicam-changes"><span class="method">GET</span><code>/api/v1/bicam/2027/changes</code></div>
 <p>The conference's decisions as approved, newest first: each line or project, <code>change</code>
-(<code>decided</code>, or <code>withdrawn</code> when a decision is taken back and the line is pending again), its
+(<code>decided</code>, <code>carried_over</code>, or <code>withdrawn</code> when an approval is taken back and the line is pending again), its
 <code>bicam_php</code> beside the NEP, House and Senate amounts, <code>at</code> and <code>seq</code>. Parameters:
 <code>department</code>, <code>since</code> (only changes after this <code>seq</code>: poll with the last one you
 have), <code>limit</code> (100, at most 1,000), <code>cursor</code>.</p>

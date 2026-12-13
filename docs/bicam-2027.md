@@ -72,6 +72,28 @@ senate button to indicate which one. We need a checkbox to approve it."
 - **CSV**: a department or an annex, every line of the bill (General Summary), the log; the editor's carry `approved`.
 - Below 1366px the editor's files fold behind the Files button so the table keeps its controls in view.
 
+## Carried over, and Approved so far (2026-12-13)
+
+Jason: "In the public view, we need the line items (while maintaining the grouping) of what was approved by us" and "In
+the editor, there are agencies/groups that aren't debated. We need to mass approve them as well but not as 'decided'
+but rather as carried over from the previous version."
+
+- **Three states**, in `bicam_log.approved`: 0 a draft (or nothing: pending), 1 **decided** by the conference, 2
+  **carried over** (approved unchanged at its starting amount; not debated). Both 1 and 2 are approved: public, and
+  final in a department's total. No schema change (the column was 0/1).
+- **Carry over** (editor, every agency and heading row): approves every pending line under it at its starting amount as
+  carried over, after a confirmation that names the count, the total and how many of them differ between the House and
+  the Senate. Lines already approved, and lines with a draft, are left alone. **undo N** takes a group's carry-over back
+  (the lines go back to pending). `POST /api/bicam/2027/bulk` (`mode` carry / uncarry, at most 500 lines a call; the
+  page sends 400 at a time), each line written only if it hasn't changed since the page saw it.
+- Captions: "40 of 120 approved · 3 decided", "✓ all approved". A carried-over line's checkbox reads "Carried over".
+  Public: decided amounts highlighted, carried-over ones captioned "carried over", pending ones grey.
+- **Approved so far** (`/bicam/2027/approved`, and the editor's): every department with approvals, its approved lines
+  in the bill's grouping; All approved, Decided, or Carried over. A department's file loads when its section opens.
+- Filters: All, NEP ≠ House, House ≠ Senate, (editor: To approve), Decided, Carried over. The public API reports each
+  line's `status` (decided, carried_over, pending) and counts `carried_over` beside `decided`; `/changes` lists
+  carry-overs as `carried_over`.
+
 ## The log (D1)
 
 `bicam_log` (scripts/bicam/bicam-schema.sql; an older log gets `approved` and `prev_approved` from

@@ -227,6 +227,29 @@
   border-radius: 999px; padding: 0.15rem 0.55rem; margin-top: 0.05rem;
 }
 
+/* Carry over, and the three states */
+.bc-carry { display: inline-flex; gap: 0.35rem; align-items: center; white-space: nowrap; }
+.bc-carry-btn {
+  font: inherit; font-size: 0.66rem; padding: 0.12rem 0.4rem; border: 1px solid #9fb0d0; border-radius: 4px;
+  background: #fff; color: #23407e; cursor: pointer;
+}
+.bc-carry-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.bc-uncarry { font-size: 0.64rem; color: var(--ink-3); }
+.bc-approve.carried.on { background: #eef1f8; border-color: #7f93bf; color: #23407e; }
+.bc-item td.bc-decided { background: #fff1bf; font-weight: 600; }
+.bc-decided-key { background: #fff1bf; padding: 0 0.2rem; font-weight: 600; }
+
+/* The Approved page */
+.bc-approved-dept { border: 1px solid var(--rule-soft); border-radius: 6px; margin: 0.6rem 0; background: #fff; }
+.bc-approved-dept > summary {
+  display: flex; gap: 0.8rem; align-items: baseline; flex-wrap: wrap; padding: 0.55rem 0.8rem; cursor: pointer;
+  background: var(--paper-2); border-radius: 6px; list-style-position: inside;
+}
+.bc-approved-name { font-family: var(--font-hero); font-weight: 700; }
+.bc-approved-open { margin-left: auto; font-size: 0.8rem; color: var(--accent); }
+.bc-approved-dept .bc-dept-totals { padding: 0.4rem 0.8rem 0; }
+.bc-approved-dept .bc-table-wrap { border: 0; border-top: 1px solid var(--rule-soft); border-radius: 0; }
+
 .bc-notice { background: #fff7db; border: 1px solid #f0d98c; color: #5c4600; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.86rem; max-width: 62rem; }
 
 /* The editor's own header (no site header) */
