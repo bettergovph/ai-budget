@@ -94,6 +94,19 @@ but rather as carried over from the previous version."
   line's `status` (decided, carried_over, pending) and counts `carried_over` beside `decided`; `/changes` lists
   carry-overs as `carried_over`.
 
+## Decided, posting delayed (2026-12-13)
+
+Jason: "we need a mark per main item e.g. 'State Universities And Colleges', 'DILG' are still pending because I couldn't
+confirm some data yet. A toggle from the editor that says that the budget has been decided but delayed on our end due to
+some reconciliation difficulties."
+
+- **The toggle** (editor, a department's toolbar; any encoder): "Decided, posting delayed". A setting entry in the log,
+  `set:delayed:<dept>` with text `on` (or null when switched off), so it's public and every change is kept.
+- **The public** sees, on the department (and its annex): "The bicameral conference has decided this department's
+  budget. Posting it here is delayed while BetterGov reconciles the figures; until then its lines may still read as
+  pending or carried over." (`DELAYED_TEXT`, src/lib/bicam.ts), a tag beside it on the General Summary and the Approved
+  page, and an orange dot in the files. The API: `posting_delayed` on every department, and `posting_delayed_note`.
+
 ## The log (D1)
 
 `bicam_log` (scripts/bicam/bicam-schema.sql; an older log gets `approved` and `prev_approved` from

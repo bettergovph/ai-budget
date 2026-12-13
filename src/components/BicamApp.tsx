@@ -26,6 +26,7 @@ import {
   isApproved, isCarried, isDecided, isEdited, isProject, itemLabel, approvalCounts, postBulk, nodePublic, publicValue, itemValue, loadDept, loadOverview, nodeSums, parseAmount, pdfHref, peso, postEdit,
   postSetting, postUndo, short, signedShort, startOf, walkItems,
   type BAnnex, type BDept, type BEntry, type BItem, type BLine, type BMe, type BNode, type BOverview, type BProject,
+  DELAYED_LABEL, DELAYED_TEXT, delayedOf,
   type Base, type Decided, type PublicSums, type Sums, type Values,
 } from '../lib/bicam';
 import '../bicam.css';
@@ -57,7 +58,8 @@ interface Live {
   undo: (seq: number) => Promise<boolean>;
   /** Carries lines over at their starting amounts (approved, not decided), or takes a carry-over back. */
   carry: (dept: string, list: { x: BItem; label: string }[], mode: 'carry' | 'uncarry') => Promise<void>;
-  setBase: (key: string, value: Base | null) => Promise<void>;
+  /** A setting: `base…` (admins), `delayed:<dept>` (any encoder). */
+  setBase: (key: string, value: Base | 'on' | null) => Promise<void>;
   toast: (msg: string, kind?: 'ok' | 'error') => void;
 }
 const LiveContext = createContext<Live | null>(null);
@@ -241,7 +243,7 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
     }
   }, [values, take, toast, token]);
 
-  const setBase = useCallback(async (key: string, value: Base | null) => {
+  const setBase = useCallback(async (key: string, value: Base | 'on' | null) => {
     try {
       const r = await postSetting(key, value, values.get(`set:${key}`)?.seq ?? 0, await token());
       mine.current.add(r.entry.seq);
@@ -548,7 +550,7 @@ function Files({ onPick }: { onPick?: () => void }) {
             return (
               <Link key={id} to={paths.dept(id)} className={`bc-file ${on(paths.dept(id))}`} onClick={onPick}>
                 <span className="bc-roman">{d.roman}</span>
-                <span className="bc-file-name">{titleCase(d.name)}</span>
+                <span className="bc-file-name">{titleCase(d.name)}{delayedOf(values, id) && <span className="bc-delayed-dot" title={DELAYED_LABEL} aria-label={DELAYED_LABEL} />}</span>
                 {n > 0 && <span className="bc-count" title={`${n} ${editorView ? 'approved' : 'decided'}`}>{n}</span>}
               </Link>
             );
@@ -719,7 +721,8 @@ function Summary() {
                 return (
                   <tr key={id} className={id === UNPROGRAMMED ? 'bc-sum-ua' : ''}>
                     <td><Link to={paths.dept(id)}><span className="bc-roman">{d.roman}</span> {titleCase(d.name)}</Link>
-                      {editorView && own !== globalBase(values) && <span className="bc-chip">starts from {BASE_LABEL[own]}</span>}</td>
+                      {editorView && own !== globalBase(values) && <span className="bc-chip">starts from {BASE_LABEL[own]}</span>}
+                      {delayedOf(values, id) && <span className="bc-chip bc-chip-delayed" title={DELAYED_TEXT}>{DELAYED_LABEL}</span>}</td>
                     <td className="num">{id === UNPROGRAMMED ? peso(o.totals.unprogrammed.nep) : peso(d.nep)}</td>
                     <td className="num">{peso(d.house)}</td>
                     <td className="num">{peso(d.senate)}</td>
@@ -1026,6 +1029,9 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
       {!embedded && <div className="bc-view-head">
         <div className="bc-crumbs"><Link to={paths.root}>General Summary</Link> › {annex ? `${annex.senate_doc} · ${annex.house_doc}` : volume}</div>
         <h2>{annex ? annex.title : <><span className="bc-roman">{dept.roman}.</span> {titleCase(dept.name)}</>}</h2>
+        {delayedOf(values, deptId) && (
+          <p className="bc-delayed" role="status"><span className="bc-delayed-tag">{DELAYED_LABEL}</span> {DELAYED_TEXT}</p>
+        )}
         <div className="bc-dept-totals">
           <span><b>NEP</b> {peso(totals.n)}</span><span><b>House bill</b> {peso(totals.h)}</span><span><b>Senate</b> {peso(totals.s)}</span>
           {editorView ? (<>
@@ -1050,6 +1056,7 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
           <input className="bc-search" type="search" placeholder={annex ? 'Find a project, a place, an office' : 'Find a line or heading'}
             value={q} onChange={(e) => setQ(e.target.value)} />
           <DeptBase deptId={deptId} />
+          {canEdit && <DelayedToggle deptId={deptId} />}
           <button type="button" className="bc-btn" onClick={() => download(`bettergov-bicam-2027-${deptId}${annex ? `-${annex.key}` : ''}.csv`, [csvHead(editorView), ...deptCsvRows(dept, values, editorView, focus ?? undefined)])}>CSV</button>
         </div>
         {(filter !== 'all' || q.trim()) && (
@@ -1123,10 +1130,13 @@ function ApprovedDept({ id, title, decided, carried, mode, href, open: initial }
   id: string; title: string; decided: number; carried: number; mode: Filter; href: string; open: boolean;
 }) {
   const [open, setOpen] = useState(initial);
+  const { values } = useLive();
+  const delayed = !!delayedOf(values, id);
   return (
     <details className="bc-approved-dept" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>
         <span className="bc-approved-name">{title}</span>
+        {delayed && <span className="bc-chip bc-chip-delayed" title={DELAYED_TEXT}>{DELAYED_LABEL}</span>}
         <span className="bc-muted">{decided.toLocaleString()} decided · {carried.toLocaleString()} carried over</span>
         <Link to={href} className="bc-approved-open" onClick={(e) => e.stopPropagation()}>Open the department →</Link>
       </summary>
@@ -1161,6 +1171,26 @@ function annexPublic(d: BDept, focus: NonNullable<ViewOpts['focus']>, values: Va
     }
   }
   return t;
+}
+
+/**
+ * The encoders' toggle (Jason, 2026-12-13: "a toggle from the editor that says that the budget has been decided but
+ * delayed on our end due to some reconciliation difficulties"): the public sees a notice on the department.
+ */
+function DelayedToggle({ deptId }: { deptId: string }) {
+  const { values, setBase } = useLive();
+  // What the encoder just set, shown until the log has it.
+  const [pending, setPending] = useState<boolean | null>(null);
+  const on = delayedOf(values, deptId);
+  const checked = pending ?? !!on;
+  return (
+    <label className={`bc-delayed-toggle ${checked ? 'on' : ''}`}
+      title={on ? `On since ${new Date(on.at).toLocaleString('en-PH')}${on.name ? `, by ${on.name}` : ''}. The public sees: ${DELAYED_TEXT}` : `Tell the public: ${DELAYED_TEXT}`}>
+      <input type="checkbox" checked={checked} disabled={pending !== null}
+        onChange={async (e) => { const v = e.target.checked; setPending(v); await setBase(`delayed:${deptId}`, v ? 'on' : null); setPending(null); }} />
+      {DELAYED_LABEL}
+    </label>
+  );
 }
 
 function DeptBase({ deptId }: { deptId: string }) {

@@ -778,6 +778,8 @@ didn't debate it), with <code>approved_at</code>; until then it is the line's st
 (3)&nbsp;A total is the whole amount as it stands: decided lines at their decisions, the rest at their starting
 amounts.
 (4)&nbsp;Only approved decisions are public; encoders' drafts, names and notes are not.
+(4a)&nbsp;<code>posting_delayed: true</code> on a department: the conference decided its budget, but BetterGov is still
+reconciling the figures before posting them; its lines may still read as pending or carried over.
 (5)&nbsp;The conference is still in session: any amount may change until its report is signed and both chambers
 ratify it. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
 (6)&nbsp;The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.</div>
