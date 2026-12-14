@@ -53,7 +53,9 @@ function originText(p: DoublePair): string {
       ? 'The NEP had one of the lines. The House added the second.'
       : 'Neither line is in the NEP. The House added both.';
   }
-  return 'Neither line is in the NEP or the House bill. The Senate inserted both.';
+  return p.stages.house.n === 1
+    ? 'The House bill had one of the lines. The Senate inserted the second.'
+    : 'Neither line is in the NEP or the House bill. The Senate inserted both.';
 }
 
 /** Where the pair ends in the Senate version, in a sentence. */
@@ -77,6 +79,13 @@ function endText(p: DoublePair, vName: string): string {
       return kept + then;
     }
   }
+}
+
+/** Where the lines' printed coordinates put them, unless the note already says. */
+function coordsText(p: DoublePair): string | null {
+  if (p.coords_m == null || /coordinate|m apart/.test(p.note ?? '')) return null;
+  const whose = p.coords_from_senate ? 'The Senate’s coordinates put' : 'The printed coordinates put';
+  return p.coords_m <= 1 ? `${whose} the lines at the same spot.` : `${whose} the lines ${p.coords_m.toLocaleString('en-PH')} m apart.`;
 }
 
 function PageLink({ doc, page, offset }: { doc: string; page: number | null; offset: number }) {
@@ -135,6 +144,7 @@ function PairRows({ p, data, vShort, vName }: { p: DoublePair; data: DoubleData;
             <td className="sda-why" rowSpan={n} data-label="What happened">
               {originText(p)} {endText(p, vName)}
               {p.note && <> {p.note}</>}
+              {coordsText(p) && <> {coordsText(p)}</>}
             </td>
           </tr>
         );

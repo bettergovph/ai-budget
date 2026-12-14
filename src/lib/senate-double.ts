@@ -58,6 +58,10 @@ export interface DoublePair {
   status: DoubleStatus;
   stages: Record<DoubleStage, { n: number; php: number }>;
   smaller_php: number;
+  /** The largest distance between the lines' printed coordinates (Senate wording first), when two or more print them. */
+  coords_m?: number | null;
+  /** At least one of those coordinates comes from the Senate's wording. */
+  coords_from_senate?: boolean | null;
   lines: DoubleLine[];
 }
 

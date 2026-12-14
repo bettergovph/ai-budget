@@ -31,7 +31,9 @@ Usage: build_double_appropriations.py <site dir (data/senate/2027)>
 """
 import csv
 import json
+import math
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -50,6 +52,24 @@ LIST_COLUMNS = {"nep": (range(1, 16), 586_000_000), "house": (range(13, 45), 1_6
 def ensure(ok, msg):
     if not ok:
         raise SystemExit(f"build_double_appropriations: {msg}")
+
+
+COORD = re.compile(r'(\d{1,3}\.\d{4,})\s*°?\s*[NnEe]?\s*,?\s*(\d{1,3}\.\d{4,})')
+
+
+def coords(t):
+    """The first latitude/longitude a title prints, either order, within the Philippines."""
+    for a, b in COORD.findall(t or ""):
+        a, b = float(a), float(b)
+        lat, lon = (a, b) if a < 25 else (b, a)
+        if 4 < lat < 22 and 115 < lon < 128:
+            return lat, lon
+    return None
+
+
+def metres(p, q):
+    x = math.radians(q[1] - p[1]) * math.cos(math.radians((p[0] + q[0]) / 2))
+    return 6371000 * math.hypot(x, math.radians(q[0] - p[0]))
 
 
 def pos(v):
@@ -113,11 +133,16 @@ def main(site):
             status = "senate_merged" if merged else "senate_cut_one"
         ensure(not p.get("named_apart") or sn >= 2, f"pair {p['n']}: named_apart but not funded twice")
 
+        # How far apart the lines' printed coordinates are (the Senate's wording first), when two or more lines print them.
+        pts = [(coords(l["senate_title"]) or coords(l["title"]), bool(coords(l["senate_title"]))) for l in lines if l["senate_status"] != "nep_only"]
+        pts = [(c, fs) for c, fs in pts if c]
+        gap = round(max(metres(a[0], b[0]) for i, a in enumerate(pts) for b in pts[i + 1:])) if len(pts) >= 2 else None
         pair_lines = [l for l in lines if l["senate_status"] != "added" or origin == "senate"]
         smaller = min(l["senate_php"] for l in lines if pos(l["senate_php"])) if status in ("still", "named_apart") else 0
         pairs.append({
             "n": p["n"], "source": p.get("source", "cnb"), "match": p.get("match"), "poster_page": p["poster_page"], "name": p["name"], "note": p.get("note"),
             "origin": origin, "status": status, "stages": stage, "smaller_php": smaller,
+            "coords_m": gap, "coords_from_senate": any(fs for _, fs in pts) if gap is not None else None,
             "lines": lines, "pair_lines": len(pair_lines),
         })
 

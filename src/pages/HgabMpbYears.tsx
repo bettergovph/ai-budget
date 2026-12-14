@@ -102,7 +102,7 @@ const senateCut = (l: MpbLine) => l.fy === 2027 && l.senateStatus === 'cut';
  */
 const SENATE_TAG: Record<MpbSenateStatus, { label: string; title: string }> = {
   unchanged: { label: 'Unchanged', title: 'The Senate committee report does not list this line, so it keeps its House bill title and amount.' },
-  renamed: { label: 'Renamed', title: 'Same amount; the Senate committee report changes its title (adds stations or coordinates, or corrects it). Its page shows the new title.' },
+  renamed: { label: 'Wording edited (same amount)', title: 'Same amount; the Senate committee report changes its title (adds stations or coordinates, or corrects it). Its page shows the new title.' },
   reduced: { label: 'Reduced', title: 'The Senate committee report gives it less than the House bill.' },
   raised: { label: 'Raised', title: 'The Senate committee report gives it more than the House bill.' },
   cut: { label: 'Removed by the Senate', title: 'The Senate committee report cuts this line to ₱0.' },

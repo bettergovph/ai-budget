@@ -111,7 +111,7 @@ const SINCE: Record<string, ReviewSenateStatus | undefined> = { removed: 'newly-
 /** The label on a project the Senate committee report cuts to zero (Jason, 2026-11-21: "Add 'SENATE:REMOVED'"). */
 export const SENATE_REMOVED_LABEL = 'SENATE:REMOVED';
 export const SENATE_STATUS_LABEL: Record<ReviewSenateStatus, string> = {
-  removed: 'Removed by the Senate', kept: 'Kept by the Senate', reduced: 'Reduced', raised: 'Raised', renamed: 'Renamed',
+  removed: 'Removed by the Senate', kept: 'Kept by the Senate', reduced: 'Reduced', raised: 'Raised', renamed: 'Wording edited (same amount)',
   unchanged: 'Listed, unchanged', untouched: 'Untouched', 'newly-removed': 'Newly removed', 'put-back': 'Put back',
   'raised-since': 'Raised since', 'reduced-since': 'Reduced since', reinserted: 'Removed, then inserted again',
 };

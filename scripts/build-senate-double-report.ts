@@ -78,7 +78,7 @@ function happened(p: DoublePair): string {
 const ORIGIN: Record<DoubleStage, string> = { nep: "NEP", house: "House", senate: "Senate" };
 function originSub(p: DoublePair): string {
   if (p.origin === "house") return p.stages.nep.n === 1 ? "added the 2nd" : "added both";
-  if (p.origin === "senate") return "inserted both";
+  if (p.origin === "senate") return p.stages.house.n === 1 ? "added the 2nd" : "inserted both";
   return "";
 }
 const RESULT: Record<DoublePair["status"], [string, string]> = {
@@ -112,7 +112,11 @@ function amountCell(l: DoubleLine, st: DoubleStage, dbl: boolean): string {
 function pairRows(p: DoublePair): string {
   const [label, tone] = RESULT[p.status];
   const n = p.lines.length;
-  const note = p.source === "cnb" ? NOTE[p.n] : p.note;
+  const base = p.source === "cnb" ? NOTE[p.n] : p.note;
+  const gap = p.coords_m != null && !/coordinate|m apart/.test(base ?? "")
+    ? `${p.coords_from_senate ? "Senate’s coordinates" : "Coordinates"}: ${p.coords_m <= 1 ? "same spot" : `${p.coords_m} m apart`}.`
+    : null;
+  const note = [base, gap].filter(Boolean).join(" ") || undefined;
   return `<tbody class="pair ${tone}">` + p.lines.map((l, i) => {
     const tag = l.senate_status === "added" ? " · Senate insertion" : l.senate_status === "nep_only" ? " · dropped by the House" : "";
     const line = `<td class="line"><div class="t">${esc(l.title)}</div>${l.senate_title ? `<div class="sw">Senate: ${esc(l.senate_title)}</div>` : ""}<div class="of">${esc(l.office)}${tag}</div></td>`;
