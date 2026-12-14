@@ -87,61 +87,83 @@ function Amount({ l, stage, data }: { l: DoubleLine; stage: DoubleStage; data: D
   return <>{peso(v)} <PageLink doc={d.key} page={page} offset={d.offset} /></>;
 }
 
-function PairCard({ p, data, vShort, vName }: { p: DoublePair; data: DoubleData; vShort: string; vName: string }) {
+const stageName = (st: DoubleStage, vShort: string) => (st === 'nep' ? 'NEP' : st === 'house' ? 'House bill' : `Senate, ${vShort}`);
+
+/** A stage's cell in a pair's row: how many lines carry budget, their total, and the pages to check them on. */
+function StageCell({ p, st, data, vShort }: { p: DoublePair; st: DoubleStage; data: DoubleData; vShort: string }) {
+  const x = p.stages[st];
+  const d = data.docs[st];
+  // The pages a reader checks: funded lines' pages; in the Senate, also the pages where it prints a cut.
+  const pages = [...new Set(p.lines
+    .filter((l) => (st === 'senate' ? l.listed && l.senate_page : (l[`${st}_php`] ?? 0) > 0 && l[`${st}_page`]))
+    .map((l) => l[`${st}_page`] as number))].sort((a, b) => a - b);
+  const unlisted = st === 'senate' ? p.lines.filter((l) => !l.listed && (l.senate_php ?? 0) > 0).length : 0;
+  const cls = [`sda-stage`, x.n >= 2 ? 'is-double' : '', st === p.origin ? 'is-origin' : ''].filter(Boolean).join(' ');
+  return (
+    <td className={cls} data-label={stageName(st, vShort)}>
+      <span className="sda-stage-n">{x.n ? `${lines(x.n)}` : 'none'}</span>
+      {x.n > 0 && <span className="sda-stage-php">{millions(x.php)}</span>}
+      {(pages.length > 0 || unlisted > 0) && (
+        <span className="sda-stage-pages">
+          {pages.map((pg, i) => <span key={pg}>{i > 0 && ', '}<PageLink doc={d.key} page={pg} offset={d.offset} /></span>)}
+          {unlisted > 0 && <span className="sda-kept">{pages.length ? '; ' : ''}{unlisted === 1 ? '1 kept, not in annex' : `${unlisted} kept, not in annex`}</span>}
+        </span>
+      )}
+    </td>
+  );
+}
+
+/** One pair: one row to scan, and its lines below it when opened. */
+function PairRow({ p, data, vShort, vName, open, toggle }: {
+  p: DoublePair; data: DoubleData; vShort: string; vName: string; open: boolean; toggle: () => void;
+}) {
   const s = DOUBLE_STATUS[p.status];
   return (
-    <li className={`sda-pair is-${s.tone}`} id={`pair-${p.n}`}>
-      <div className="sda-pair-head">
-        <span className="sda-n">#{p.n}</span>
-        <h3 className="sda-name">{p.name}</h3>
-        <span className={`sda-badge is-${s.tone}`}>{s.label}</span>
-        <span className={`sda-origin is-${p.origin}`}>{DOUBLE_ORIGIN[p.origin].label}</span>
-      </div>
-      <ol className="sda-stages" aria-label="Funded lines at each stage">
-        {STAGES.map((st) => {
-          const x = p.stages[st];
-          return (
-            <li key={st} className={`${x.n >= 2 ? 'is-double' : ''} ${st === p.origin ? 'is-origin' : ''}`.trim()}>
-              <b>{st === 'nep' ? 'NEP' : st === 'house' ? 'House bill' : `Senate, ${vShort}`}</b>
-              <span>{x.n ? `${lines(x.n)} · ${millions(x.php)}` : 'none'}</span>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="sda-why">
-        {originText(p)} {endText(p, vName)}
-        {p.note && <> {p.note}</>}
-      </p>
-      <div className="nep-table-wrap">
-        <table className="nep-table sda-lines">
-          <thead>
-            <tr>
-              <th scope="col">Line</th>
-              <th scope="col" className="num">NEP</th>
-              <th scope="col" className="num">House bill</th>
-              <th scope="col" className="num">Senate, {vShort}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {p.lines.map((l, i) => (
-              <tr key={`${l.id}-${i}`}>
-                <td className="sda-title">
-                  {l.record ? <Link to={senateRecordPath('dpwh', l.id)}>{l.title}</Link> : l.title}
-                  {l.senate_title && <span className="sda-sub">Senate wording: {l.senate_title}</span>}
-                  <span className="sda-sub">{l.office}{l.senate_status === 'added' ? ' · inserted by the Senate' : ''}{l.senate_status === 'nep_only' ? ' · dropped by the House' : ''}</span>
-                </td>
-                {STAGES.map((st) => (
-                  <td key={st} className="num" data-label={st === 'nep' ? 'NEP' : st === 'house' ? 'House bill' : `Senate, ${vShort}`}>
-                    <Amount l={l} stage={st} data={data} />
-                  </td>
+    <>
+      <tr className={`sda-row is-${s.tone}`} id={`pair-${p.n}`}>
+        <td className="sda-n" data-label="#">{p.n}</td>
+        <td className="sda-name">
+          <b>{p.name}</b>
+          <span className="sda-sub">CNB list p.{p.poster_page}</span>
+          <button type="button" className="sda-open" aria-expanded={open} onClick={toggle}>{open ? 'Hide the lines' : `See the ${p.lines.length} lines`}</button>
+        </td>
+        <td data-label="Became double in"><span className={`sda-origin is-${p.origin}`}>{p.origin === 'nep' ? 'NEP' : p.origin === 'house' ? 'House' : 'Senate'}</span></td>
+        {STAGES.map((st) => <StageCell key={st} p={p} st={st} data={data} vShort={vShort} />)}
+        <td data-label="Result"><span className={`sda-badge is-${s.tone}`} title={s.label}>{s.short}</span></td>
+        <td className="sda-why" data-label="What happened">
+          {originText(p)} {endText(p, vName)}
+          {p.note && <> {p.note}</>}
+        </td>
+      </tr>
+      {open && (
+        <tr className="sda-detail">
+          <td colSpan={8}>
+            <table className="nep-table sda-lines">
+              <thead>
+                <tr>
+                  <th scope="col">Line</th>
+                  {STAGES.map((st) => <th key={st} scope="col" className="num">{stageName(st, vShort)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {p.lines.map((l, i) => (
+                  <tr key={`${l.id}-${i}`}>
+                    <td className="sda-title">
+                      {l.record ? <Link to={senateRecordPath('dpwh', l.id)}>{l.title}</Link> : l.title}
+                      {l.senate_title && <span className="sda-sub">Senate wording: {l.senate_title}</span>}
+                      <span className="sda-sub">{l.office}{l.senate_status === 'added' ? ' · inserted by the Senate' : ''}{l.senate_status === 'nep_only' ? ' · dropped by the House' : ''}</span>
+                    </td>
+                    {STAGES.map((st) => (
+                      <td key={st} className="num" data-label={stageName(st, vShort)}><Amount l={l} stage={st} data={data} /></td>
+                    ))}
+                  </tr>
                 ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="sda-src">CNB list p.{p.poster_page}</p>
-    </li>
+              </tbody>
+            </table>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 
@@ -149,6 +171,8 @@ export default function SenateDouble() {
   const [data, setData] = useState<DoubleData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
+  const [opened, setOpened] = useState<Set<number>>(new Set());
+  const toggle = (n: number) => setOpened((o) => { const x = new Set(o); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   useEffect(() => {
     let live = true;
     loadSenateDouble().then((d) => { if (live) setData(d); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
@@ -169,7 +193,7 @@ export default function SenateDouble() {
   if (error) return <SenateError message={error} />;
   if (!data) return <SenateLoading what={SENATE_DOUBLE_TITLE} />;
   const v = senateVersion(data.version);
-  const vName = v.name.charAt(0).toUpperCase() + v.name.slice(1);
+  const vName = `The Senate’s ${v.short}`;
   const S = data.summary;
   const bs = (k: keyof typeof S.by_status) => S.by_status[k] ?? 0;
   const bySenate = bs('senate_cut_one') + bs('senate_merged') + bs('senate_cut_all');
@@ -242,8 +266,8 @@ export default function SenateDouble() {
         <section className="nep-section sda-section" aria-labelledby="sda-pairs">
           <h2 id="sda-pairs" className="sda-h2">The {S.pairs} pairs, stage by stage</h2>
           <p className="sda-dek">
-            Each project name opens its page in the Senate section. Each page number opens the document at that page. Page numbers are as printed,
-            the same ones the CNB list cites.
+            One row per pair: how many of its lines carry budget at each stage, red where there are two or more. Each page number opens the
+            document at that page, numbered as printed, the same pages the CNB list cites. “See the lines” shows each line and its amounts.
           </p>
           <div className="sda-filters" role="group" aria-label="Filter the pairs">
             {SHOW.map((s) => (
@@ -259,9 +283,27 @@ export default function SenateDouble() {
             ))}
           </div>
           {shown.length ? (
-            <ol className="sda-list">
-              {shown.map((p) => <PairCard key={p.n} p={p} data={data} vShort={v.short} vName={vName} />)}
-            </ol>
+            <div className="nep-table-wrap">
+              <table className="nep-table sda-table">
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Pair</th>
+                    <th scope="col">Became double in</th>
+                    <th scope="col">NEP</th>
+                    <th scope="col">House bill</th>
+                    <th scope="col">Senate, {v.short}</th>
+                    <th scope="col">Result</th>
+                    <th scope="col">What happened</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((p) => (
+                    <PairRow key={p.n} p={p} data={data} vShort={v.short} vName={vName} open={opened.has(p.n)} toggle={() => toggle(p.n)} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : <p className="sda-dek">No pair matches these filters.</p>}
           <p className="sda-small">
             <a href={dataUrl(SENATE_DOUBLE_CSV_PATH)} download={SENATE_DOUBLE_CSV_NAME}>Download CSV</a> (every line, with printed and PDF pages)

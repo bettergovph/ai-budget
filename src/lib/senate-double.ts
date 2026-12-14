@@ -73,14 +73,14 @@ export const loadSenateDouble = () =>
   cached('senate:double', () => getJson<DoubleData>(dataUrl(`${SENATE_BASE}/compare/double-appropriations.json`), 'Could not load the double appropriations'));
 
 /** Reader labels. `resolved` groups the statuses where the pair no longer has two funded lines. */
-export const DOUBLE_STATUS: Record<DoubleStatus, { label: string; tone: 'still' | 'apart' | 'fixed' | 'gone' }> = {
-  still: { label: 'Still double', tone: 'still' },
-  named_apart: { label: 'Named as two sites', tone: 'apart' },
-  senate_cut_one: { label: 'Fixed by the Senate: one line cut', tone: 'fixed' },
-  senate_merged: { label: 'Fixed by the Senate: merged into one line', tone: 'fixed' },
-  senate_cut_all: { label: 'Removed by the Senate: both lines cut', tone: 'gone' },
-  house_merged: { label: 'Fixed by the House: merged into one line', tone: 'fixed' },
-  house_dropped: { label: 'Fixed by the House: one line dropped', tone: 'fixed' },
+export const DOUBLE_STATUS: Record<DoubleStatus, { label: string; short: string; tone: 'still' | 'apart' | 'fixed' | 'gone' }> = {
+  still: { label: 'Still double', short: 'Still double', tone: 'still' },
+  named_apart: { label: 'Named as two sites', short: 'Two sites', tone: 'apart' },
+  senate_cut_one: { label: 'Fixed by the Senate: one line cut', short: 'Fixed by the Senate', tone: 'fixed' },
+  senate_merged: { label: 'Fixed by the Senate: merged into one line', short: 'Fixed by the Senate', tone: 'fixed' },
+  senate_cut_all: { label: 'Removed by the Senate: both lines cut', short: 'Removed by the Senate', tone: 'gone' },
+  house_merged: { label: 'Fixed by the House: merged into one line', short: 'Fixed by the House', tone: 'fixed' },
+  house_dropped: { label: 'Fixed by the House: one line dropped', short: 'Fixed by the House', tone: 'fixed' },
 };
 
 export const DOUBLE_ORIGIN: Record<DoubleStage, { label: string; who: string }> = {
