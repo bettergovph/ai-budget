@@ -1,0 +1,27 @@
+{
+  "_": "Lines the bicameral conference's matrix gives a total for but no line items yet (Jason, 2026-12-14, DPWH). Each is a line of its own, first under the heading it sits in: its bicam amount is the matrix row's total less what the lines and projects under it come to, until the conference's list itemizes them (then it goes back to 0). Added to the built department files by add_unitemized.py. `under`: heading labels from the agency's tree down (a label matches exactly, or by its start); `m`: the matrix row, as printed.",
+  "department-of-public-works-and-highways": [
+    {"id": "u:dpwh-sto-mrr", "under": ["REGULAR PROGRAMS", "Support to Operations"],
+     "m": "STO: Maintenance, Repair and Rehabilitation of Infrastructure Facilities and Other Related Activities"},
+    {"id": "u:dpwh-op-ap", "under": ["PROGRAMS AND PROJECTS", "Asset Preservation Program"],
+     "m": "Op: Asset Preservation Program"},
+    {"id": "u:dpwh-op-ndp", "under": ["PROGRAMS AND PROJECTS", "Network Development Program"],
+     "m": "Op: Network Development Program"},
+    {"id": "u:dpwh-op-bridge", "under": ["PROGRAMS AND PROJECTS", "Bridge Program"],
+     "m": "Op: Bridge Program"},
+    {"id": "u:dpwh-op-flood", "under": ["PROGRAMS AND PROJECTS", "Flood Management Program"],
+     "m": "Op: Flood Management Program"},
+    {"id": "u:dpwh-op-cssp", "under": ["PROGRAMS AND PROJECTS", "Convergence and Special Support Program"],
+     "m": "Op: Convergence and Special Support Program"},
+    {"id": "u:dpwh-lfp-nbp", "under": ["PROGRAMS AND PROJECTS", "Local Program", "Buildings And Other Structures"],
+     "m": "LFP: National Building Program (NBP)"},
+    {"id": "u:dpwh-fap-ap", "under": ["PROGRAMS AND PROJECTS", "Asset Preservation Program", "Foreign-assisted projects"],
+     "m": "FAP: Asset Preservation Program"},
+    {"id": "u:dpwh-fap-ndp", "under": ["PROGRAMS AND PROJECTS", "Network Development Program", "Foreign-assisted projects"],
+     "m": "FAP: Network Development Program"},
+    {"id": "u:dpwh-fap-bridge", "under": ["PROGRAMS AND PROJECTS", "Bridge Program", "Foreign-assisted projects"],
+     "m": "FAP: Bridge Program"},
+    {"id": "u:dpwh-fap-flood", "under": ["PROGRAMS AND PROJECTS", "Flood Management Program", "Foreign-assisted projects"],
+     "m": "FAP: Flood Management Program"}
+  ]
+}

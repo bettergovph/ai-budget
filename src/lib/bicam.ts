@@ -47,8 +47,11 @@ export interface BLine {
   /** From the DepEd non-implementing schools list. */
   a?: 1;
   /** Only in: the NEP (the House dropped it), the House bill, the Senate (it inserts it); `rest`: the Senate's total
-   *  less its lines; `projects`: a line made for projects the House bill has no line for. */
-  o?: 'nep' | 'house' | 'senate' | 'rest' | 'projects';
+   *  less its lines; `projects`: a line made for projects the House bill has no line for; `bicam`: the bicameral
+   *  matrix's change to a heading it gives only a total for, until its line items are out (scripts/bicam/unitemized-2027.json). */
+  o?: 'nep' | 'house' | 'senate' | 'rest' | 'projects' | 'bicam';
+  /** A `bicam` line's matrix row, as printed. */
+  m?: string;
   /** The projects the line breaks down into (farm-to-market roads, NIA, HFEP): its bicameral amount follows theirs. */
   pj?: BProject[];
 }

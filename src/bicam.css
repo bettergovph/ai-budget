@@ -154,6 +154,7 @@
   padding: 0.05rem 0.35rem; border-radius: 4px; background: var(--paper-3); color: var(--ink-2); margin-left: 0.3rem; vertical-align: 1px;
 }
 .bc-chip-senate { background: #ece6ff; color: #4a2ea8; }
+.bc-chip-bicam { background: #fff1d6; color: #7a4a00; }
 .bc-st-cut { background: #fdecea; color: var(--negative); }
 .bc-st-added, .bc-st-restored { background: #ece6ff; color: #4a2ea8; }
 .bc-st-raised { background: #e6f4ea; color: var(--positive); }

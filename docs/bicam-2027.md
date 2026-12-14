@@ -107,6 +107,32 @@ some reconciliation difficulties."
   pending or carried over." (`DELAYED_TEXT`, src/lib/bicam.ts), a tag beside it on the General Summary and the Approved
   page, and an orange dot in the files. The API: `posting_delayed` on every department, and `posting_delayed_note`.
 
+## Not yet itemized (2026-12-14)
+
+Jason, with the DPWH matrix (₱649,056,577K): "work out how we can enter this for DPWH", then "What's important is the
+649,056,577 based on the image". The matrix gives DPWH's programs only as totals, and they match neither the House's
+nor the Senate's projects, nor any mix of the two (Network Development is above the higher of the two for every
+project; Convergence is above the House's plus every Senate insertion). The conference has its own project list, not
+out yet.
+
+- **One line per matrix row** the conference gives only as a total: `scripts/bicam/unitemized-2027.json` (id `u:…`, the
+  heading it goes first under, `m` the matrix row as printed), added to the built department files by
+  `scripts/bicam/add_unitemized.py` (run.sh runs it after the build; safe to run again). The line has no amount in any
+  version (`o: "bicam"`); the editor tags it "Not yet itemized" and shows its matrix row.
+- **Its amount** is the row's total less what the lines and projects under its heading come to (pending ones at their
+  starting amounts), so the heading and the department add up to the conference's while the projects wait. When the
+  list is out, encode the projects and bring the line back to 0. An approved project under the heading before then
+  moves the heading's total: change the line by as much.
+- **DPWH (2026-12-14)**: 11 lines (Support to Operations' maintenance, repair and rehabilitation; the five Op
+  programs; LFP National Building Program; the four FAP rows), encoded with the PPP Strategic Support Fund (the
+  Senate's ₱500M) after Francis's four lines: DPWH ₱649,056,577,000, as the matrix. A matrix "Op:" row is its program
+  without its foreign-assisted projects; Op: Flood counts the Senate's NCR river-basin program, Op: Convergence the
+  Senate's own Convergence insertions, LFP: NBP the Senate's National Building Program buildings. The matrix's STO
+  maintenance row (₱22,933,634K) and the rows below the screenshot (₱1,556,631K, unchanged) together are Support to
+  Operations less Pre-FS/DED, right-of-way and contractual obligations; the bicam's cut there (₱12,198,000K) is ₱3.198B
+  deeper than the Senate's two lines, with no split given.
+- **The API** names the line's kind in `only_in`: `"bicam"`.
+
 ## The log (D1)
 
 `bicam_log` (scripts/bicam/bicam-schema.sql; an older log gets `approved` and `prev_approved` from
