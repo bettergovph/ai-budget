@@ -70,7 +70,7 @@ export type SenateOfficeStatus = (typeof SENATE_OFFICE_STATUSES)[number];
 export const SENATE_ONLY_STATUSES: readonly SenateOfficeStatus[] = ['added', 'restored'];
 export const SENATE_STATUS_WORDS: Record<SenateOfficeStatus, { label: string; plain: (v: SenateVersion) => string }> = {
   unchanged: { label: 'Unchanged', plain: (v) => `not changed in ${v.name}, so its House bill title and amount stand` },
-  renamed: { label: 'Renamed', plain: (v) => `same amount; ${v.name} adds stations, coordinates or a corrected name` },
+  renamed: { label: 'Wording edited (same amount)', plain: (v) => `same amount; ${v.name} adds stations, coordinates or a corrected name` },
   raised: { label: 'Raised', plain: (v) => `${v.name} gives it more` },
   reduced: { label: 'Reduced', plain: (v) => `${v.name} gives it less` },
   cut: { label: 'Cut to ₱0', plain: (v) => `${v.name} removes it` },

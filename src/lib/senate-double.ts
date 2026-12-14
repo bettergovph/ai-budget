@@ -58,6 +58,10 @@ export interface DoublePair {
   status: DoubleStatus;
   stages: Record<DoubleStage, { n: number; php: number }>;
   smaller_php: number;
+  /** The largest distance between the lines' printed coordinates (Senate wording first), when two or more print them. */
+  coords_m?: number | null;
+  /** At least one of those coordinates comes from the Senate's wording. */
+  coords_from_senate?: boolean | null;
   lines: DoubleLine[];
 }
 
@@ -77,8 +81,35 @@ export interface DoubleData {
   checks: string[];
 }
 
+/**
+ * Fills what an older file lacks, so the page never breaks on a cached copy: the site and the data deploy separately, and
+ * a browser may hold the previous JSON for a few minutes (2026-12-14: the page went blank on a file without `by_source`).
+ * Counts by source are always recomputed from the pairs.
+ */
+export function normalizeDouble(d: DoubleData): DoubleData {
+  const pairs = d.pairs.map((p) => ({ ...p, source: p.source ?? 'cnb', match: p.match ?? null }));
+  const still = (p: DoublePair) => p.status === 'still';
+  const bySource = (src: DoubleSource) => ({ n: pairs.filter((p) => p.source === src).length, still: pairs.filter((p) => p.source === src && still(p)).length });
+  const byOrigin = (o: DoubleStage) => ({
+    n: pairs.filter((p) => p.origin === o).length,
+    still: pairs.filter((p) => p.origin === o && still(p)).length,
+    cnb: pairs.filter((p) => p.origin === o && p.source === 'cnb').length,
+    bettergov: pairs.filter((p) => p.origin === o && p.source === 'bettergov').length,
+  });
+  return {
+    ...d,
+    pairs,
+    summary: {
+      ...d.summary,
+      by_source: { cnb: bySource('cnb'), bettergov: bySource('bettergov') },
+      by_origin: { nep: byOrigin('nep'), house: byOrigin('house'), senate: byOrigin('senate') },
+    },
+  };
+}
+
 export const loadSenateDouble = () =>
-  cached('senate:double', () => getJson<DoubleData>(dataUrl(`${SENATE_BASE}/compare/double-appropriations.json`), 'Could not load the double appropriations'));
+  cached('senate:double', async () =>
+    normalizeDouble(await getJson<DoubleData>(dataUrl(`${SENATE_BASE}/compare/double-appropriations.json`), 'Could not load the double appropriations')));
 
 /** Reader labels. `resolved` groups the statuses where the pair no longer has two funded lines. */
 export const DOUBLE_STATUS: Record<DoubleStatus, { label: string; short: string; tone: 'still' | 'apart' | 'fixed' | 'gone' }> = {

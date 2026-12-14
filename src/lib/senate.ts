@@ -152,8 +152,10 @@ export const SENATE_STATUS: Record<SenateStatus, { label: string; plural: string
     help: 'In the NEP but not in the House bill; the Senate puts it back.',
   },
   renamed: {
-    label: 'Renamed', plural: 'renamed', tone: '#6b5bb3',
-    help: 'Same amount; the Senate gives it a revised name, usually with stations, coordinates or corrected place names.',
+    // "Wording edited (same amount)", not "Renamed" (Jason, 2026-12-14): readers took "renamed" for a new or different
+    // project; the Senate only edits the wording, mostly adding stations or coordinates. Data key stays `renamed`.
+    label: 'Wording edited (same amount)', plural: 'with wording edited', tone: '#6b5bb3',
+    help: 'The same line at the same amount: the Senate only edits its wording, usually adding stations, coordinates or a corrected place name.',
   },
   unchanged: {
     label: 'Listed, unchanged', plural: 'listed unchanged', tone: 'var(--ink-3)',

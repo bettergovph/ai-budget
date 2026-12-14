@@ -45,7 +45,7 @@ const PANEL_ROWS: ReadonlyArray<{ status: SenateOfficeStatus; group: string; lab
   { status: 'raised', group: 'increased', label: 'Raised', sub: 'more in the Senate' },
   { status: 'added', group: 'senate_added', label: 'Inserted by the Senate', sub: 'not in the House bill' },
   { status: 'restored', group: 'senate_restored', label: 'Restored from the NEP', sub: 'not in the House bill' },
-  { status: 'renamed', group: 'scope_review', label: 'Renamed', sub: 'same amount; name or stations corrected' },
+  { status: 'renamed', group: 'scope_review', label: 'Wording edited', sub: 'same amount; stations, coordinates or name corrected' },
   { status: 'unchanged', group: 'unchanged', label: 'Unchanged', sub: 'not changed by the Senate' },
 ];
 

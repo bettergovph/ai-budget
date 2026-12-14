@@ -425,7 +425,7 @@ export function parseAmount(raw: string, from: number): number | null {
 
 export const CLASS_LABEL: Record<string, string> = { '0': '', '1': 'PS', '2': 'MOOE', '3': 'FinEx', '6': 'CO' };
 export const STATUS_LABEL: Record<string, string> = {
-  unchanged: 'Same in both', renamed: 'Renamed by the Senate', raised: 'Raised by the Senate', reduced: 'Reduced by the Senate',
+  unchanged: 'Same in both', renamed: 'Wording edited by the Senate (same amount)', raised: 'Raised by the Senate', reduced: 'Reduced by the Senate',
   cut: 'Removed by the Senate', added: 'Inserted by the Senate', restored: 'Put back by the Senate (NEP)', nep_only: 'NEP only',
 };
 
