@@ -23,5 +23,21 @@
      "m": "FAP: Bridge Program"},
     {"id": "u:dpwh-fap-flood", "under": ["PROGRAMS AND PROJECTS", "Flood Management Program", "Foreign-assisted projects"],
      "m": "FAP: Flood Management Program"}
+  ],
+  "department-of-transportation": [
+    {"id": "u:dotr-fap-mmsp", "agency": "office-of-the-secretary", "under": ["PROJECT(S)", "Foreign-Assisted Project(s)", "Metro Manila Subway Project (MMSP) Phase I"],
+     "m": "FAP: Metro Manila Subway Project (MMSP) Phase I"},
+    {"id": "u:dotr-fap-nscr", "agency": "office-of-the-secretary", "under": ["PROJECT(S)", "Foreign-Assisted Project(s)", "North-South Commuter Railway (NSCR) System"],
+     "m": "FAP: North-South Commuter Railway (NSCR) System"},
+    {"id": "u:dotr-fap-ndadp", "agency": "office-of-the-secretary", "under": ["PROJECT(S)", "Foreign-Assisted Project(s)", "New Dumaguete Airport Development Project (NDADP)"],
+     "m": "FAP: New Dumaguete Airport Development Project (NDADP)"},
+    {"id": "u:dotr-fap-ncicpp", "agency": "office-of-the-secretary", "under": ["PROJECT(S)", "Foreign-Assisted Project(s)", "New Cebu International Container Port Project (NCICPP)"],
+     "m": "FAP: New Cebu International Container Port Project (NCICPP)"},
+    {"id": "u:dotr-fap-mscip", "agency": "office-of-the-secretary", "under": ["PROJECT(S)", "Foreign-Assisted Project(s)", "Maritime Safety Capability Improvement Project (MSCIP) Phase III"],
+     "m": "FAP: Maritime Safety Capability Improvement Project (MSCIP) Phase III"},
+    {"id": "u:dotr-fap-dptmp", "agency": "office-of-the-secretary", "under": ["PROJECT(S)", "Foreign-Assisted Project(s)", "Davao Public Transport Modernization Project (DPTMP)"],
+     "m": "FAP: Davao Public Transport Modernization Project (DPTMP)"},
+    {"id": "u:dotr-marina-mis", "agency": "maritime-industry-authority", "under": ["REGULAR PROGRAMS", "Support to Operations", "Implementation of the Management Information System"],
+     "m": "STO: Implementation of the Management Information System"}
   ]
 }

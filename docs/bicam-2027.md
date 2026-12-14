@@ -131,6 +131,12 @@ out yet.
   maintenance row (₱22,933,634K) and the rows below the screenshot (₱1,556,631K, unchanged) together are Support to
   Operations less Pre-FS/DED, right-of-way and contractual obligations; the bicam's cut there (₱12,198,000K) is ₱3.198B
   deeper than the Senate's two lines, with no split given.
+- **DOTr (2026-12-14)**: 7 lines, for the matrix rows whose change the matrix doesn't split between lines: six
+  foreign-assisted projects (MMSP, NSCR, NDADP, NCICPP, MSCIP, DPTMP: loan proceeds and GOP counterpart) and MARINA's
+  Management Information System (+₱100M on PS/MOOE/CO). With Francis's lines, the Senate's airports, Libreng Sakay,
+  LTFRB building and busway (each Senate insertion printed at three levels: the Central Office row is the one encoded,
+  its NCR twin carried at 0), OTS and the Coast Guard (the Senate's), and PNR's subsidy (₱393,432K, in Budgetary
+  Support to Government Corporations), and every other line carried over: DOTr ₱222,078,538,000, as the matrix.
 - **The API** names the line's kind in `only_in`: `"bicam"`.
 
 ## The log (D1)
