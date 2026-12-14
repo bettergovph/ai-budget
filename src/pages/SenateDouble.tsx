@@ -99,81 +99,47 @@ function Amount({ l, stage, data }: { l: DoubleLine; stage: DoubleStage; data: D
 
 const stageName = (st: DoubleStage, vShort: string) => (st === 'nep' ? 'NEP' : st === 'house' ? 'House bill' : `Senate, ${vShort}`);
 
-/** A stage's cell in a pair's row: how many lines carry budget, their total, and the pages to check them on. */
-function StageCell({ p, st, data, vShort }: { p: DoublePair; st: DoubleStage; data: DoubleData; vShort: string }) {
-  const x = p.stages[st];
-  const d = data.docs[st];
-  // The pages a reader checks: funded lines' pages; in the Senate, also the pages where it prints a cut.
-  const pages = [...new Set(p.lines
-    .filter((l) => (st === 'senate' ? l.listed && l.senate_page : (l[`${st}_php`] ?? 0) > 0 && l[`${st}_page`]))
-    .map((l) => l[`${st}_page`] as number))].sort((a, b) => a - b);
-  const unlisted = st === 'senate' ? p.lines.filter((l) => !l.listed && (l.senate_php ?? 0) > 0).length : 0;
-  const cls = [`sda-stage`, x.n >= 2 ? 'is-double' : '', st === p.origin ? 'is-origin' : ''].filter(Boolean).join(' ');
-  return (
-    <td className={cls} data-label={stageName(st, vShort)}>
-      <span className="sda-stage-n">{x.n ? `${lines(x.n)}` : 'none'}</span>
-      {x.n > 0 && <span className="sda-stage-php">{millions(x.php)}</span>}
-      {(pages.length > 0 || unlisted > 0) && (
-        <span className="sda-stage-pages">
-          {pages.map((pg, i) => <span key={pg}>{i > 0 && ', '}<PageLink doc={d.key} page={pg} offset={d.offset} /></span>)}
-          {unlisted > 0 && <span className="sda-kept">{pages.length ? '; ' : ''}{unlisted === 1 ? '1 kept, not in annex' : `${unlisted} kept, not in annex`}</span>}
-        </span>
-      )}
-    </td>
-  );
-}
-
-/** One pair: one row to scan, and its lines below it when opened. */
-function PairRow({ p, data, vShort, vName, open, toggle }: {
-  p: DoublePair; data: DoubleData; vShort: string; vName: string; open: boolean; toggle: () => void;
-}) {
+/** One pair: a row per line, with the pair's name, where it became double, the result and what happened beside its lines. */
+function PairRows({ p, data, vShort, vName }: { p: DoublePair; data: DoubleData; vShort: string; vName: string }) {
   const s = DOUBLE_STATUS[p.status];
+  const n = p.lines.length;
   return (
-    <>
-      <tr className={`sda-row is-${s.tone}`} id={`pair-${p.n}`}>
-        <td className="sda-n" data-label="#">{p.n}</td>
-        <td className="sda-name">
-          <b>{p.name}</b>
-          <span className="sda-sub">{p.source === 'cnb' ? `CNB list p.${p.poster_page}` : 'Found by BetterGov'}</span>
-          <button type="button" className="sda-open" aria-expanded={open} onClick={toggle}>{open ? 'Hide the lines' : `See the ${p.lines.length} lines`}</button>
-        </td>
-        <td data-label="Became double in"><span className={`sda-origin is-${p.origin}`}>{p.origin === 'nep' ? 'NEP' : p.origin === 'house' ? 'House' : 'Senate'}</span></td>
-        {STAGES.map((st) => <StageCell key={st} p={p} st={st} data={data} vShort={vShort} />)}
-        <td data-label="Result"><span className={`sda-badge is-${s.tone}`} title={s.label}>{s.short}</span></td>
-        <td className="sda-why" data-label="What happened">
-          {originText(p)} {endText(p, vName)}
-          {p.note && <> {p.note}</>}
-        </td>
-      </tr>
-      {open && (
-        <tr className="sda-detail">
-          <td colSpan={8}>
-            <table className="nep-table sda-lines">
-              <thead>
-                <tr>
-                  <th scope="col">Line</th>
-                  {STAGES.map((st) => <th key={st} scope="col" className="num">{stageName(st, vShort)}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {p.lines.map((l, i) => (
-                  <tr key={`${l.id}-${i}`}>
-                    <td className="sda-title">
-                      {l.record ? <Link to={senateRecordPath('dpwh', l.id)}>{l.title}</Link> : l.title}
-                      {l.senate_title && <span className="sda-sub">Senate wording: {l.senate_title}</span>}
-                      <span className="sda-sub">{l.office}{l.senate_status === 'added' ? ' · inserted by the Senate' : ''}{l.senate_status === 'nep_only' ? ' · dropped by the House' : ''}</span>
-                    </td>
-                    {STAGES.map((st) => (
-                      <td key={st} className="num" data-label={stageName(st, vShort)}><Amount l={l} stage={st} data={data} /></td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <tbody className={`sda-pair is-${s.tone}`} id={`pair-${p.n}`}>
+      {p.lines.map((l, i) => {
+        const line = (
+          <td className="sda-line" data-label={i === 0 ? 'Lines' : undefined}>
+            {l.record ? <Link to={senateRecordPath('dpwh', l.id)}>{l.title}</Link> : l.title}
+            {l.senate_title && <span className="sda-sw">Senate wording: {l.senate_title}</span>}
+            <span className="sda-sub">{l.office}{l.senate_status === 'added' ? ' · inserted by the Senate' : ''}{l.senate_status === 'nep_only' ? ' · dropped by the House' : ''}</span>
           </td>
-        </tr>
-      )}
-    </>
+        );
+        const amounts = STAGES.map((st) => (
+          <td key={st} className={`num sda-amt${p.stages[st].n >= 2 ? ' is-double' : ''}`} data-label={stageName(st, vShort)}>
+            <Amount l={l} stage={st} data={data} />
+          </td>
+        ));
+        if (i > 0) return <tr key={`${l.id}-${i}`} className="sda-more">{line}{amounts}</tr>;
+        return (
+          <tr key={`${l.id}-${i}`} className="sda-first">
+            <td className="sda-n" rowSpan={n}>{p.n}</td>
+            <td className="sda-name" rowSpan={n}>
+              <b>{p.name}</b>
+              <span className="sda-sub">{p.source === 'cnb' ? `CNB list p.${p.poster_page}` : 'Found by BetterGov'}</span>
+            </td>
+            {line}
+            {amounts}
+            <td className="sda-org" rowSpan={n} data-label="Became double in">
+              <span className={`sda-origin is-${p.origin}`}>{p.origin === 'nep' ? 'NEP' : p.origin === 'house' ? 'House' : 'Senate'}</span>
+            </td>
+            <td className="sda-res" rowSpan={n} data-label="Result"><span className={`sda-badge is-${s.tone}`} title={s.label}>{s.short}</span></td>
+            <td className="sda-why" rowSpan={n} data-label="What happened">
+              {originText(p)} {endText(p, vName)}
+              {p.note && <> {p.note}</>}
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
   );
 }
 
@@ -181,8 +147,6 @@ export default function SenateDouble() {
   const [data, setData] = useState<DoubleData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
-  const [opened, setOpened] = useState<Set<number>>(new Set());
-  const toggle = (n: number) => setOpened((o) => { const x = new Set(o); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   useEffect(() => {
     let live = true;
     loadSenateDouble().then((d) => { if (live) setData(d); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
@@ -283,8 +247,8 @@ export default function SenateDouble() {
         <section className="nep-section sda-section" aria-labelledby="sda-pairs">
           <h2 id="sda-pairs" className="sda-h2">The {S.pairs} pairs, stage by stage</h2>
           <p className="sda-dek">
-            One row per pair: how many of its lines carry budget at each stage, red where there are two or more. Each page number opens the
-            document at that page, numbered as printed, the same pages the CNB list cites. “See the lines” shows each line and its amounts. The CNB’s
+            Every line of each pair, with its amount at each stage; red where two or more of the pair’s lines carry budget. Each name opens the line
+            in the Senate section, and each page number opens the document at that page, numbered as printed, the same pages the CNB list cites. The CNB’s
             pairs come first, in the list’s order; then the ones we found, by the stage where they became double.
           </p>
           <div className="sda-filters" role="group" aria-label="Filter the pairs">
@@ -313,19 +277,16 @@ export default function SenateDouble() {
                   <tr>
                     <th scope="col">#</th>
                     <th scope="col">Pair</th>
-                    <th scope="col">Became double in</th>
-                    <th scope="col">NEP</th>
-                    <th scope="col">House bill</th>
-                    <th scope="col">Senate, {v.short}</th>
+                    <th scope="col">Line</th>
+                    <th scope="col" className="num">NEP</th>
+                    <th scope="col" className="num">House bill</th>
+                    <th scope="col" className="num">Senate, {v.short}</th>
+                    <th scope="col">Became double</th>
                     <th scope="col">Result</th>
                     <th scope="col">What happened</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {shown.map((p) => (
-                    <PairRow key={p.n} p={p} data={data} vShort={v.short} vName={vName} open={opened.has(p.n)} toggle={() => toggle(p.n)} />
-                  ))}
-                </tbody>
+                {shown.map((p) => <PairRows key={p.n} p={p} data={data} vShort={v.short} vName={vName} />)}
               </table>
             </div>
           ) : <p className="sda-dek">No pair matches these filters.</p>}
