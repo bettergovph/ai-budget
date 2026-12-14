@@ -1000,6 +1000,16 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>14 December 2026</h3>
+<ul>
+  <li><b>Double appropriations in DPWH.</b> <a href="${SITE}/senate/2027/double-appropriations">A page</a> that follows
+      the Center for National Budget's 50 pairs of DPWH lines funded twice from the NEP through the House bill to the
+      Senate's third reading: 17 pairs are still funded twice (₱868 million on both lines, ₱305 million on the smaller
+      line of each), 21 were resolved by the Senate and 11 by the House. Each pair shows the stage where it became double
+      (the NEP 22, the House 27, the Senate 1) and links every line to its page in the documents. Data:
+      <code>senate/2027/compare/double-appropriations.json</code> and <code>.csv</code>. The API did not change.</li>
+</ul>
+
 <h3>12 December 2026</h3>
 <ul>
   <li><b>Live Bicam in the API.</b> Three endpoints and three MCP tools (<code>get_bicam_2027_overview</code>,

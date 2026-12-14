@@ -424,6 +424,15 @@ export function pageMeta(pathname: string): PageMeta {
         description: `${v ? `The FY 2027 ${W.toLowerCase()}` : "Each FY 2027 Senate version"} as data: every project, amendment, General Summary line and provision, with SHA-256 checksums and the checks against the printed totals.`,
       };
     }
+    if (p === "/senate/2027/double-appropriations") {
+      return {
+        title: `Double appropriations in DPWH 2027 — 50 pairs from the NEP to the Senate, and who made them double · ${SITE}`,
+        description:
+          "The Center for National Budget's 50 pairs of DPWH lines funded twice, each followed through the FY 2027 NEP, the House bill and " +
+          "the Senate version: which are still double, which the House or the Senate resolved, and at which stage each became double, with " +
+          "the page of every line.",
+      };
+    }
     if (p === "/senate/2027/red-flags") {
       return {
         title: `Red flags in the Senate 2027 — how much of the House's additions each version takes back · ${SITE}`,

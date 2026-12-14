@@ -298,6 +298,15 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   House's +₱158.2B), and the reviewer's flagged DPWH projects each version removes. Both files uploaded
   2026-12-09 after the merge (live). Gap found on the way: Senate DPWH insertions have no `program` in the project files (build_site.py); the page reads it
   from the annex headings. Docs: docs/senate-cr-2027.md, "The site".
+- **Double appropriations (2026-12-14, branch `senate-double-appropriations`):** `/senate/2027/double-appropriations`
+  (`SenateDouble.tsx`, `senate-double.ts`, `senate-double.css`), sub-nav "Double Entries" after Red Flags. The Center for
+  National Budget's list "Double Appropriations - NEP 2027, GAB 2" (DPWH, pp. 53-56, 50 pairs), hand-mapped to our rows in
+  `scripts/senate-cr/double_appropriations_pairs.json`; `build_double_appropriations.py` (run.sh) →
+  `senate/2027/compare/double-appropriations.{json,csv}`: per pair the stage it became double (first stage with two funded
+  lines: NEP 22, House 27, Senate 1) and where it ends in the current version (17 still double). The build checks the
+  list's three printed column totals (NEP ₱586M, House ₱1,669,133,000, Senate ₱204M). Printed pages = PDF − 4 (NEP Vol.
+  II-B), PDF − 8 (House Vol. I-C 3R). Gap: our House DPWH list merges same-name lines in one office (house-reading:8092
+  Guagua 12+12, :15005 Banga Pantar 75+75, :12949 Taysan 15+10); the pairs file carries those lines by hand.
 - Still the committee report's: MPB pages/map, MPB documents, budget history (their own builds).
 
 The Senate Committee on Finance's report on HB 10858 is the next budget stage. `npm run build:senate-cr` parses its

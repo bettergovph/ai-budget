@@ -1,0 +1,732 @@
+{
+ "_comment": "The 50 DPWH pairs in the Center for National Budget's list \"Double Appropriations - NEP 2027, GAB 2\" (pp. 53-56), each mapped to our rows in data/senate/2027/<latest>/dpwh/projects.parquet. A line with its own amounts is one of two House lines our project list merges into one row (same name, office and program); its amounts are read from the House bill and Senate Annex A-5 pages given. Read by build_double_appropriations.py.",
+ "source": {
+  "title": "Double Appropriations - NEP 2027, GAB 2 (Department of Public Works & Highways)",
+  "pages": "53-56",
+  "by": "Center for National Budget, prepared for and by Cong. Robert Nazal and Cong. BH Herrera (Bagong Henerasyon Partylist)"
+ },
+ "pairs": [
+  {
+   "n": 1,
+   "poster_page": 53,
+   "name": "Seawall, Caubian Island, Lapu-Lapu",
+   "lines": [
+    {
+     "id": "stage:16817"
+    },
+    {
+     "id": "house-reading:4575"
+    }
+   ],
+   "note": "The two NEP lines were ₱100M under the DPWH Central Office and ₱50M under the Cebu 6th District Engineering Office."
+  },
+  {
+   "n": 2,
+   "poster_page": 53,
+   "name": "Drainage, Caritan-Balzain Creek, Tuguegarao",
+   "lines": [
+    {
+     "id": "stage:16733"
+    },
+    {
+     "id": "house-reading:3968"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "poster_page": 53,
+   "name": "Water supply, New Taligue, Abuyog",
+   "lines": [
+    {
+     "id": "stage:16911"
+    },
+    {
+     "id": "stage:16912"
+    },
+    {
+     "id": "house-reading:5283"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "poster_page": 53,
+   "name": "Road, Balasing–Catmon, Sta. Maria",
+   "lines": [
+    {
+     "id": "stage:17069"
+    },
+    {
+     "id": "house-reading:7661"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "poster_page": 53,
+   "name": "Road, Balingayan, Calapan",
+   "lines": [
+    {
+     "id": "stage:17165"
+    },
+    {
+     "id": "house-reading:5995"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "poster_page": 53,
+   "name": "Road, Managpi, Calapan",
+   "lines": [
+    {
+     "id": "stage:17170"
+    },
+    {
+     "id": "house-reading:6001"
+    }
+   ],
+   "note": "The House also added a separate ₱5M “Rehabilitation of Road, Barangay Managpi”, which the Senate cut (Annex A-5 p.142)."
+  },
+  {
+   "n": 7,
+   "poster_page": 53,
+   "name": "Road, Sta. Rita, Calapan",
+   "lines": [
+    {
+     "id": "stage:17174"
+    },
+    {
+     "id": "house-reading:6006"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "poster_page": 53,
+   "name": "Road, Macopa–Sto. Niño, Jaro",
+   "lines": [
+    {
+     "id": "stage:17219"
+    },
+    {
+     "id": "house-reading:9472"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "poster_page": 53,
+   "name": "MPB, Salapingao, Dagupan",
+   "lines": [
+    {
+     "id": "stage:17323"
+    },
+    {
+     "id": "house-reading:11477"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "poster_page": 53,
+   "name": "MPB, Sto. Angel, San Pablo",
+   "lines": [
+    {
+     "id": "stage:17436"
+    },
+    {
+     "id": "house-reading:13314"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "poster_page": 53,
+   "name": "MPB, City Hall Annex, Camalig, Meycauayan",
+   "lines": [
+    {
+     "id": "stage:17342"
+    },
+    {
+     "id": "house-reading:12328"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "poster_page": 53,
+   "name": "MPB, Barangay 1, Hinoba-an",
+   "lines": [
+    {
+     "id": "stage:17500"
+    },
+    {
+     "id": "house-reading:10889"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "poster_page": 53,
+   "name": "Road, Mansilingan, Bacolod",
+   "lines": [
+    {
+     "id": "house-reading:6344"
+    },
+    {
+     "id": "house-reading:6351"
+    }
+   ],
+   "note": "The Senate reworded both lines to name different places: Purok Kabugwason (₱15M) and streets in Hermelinda Homes and Purok Kasilingan I (₱25M). A separate House line, “Construction of Roads, Hermelinda Homes, Barangay Mansilingan” (₱20M, House p.566), is still funded and names the same subdivision.",
+   "named_apart": true
+  },
+  {
+   "n": 14,
+   "poster_page": 53,
+   "name": "MPB, Handumanan, Bacolod",
+   "lines": [
+    {
+     "id": "house-reading:10813"
+    },
+    {
+     "id": "house-reading:10807"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "poster_page": 54,
+   "name": "MPB, Villamonte, Bacolod",
+   "lines": [
+    {
+     "id": "house-reading:10816"
+    },
+    {
+     "id": "house-reading:10826"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "poster_page": 54,
+   "name": "Drainage, Tayuman St., Manila",
+   "lines": [
+    {
+     "id": "house-reading:3524"
+    },
+    {
+     "id": "house-reading:3523"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "poster_page": 54,
+   "name": "Road+drainage, Shelterville Subd., Caloocan",
+   "lines": [
+    {
+     "id": "house-reading:6184"
+    },
+    {
+     "id": "house-reading:6185"
+    }
+   ],
+   "note": "Same project name. The Senate added a chainage to one line only; the other line has none."
+  },
+  {
+   "n": 18,
+   "poster_page": 54,
+   "name": "Processional road, Burgos, Ilocos Norte",
+   "lines": [
+    {
+     "id": "house-reading:6673"
+    },
+    {
+     "id": "house-reading:6687"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "poster_page": 54,
+   "name": "Local road, Telbang, Bayambang",
+   "lines": [
+    {
+     "id": "house-reading:6939"
+    },
+    {
+     "id": "house-reading:6952"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "poster_page": 54,
+   "name": "MPB, Poblacion, Bugallon",
+   "lines": [
+    {
+     "id": "house-reading:11453"
+    },
+    {
+     "id": "house-reading:11497"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "poster_page": 54,
+   "name": "MPB, Alacan, San Fabian",
+   "lines": [
+    {
+     "id": "house-reading:11463"
+    },
+    {
+     "id": "house-reading:11431"
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "poster_page": 54,
+   "name": "Road, Tanglagan, Gattaran",
+   "lines": [
+    {
+     "id": "house-reading:6985"
+    },
+    {
+     "id": "house-reading:6965"
+    }
+   ],
+   "note": "Same barangay road. The Senate added a chainage to the ₱20M line only."
+  },
+  {
+   "n": 23,
+   "poster_page": 54,
+   "name": "Concrete road, Sitio Bating, Namnama, Ilagan",
+   "lines": [
+    {
+     "id": "house-reading:7098"
+    },
+    {
+     "id": "house-reading:7097"
+    }
+   ]
+  },
+  {
+   "n": 24,
+   "poster_page": 54,
+   "name": "Road, San Pablo Libutad, San Simon",
+   "lines": [
+    {
+     "id": "house-reading:7969"
+    },
+    {
+     "id": "house-reading:8000"
+    }
+   ]
+  },
+  {
+   "n": 25,
+   "poster_page": 54,
+   "name": "MPB, Peñabatan, Pulilan",
+   "lines": [
+    {
+     "id": "house-reading:12297"
+    },
+    {
+     "id": "house-reading:12269"
+    }
+   ],
+   "note": "The Senate gave the two lines coordinates about 190 m apart, so they may be two buildings."
+  },
+  {
+   "n": 26,
+   "poster_page": 54,
+   "name": "MPB, Poblacion, Pulilan",
+   "lines": [
+    {
+     "id": "house-reading:12299"
+    },
+    {
+     "id": "house-reading:12270"
+    }
+   ],
+   "note": "The Senate gave the two lines coordinates about 175 m apart, so they may be two buildings."
+  },
+  {
+   "n": 27,
+   "poster_page": 54,
+   "name": "MPB, San Francisco, Biñan",
+   "lines": [
+    {
+     "id": "house-reading:13169"
+    },
+    {
+     "id": "house-reading:13256"
+    }
+   ],
+   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office."
+  },
+  {
+   "n": 28,
+   "poster_page": 55,
+   "name": "MPB, Dela Paz, Biñan",
+   "lines": [
+    {
+     "id": "house-reading:13154"
+    },
+    {
+     "id": "house-reading:13239"
+    }
+   ],
+   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office."
+  },
+  {
+   "n": 29,
+   "poster_page": 55,
+   "name": "MPB, Sto. Tomas, Biñan",
+   "lines": [
+    {
+     "id": "house-reading:13172"
+    },
+    {
+     "id": "house-reading:13261"
+    }
+   ],
+   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office."
+  },
+  {
+   "n": 30,
+   "poster_page": 55,
+   "name": "MPB, Poblacion West, Taysan",
+   "lines": [
+    {
+     "id": "house-reading:12949",
+     "title": "Construction of Multi-Purpose Building, Poblacion West, Taysan, Batangas",
+     "nep_php": null,
+     "house_php": 15000000,
+     "house_pdf_page": 759,
+     "senate_php": 0,
+     "senate_pdf_page": 230,
+     "status": "cut"
+    },
+    {
+     "id": "house-reading:12949",
+     "title": "Construction of Multi-Purpose Building, Barangay Poblacion West, Taysan, Batangas",
+     "nep_php": null,
+     "house_php": 10000000,
+     "house_pdf_page": 761,
+     "senate_php": 10000000,
+     "senate_pdf_page": 231,
+     "status": "renamed"
+    }
+   ],
+   "note": "The NEP had the ₱10M line; the House added the ₱15M one. Our House project list shows the two as one ₱25M row."
+  },
+  {
+   "n": 31,
+   "poster_page": 55,
+   "name": "MPB, Isla, Pangil",
+   "lines": [
+    {
+     "id": "house-reading:13204"
+    },
+    {
+     "id": "house-reading:13182"
+    }
+   ]
+  },
+  {
+   "n": 32,
+   "poster_page": 55,
+   "name": "Aklan West Rd K0240+739–K0241+248",
+   "lines": [
+    {
+     "id": "house-reading:1801"
+    },
+    {
+     "id": "house-reading:1796"
+    }
+   ]
+  },
+  {
+   "n": 33,
+   "poster_page": 55,
+   "name": "Road, Puentebella Subd., Taculing, Bacolod",
+   "lines": [
+    {
+     "id": "house-reading:6362"
+    },
+    {
+     "id": "house-reading:6363"
+    }
+   ]
+  },
+  {
+   "n": 34,
+   "poster_page": 55,
+   "name": "MPB, Galicia, Ilog",
+   "lines": [
+    {
+     "id": "house-reading:10901"
+    },
+    {
+     "id": "house-reading:10903"
+    }
+   ],
+   "note": "Same project name. The Senate added coordinates to the ₱6M line only."
+  },
+  {
+   "n": 35,
+   "poster_page": 55,
+   "name": "MPB, Jubay, Liloan",
+   "lines": [
+    {
+     "id": "house-reading:14663"
+    },
+    {
+     "id": "house-reading:14664"
+    }
+   ]
+  },
+  {
+   "n": 36,
+   "poster_page": 55,
+   "name": "MPB 2 units, Dauis, Bohol",
+   "lines": [
+    {
+     "id": "house-reading:14421"
+    },
+    {
+     "id": "house-reading:14424"
+    }
+   ]
+  },
+  {
+   "n": 37,
+   "poster_page": 55,
+   "name": "MPB, East Poblacion, Naga City, Cebu",
+   "lines": [
+    {
+     "id": "house-reading:14534"
+    },
+    {
+     "id": "house-reading:14535"
+    },
+    {
+     "id": "senate-r3-dpwh-17024"
+    }
+   ],
+   "note": "The Senate cut both House lines (₱50M and ₱2.5M) and inserted one Central Office line of ₱54M."
+  },
+  {
+   "n": 38,
+   "poster_page": 55,
+   "name": "Drainage, Purok 5, Poblacion, Talisayan",
+   "lines": [
+    {
+     "id": "house-reading:4702"
+    },
+    {
+     "id": "house-reading:4703"
+    }
+   ]
+  },
+  {
+   "n": 39,
+   "poster_page": 55,
+   "name": "Roads, Kauswagan, Cagayan de Oro",
+   "lines": [
+    {
+     "id": "house-reading:9636"
+    },
+    {
+     "id": "house-reading:9635"
+    }
+   ]
+  },
+  {
+   "n": 40,
+   "poster_page": 55,
+   "name": "MPB, Tambad, Carmen, Cotabato",
+   "lines": [
+    {
+     "id": "house-reading:15522"
+    },
+    {
+     "id": "house-reading:15529"
+    }
+   ],
+   "note": "Same covered court. The Senate added coordinates to one line only."
+  },
+  {
+   "n": 41,
+   "poster_page": 55,
+   "name": "MPB, Kanibong ES, Tulunan",
+   "lines": [
+    {
+     "id": "house-reading:15542"
+    },
+    {
+     "id": "house-reading:15544"
+    }
+   ]
+  },
+  {
+   "n": 42,
+   "poster_page": 56,
+   "name": "Road+drainage canal, Rizal, Guagua",
+   "lines": [
+    {
+     "id": "house-reading:8092",
+     "title": "Improvement of Road with Drainage Canal at Purok 1 to 6, Brgy. Rizal, Guagua, Pampanga, Sta.0+000 - Sta.0+850 (1st line)",
+     "nep_php": null,
+     "house_php": 12000000,
+     "house_pdf_page": 528,
+     "senate_php": 24000000,
+     "senate_pdf_page": 129,
+     "status": "raised"
+    },
+    {
+     "id": "house-reading:8092",
+     "title": "Improvement of Road with Drainage Canal at Purok 1 to 6, Brgy. Rizal, Guagua, Pampanga, Sta.0+000 - Sta.0+850 (2nd line)",
+     "nep_php": null,
+     "house_php": 12000000,
+     "house_pdf_page": 528,
+     "senate_php": 0,
+     "senate_pdf_page": 129,
+     "status": "cut"
+    }
+   ],
+   "note": "The Senate raised the first ₱12M line to ₱24M and cut the second, so the budget stays at ₱24M on one line."
+  },
+  {
+   "n": 43,
+   "poster_page": 56,
+   "name": "MPB, Banga Pantar, Marantao",
+   "lines": [
+    {
+     "id": "house-reading:15005",
+     "title": "Construction of Multi Purpose Building, Barangay Banga Pantar, Marantao, Lanao Del Sur",
+     "nep_php": null,
+     "house_php": 75000000,
+     "house_pdf_page": 650,
+     "senate_php": 75000000,
+     "senate_pdf_page": null,
+     "status": "unchanged"
+    },
+    {
+     "id": "house-reading:15005",
+     "title": "Construction of Multi Purpose Building, Banga Pantar, Marantao, Lanao del Sur",
+     "nep_php": null,
+     "house_php": 75000000,
+     "house_pdf_page": 651,
+     "senate_php": 75000000,
+     "senate_pdf_page": null,
+     "status": "unchanged"
+    }
+   ],
+   "note": "Same project name, on consecutive House pages. The Senate left both lines as they were."
+  },
+  {
+   "n": 44,
+   "poster_page": 56,
+   "name": "MPB, Nunggulunan, Hungduan",
+   "lines": [
+    {
+     "id": "house-reading:10321"
+    },
+    {
+     "id": "house-reading:10320"
+    }
+   ],
+   "note": "Same project name. The Senate left both lines as they were."
+  },
+  {
+   "n": 45,
+   "poster_page": 56,
+   "name": "Water system, Pugaan Sports Complex, Ditsaan-Ramain",
+   "lines": [
+    {
+     "id": "house-reading:5302"
+    },
+    {
+     "id": "house-reading:5307"
+    }
+   ],
+   "note": "Both lines carry the same coordinates. One also includes 6 comfort rooms."
+  },
+  {
+   "n": 46,
+   "poster_page": 56,
+   "name": "MPB, Sto. Niño, San Nicolas, Batangas",
+   "lines": [
+    {
+     "id": "house-reading:12870"
+    },
+    {
+     "id": "house-reading:12889"
+    }
+   ],
+   "note": "One line says construction, the other rehabilitation. The Senate's coordinates for them are about 10 m apart."
+  },
+  {
+   "n": 47,
+   "poster_page": 56,
+   "name": "MPB, San Rafael IV, Noveleta",
+   "lines": [
+    {
+     "id": "house-reading:13027"
+    },
+    {
+     "id": "house-reading:13061"
+    }
+   ],
+   "note": "One line says covered court, the other multi-purpose building. The Senate's coordinates for them are about 60 m apart."
+  },
+  {
+   "n": 48,
+   "poster_page": 56,
+   "name": "MPB, Balete, San Nicolas, Batangas",
+   "lines": [
+    {
+     "id": "house-reading:12874"
+    },
+    {
+     "id": "house-reading:12873"
+    }
+   ],
+   "note": "Both are rehabilitation. The Senate's coordinates for them are about 20 m apart."
+  },
+  {
+   "n": 49,
+   "poster_page": 56,
+   "name": "Oroquieta–Calamba Mt. Road K1743+087–K1745+591",
+   "lines": [
+    {
+     "id": "senate-r3-dpwh-16281"
+    },
+    {
+     "id": "senate-r3-dpwh-16282"
+    }
+   ],
+   "note": "Both lines are Senate insertions with the same chainage and coordinates."
+  },
+  {
+   "n": 50,
+   "poster_page": 56,
+   "name": "MPB, Tubli, Caramoran",
+   "lines": [
+    {
+     "id": "house-reading:13851"
+    },
+    {
+     "id": "house-reading:13860"
+    }
+   ],
+   "note": "The ₱7M line covers Sabangan, Tubli and Iyao, and its Tubli coordinate is the same as the ₱5M line's."
+  }
+ ]
+}

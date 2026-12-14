@@ -1,0 +1,113 @@
+/* Double appropriations in DPWH (/senate/2027/double-appropriations): tiles from hgab-fap.css, one card per pair.
+   Red: still double. Blue: resolved. Grey: named as two sites. */
+.sda-main { --sda-still: #c8102e; --sda-still-soft: #fdecee; --sda-fixed: var(--accent-deep); --sda-fixed-soft: var(--accent-soft); }
+
+.sda-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-top: 4px; }
+.sda-tile.is-still b { color: var(--sda-still); }
+.sda-tile.is-fixed b { color: var(--sda-fixed); }
+
+.sda-section { margin-top: 28px; }
+.sda-h2 { margin: 0 0 6px; font-family: var(--font-display, var(--font-body)); font-size: 20px; line-height: 1.25; color: var(--ink); }
+.sda-dek { margin: 0 0 12px; max-width: 72ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.sda-small { margin-top: 12px; font-size: 12.5px; color: var(--ink-3); }
+
+.sda-who { max-width: 560px; }
+.sda-linkbtn { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-deep); text-decoration: underline; cursor: pointer; }
+
+.sda-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.sda-filters button {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  font: 500 12.5px/1.4 var(--font-body);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.sda-filters button span { margin-left: 3px; font-family: var(--font-mono); color: var(--ink-mute); }
+.sda-filters button.is-on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.sda-filters button.is-on span { color: inherit; }
+.sda-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--rule); }
+
+/* The pairs: one row each. The left edge says where the pair ends; a stage cell is red where two lines carry budget. */
+.sda-table { min-width: 1180px; font-size: 13px; }
+.sda-table > tbody > tr.sda-row > td { vertical-align: top; }
+.sda-row > td:first-child { border-left: 4px solid var(--rule); }
+.sda-row.is-still > td:first-child { border-left-color: var(--sda-still); }
+.sda-row.is-fixed > td:first-child, .sda-row.is-gone > td:first-child { border-left-color: var(--sda-fixed); }
+.sda-row.is-apart > td:first-child { border-left-color: var(--ink-mute); }
+.sda-n { font-family: var(--font-mono); font-size: 12px; color: var(--ink-mute); }
+.sda-name { min-width: 190px; max-width: 240px; }
+.sda-name b { display: block; font-size: 13.5px; line-height: 1.3; color: var(--ink); }
+.sda-open { margin-top: 4px; padding: 0; border: 0; background: none; font: 500 11.5px/1.3 var(--font-body); color: var(--accent-deep); text-decoration: underline; cursor: pointer; }
+
+.sda-stage { min-width: 104px; white-space: nowrap; color: var(--ink-3); }
+.sda-stage-n, .sda-stage-php { display: block; font-family: var(--font-mono); font-size: 12px; }
+.sda-stage-php { color: var(--ink-2); }
+.sda-stage-pages { display: block; white-space: normal; font-size: 11px; }
+.sda-stage.is-double { background: var(--sda-still-soft); }
+.sda-stage.is-double .sda-stage-n { font-weight: 600; color: var(--sda-still); }
+
+.sda-badge, .sda-origin {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.sda-badge { white-space: nowrap; }
+.sda-badge.is-still { color: #fff; background: var(--sda-still); }
+.sda-badge.is-fixed, .sda-badge.is-gone { color: var(--sda-fixed); background: var(--sda-fixed-soft); }
+.sda-badge.is-apart { color: var(--ink-2); background: var(--paper-3); }
+.sda-origin { color: var(--ink-2); border: 1px solid var(--rule); white-space: nowrap; }
+
+.sda-why { min-width: 320px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+
+.sda-detail > td { padding: 4px 8px 12px 24px; background: var(--paper-2, #f7f8fa); }
+.sda-lines { min-width: 760px; font-size: 13px; }
+.sda-lines td.num { white-space: nowrap; }
+.sda-title { min-width: 300px; }
+.sda-sub { display: block; font-size: 11.5px; color: var(--ink-mute); }
+.sda-page { margin-left: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--accent-deep); }
+.sda-cut { color: var(--sda-fixed); }
+.sda-kept, .sda-none { font-size: 11.5px; color: var(--ink-mute); }
+.sda-src { margin: 6px 0 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-mute); }
+
+.sda-how { margin: 0 0 12px; padding-left: 18px; max-width: 80ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.sda-how li { margin-bottom: 6px; }
+
+@media (max-width: 720px) {
+  .sda-table, .sda-lines { min-width: 0; }
+  .sda-table thead, .sda-lines thead { display: none; }
+  .sda-table tbody, .sda-table tbody tr, .sda-lines tbody { display: block; }
+  .sda-table > tbody > tr.sda-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 8px;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--rule-soft);
+    border-left: 4px solid var(--rule);
+  }
+  .sda-row.is-still { border-left-color: var(--sda-still) !important; }
+  .sda-row.is-fixed, .sda-row.is-gone { border-left-color: var(--sda-fixed) !important; }
+  .sda-table > tbody > tr.sda-row > td { display: block; padding: 2px 0; border: 0; white-space: normal; min-width: 0; max-width: none; }
+  .sda-table > tbody > tr.sda-row > td.sda-n { display: none; }
+  .sda-row > td.sda-name, .sda-row > td.sda-why { grid-column: 1 / -1; }
+  .sda-row > td:nth-child(3), .sda-row > td:nth-child(7) { grid-column: span 3; }
+  .sda-table td[data-label]::before, .sda-lines td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .sda-detail { display: block; }
+  .sda-detail > td { display: block; padding: 4px 8px 10px; }
+  .sda-lines tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--rule-soft); }
+  .sda-lines tbody td { display: block; padding: 0; border: 0; white-space: normal; text-align: left; font-size: 12px; }
+  .sda-lines tbody td.sda-title { grid-column: 1 / -1; min-width: 0; margin-bottom: 6px; }
+}
