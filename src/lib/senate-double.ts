@@ -1,0 +1,90 @@
+/**
+ * Double appropriations in DPWH (`/senate/2027/double-appropriations`): the 50 pairs in the Center for National Budget's
+ * list "Double Appropriations - NEP 2027, GAB 2" (pp. 53-56), each followed from the NEP through the House bill to the
+ * latest Senate version: where it became double (who made it so) and where it ends.
+ *
+ * Built by scripts/senate-cr/build_double_appropriations.py (run.sh) from scripts/senate-cr/double_appropriations_pairs.json
+ * into R2 `senate/2027/compare/double-appropriations.json` and `.csv`. Pages are PDF pages; the CNB list and the printed
+ * documents number NEP Vol. II-B pages PDF - 4 and House Vol. I-C pages PDF - 8 (`docs[*].offset`).
+ */
+import { cached, getJson } from './hgab';
+import { dataUrl } from './data-url';
+import { SENATE_BASE, SENATE_ROOT } from './senate';
+import type { SenateVersionKey } from './senate-versions';
+
+export const SENATE_DOUBLE_ROOT = `${SENATE_ROOT}/double-appropriations`;
+export const SENATE_DOUBLE_TITLE = 'Double appropriations in DPWH';
+export const SENATE_DOUBLE_CSV_PATH = `${SENATE_BASE}/compare/double-appropriations.csv`;
+export const SENATE_DOUBLE_CSV_NAME = 'bettergov-senate-2027-double-appropriations.csv';
+
+export type DoubleStage = 'nep' | 'house' | 'senate';
+export type DoubleStatus = 'still' | 'named_apart' | 'senate_cut_one' | 'senate_merged' | 'senate_cut_all' | 'house_merged' | 'house_dropped';
+
+export interface DoubleLine {
+  /** Our row id in the latest version's DPWH projects; `record` false for a NEP line the House dropped (no page). */
+  id: string;
+  record: boolean;
+  title: string;
+  /** The Senate's wording, when it rewords the line. */
+  senate_title: string | null;
+  office: string;
+  nep_php: number | null;
+  nep_page: number | null;
+  house_php: number | null;
+  house_page: number | null;
+  /** Null: not in the Senate version (a NEP line the House dropped). 0: cut. */
+  senate_php: number | null;
+  senate_page: number | null;
+  senate_status: string;
+  /** Printed in the Senate's DPWH annex; false means kept at the House amount. */
+  listed: boolean;
+  /** One of two House lines our project list merges into one row; its amounts are read from the pages. */
+  merged_row: boolean;
+}
+
+export interface DoublePair {
+  n: number;
+  poster_page: number;
+  name: string;
+  note: string | null;
+  origin: DoubleStage;
+  status: DoubleStatus;
+  stages: Record<DoubleStage, { n: number; php: number }>;
+  smaller_php: number;
+  lines: DoubleLine[];
+}
+
+export interface DoubleData {
+  version: SenateVersionKey;
+  built: string;
+  source: { title: string; pages: string; by: string };
+  docs: Record<DoubleStage, { key: string; offset: number }>;
+  summary: {
+    pairs: number;
+    by_status: Partial<Record<DoubleStatus, number>>;
+    by_origin: Record<DoubleStage, { n: number; still: number }>;
+    still: { n: number; php: number; smaller_php: number };
+  };
+  pairs: DoublePair[];
+  checks: string[];
+}
+
+export const loadSenateDouble = () =>
+  cached('senate:double', () => getJson<DoubleData>(dataUrl(`${SENATE_BASE}/compare/double-appropriations.json`), 'Could not load the double appropriations'));
+
+/** Reader labels. `resolved` groups the statuses where the pair no longer has two funded lines. */
+export const DOUBLE_STATUS: Record<DoubleStatus, { label: string; tone: 'still' | 'apart' | 'fixed' | 'gone' }> = {
+  still: { label: 'Still double', tone: 'still' },
+  named_apart: { label: 'Named as two sites', tone: 'apart' },
+  senate_cut_one: { label: 'Fixed by the Senate: one line cut', tone: 'fixed' },
+  senate_merged: { label: 'Fixed by the Senate: merged into one line', tone: 'fixed' },
+  senate_cut_all: { label: 'Removed by the Senate: both lines cut', tone: 'gone' },
+  house_merged: { label: 'Fixed by the House: merged into one line', tone: 'fixed' },
+  house_dropped: { label: 'Fixed by the House: one line dropped', tone: 'fixed' },
+};
+
+export const DOUBLE_ORIGIN: Record<DoubleStage, { label: string; who: string }> = {
+  nep: { label: 'Started in the NEP', who: 'the President’s budget proposal, prepared by the Department of Budget and Management' },
+  house: { label: 'Started in the House', who: 'the House of Representatives' },
+  senate: { label: 'Started in the Senate', who: 'the Senate' },
+};

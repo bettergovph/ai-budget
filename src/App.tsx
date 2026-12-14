@@ -50,6 +50,7 @@ const SenateProvisions = lazy(() => import('./pages/SenateProvisions'));
 const SenateFap = lazy(() => import('./pages/SenateFap'));
 const BudgetOverview = lazy(() => import('./pages/BudgetOverview'));
 const SenateRedFlags = lazy(() => import('./pages/SenateRedFlags'));
+const SenateDouble = lazy(() => import('./pages/SenateDouble'));
 const SenateAbout = lazy(() => import('./pages/SenateAbout'));
 const SenateData = lazy(() => import('./pages/SenateData'));
 const SenateReport = lazy(() => import('./pages/SenateReport'));
@@ -270,6 +271,7 @@ export default function App() {
               (useSenateVersion, src/lib/senate-versions.ts). */}
           <Route path="/senate/2027/foreign-assisted" element={<SenateFap />} />
           <Route path="/senate/2027/red-flags" element={<SenateRedFlags />} />
+          <Route path="/senate/2027/double-appropriations" element={<SenateDouble />} />
           <Route path="/senate/2027/provisions" element={<SenateProvisions />} />
           <Route path="/senate/2027/provisions/:version" element={<SenateProvisions />} />
           <Route path="/senate/2027/sources" element={<SenateAbout which="sources" />} />

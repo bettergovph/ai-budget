@@ -1,0 +1,117 @@
+/* Double appropriations in DPWH (/senate/2027/double-appropriations): tiles from hgab-fap.css, one card per pair.
+   Red: still double. Blue: resolved. Grey: named as two sites. */
+.sda-main { --sda-still: #c8102e; --sda-still-soft: #fdecee; --sda-fixed: var(--accent-deep); --sda-fixed-soft: var(--accent-soft); }
+
+.sda-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-top: 4px; }
+.sda-tile.is-still b { color: var(--sda-still); }
+.sda-tile.is-fixed b { color: var(--sda-fixed); }
+
+.sda-section { margin-top: 28px; }
+.sda-h2 { margin: 0 0 6px; font-family: var(--font-display, var(--font-body)); font-size: 20px; line-height: 1.25; color: var(--ink); }
+.sda-dek { margin: 0 0 12px; max-width: 72ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.sda-small { margin-top: 12px; font-size: 12.5px; color: var(--ink-3); }
+
+.sda-who { max-width: 560px; }
+.sda-linkbtn { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-deep); text-decoration: underline; cursor: pointer; }
+
+.sda-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.sda-filters button {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  font: 500 12.5px/1.4 var(--font-body);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.sda-filters button span { margin-left: 3px; font-family: var(--font-mono); color: var(--ink-mute); }
+.sda-filters button.is-on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.sda-filters button.is-on span { color: inherit; }
+.sda-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--rule); }
+
+.sda-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.sda-pair { padding: 12px 14px 10px; border: 1px solid var(--rule); border-left: 4px solid var(--rule); border-radius: 6px; background: var(--paper); }
+.sda-pair.is-still { border-left-color: var(--sda-still); }
+.sda-pair.is-fixed, .sda-pair.is-gone { border-left-color: var(--sda-fixed); }
+.sda-pair.is-apart { border-left-color: var(--ink-mute); }
+
+.sda-pair-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.sda-n { font-family: var(--font-mono); font-size: 12px; color: var(--ink-mute); }
+.sda-name { margin: 0; font-size: 15.5px; line-height: 1.3; color: var(--ink); }
+.sda-badge, .sda-origin {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sda-badge.is-still { color: #fff; background: var(--sda-still); }
+.sda-badge.is-fixed, .sda-badge.is-gone { color: var(--sda-fixed); background: var(--sda-fixed-soft); }
+.sda-badge.is-apart { color: var(--ink-2); background: var(--paper-3); }
+.sda-origin { color: var(--ink-2); background: transparent; border: 1px solid var(--rule); }
+
+.sda-stages { display: flex; flex-wrap: wrap; gap: 0; margin: 10px 0 8px; padding: 0; list-style: none; }
+.sda-stages li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px 18px 4px 10px;
+  border-top: 2px solid var(--rule-soft);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.sda-stages li b { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-mute); }
+.sda-stages li span { font-family: var(--font-mono); }
+.sda-stages li.is-double { border-top-color: var(--sda-still); color: var(--ink); }
+.sda-stages li.is-double b { color: var(--sda-still); }
+.sda-stages li.is-origin::after {
+  content: 'became double';
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  padding: 0 4px;
+  font: 600 9.5px/1.2 var(--font-mono);
+  color: var(--sda-still);
+  background: var(--paper);
+}
+
+.sda-why { margin: 0 0 8px; max-width: 90ch; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+
+.sda-lines { min-width: 760px; font-size: 13px; }
+.sda-lines td.num { white-space: nowrap; }
+.sda-title { min-width: 300px; }
+.sda-sub { display: block; font-size: 11.5px; color: var(--ink-mute); }
+.sda-page { margin-left: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--accent-deep); }
+.sda-cut { color: var(--sda-fixed); }
+.sda-kept, .sda-none { font-size: 11.5px; color: var(--ink-mute); }
+.sda-src { margin: 6px 0 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-mute); }
+
+.sda-how { margin: 0 0 12px; padding-left: 18px; max-width: 80ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.sda-how li { margin-bottom: 6px; }
+
+@media (max-width: 720px) {
+  .sda-pair { padding: 10px 10px 8px; }
+  .sda-lines { min-width: 0; }
+  .sda-lines thead { display: none; }
+  .sda-lines tbody, .sda-lines tbody tr { display: block; }
+  .sda-lines tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--rule-soft); }
+  .sda-lines tbody td { display: block; padding: 0; border: 0; white-space: normal; text-align: left; }
+  .sda-lines tbody td.sda-title { grid-column: 1 / -1; min-width: 0; margin-bottom: 6px; }
+  .sda-lines tbody td.num { white-space: normal; font-size: 12px; }
+  .sda-lines tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .sda-badge, .sda-origin { white-space: normal; }
+  .sda-title { min-width: 0; }
+  .sda-stages li { min-width: 0; flex: 1 1 33%; padding-right: 6px; }
+  .sda-stages li.is-origin::after { content: 'double'; }
+}

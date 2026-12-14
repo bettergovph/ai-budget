@@ -1,0 +1,309 @@
+/**
+ * `/senate/2027/double-appropriations` — Double appropriations in DPWH: the 50 pairs of DPWH lines in the Center for
+ * National Budget's list (pp. 53-56), each followed from the NEP through the House bill to the latest Senate version
+ * (Jason, 2026-12-14: "mark the ones doubled and the ones that were resolved and their state so the public will see the
+ * explanation. We also need to indicate at what stage it became a duplicate if it's NEP, House, Senate so we know who
+ * caused it").
+ *
+ * Data: `senate/2027/compare/double-appropriations.json` (scripts/senate-cr/build_double_appropriations.py, contract in
+ * src/lib/senate-double.ts). Every amount links to its page in the source PDF; pages are shown as printed, the numbers
+ * the CNB list cites.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import SiteFooter from '../components/SiteFooter';
+import { HgabDetails } from '../components/HgabBits';
+import { SenateError, SenateHeader, SenateHero, SenateLoading, SenateNotice, SenateReviewBanner } from '../components/SenateBits';
+import { dataUrl } from '../lib/data-url';
+import { pdfUrl } from '../lib/hgab';
+import { senatePdfUrl, senateRecordPath } from '../lib/senate';
+import {
+  DOUBLE_ORIGIN, DOUBLE_STATUS, SENATE_DOUBLE_CSV_NAME, SENATE_DOUBLE_CSV_PATH, SENATE_DOUBLE_TITLE, loadSenateDouble,
+  type DoubleData, type DoubleLine, type DoublePair, type DoubleStage,
+} from '../lib/senate-double';
+import { senateVersion, versionDate } from '../lib/senate-versions';
+import '../nep2027.css';
+import '../hgab-fap.css';
+import '../senate-double.css';
+
+const peso = (n: number) => `₱${n.toLocaleString('en-PH')}`;
+const millions = (n: number) => `₱${(n / 1e6).toLocaleString('en-PH', { maximumFractionDigits: 2 })}M`;
+const lines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
+const STAGES: DoubleStage[] = ['nep', 'house', 'senate'];
+
+type Show = 'all' | 'still' | 'resolved';
+const SHOW: { key: Show; label: string }[] = [
+  { key: 'all', label: 'All pairs' },
+  { key: 'still', label: 'Still double' },
+  { key: 'resolved', label: 'Resolved' },
+];
+const isStill = (p: DoublePair) => p.status === 'still';
+const isResolved = (p: DoublePair) => p.status !== 'still' && p.status !== 'named_apart';
+
+/** Where the pair became double, in a sentence. */
+function originText(p: DoublePair): string {
+  if (p.origin === 'nep') return `The NEP already had both lines (${millions(p.stages.nep.php)} in all).`;
+  if (p.origin === 'house') {
+    return p.stages.nep.n === 1
+      ? 'The NEP had one of the lines. The House added the second.'
+      : 'Neither line is in the NEP. The House added both.';
+  }
+  return 'Neither line is in the NEP or the House bill. The Senate inserted both.';
+}
+
+/** Where the pair ends in the Senate version, in a sentence. */
+function endText(p: DoublePair, vName: string): string {
+  const left = p.lines.find((l) => (l.senate_php ?? 0) > 0);
+  const house = p.lines.find((l) => (l.house_php ?? 0) > 0);
+  switch (p.status) {
+    case 'still': return `${vName} still funds ${lines(p.stages.senate.n)}: ${millions(p.stages.senate.php)} in all.`;
+    case 'named_apart': return `${vName} still funds both lines (${millions(p.stages.senate.php)}), but names a different site for each.`;
+    case 'senate_cut_one': return `The Senate cut ${p.stages.house.n - 1 === 1 ? 'one line' : `${p.stages.house.n - 1} lines`} to zero and kept one, at ${millions(left!.senate_php!)}.`;
+    case 'senate_merged': return `The Senate left one line, at ${millions(left!.senate_php!)}.`;
+    case 'senate_cut_all':
+      return p.stages.house.n > 1
+        ? 'The Senate cut both lines to zero.'
+        : `The House merged them into one line of ${millions(house!.house_php!)}, and the Senate cut that line to zero.`;
+    case 'house_merged': return `The House merged them into one line of ${millions(house!.house_php!)}. ${vName} has it at ${millions(left?.senate_php ?? 0)}.`;
+    case 'house_dropped': return `The House kept one of the lines (${millions(house!.house_php!)}). ${vName} has it at ${millions(left?.senate_php ?? 0)}.`;
+  }
+}
+
+function PageLink({ doc, page, offset }: { doc: string; page: number | null; offset: number }) {
+  if (!page) return null;
+  return <a className="sda-page" href={doc.startsWith('senate-') ? senatePdfUrl(doc, page) : pdfUrl(doc, page)} target="_blank" rel="noopener noreferrer">p.{page - offset}</a>;
+}
+
+function Amount({ l, stage, data }: { l: DoubleLine; stage: DoubleStage; data: DoubleData }) {
+  const v = l[`${stage}_php`];
+  const page = l[`${stage}_page`];
+  const d = data.docs[stage];
+  if (stage === 'senate') {
+    if (v == null) return <span className="sda-none">not in the bill</span>;
+    if (v === 0) return <><s className="sda-cut">cut to ₱0</s> <PageLink doc={d.key} page={page} offset={d.offset} /></>;
+    return <>{peso(v)} {l.listed ? <PageLink doc={d.key} page={page} offset={d.offset} /> : <span className="sda-kept">kept, not in annex</span>}</>;
+  }
+  if (v == null || v === 0) return <span className="sda-none">—</span>;
+  return <>{peso(v)} <PageLink doc={d.key} page={page} offset={d.offset} /></>;
+}
+
+function PairCard({ p, data, vShort, vName }: { p: DoublePair; data: DoubleData; vShort: string; vName: string }) {
+  const s = DOUBLE_STATUS[p.status];
+  return (
+    <li className={`sda-pair is-${s.tone}`} id={`pair-${p.n}`}>
+      <div className="sda-pair-head">
+        <span className="sda-n">#{p.n}</span>
+        <h3 className="sda-name">{p.name}</h3>
+        <span className={`sda-badge is-${s.tone}`}>{s.label}</span>
+        <span className={`sda-origin is-${p.origin}`}>{DOUBLE_ORIGIN[p.origin].label}</span>
+      </div>
+      <ol className="sda-stages" aria-label="Funded lines at each stage">
+        {STAGES.map((st) => {
+          const x = p.stages[st];
+          return (
+            <li key={st} className={`${x.n >= 2 ? 'is-double' : ''} ${st === p.origin ? 'is-origin' : ''}`.trim()}>
+              <b>{st === 'nep' ? 'NEP' : st === 'house' ? 'House bill' : `Senate, ${vShort}`}</b>
+              <span>{x.n ? `${lines(x.n)} · ${millions(x.php)}` : 'none'}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="sda-why">
+        {originText(p)} {endText(p, vName)}
+        {p.note && <> {p.note}</>}
+      </p>
+      <div className="nep-table-wrap">
+        <table className="nep-table sda-lines">
+          <thead>
+            <tr>
+              <th scope="col">Line</th>
+              <th scope="col" className="num">NEP</th>
+              <th scope="col" className="num">House bill</th>
+              <th scope="col" className="num">Senate, {vShort}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.lines.map((l, i) => (
+              <tr key={`${l.id}-${i}`}>
+                <td className="sda-title">
+                  {l.record ? <Link to={senateRecordPath('dpwh', l.id)}>{l.title}</Link> : l.title}
+                  {l.senate_title && <span className="sda-sub">Senate wording: {l.senate_title}</span>}
+                  <span className="sda-sub">{l.office}{l.senate_status === 'added' ? ' · inserted by the Senate' : ''}{l.senate_status === 'nep_only' ? ' · dropped by the House' : ''}</span>
+                </td>
+                {STAGES.map((st) => (
+                  <td key={st} className="num" data-label={st === 'nep' ? 'NEP' : st === 'house' ? 'House bill' : `Senate, ${vShort}`}>
+                    <Amount l={l} stage={st} data={data} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="sda-src">CNB list p.{p.poster_page}</p>
+    </li>
+  );
+}
+
+export default function SenateDouble() {
+  const [data, setData] = useState<DoubleData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    let live = true;
+    loadSenateDouble().then((d) => { if (live) setData(d); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
+    return () => { live = false; };
+  }, []);
+  const show = (SHOW.find((s) => s.key === params.get('show'))?.key ?? 'all') as Show;
+  const from = (['nep', 'house', 'senate'] as const).find((o) => o === params.get('from')) ?? null;
+  const set = (k: string, v: string | null) => {
+    const next = new URLSearchParams(params);
+    if (v) next.set(k, v); else next.delete(k);
+    setParams(next, { replace: true });
+  };
+  const shown = useMemo(
+    () => (data?.pairs ?? []).filter((p) => (show === 'all' || (show === 'still' ? isStill(p) : isResolved(p))) && (!from || p.origin === from)),
+    [data, show, from],
+  );
+
+  if (error) return <SenateError message={error} />;
+  if (!data) return <SenateLoading what={SENATE_DOUBLE_TITLE} />;
+  const v = senateVersion(data.version);
+  const vName = v.name.charAt(0).toUpperCase() + v.name.slice(1);
+  const S = data.summary;
+  const bs = (k: keyof typeof S.by_status) => S.by_status[k] ?? 0;
+  const bySenate = bs('senate_cut_one') + bs('senate_merged') + bs('senate_cut_all');
+  const byHouse = bs('house_merged') + bs('house_dropped');
+  const crumb = 'Double appropriations';
+  const count = (pred: (p: DoublePair) => boolean) => data.pairs.filter(pred).length;
+
+  return (
+    <>
+      <SenateHeader crumb={crumb} />
+      <SenateHero
+        compact
+        crumb={crumb}
+        title={<>{SENATE_DOUBLE_TITLE}: {S.still.n} of {S.pairs} pairs are still funded twice in the Senate’s {v.short.toLowerCase()}</>}
+        dek={
+          <>
+            A double appropriation is one project given budget twice in the same bill, on two lines. The Center for National Budget listed{' '}
+            {S.pairs} such pairs of DPWH lines. We followed each pair from the NEP through the House bill to {v.name}, to show where it became
+            double and where it ends. {S.still.n} pairs still have both lines funded, {millions(S.still.php)} in all. If each pair is one project,
+            the extra budget is {millions(S.still.smaller_php)}: the smaller line of each.
+          </>
+        }
+        note={<>A pair is a reason to ask, not proof of wrongdoing: two lines with the same name can be two phases or two structures. The Senate’s documents don’t say why it changed a line.</>}
+      />
+      <main className="nep-main sda-main">
+        <SenateReviewBanner compact />
+        <p className="hgab-fa-asof">
+          {v.label} ({versionDate(v)}) against House Bill 10858 and the FY2027 NEP. List: “{data.source.title}”, pp. {data.source.pages}, by the {data.source.by}.
+        </p>
+
+        <ul className="hgab-fa-tiles sda-tiles" aria-label="Where the pairs end">
+          <li className="hgab-fa-tile sda-tile is-still"><b>{S.still.n}</b><span>Still double</span><small>{millions(S.still.php)} on both lines · {millions(S.still.smaller_php)} on the smaller line</small></li>
+          <li className="hgab-fa-tile sda-tile is-fixed"><b>{bySenate}</b><span>Resolved by the Senate</span><small>{bs('senate_cut_one')} one line cut · {bs('senate_merged')} merged · {bs('senate_cut_all')} both cut</small></li>
+          <li className="hgab-fa-tile sda-tile is-fixed"><b>{byHouse}</b><span>Resolved by the House</span><small>NEP pairs: {bs('house_merged')} merged into one line, {bs('house_dropped')} with one line dropped</small></li>
+          <li className="hgab-fa-tile sda-tile is-apart"><b>{bs('named_apart')}</b><span>Named as two sites</span><small>Both funded; the Senate now names a different place for each</small></li>
+        </ul>
+
+        <section className="nep-section sda-section" aria-labelledby="sda-who">
+          <h2 id="sda-who" className="sda-h2">
+            Who made them double: the NEP {S.by_origin.nep.n}, the House {S.by_origin.house.n}, the Senate {S.by_origin.senate.n}
+          </h2>
+          <p className="sda-dek">
+            A pair started at the first stage where both its lines had budget. The NEP is the President’s budget proposal, prepared by the
+            Department of Budget and Management from the agencies’ requests. The House and then the Senate amend it.
+          </p>
+          <div className="nep-table-wrap">
+            <table className="nep-table sda-who">
+              <thead>
+                <tr>
+                  <th scope="col">Started in</th>
+                  <th scope="col" className="num">Pairs</th>
+                  <th scope="col" className="num">Still double, {v.short}</th>
+                  <th scope="col" className="num">Resolved</th>
+                </tr>
+              </thead>
+              <tbody>
+                {STAGES.map((o) => (
+                  <tr key={o}>
+                    <td><button type="button" className="sda-linkbtn" onClick={() => set('from', from === o ? null : o)}>{DOUBLE_ORIGIN[o].label.replace('Started in the ', 'The ')}</button></td>
+                    <td className="num" data-label="Pairs">{S.by_origin[o].n}</td>
+                    <td className="num" data-label="Still double">{S.by_origin[o].still}</td>
+                    <td className="num" data-label="Resolved">{count((p) => p.origin === o && isResolved(p))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="nep-section sda-section" aria-labelledby="sda-pairs">
+          <h2 id="sda-pairs" className="sda-h2">The {S.pairs} pairs, stage by stage</h2>
+          <p className="sda-dek">
+            Each project name opens its page in the Senate section. Each page number opens the document at that page. Page numbers are as printed,
+            the same ones the CNB list cites.
+          </p>
+          <div className="sda-filters" role="group" aria-label="Filter the pairs">
+            {SHOW.map((s) => (
+              <button key={s.key} type="button" className={show === s.key ? 'is-on' : ''} aria-pressed={show === s.key} onClick={() => set('show', s.key === 'all' ? null : s.key)}>
+                {s.label} <span>{s.key === 'all' ? S.pairs : s.key === 'still' ? S.still.n : data.pairs.filter(isResolved).length}</span>
+              </button>
+            ))}
+            <span className="sda-sep" aria-hidden="true" />
+            {STAGES.map((o) => (
+              <button key={o} type="button" className={from === o ? 'is-on' : ''} aria-pressed={from === o} onClick={() => set('from', from === o ? null : o)}>
+                {DOUBLE_ORIGIN[o].label}
+              </button>
+            ))}
+          </div>
+          {shown.length ? (
+            <ol className="sda-list">
+              {shown.map((p) => <PairCard key={p.n} p={p} data={data} vShort={v.short} vName={vName} />)}
+            </ol>
+          ) : <p className="sda-dek">No pair matches these filters.</p>}
+          <p className="sda-small">
+            <a href={dataUrl(SENATE_DOUBLE_CSV_PATH)} download={SENATE_DOUBLE_CSV_NAME}>Download CSV</a> (every line, with printed and PDF pages)
+          </p>
+        </section>
+
+        <section className="nep-section sda-section" aria-labelledby="sda-how">
+          <h2 id="sda-how" className="sda-h2">How we read it</h2>
+          <ul className="sda-how">
+            <li>
+              <b>The pairs are the CNB list’s.</b> We matched each of its lines to the NEP, the House bill and the Senate’s DPWH annex, and checked
+              that our amounts add up to the totals the list prints for each of its three columns.
+            </li>
+            <li>
+              <b>Still double</b> means two lines of a pair both have budget in {v.name}. <b>Resolved</b> means only one line, or none, is left.
+            </li>
+            <li>
+              <b>“Kept, not in annex.”</b> The Senate’s DPWH annex prints only the lines it changed. A House line it doesn’t print keeps its House
+              amount, which is how the annex’s printed subtotals add up.
+            </li>
+            <li>
+              <b>Not a finding.</b> Some pairs may be two separate structures that share a name. The Senate gave some lines coordinates or chainages,
+              and the notes say when those tell the lines apart.
+            </li>
+          </ul>
+          <HgabDetails>
+            <p>
+              Pages: the CNB list and the printed documents number NEP Volume II-B pages 4 lower than the PDF, and House Bill Volume I-C (third
+              reading) pages 8 lower. The links open the right PDF page. Senate Annex A-5 pages are PDF pages. Three pairs (Guagua, Banga Pantar,
+              Taysan) are two House lines that our DPWH project list shows as one row because they share a name and office. Here they are shown
+              line by line, with amounts read from the pages.
+            </p>
+            <p>Checks run when the file was built (the build stops if one fails):</p>
+            <ul className="hgab-fa-codes">
+              {data.checks.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+          </HgabDetails>
+        </section>
+
+        <SenateNotice />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

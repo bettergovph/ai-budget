@@ -16,6 +16,7 @@ import { PROGRAM_NAV } from '../lib/hgab-ui';
 import { INDICATORS_ROOT } from '../lib/indicators';
 import { SENATE_FAP_ROOT } from '../lib/senate-fap';
 import { SENATE_RED_FLAGS_ROOT } from '../lib/senate-redflags';
+import { SENATE_DOUBLE_ROOT } from '../lib/senate-double';
 import { SENATE_DISTRICTS_ROOT, SENATE_DISTRICT_VIEWS, senateDistrictsHref } from '../lib/senate-districts';
 import {
   SENATE_DOC, SENATE_EXPLORER_ROOT, SENATE_PROGRAM_VIEWS, SENATE_PROVISIONS_ROOT, SENATE_ROOT, SENATE_STATUS,
@@ -49,6 +50,8 @@ export function SenateHeader({ crumb, compiledMeta, heroBlend = false }: { crumb
     { to: SENATE_EXPLORER_ROOT, label: 'Line by line', on: path === SENATE_EXPLORER_ROOT || path.startsWith(`${SENATE_EXPLORER_ROOT}/`) },
     // As the House bill section's: Red Flags after Line by line (2026-12-09), PBC's basket through the Senate's versions.
     { to: SENATE_RED_FLAGS_ROOT, label: 'Red Flags', on: path === SENATE_RED_FLAGS_ROOT },
+    // After Red Flags (2026-12-14): the CNB list's DPWH pairs funded twice, NEP → House → Senate.
+    { to: SENATE_DOUBLE_ROOT, label: 'Double Entries', on: path === SENATE_DOUBLE_ROOT },
     // As the House bill section's sub-nav: Leaderboards after Line by line.
     { to: `${SENATE_ROOT}/leaderboard`, label: 'Leaderboards', on: path === `${SENATE_ROOT}/leaderboard` || path.startsWith(`${SENATE_ROOT}/leaderboard/`) },
   ];
