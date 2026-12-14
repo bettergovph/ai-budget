@@ -66,10 +66,12 @@ function happened(p: DoublePair): string {
       return left[0].senate_status === "added"
         ? `Senate cut both and inserted one ${m(left[0].senate_php!)} line.`
         : `Senate merged them into one ${m(left[0].senate_php!)} line.`;
-    case "senate_cut_all":
-      return house.length > 1 ? "Senate cut both." : `House merged them into one ${m(house[0].house_php!)} line. Senate cut it.`;
-    case "house_merged": return `House merged them into one ${m(house[0].house_php!)} line.`;
-    case "house_dropped": return "House dropped one.";
+    case "senate_cut_all": return house.length > 2 ? `Senate cut all ${house.length}.` : "Senate cut both.";
+    case "house_merged":
+    case "house_dropped": {
+      const kept = p.status === "house_merged" ? `House merged them into one ${m(house[0].house_php!)} line.` : `House kept one (${m(house[0].house_php!)}).`;
+      return kept + (left.length ? "" : " Senate later cut it.");
+    }
   }
 }
 
@@ -110,14 +112,14 @@ function amountCell(l: DoubleLine, st: DoubleStage, dbl: boolean): string {
 function pairRows(p: DoublePair): string {
   const [label, tone] = RESULT[p.status];
   const n = p.lines.length;
-  const note = NOTE[p.n];
+  const note = p.source === "cnb" ? NOTE[p.n] : p.note;
   return `<tbody class="pair ${tone}">` + p.lines.map((l, i) => {
     const tag = l.senate_status === "added" ? " · Senate insertion" : l.senate_status === "nep_only" ? " · dropped by the House" : "";
     const line = `<td class="line"><div class="t">${esc(l.title)}</div>${l.senate_title ? `<div class="sw">Senate: ${esc(l.senate_title)}</div>` : ""}<div class="of">${esc(l.office)}${tag}</div></td>`;
     const amts = STAGES.map((st) => amountCell(l, st, p.stages[st].n >= 2)).join("");
     if (i > 0) return `<tr>${line}${amts}</tr>`;
     return `<tr><td class="n" rowspan="${n}">${p.n}</td>`
-      + `<td class="name" rowspan="${n}">${esc(p.name)}<div class="pp">CNB list p.${p.poster_page}</div></td>${line}${amts}`
+      + `<td class="name" rowspan="${n}">${esc(p.name)}<div class="pp">${p.source === "cnb" ? `CNB list p.${p.poster_page}` : "Found by BetterGov"}</div></td>${line}${amts}`
       + `<td class="org" rowspan="${n}"><b>${ORIGIN[p.origin]}</b>${originSub(p) ? `<div>${originSub(p)}</div>` : ""}</td>`
       + `<td class="res" rowspan="${n}"><span class="badge ${tone}">${label}</span></td>`
       + `<td class="what" rowspan="${n}">${esc(happened(p))}${note ? ` <span class="note">${esc(note)}</span>` : ""}</td></tr>`;
@@ -179,23 +181,25 @@ td.what .note { color: #4b5563; }
 .foot p { margin: 0 0 3px; }
 </style></head><body>
 <h1>Double appropriations in DPWH, FY2027: ${S.still.n} of ${S.pairs} pairs are still funded twice in the Senate’s 3rd reading</h1>
-<p class="dek">The Center for National Budget listed ${S.pairs} pairs of DPWH lines that give one project budget twice. We followed each pair through
+<p class="dek">The Center for National Budget listed ${S.by_source.cnb.n} pairs of DPWH lines that give one project budget twice, and we found
+${S.by_source.bettergov.n} more by comparing every DPWH line. We followed each pair through
 the NEP, the House bill and the Senate version approved on third reading. For each pair, the table shows where it became double and how it ended.
 ${S.still.n} pairs still have both lines funded: ${m(S.still.php)} in all, or ${m(S.still.smaller_php)} counting only the smaller line of each pair.</p>
-<p class="meta">BetterGov Budget, ${built}. List: “${esc(data.source.title)}”, pp. ${data.source.pages}, ${esc(data.source.by)}. Online: ${SITE}/senate/2027/double-appropriations</p>
+<p class="meta">BetterGov Budget, ${built}. Pairs 1–${S.by_source.cnb.n}: “${esc(data.source.title)}”, pp. ${data.source.pages}, ${esc(data.source.by)}, in the list’s order. Pairs ${S.by_source.cnb.n + 1}–${S.pairs}: found by BetterGov, by the stage where they became double. Online: ${SITE}/senate/2027/double-appropriations</p>
 <div class="top">
   <div class="tile still"><b>${S.still.n}</b><span>Still double</span><small>${m(S.still.php)} on both lines · ${m(S.still.smaller_php)} on the smaller line</small></div>
-  <div class="tile fixed"><b>${bs("senate_cut_one") + bs("senate_merged") + bs("senate_cut_all")}</b><span>Resolved by the Senate</span><small>${bs("senate_cut_one")} one line cut · ${bs("senate_merged")} merged · ${bs("senate_cut_all")} both cut</small></div>
-  <div class="tile fixed"><b>${bs("house_merged") + bs("house_dropped")}</b><span>Resolved by the House</span><small>NEP pairs: ${bs("house_merged")} merged, ${bs("house_dropped")} with one line dropped</small></div>
+  <div class="tile fixed"><b>${bs("senate_cut_one") + bs("senate_merged") + bs("senate_cut_all")}</b><span>Resolved by the Senate</span><small>${bs("senate_cut_one")} one line cut · ${bs("senate_merged")} merged · ${bs("senate_cut_all")} every line cut</small></div>
+  <div class="tile fixed"><b>${bs("house_merged") + bs("house_dropped")}</b><span>Resolved by the House</span><small>NEP pairs: ${bs("house_merged")} merged, ${bs("house_dropped")} with one line kept</small></div>
   <div class="tile"><b>${bs("named_apart")}</b><span>Named as two sites</span><small>Both funded; the Senate names a different place for each</small></div>
 </div>
 <div class="row2">
-  <table class="who"><thead><tr><th>Became double in</th><th class="num">Pairs</th><th class="num">Still double</th><th class="num">Resolved</th></tr></thead><tbody>
-  ${STAGES.map((o) => `<tr><td>${o === "nep" ? "NEP (the President’s proposal, prepared by DBM)" : o === "house" ? "House bill" : "Senate"}</td><td class="num">${S.by_origin[o].n}</td><td class="num">${S.by_origin[o].still}</td><td class="num">${resolved(o)}</td></tr>`).join("")}
+  <table class="who"><thead><tr><th>Became double in</th><th class="num">Pairs</th><th class="num">Still double</th><th class="num">Resolved</th><th class="num">CNB list</th><th class="num">Found by us</th></tr></thead><tbody>
+  ${STAGES.map((o) => `<tr><td>${o === "nep" ? "NEP (the President’s proposal, prepared by DBM)" : o === "house" ? "House bill" : "Senate"}</td><td class="num">${S.by_origin[o].n}</td><td class="num">${S.by_origin[o].still}</td><td class="num">${resolved(o)}</td><td class="num">${S.by_origin[o].cnb}</td><td class="num">${S.by_origin[o].bettergov}</td></tr>`).join("")}
   </tbody></table>
   <div class="legend">
     <p><b>Became double in:</b> the first stage where both lines of a pair have budget. <b>Pink cells:</b> stages where two or more of the pair’s lines have budget.</p>
     <p><b>Pages</b> are as printed, the same ones the CNB list cites, and link to the document at that page. Senate pages are Annex A-5 (DPWH). <b>“Kept, not in annex”:</b> the annex prints only the lines the Senate changed, so a line it doesn’t print keeps its House amount.</p>
+    <p><b>Found by BetterGov:</b> strict matches only, where both lines have budget at the same stage: the same name once spelling is evened out, the same road and chainage in the same program, or the same barangay with coordinates within 5 m. Each checked by hand and against its printed page.</p>
     <p>A pair is a reason to ask, not proof of wrongdoing: two lines with one name can be two phases or two structures.</p>
   </div>
 </div>

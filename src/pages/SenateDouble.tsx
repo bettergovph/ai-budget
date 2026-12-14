@@ -37,6 +37,11 @@ const SHOW: { key: Show; label: string }[] = [
   { key: 'still', label: 'Still double' },
   { key: 'resolved', label: 'Resolved' },
 ];
+type From = 'cnb' | 'bettergov';
+const SOURCES: { key: From; label: string }[] = [
+  { key: 'cnb', label: 'CNB list' },
+  { key: 'bettergov', label: 'Found by BetterGov' },
+];
 const isStill = (p: DoublePair) => p.status === 'still';
 const isResolved = (p: DoublePair) => p.status !== 'still' && p.status !== 'named_apart';
 
@@ -60,12 +65,17 @@ function endText(p: DoublePair, vName: string): string {
     case 'named_apart': return `${vName} still funds both lines (${millions(p.stages.senate.php)}), but names a different site for each.`;
     case 'senate_cut_one': return `The Senate cut ${p.stages.house.n - 1 === 1 ? 'one line' : `${p.stages.house.n - 1} lines`} to zero and kept one, at ${millions(left!.senate_php!)}.`;
     case 'senate_merged': return `The Senate left one line, at ${millions(left!.senate_php!)}.`;
-    case 'senate_cut_all':
-      return p.stages.house.n > 1
-        ? 'The Senate cut both lines to zero.'
-        : `The House merged them into one line of ${millions(house!.house_php!)}, and the Senate cut that line to zero.`;
-    case 'house_merged': return `The House merged them into one line of ${millions(house!.house_php!)}. ${vName} has it at ${millions(left?.senate_php ?? 0)}.`;
-    case 'house_dropped': return `The House kept one of the lines (${millions(house!.house_php!)}). ${vName} has it at ${millions(left?.senate_php ?? 0)}.`;
+    case 'senate_cut_all': return `The Senate cut ${p.stages.house.n > 2 ? `all ${p.stages.house.n} lines` : 'both lines'} to zero.`;
+    case 'house_merged':
+    case 'house_dropped': {
+      const kept = house
+        ? p.status === 'house_merged'
+          ? `The House merged them into one line of ${millions(house.house_php!)}, their combined amount.`
+          : `The House kept one line, at ${millions(house.house_php!)}.`
+        : 'The House dropped both.';
+      const then = !house ? '' : left ? ` ${vName} has it at ${millions(left.senate_php!)}.` : ' The Senate later cut that line too.';
+      return kept + then;
+    }
   }
 }
 
@@ -89,81 +99,47 @@ function Amount({ l, stage, data }: { l: DoubleLine; stage: DoubleStage; data: D
 
 const stageName = (st: DoubleStage, vShort: string) => (st === 'nep' ? 'NEP' : st === 'house' ? 'House bill' : `Senate, ${vShort}`);
 
-/** A stage's cell in a pair's row: how many lines carry budget, their total, and the pages to check them on. */
-function StageCell({ p, st, data, vShort }: { p: DoublePair; st: DoubleStage; data: DoubleData; vShort: string }) {
-  const x = p.stages[st];
-  const d = data.docs[st];
-  // The pages a reader checks: funded lines' pages; in the Senate, also the pages where it prints a cut.
-  const pages = [...new Set(p.lines
-    .filter((l) => (st === 'senate' ? l.listed && l.senate_page : (l[`${st}_php`] ?? 0) > 0 && l[`${st}_page`]))
-    .map((l) => l[`${st}_page`] as number))].sort((a, b) => a - b);
-  const unlisted = st === 'senate' ? p.lines.filter((l) => !l.listed && (l.senate_php ?? 0) > 0).length : 0;
-  const cls = [`sda-stage`, x.n >= 2 ? 'is-double' : '', st === p.origin ? 'is-origin' : ''].filter(Boolean).join(' ');
-  return (
-    <td className={cls} data-label={stageName(st, vShort)}>
-      <span className="sda-stage-n">{x.n ? `${lines(x.n)}` : 'none'}</span>
-      {x.n > 0 && <span className="sda-stage-php">{millions(x.php)}</span>}
-      {(pages.length > 0 || unlisted > 0) && (
-        <span className="sda-stage-pages">
-          {pages.map((pg, i) => <span key={pg}>{i > 0 && ', '}<PageLink doc={d.key} page={pg} offset={d.offset} /></span>)}
-          {unlisted > 0 && <span className="sda-kept">{pages.length ? '; ' : ''}{unlisted === 1 ? '1 kept, not in annex' : `${unlisted} kept, not in annex`}</span>}
-        </span>
-      )}
-    </td>
-  );
-}
-
-/** One pair: one row to scan, and its lines below it when opened. */
-function PairRow({ p, data, vShort, vName, open, toggle }: {
-  p: DoublePair; data: DoubleData; vShort: string; vName: string; open: boolean; toggle: () => void;
-}) {
+/** One pair: a row per line, with the pair's name, where it became double, the result and what happened beside its lines. */
+function PairRows({ p, data, vShort, vName }: { p: DoublePair; data: DoubleData; vShort: string; vName: string }) {
   const s = DOUBLE_STATUS[p.status];
+  const n = p.lines.length;
   return (
-    <>
-      <tr className={`sda-row is-${s.tone}`} id={`pair-${p.n}`}>
-        <td className="sda-n" data-label="#">{p.n}</td>
-        <td className="sda-name">
-          <b>{p.name}</b>
-          <span className="sda-sub">CNB list p.{p.poster_page}</span>
-          <button type="button" className="sda-open" aria-expanded={open} onClick={toggle}>{open ? 'Hide the lines' : `See the ${p.lines.length} lines`}</button>
-        </td>
-        <td data-label="Became double in"><span className={`sda-origin is-${p.origin}`}>{p.origin === 'nep' ? 'NEP' : p.origin === 'house' ? 'House' : 'Senate'}</span></td>
-        {STAGES.map((st) => <StageCell key={st} p={p} st={st} data={data} vShort={vShort} />)}
-        <td data-label="Result"><span className={`sda-badge is-${s.tone}`} title={s.label}>{s.short}</span></td>
-        <td className="sda-why" data-label="What happened">
-          {originText(p)} {endText(p, vName)}
-          {p.note && <> {p.note}</>}
-        </td>
-      </tr>
-      {open && (
-        <tr className="sda-detail">
-          <td colSpan={8}>
-            <table className="nep-table sda-lines">
-              <thead>
-                <tr>
-                  <th scope="col">Line</th>
-                  {STAGES.map((st) => <th key={st} scope="col" className="num">{stageName(st, vShort)}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {p.lines.map((l, i) => (
-                  <tr key={`${l.id}-${i}`}>
-                    <td className="sda-title">
-                      {l.record ? <Link to={senateRecordPath('dpwh', l.id)}>{l.title}</Link> : l.title}
-                      {l.senate_title && <span className="sda-sub">Senate wording: {l.senate_title}</span>}
-                      <span className="sda-sub">{l.office}{l.senate_status === 'added' ? ' · inserted by the Senate' : ''}{l.senate_status === 'nep_only' ? ' · dropped by the House' : ''}</span>
-                    </td>
-                    {STAGES.map((st) => (
-                      <td key={st} className="num" data-label={stageName(st, vShort)}><Amount l={l} stage={st} data={data} /></td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <tbody className={`sda-pair is-${s.tone}`} id={`pair-${p.n}`}>
+      {p.lines.map((l, i) => {
+        const line = (
+          <td className="sda-line" data-label={i === 0 ? 'Lines' : undefined}>
+            {l.record ? <Link to={senateRecordPath('dpwh', l.id)}>{l.title}</Link> : l.title}
+            {l.senate_title && <span className="sda-sw">Senate wording: {l.senate_title}</span>}
+            <span className="sda-sub">{l.office}{l.senate_status === 'added' ? ' · inserted by the Senate' : ''}{l.senate_status === 'nep_only' ? ' · dropped by the House' : ''}</span>
           </td>
-        </tr>
-      )}
-    </>
+        );
+        const amounts = STAGES.map((st) => (
+          <td key={st} className={`num sda-amt${p.stages[st].n >= 2 ? ' is-double' : ''}`} data-label={stageName(st, vShort)}>
+            <Amount l={l} stage={st} data={data} />
+          </td>
+        ));
+        if (i > 0) return <tr key={`${l.id}-${i}`} className="sda-more">{line}{amounts}</tr>;
+        return (
+          <tr key={`${l.id}-${i}`} className="sda-first">
+            <td className="sda-n" rowSpan={n}>{p.n}</td>
+            <td className="sda-name" rowSpan={n}>
+              <b>{p.name}</b>
+              <span className="sda-sub">{p.source === 'cnb' ? `CNB list p.${p.poster_page}` : 'Found by BetterGov'}</span>
+            </td>
+            {line}
+            {amounts}
+            <td className="sda-org" rowSpan={n} data-label="Became double in">
+              <span className={`sda-origin is-${p.origin}`}>{p.origin === 'nep' ? 'NEP' : p.origin === 'house' ? 'House' : 'Senate'}</span>
+            </td>
+            <td className="sda-res" rowSpan={n} data-label="Result"><span className={`sda-badge is-${s.tone}`} title={s.label}>{s.short}</span></td>
+            <td className="sda-why" rowSpan={n} data-label="What happened">
+              {originText(p)} {endText(p, vName)}
+              {p.note && <> {p.note}</>}
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
   );
 }
 
@@ -171,8 +147,6 @@ export default function SenateDouble() {
   const [data, setData] = useState<DoubleData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
-  const [opened, setOpened] = useState<Set<number>>(new Set());
-  const toggle = (n: number) => setOpened((o) => { const x = new Set(o); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   useEffect(() => {
     let live = true;
     loadSenateDouble().then((d) => { if (live) setData(d); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
@@ -180,14 +154,15 @@ export default function SenateDouble() {
   }, []);
   const show = (SHOW.find((s) => s.key === params.get('show'))?.key ?? 'all') as Show;
   const from = (['nep', 'house', 'senate'] as const).find((o) => o === params.get('from')) ?? null;
+  const src = SOURCES.find((s) => s.key === params.get('src'))?.key ?? null;
   const set = (k: string, v: string | null) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v); else next.delete(k);
     setParams(next, { replace: true });
   };
   const shown = useMemo(
-    () => (data?.pairs ?? []).filter((p) => (show === 'all' || (show === 'still' ? isStill(p) : isResolved(p))) && (!from || p.origin === from)),
-    [data, show, from],
+    () => (data?.pairs ?? []).filter((p) => (show === 'all' || (show === 'still' ? isStill(p) : isResolved(p))) && (!from || p.origin === from) && (!src || p.source === src)),
+    [data, show, from, src],
   );
 
   if (error) return <SenateError message={error} />;
@@ -211,9 +186,10 @@ export default function SenateDouble() {
         dek={
           <>
             A double appropriation is one project given budget twice in the same bill, on two lines. The Center for National Budget listed{' '}
-            {S.pairs} such pairs of DPWH lines. We followed each pair from the NEP through the House bill to {v.name}, to show where it became
-            double and where it ends. {S.still.n} pairs still have both lines funded, {millions(S.still.php)} in all. If each pair is one project,
-            the extra budget is {millions(S.still.smaller_php)}: the smaller line of each.
+            {S.by_source.cnb.n} such pairs of DPWH lines, and we found {S.by_source.bettergov.n} more in the NEP, the House bill and the Senate
+            version. We followed each pair from the NEP through the House bill to {v.name}, to show where it became double and where it ends.{' '}
+            {S.still.n} pairs still have both lines funded, {millions(S.still.php)} in all. If each pair is one project, the extra budget is{' '}
+            {millions(S.still.smaller_php)}: the smaller line of each.
           </>
         }
         note={<>A pair is a reason to ask, not proof of wrongdoing: two lines with the same name can be two phases or two structures. The Senate’s documents don’t say why it changed a line.</>}
@@ -221,13 +197,14 @@ export default function SenateDouble() {
       <main className="nep-main sda-main">
         <SenateReviewBanner compact />
         <p className="hgab-fa-asof">
-          {v.label} ({versionDate(v)}) against House Bill 10858 and the FY2027 NEP. List: “{data.source.title}”, pp. {data.source.pages}, by the {data.source.by}.
+          {v.label} ({versionDate(v)}) against House Bill 10858 and the FY2027 NEP. {S.by_source.cnb.n} pairs from “{data.source.title}”, pp.{' '}
+          {data.source.pages}, by the {data.source.by}; {S.by_source.bettergov.n} found by BetterGov. Updated 14 December 2026.
         </p>
 
         <ul className="hgab-fa-tiles sda-tiles" aria-label="Where the pairs end">
           <li className="hgab-fa-tile sda-tile is-still"><b>{S.still.n}</b><span>Still double</span><small>{millions(S.still.php)} on both lines · {millions(S.still.smaller_php)} on the smaller line</small></li>
-          <li className="hgab-fa-tile sda-tile is-fixed"><b>{bySenate}</b><span>Resolved by the Senate</span><small>{bs('senate_cut_one')} one line cut · {bs('senate_merged')} merged · {bs('senate_cut_all')} both cut</small></li>
-          <li className="hgab-fa-tile sda-tile is-fixed"><b>{byHouse}</b><span>Resolved by the House</span><small>NEP pairs: {bs('house_merged')} merged into one line, {bs('house_dropped')} with one line dropped</small></li>
+          <li className="hgab-fa-tile sda-tile is-fixed"><b>{bySenate}</b><span>Resolved by the Senate</span><small>{bs('senate_cut_one')} one line cut · {bs('senate_merged')} merged · {bs('senate_cut_all')} every line cut</small></li>
+          <li className="hgab-fa-tile sda-tile is-fixed"><b>{byHouse}</b><span>Resolved by the House</span><small>NEP pairs: {bs('house_merged')} merged into one line, {bs('house_dropped')} with one line kept</small></li>
           <li className="hgab-fa-tile sda-tile is-apart"><b>{bs('named_apart')}</b><span>Named as two sites</span><small>Both funded; the Senate now names a different place for each</small></li>
         </ul>
 
@@ -247,6 +224,8 @@ export default function SenateDouble() {
                   <th scope="col" className="num">Pairs</th>
                   <th scope="col" className="num">Still double, {v.short}</th>
                   <th scope="col" className="num">Resolved</th>
+                  <th scope="col" className="num">From the CNB list</th>
+                  <th scope="col" className="num">Found by BetterGov</th>
                 </tr>
               </thead>
               <tbody>
@@ -256,6 +235,8 @@ export default function SenateDouble() {
                     <td className="num" data-label="Pairs">{S.by_origin[o].n}</td>
                     <td className="num" data-label="Still double">{S.by_origin[o].still}</td>
                     <td className="num" data-label="Resolved">{count((p) => p.origin === o && isResolved(p))}</td>
+                    <td className="num" data-label="CNB list">{S.by_origin[o].cnb}</td>
+                    <td className="num" data-label="Found by BetterGov">{S.by_origin[o].bettergov}</td>
                   </tr>
                 ))}
               </tbody>
@@ -266,8 +247,9 @@ export default function SenateDouble() {
         <section className="nep-section sda-section" aria-labelledby="sda-pairs">
           <h2 id="sda-pairs" className="sda-h2">The {S.pairs} pairs, stage by stage</h2>
           <p className="sda-dek">
-            One row per pair: how many of its lines carry budget at each stage, red where there are two or more. Each page number opens the
-            document at that page, numbered as printed, the same pages the CNB list cites. “See the lines” shows each line and its amounts.
+            Every line of each pair, with its amount at each stage; red where two or more of the pair’s lines carry budget. Each name opens the line
+            in the Senate section, and each page number opens the document at that page, numbered as printed, the same pages the CNB list cites. The CNB’s
+            pairs come first, in the list’s order; then the ones we found, by the stage where they became double.
           </p>
           <div className="sda-filters" role="group" aria-label="Filter the pairs">
             {SHOW.map((s) => (
@@ -281,6 +263,12 @@ export default function SenateDouble() {
                 {DOUBLE_ORIGIN[o].label}
               </button>
             ))}
+            <span className="sda-sep" aria-hidden="true" />
+            {SOURCES.map((s) => (
+              <button key={s.key} type="button" className={src === s.key ? 'is-on' : ''} aria-pressed={src === s.key} onClick={() => set('src', src === s.key ? null : s.key)}>
+                {s.label} <span>{S.by_source[s.key].n}</span>
+              </button>
+            ))}
           </div>
           {shown.length ? (
             <div className="nep-table-wrap">
@@ -289,19 +277,16 @@ export default function SenateDouble() {
                   <tr>
                     <th scope="col">#</th>
                     <th scope="col">Pair</th>
-                    <th scope="col">Became double in</th>
-                    <th scope="col">NEP</th>
-                    <th scope="col">House bill</th>
-                    <th scope="col">Senate, {v.short}</th>
+                    <th scope="col">Line</th>
+                    <th scope="col" className="num">NEP</th>
+                    <th scope="col" className="num">House bill</th>
+                    <th scope="col" className="num">Senate, {v.short}</th>
+                    <th scope="col">Became double</th>
                     <th scope="col">Result</th>
                     <th scope="col">What happened</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {shown.map((p) => (
-                    <PairRow key={p.n} p={p} data={data} vShort={v.short} vName={vName} open={opened.has(p.n)} toggle={() => toggle(p.n)} />
-                  ))}
-                </tbody>
+                {shown.map((p) => <PairRows key={p.n} p={p} data={data} vShort={v.short} vName={vName} />)}
               </table>
             </div>
           ) : <p className="sda-dek">No pair matches these filters.</p>}
@@ -314,8 +299,14 @@ export default function SenateDouble() {
           <h2 id="sda-how" className="sda-h2">How we read it</h2>
           <ul className="sda-how">
             <li>
-              <b>The pairs are the CNB list’s.</b> We matched each of its lines to the NEP, the House bill and the Senate’s DPWH annex, and checked
-              that our amounts add up to the totals the list prints for each of its three columns.
+              <b>{S.by_source.cnb.n} pairs are the CNB list’s.</b> We matched each of its lines to the NEP, the House bill and the Senate’s DPWH annex,
+              and checked that our amounts add up to the totals the list prints for each of its three columns.
+            </li>
+            <li>
+              <b>{S.by_source.bettergov.n} pairs we found</b> by comparing every DPWH line in the NEP, the House bill and the Senate version. We kept
+              only strict matches, where both lines have budget at the same stage: the same project name once spelling and word forms are evened
+              out; the same road with exactly the same chainage, in the same program; or the same barangay with coordinates within 5 m. We checked
+              every one by hand and against its printed page. Looser matches, such as near-identical names, are not on this page.
             </li>
             <li>
               <b>Still double</b> means two lines of a pair both have budget in {v.name}. <b>Resolved</b> means only one line, or none, is left.
@@ -327,6 +318,14 @@ export default function SenateDouble() {
             <li>
               <b>Not a finding.</b> Some pairs may be two separate structures that share a name. The Senate gave some lines coordinates or chainages,
               and the notes say when those tell the lines apart.
+            </li>
+          </ul>
+          <h3 className="sda-h3">Changes to this page</h3>
+          <ul className="sda-how">
+            <li>
+              <b>14 December 2026.</b> Added {S.by_source.bettergov.n} pairs we found in our own data. A pair that the NEP made double and the House
+              left with one line now counts as fixed by the House, even when the Senate later cut that line. One CNB pair moved: the Caubian Island
+              seawall (#1), which the House merged into one line, was counted as removed by the Senate.
             </li>
           </ul>
           <HgabDetails>

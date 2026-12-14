@@ -42,9 +42,16 @@ export interface DoubleLine {
   merged_row: boolean;
 }
 
+export type DoubleSource = 'cnb' | 'bettergov';
+
 export interface DoublePair {
   n: number;
-  poster_page: number;
+  /** cnb: the Center for National Budget's list; bettergov: found in our own data (find_double_appropriations.py). */
+  source: DoubleSource;
+  /** How we matched a found pair: 'same name', 'same road and chainage', 'same place, coordinates N m apart'. */
+  match: string[] | null;
+  /** The CNB list's page; null for a pair we found. */
+  poster_page: number | null;
   name: string;
   note: string | null;
   origin: DoubleStage;
@@ -62,7 +69,8 @@ export interface DoubleData {
   summary: {
     pairs: number;
     by_status: Partial<Record<DoubleStatus, number>>;
-    by_origin: Record<DoubleStage, { n: number; still: number }>;
+    by_origin: Record<DoubleStage, { n: number; still: number; cnb: number; bettergov: number }>;
+    by_source: Record<DoubleSource, { n: number; still: number }>;
     still: { n: number; php: number; smaller_php: number };
   };
   pairs: DoublePair[];
@@ -78,9 +86,9 @@ export const DOUBLE_STATUS: Record<DoubleStatus, { label: string; short: string;
   named_apart: { label: 'Named as two sites', short: 'Two sites', tone: 'apart' },
   senate_cut_one: { label: 'Fixed by the Senate: one line cut', short: 'Fixed by the Senate', tone: 'fixed' },
   senate_merged: { label: 'Fixed by the Senate: merged into one line', short: 'Fixed by the Senate', tone: 'fixed' },
-  senate_cut_all: { label: 'Removed by the Senate: both lines cut', short: 'Removed by the Senate', tone: 'gone' },
-  house_merged: { label: 'Fixed by the House: merged into one line', short: 'Fixed by the House', tone: 'fixed' },
-  house_dropped: { label: 'Fixed by the House: one line dropped', short: 'Fixed by the House', tone: 'fixed' },
+  senate_cut_all: { label: 'Removed by the Senate: every line cut', short: 'Removed by the Senate', tone: 'gone' },
+  house_merged: { label: 'Fixed by the House: merged into one line, at their combined amount', short: 'Fixed by the House', tone: 'fixed' },
+  house_dropped: { label: 'Fixed by the House: kept one line', short: 'Fixed by the House', tone: 'fixed' },
 };
 
 export const DOUBLE_ORIGIN: Record<DoubleStage, { label: string; who: string }> = {

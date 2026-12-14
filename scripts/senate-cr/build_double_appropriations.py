@@ -13,9 +13,9 @@ latest Senate version's DPWH projects (<key>/dpwh/projects.parquet: NEP, House b
             named_apart    both still carry budget, but the Senate reworded them to name different sites (set by hand)
             senate_cut_one the House had two, the Senate cut all but one
             senate_merged  the House had two, the Senate left one line carrying (more than) their budget, or inserted one
-            senate_cut_all the Senate cut every line
-            house_merged   the NEP had two, the House kept one line carrying more than either NEP line
-            house_dropped  the NEP had two, the House kept one
+            senate_cut_all the House had two or more, the Senate cut every line
+            house_merged   the NEP had two, the House kept one line carrying their combined amount (whatever the Senate did next)
+            house_dropped  the NEP had two, the House kept one, or none (whatever the Senate did next)
 
 A line that the Senate's DPWH annex doesn't print keeps its House amount (the annex lists only amended lines; its printed
 subtotals carry the rest at House amounts), so `listed` false means kept as is.
@@ -99,23 +99,24 @@ def main(site):
         ensure(origin, f"pair {p['n']} ({p['name']}) is never double: {stage}")
 
         sn, hn = stage["senate"]["n"], stage["house"]["n"]
+        # Where it stopped being double: the House (a NEP pair it left with one line, whatever the Senate did next) or the Senate.
         if sn >= 2:
             status = "named_apart" if p.get("named_apart") else "still"
+        elif hn <= 1 and origin == "nep":
+            kept = [l for l in lines if pos(l["house_php"])]
+            status = "house_merged" if kept and kept[0]["house_php"] == sum(l["nep_php"] or 0 for l in lines) else "house_dropped"
         elif sn == 0:
             status = "senate_cut_all"
-        elif hn >= 2:
+        else:
             left = next(l for l in lines if pos(l["senate_php"]))
             merged = left["senate_status"] == "added" or left["senate_php"] > (left["house_php"] or 0)
             status = "senate_merged" if merged else "senate_cut_one"
-        else:
-            left = next(l for l in lines if pos(l["house_php"]))
-            status = "house_merged" if left["house_php"] > max(l["nep_php"] or 0 for l in lines) else "house_dropped"
         ensure(not p.get("named_apart") or sn >= 2, f"pair {p['n']}: named_apart but not funded twice")
 
         pair_lines = [l for l in lines if l["senate_status"] != "added" or origin == "senate"]
         smaller = min(l["senate_php"] for l in lines if pos(l["senate_php"])) if status in ("still", "named_apart") else 0
         pairs.append({
-            "n": p["n"], "poster_page": p["poster_page"], "name": p["name"], "note": p.get("note"),
+            "n": p["n"], "source": p.get("source", "cnb"), "match": p.get("match"), "poster_page": p["poster_page"], "name": p["name"], "note": p.get("note"),
             "origin": origin, "status": status, "stages": stage, "smaller_php": smaller,
             "lines": lines, "pair_lines": len(pair_lines),
         })
@@ -124,7 +125,7 @@ def main(site):
     for col, (ns, total) in LIST_COLUMNS.items():
         got = 0
         for pr in pairs:
-            if pr["n"] not in ns:
+            if pr["source"] != "cnb" or pr["n"] not in ns:
                 continue
             for l in pr["lines"]:
                 if col != "senate" and l["senate_status"] == "added":
@@ -137,16 +138,18 @@ def main(site):
     by_status = {}
     for p in pairs:
         by_status[p["status"]] = by_status.get(p["status"], 0) + 1
-    by_origin = {o: {"n": sum(1 for p in pairs if p["origin"] == o), "still": sum(1 for p in still if p["origin"] == o)} for o in ("nep", "house", "senate")}
+    by_origin = {o: {"n": sum(1 for p in pairs if p["origin"] == o), "still": sum(1 for p in still if p["origin"] == o),
+                     **{src: sum(1 for p in pairs if p["origin"] == o and p["source"] == src) for src in ("cnb", "bettergov")}} for o in ("nep", "house", "senate")}
+    by_source = {src: {"n": sum(1 for p in pairs if p["source"] == src), "still": sum(1 for p in still if p["source"] == src)} for src in ("cnb", "bettergov")}
     checks.append(f"{len(pairs)} pairs, every one funded twice at some stage.")
-    ensure(len(pairs) == 50, f"{len(pairs)} pairs, expected 50")
+    ensure(by_source["cnb"]["n"] == 50, f"{by_source['cnb']['n']} CNB pairs, expected 50")
 
     data = {
         "version": key, "built": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": cfg["source"],
         "docs": {"nep": {"key": NEP_DOC, "offset": NEP_OFFSET}, "house": {"key": HOUSE_DOC, "offset": HOUSE_OFFSET}, "senate": {"key": a5, "offset": 0}},
         "summary": {
-            "pairs": len(pairs), "by_status": by_status, "by_origin": by_origin,
+            "pairs": len(pairs), "by_status": by_status, "by_origin": by_origin, "by_source": by_source,
             "still": {"n": len(still), "php": sum(p["stages"]["senate"]["php"] for p in still), "smaller_php": sum(p["smaller_php"] for p in still)},
         },
         "pairs": pairs, "checks": checks,
@@ -155,12 +158,12 @@ def main(site):
     json.dump(data, open(f"{site}/compare/double-appropriations.json", "w"), ensure_ascii=False, indent=1)
     with open(f"{site}/compare/double-appropriations.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
-        w.writerow(["pair", "cnb_page", "pair_name", "started_in", "senate_result", "line_id", "office", "title", "senate_title",
+        w.writerow(["pair", "source", "match", "cnb_page", "pair_name", "started_in", "senate_result", "line_id", "office", "title", "senate_title",
                     "nep_php", "nep_printed_page", "nep_pdf_page", "house_php", "house_printed_page", "house_pdf_page",
                     f"{key}_php", f"{key}_status", f"{key}_annex_a5_page"])
         for p in pairs:
             for l in p["lines"]:
-                w.writerow([p["n"], p["poster_page"], p["name"], p["origin"], p["status"], l["id"], l["office"], l["title"], l["senate_title"] or "",
+                w.writerow([p["n"], p["source"], "; ".join(p["match"] or []), p["poster_page"] or "", p["name"], p["origin"], p["status"], l["id"], l["office"], l["title"], l["senate_title"] or "",
                             l["nep_php"] or "", (l["nep_page"] - NEP_OFFSET) if l["nep_page"] else "", l["nep_page"] or "",
                             l["house_php"] or "", (l["house_page"] - HOUSE_OFFSET) if l["house_page"] else "", l["house_page"] or "",
                             "" if l["senate_php"] is None else l["senate_php"], l["senate_status"], l["senate_page"] or ""])
