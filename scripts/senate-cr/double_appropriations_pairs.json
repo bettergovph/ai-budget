@@ -1,5 +1,5 @@
 {
- "_comment": "The 50 DPWH pairs in the Center for National Budget's list \"Double Appropriations - NEP 2027, GAB 2\" (pp. 53-56), each mapped to our rows in data/senate/2027/<latest>/dpwh/projects.parquet. A line with its own amounts is one of two House lines our project list merges into one row (same name, office and program); its amounts are read from the House bill and Senate Annex A-5 pages given. Read by build_double_appropriations.py.",
+ "_comment": "The 50 DPWH pairs in the Center for National Budget's list \"Double Appropriations - NEP 2027, GAB 2\" (pp. 53-56), each mapped to our rows in data/senate/2027/<latest>/dpwh/projects.parquet. A line with its own amounts is one of two House lines our project list merges into one row (same name, office and program); its amounts are read from the House bill and Senate Annex A-5 pages given. Read by build_double_appropriations.py. Pairs with source \"bettergov\" were found by scripts/senate-cr/find_double_appropriations.py (strict tier: same name, same road and chainage, or same place and coordinates) and reviewed by hand.",
  "source": {
   "title": "Double Appropriations - NEP 2027, GAB 2 (Department of Public Works & Highways)",
   "pages": "53-56",
@@ -18,7 +18,8 @@
      "id": "house-reading:4575"
     }
    ],
-   "note": "The two NEP lines were ₱100M under the DPWH Central Office and ₱50M under the Cebu 6th District Engineering Office."
+   "note": "The two NEP lines were ₱100M under the DPWH Central Office and ₱50M under the Cebu 6th District Engineering Office.",
+   "source": "cnb"
   },
   {
    "n": 2,
@@ -31,7 +32,8 @@
     {
      "id": "house-reading:3968"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 3,
@@ -47,7 +49,8 @@
     {
      "id": "house-reading:5283"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 4,
@@ -60,7 +63,8 @@
     {
      "id": "house-reading:7661"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 5,
@@ -73,7 +77,8 @@
     {
      "id": "house-reading:5995"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 6,
@@ -87,7 +92,8 @@
      "id": "house-reading:6001"
     }
    ],
-   "note": "The House also added a separate ₱5M “Rehabilitation of Road, Barangay Managpi”, which the Senate cut (Annex A-5 p.142)."
+   "note": "The House also added a separate ₱5M “Rehabilitation of Road, Barangay Managpi”, which the Senate cut (Annex A-5 p.142).",
+   "source": "cnb"
   },
   {
    "n": 7,
@@ -100,7 +106,8 @@
     {
      "id": "house-reading:6006"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 8,
@@ -113,7 +120,8 @@
     {
      "id": "house-reading:9472"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 9,
@@ -126,7 +134,8 @@
     {
      "id": "house-reading:11477"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 10,
@@ -139,7 +148,8 @@
     {
      "id": "house-reading:13314"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 11,
@@ -152,7 +162,8 @@
     {
      "id": "house-reading:12328"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 12,
@@ -165,7 +176,8 @@
     {
      "id": "house-reading:10889"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 13,
@@ -180,7 +192,8 @@
     }
    ],
    "note": "The Senate reworded both lines to name different places: Purok Kabugwason (₱15M) and streets in Hermelinda Homes and Purok Kasilingan I (₱25M). A separate House line, “Construction of Roads, Hermelinda Homes, Barangay Mansilingan” (₱20M, House p.566), is still funded and names the same subdivision.",
-   "named_apart": true
+   "named_apart": true,
+   "source": "cnb"
   },
   {
    "n": 14,
@@ -193,7 +206,8 @@
     {
      "id": "house-reading:10807"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 15,
@@ -206,7 +220,8 @@
     {
      "id": "house-reading:10826"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 16,
@@ -219,7 +234,8 @@
     {
      "id": "house-reading:3523"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 17,
@@ -233,7 +249,8 @@
      "id": "house-reading:6185"
     }
    ],
-   "note": "Same project name. The Senate added a chainage to one line only; the other line has none."
+   "note": "Same project name. The Senate added a chainage to one line only; the other line has none.",
+   "source": "cnb"
   },
   {
    "n": 18,
@@ -246,7 +263,8 @@
     {
      "id": "house-reading:6687"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 19,
@@ -259,7 +277,8 @@
     {
      "id": "house-reading:6952"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 20,
@@ -272,7 +291,8 @@
     {
      "id": "house-reading:11497"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 21,
@@ -285,7 +305,8 @@
     {
      "id": "house-reading:11431"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 22,
@@ -299,7 +320,8 @@
      "id": "house-reading:6965"
     }
    ],
-   "note": "Same barangay road. The Senate added a chainage to the ₱20M line only."
+   "note": "Same barangay road. The Senate added a chainage to the ₱20M line only.",
+   "source": "cnb"
   },
   {
    "n": 23,
@@ -312,7 +334,8 @@
     {
      "id": "house-reading:7097"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 24,
@@ -325,7 +348,8 @@
     {
      "id": "house-reading:8000"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 25,
@@ -339,7 +363,8 @@
      "id": "house-reading:12269"
     }
    ],
-   "note": "The Senate gave the two lines coordinates about 190 m apart, so they may be two buildings."
+   "note": "The Senate gave the two lines coordinates about 190 m apart, so they may be two buildings.",
+   "source": "cnb"
   },
   {
    "n": 26,
@@ -353,7 +378,8 @@
      "id": "house-reading:12270"
     }
    ],
-   "note": "The Senate gave the two lines coordinates about 175 m apart, so they may be two buildings."
+   "note": "The Senate gave the two lines coordinates about 175 m apart, so they may be two buildings.",
+   "source": "cnb"
   },
   {
    "n": 27,
@@ -367,7 +393,8 @@
      "id": "house-reading:13256"
     }
    ],
-   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office."
+   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office.",
+   "source": "cnb"
   },
   {
    "n": 28,
@@ -381,7 +408,8 @@
      "id": "house-reading:13239"
     }
    ],
-   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office."
+   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office.",
+   "source": "cnb"
   },
   {
    "n": 29,
@@ -395,7 +423,8 @@
      "id": "house-reading:13261"
     }
    ],
-   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office."
+   "note": "One line is under the DPWH Central Office, the other under the Laguna 2nd District Engineering Office.",
+   "source": "cnb"
   },
   {
    "n": 30,
@@ -423,7 +452,8 @@
      "status": "renamed"
     }
    ],
-   "note": "The NEP had the ₱10M line; the House added the ₱15M one. Our House project list shows the two as one ₱25M row."
+   "note": "The NEP had the ₱10M line; the House added the ₱15M one. Our House project list shows the two as one ₱25M row.",
+   "source": "cnb"
   },
   {
    "n": 31,
@@ -436,7 +466,8 @@
     {
      "id": "house-reading:13182"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 32,
@@ -449,7 +480,8 @@
     {
      "id": "house-reading:1796"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 33,
@@ -462,7 +494,8 @@
     {
      "id": "house-reading:6363"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 34,
@@ -476,7 +509,8 @@
      "id": "house-reading:10903"
     }
    ],
-   "note": "Same project name. The Senate added coordinates to the ₱6M line only."
+   "note": "Same project name. The Senate added coordinates to the ₱6M line only.",
+   "source": "cnb"
   },
   {
    "n": 35,
@@ -489,7 +523,8 @@
     {
      "id": "house-reading:14664"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 36,
@@ -502,7 +537,8 @@
     {
      "id": "house-reading:14424"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 37,
@@ -519,7 +555,8 @@
      "id": "senate-r3-dpwh-17024"
     }
    ],
-   "note": "The Senate cut both House lines (₱50M and ₱2.5M) and inserted one Central Office line of ₱54M."
+   "note": "The Senate cut both House lines (₱50M and ₱2.5M) and inserted one Central Office line of ₱54M.",
+   "source": "cnb"
   },
   {
    "n": 38,
@@ -532,7 +569,8 @@
     {
      "id": "house-reading:4703"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 39,
@@ -545,7 +583,8 @@
     {
      "id": "house-reading:9635"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 40,
@@ -559,7 +598,8 @@
      "id": "house-reading:15529"
     }
    ],
-   "note": "Same covered court. The Senate added coordinates to one line only."
+   "note": "Same covered court. The Senate added coordinates to one line only.",
+   "source": "cnb"
   },
   {
    "n": 41,
@@ -572,7 +612,8 @@
     {
      "id": "house-reading:15544"
     }
-   ]
+   ],
+   "source": "cnb"
   },
   {
    "n": 42,
@@ -600,7 +641,8 @@
      "status": "cut"
     }
    ],
-   "note": "The Senate raised the first ₱12M line to ₱24M and cut the second, so the budget stays at ₱24M on one line."
+   "note": "The Senate raised the first ₱12M line to ₱24M and cut the second, so the budget stays at ₱24M on one line.",
+   "source": "cnb"
   },
   {
    "n": 43,
@@ -628,7 +670,8 @@
      "status": "unchanged"
     }
    ],
-   "note": "Same project name, on consecutive House pages. The Senate left both lines as they were."
+   "note": "Same project name, on consecutive House pages. The Senate left both lines as they were.",
+   "source": "cnb"
   },
   {
    "n": 44,
@@ -642,7 +685,8 @@
      "id": "house-reading:10320"
     }
    ],
-   "note": "Same project name. The Senate left both lines as they were."
+   "note": "Same project name. The Senate left both lines as they were.",
+   "source": "cnb"
   },
   {
    "n": 45,
@@ -656,7 +700,8 @@
      "id": "house-reading:5307"
     }
    ],
-   "note": "Both lines carry the same coordinates. One also includes 6 comfort rooms."
+   "note": "Both lines carry the same coordinates. One also includes 6 comfort rooms.",
+   "source": "cnb"
   },
   {
    "n": 46,
@@ -670,7 +715,8 @@
      "id": "house-reading:12889"
     }
    ],
-   "note": "One line says construction, the other rehabilitation. The Senate's coordinates for them are about 10 m apart."
+   "note": "One line says construction, the other rehabilitation. The Senate's coordinates for them are about 10 m apart.",
+   "source": "cnb"
   },
   {
    "n": 47,
@@ -684,7 +730,8 @@
      "id": "house-reading:13061"
     }
    ],
-   "note": "One line says covered court, the other multi-purpose building. The Senate's coordinates for them are about 60 m apart."
+   "note": "One line says covered court, the other multi-purpose building. The Senate's coordinates for them are about 60 m apart.",
+   "source": "cnb"
   },
   {
    "n": 48,
@@ -698,7 +745,8 @@
      "id": "house-reading:12873"
     }
    ],
-   "note": "Both are rehabilitation. The Senate's coordinates for them are about 20 m apart."
+   "note": "Both are rehabilitation. The Senate's coordinates for them are about 20 m apart.",
+   "source": "cnb"
   },
   {
    "n": 49,
@@ -712,7 +760,8 @@
      "id": "senate-r3-dpwh-16282"
     }
    ],
-   "note": "Both lines are Senate insertions with the same chainage and coordinates."
+   "note": "Both lines are Senate insertions with the same chainage and coordinates.",
+   "source": "cnb"
   },
   {
    "n": 50,
@@ -726,7 +775,1206 @@
      "id": "house-reading:13860"
     }
    ],
-   "note": "The ₱7M line covers Sabangan, Tubli and Iyao, and its Tubli coordinate is the same as the ₱5M line's."
+   "note": "The ₱7M line covers Sabangan, Tubli and Iyao, and its Tubli coordinate is the same as the ₱5M line's.",
+   "source": "cnb"
+  },
+  {
+   "n": 51,
+   "poster_page": null,
+   "name": "MPB, Barangay 12, Bacolod City",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:10793"
+    },
+    {
+     "id": "house-reading:10808"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 52,
+   "poster_page": null,
+   "name": "MPB, Bagong Nayon, Baliwag, Bulacan",
+   "source": "bettergov",
+   "match": [
+    "same place, coordinates 1 m apart"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:12262"
+    },
+    {
+     "id": "house-reading:12292"
+    }
+   ],
+   "note": "Same place and the same coordinates."
+  },
+  {
+   "n": 53,
+   "poster_page": null,
+   "name": "Riverbank protection, Sto. Niño, San Pedro City, Laguna",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:4320"
+    },
+    {
+     "id": "stage:17434"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 54,
+   "poster_page": null,
+   "name": "MPB, Poblacion, Zarraga, Iloilo",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:14343"
+    },
+    {
+     "id": "stage:17491"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 55,
+   "poster_page": null,
+   "name": "Bridge, Cansaga-Lamac, Consolacion, Cebu",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:9313"
+    },
+    {
+     "id": "stage:17205"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 56,
+   "poster_page": null,
+   "name": "Bridge, Tilhaong, Consolacion, Cebu",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:9315"
+    },
+    {
+     "id": "stage:17206"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 57,
+   "poster_page": null,
+   "name": "MPB (Covered Court), Maito Salug, Sapad, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15113"
+    },
+    {
+     "id": "stage:17562"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 58,
+   "poster_page": null,
+   "name": "MPB (Covered Court), Mamaanon, Sapad, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15114"
+    },
+    {
+     "id": "stage:17563"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 59,
+   "poster_page": null,
+   "name": "MPB (Covered Court), Pendolunan, Munai, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15115"
+    },
+    {
+     "id": "stage:17564"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 60,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Andil, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15117"
+    },
+    {
+     "id": "stage:17531"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 61,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Bel-is, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15118"
+    },
+    {
+     "id": "stage:17533"
+    }
+   ],
+   "note": "Same project name. The printed coordinates are up to 74 m apart."
+  },
+  {
+   "n": 62,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), De Asis, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15119"
+    },
+    {
+     "id": "stage:17538"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 63,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Lala Proper, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15121"
+    },
+    {
+     "id": "stage:17540"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 64,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Lanipao, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15122"
+    },
+    {
+     "id": "stage:17541"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 65,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Linindingan, Poona Piagapo, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15123"
+    },
+    {
+     "id": "stage:17542"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 66,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Mahayahay, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15124"
+    },
+    {
+     "id": "stage:17544"
+    }
+   ],
+   "note": "Same project name. The printed coordinates are up to 23 m apart."
+  },
+  {
+   "n": 67,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Matampay Ilaya, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15125"
+    },
+    {
+     "id": "stage:17546"
+    }
+   ],
+   "note": "Same project name. The printed coordinates are up to 23 m apart."
+  },
+  {
+   "n": 68,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Pinuyak, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15126"
+    },
+    {
+     "id": "stage:17547"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 69,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Raw-an, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15127"
+    },
+    {
+     "id": "stage:17548"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 70,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), San Isidro Lower, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15128"
+    },
+    {
+     "id": "stage:17549"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 71,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), San Isidro Upper, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15129"
+    },
+    {
+     "id": "stage:17550"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 72,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), San Manuel, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15130"
+    },
+    {
+     "id": "stage:17551"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 73,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), San Vicente, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15131"
+    },
+    {
+     "id": "stage:17552"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 74,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Simpak, Lala, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15132"
+    },
+    {
+     "id": "stage:17554"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 75,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Sta. Cruz, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15133"
+    },
+    {
+     "id": "stage:17555"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 76,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Suso, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15135"
+    },
+    {
+     "id": "stage:17557"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 77,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Tulatulahan, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15137"
+    },
+    {
+     "id": "stage:17558"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 78,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Waterfalls, Kapatagan, Lanao del Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15138"
+    },
+    {
+     "id": "stage:17559"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 79,
+   "poster_page": null,
+   "name": "Bridge, Malasag River, Cugman, Cagayan de Oro City",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:9658"
+    },
+    {
+     "id": "stage:17225"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 80,
+   "poster_page": null,
+   "name": "Sanafe MPB, Sanafe, Lamut, Ifugao",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:10323"
+    },
+    {
+     "id": "house-reading:10324"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 81,
+   "poster_page": null,
+   "name": "Umalbong MPB, Umalbong, Hingyon, Ifugao",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:10325"
+    },
+    {
+     "id": "house-reading:10326"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 82,
+   "poster_page": null,
+   "name": "Tinoc Central School MPB, Poblacion, Tinoc, Ifugao",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:10339"
+    },
+    {
+     "id": "house-reading:10340"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 83,
+   "poster_page": null,
+   "name": "NEMSU Medical School Building",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15921"
+    },
+    {
+     "id": "house-reading:16077"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 84,
+   "poster_page": null,
+   "name": "MPB (Covered Court), Virbira, Carasi, Ilocos Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11118"
+    },
+    {
+     "id": "house-reading:11119"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 85,
+   "poster_page": null,
+   "name": "MPB, Abaca, Bangui, Ilocos Norte",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11164"
+    },
+    {
+     "id": "house-reading:11165"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 86,
+   "poster_page": null,
+   "name": "MPB, La Union Medical Center, Nazareno, Agoo",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11400"
+    },
+    {
+     "id": "house-reading:11401"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 87,
+   "poster_page": null,
+   "name": "MPB, Germinal, Bolinao, Pangasinan",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11404"
+    },
+    {
+     "id": "house-reading:11405"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 88,
+   "poster_page": null,
+   "name": "MPB, Poblacion, Mabini, Pangasinan",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11408"
+    },
+    {
+     "id": "house-reading:11409"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 89,
+   "poster_page": null,
+   "name": "MPB, Bayoyong, Basista, Pangasinan",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11457"
+    },
+    {
+     "id": "house-reading:11458"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 90,
+   "poster_page": null,
+   "name": "MPB, Bugallon, Pangasinan",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11460"
+    },
+    {
+     "id": "house-reading:11461"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 91,
+   "poster_page": null,
+   "name": "MPB, Casilan, Umingan, Pangasinan",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11565"
+    },
+    {
+     "id": "house-reading:11566"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 92,
+   "poster_page": null,
+   "name": "Road, Barangay 48-B Cabungaan South, Laoag City",
+   "source": "bettergov",
+   "match": [
+    "same place, coordinates 0 m apart"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:6626"
+    },
+    {
+     "id": "house-reading:6681"
+    }
+   ],
+   "note": "Same place and the same coordinates. One says construction, the other rehabilitation."
+  },
+  {
+   "n": 93,
+   "poster_page": null,
+   "name": "MPB, San Antonio, Basco, Batanes (₱10M lines)",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11624"
+    },
+    {
+     "id": "house-reading:11626"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 94,
+   "poster_page": null,
+   "name": "MPB, San Antonio, Basco, Batanes (₱5M and ₱90M lines)",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11627"
+    },
+    {
+     "id": "house-reading:11760"
+    }
+   ],
+   "note": "Same project name. The printed coordinates are up to 97 m apart. One line is under the DPWH Central Office."
+  },
+  {
+   "n": 95,
+   "poster_page": null,
+   "name": "MPB, Campanario, Angadanan, Isabela",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11842"
+    },
+    {
+     "id": "house-reading:11856"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 96,
+   "poster_page": null,
+   "name": "MPB, Canangan, Angadanan, Isabela",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:11843"
+    },
+    {
+     "id": "house-reading:11857"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 97,
+   "poster_page": null,
+   "name": "Multi-Purpose Facility, Saint Francis II, Limay, Bataan",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:12210"
+    },
+    {
+     "id": "house-reading:12211"
+    }
+   ],
+   "note": "Same project name. The printed coordinates are up to 40 m apart."
+  },
+  {
+   "n": 98,
+   "poster_page": null,
+   "name": "MPB (Main Building), San Juan, San Narciso, Zambales",
+   "source": "bettergov",
+   "match": [
+    "same place, coordinates 0 m apart"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:12423"
+    },
+    {
+     "id": "house-reading:12682"
+    }
+   ],
+   "note": "Same place and the same coordinates. One line is under the DPWH Central Office."
+  },
+  {
+   "n": 99,
+   "poster_page": null,
+   "name": "MPB, Sinabacan, Candelaria, Zambales",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:12683"
+    },
+    {
+     "id": "house-reading:12684"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 100,
+   "poster_page": null,
+   "name": "Sta. Rosa–Tarlac Rd K0120+296–K0121+510",
+   "source": "bettergov",
+   "match": [
+    "same road and chainage"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:95"
+    },
+    {
+     "id": "house-reading:96"
+    }
+   ],
+   "note": "Same road and the same chainage."
+  },
+  {
+   "n": 101,
+   "poster_page": null,
+   "name": "MPB, Kumintang Ibaba, Batangas City",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:12766"
+    },
+    {
+     "id": "house-reading:12767"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 102,
+   "poster_page": null,
+   "name": "MPB, Haligue Silangan, Batangas City",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:12788"
+    },
+    {
+     "id": "house-reading:12789"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 103,
+   "poster_page": null,
+   "name": "MPB, Lapidario, Trece Martires City, Cavite",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:13045"
+    },
+    {
+     "id": "house-reading:13046"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 104,
+   "poster_page": null,
+   "name": "MPB, Barangay 3, Calamba City, Laguna",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:13148"
+    },
+    {
+     "id": "house-reading:13149"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 105,
+   "poster_page": null,
+   "name": "MPB (Barangay Hall), Bagong Silang, San Pedro City, Laguna",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:13242"
+    },
+    {
+     "id": "house-reading:13243"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 106,
+   "poster_page": null,
+   "name": "MPB (Cultural Center), Lopez Jaena - Rizal, Dumangas, Iloilo",
+   "source": "bettergov",
+   "match": [
+    "same place, coordinates 0 m apart"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:14209"
+    },
+    {
+     "id": "house-reading:14213"
+    }
+   ],
+   "note": "Same place and the same coordinates."
+  },
+  {
+   "n": 107,
+   "poster_page": null,
+   "name": "MPB, San Enrique, Iloilo",
+   "source": "bettergov",
+   "match": [
+    "same place, coordinates 0 m apart"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:14216"
+    },
+    {
+     "id": "house-reading:14217"
+    }
+   ],
+   "note": "Same place and the same coordinates."
+  },
+  {
+   "n": 108,
+   "poster_page": null,
+   "name": "MPB (Evacuation Center), Poblacion, Banate, Iloilo",
+   "source": "bettergov",
+   "match": [
+    "same name",
+    "same place, coordinates 3 m apart"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:14227"
+    },
+    {
+     "id": "house-reading:14228"
+    },
+    {
+     "id": "house-reading:14231"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 109,
+   "poster_page": null,
+   "name": "Bridge, Tabucan to Jardin, Dumangas, Iloilo",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:9139"
+    },
+    {
+     "id": "house-reading:9140"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 110,
+   "poster_page": null,
+   "name": "Concrete road, Sambag Culob, Anilao, Iloilo",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:9142"
+    },
+    {
+     "id": "house-reading:9143"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 111,
+   "poster_page": null,
+   "name": "MPB, Payao, Catbalogan City, Samar",
+   "source": "bettergov",
+   "match": [
+    "same place, coordinates 0 m apart"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:14877"
+    },
+    {
+     "id": "house-reading:14881"
+    }
+   ],
+   "note": "Same place and the same coordinates. One says construction, the other rehabilitation."
+  },
+  {
+   "n": 112,
+   "poster_page": null,
+   "name": "MPB (Covered Court), Corrales ES, Barangay 22, Cagayan de Oro City",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:14937"
+    },
+    {
+     "id": "house-reading:14938"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 113,
+   "poster_page": null,
+   "name": "MPB, Sta. Cruz, San Jose, Dinagat Islands",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:15928"
+    },
+    {
+     "id": "house-reading:15941"
+    },
+    {
+     "id": "house-reading:15942"
+    },
+    {
+     "id": "house-reading:15943"
+    }
+   ],
+   "note": "Same project name. The printed coordinates are up to 463 m apart."
+  },
+  {
+   "n": 114,
+   "poster_page": null,
+   "name": "MPB, Poblacion, Guiguinto, Bulacan",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:12260"
+    },
+    {
+     "id": "senate-r3-dpwh-17087"
+    }
+   ],
+   "note": "Same project name. The printed coordinates are up to 22 m apart."
+  },
+  {
+   "n": 115,
+   "poster_page": null,
+   "name": "Isaac O. Tolentino Ave. K0057+(-1060)–K0057+(-762)",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:404"
+    },
+    {
+     "id": "senate-r3-dpwh-16334"
+    }
+   ],
+   "note": "Same project name."
+  },
+  {
+   "n": 116,
+   "poster_page": null,
+   "name": "MPB, Poblacion, Cabanglasan, Bukidnon",
+   "source": "bettergov",
+   "match": [
+    "same name"
+   ],
+   "lines": [
+    {
+     "id": "house-reading:14886"
+    },
+    {
+     "id": "senate-r3-dpwh-17208"
+    }
+   ],
+   "note": "Same project name."
   }
  ]
 }

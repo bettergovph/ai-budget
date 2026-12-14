@@ -1002,6 +1002,15 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>14 December 2026</h3>
 <ul>
+  <li><b>66 more double appropriations.</b> <a href="${SITE}/senate/2027/double-appropriations">The double appropriations
+      page</a> adds 66 pairs of DPWH lines we found by comparing every line in the NEP, the House bill and the Senate version,
+      beside the Center for National Budget's 50. Only strict matches: the same project name, the same road and chainage, or
+      the same barangay with coordinates within 5 m, each checked against its printed page. 29 started in the NEP (22 of
+      them barangay halls and covered courts in Lanao del Norte, listed twice), 34 in the House and 3 in the Senate; 16 are
+      still funded twice. In all, 33 of 116 pairs are still double (₱1.59 billion on both lines, ₱588 million on the smaller
+      line of each). One correction: a pair the NEP made double and the House left with one line now counts as fixed by the
+      House, so the Caubian Island seawall moved from "removed by the Senate". Same files, now with <code>source</code>
+      and <code>match</code>. The API did not change.</li>
   <li><b>Double appropriations in DPWH.</b> <a href="${SITE}/senate/2027/double-appropriations">A page</a> that follows
       the Center for National Budget's 50 pairs of DPWH lines funded twice from the NEP through the House bill to the
       Senate's third reading: 17 pairs are still funded twice (₱868 million on both lines, ₱305 million on the smaller

@@ -307,6 +307,13 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   list's three printed column totals (NEP ₱586M, House ₱1,669,133,000, Senate ₱204M). Printed pages = PDF − 4 (NEP Vol.
   II-B), PDF − 8 (House Vol. I-C 3R). Gap: our House DPWH list merges same-name lines in one office (house-reading:8092
   Guagua 12+12, :15005 Banga Pantar 75+75, :12949 Taysan 15+10); the pairs file carries those lines by hand.
+  Found pairs (2026-12-14, branch `senate-double-more`): `scripts/senate-cr/find_double_appropriations.py <root> <out>`
+  compares every DPWH line (NEP, House, Senate r3); strict tier (same ordered name after normalizing, same road + exact
+  chainage + PAP, or same barangay with coordinates ≤5 m; numbers must agree) → 66 groups reviewed by hand and added to the
+  pairs file as `source: "bettergov"` (n 51–116, ordered by origin then region); looser tier (near-identical names, same
+  name but coordinates >100 m apart, same place 5–30 m: 337 pairs) is NOT published, list in
+  /data/senate-3r-2027/checks/double-appropriations-possible.csv for review. Status = where it stopped being double (a NEP
+  pair the House left with one line is "fixed by the House" even if the Senate later cut it).
 - Still the committee report's: MPB pages/map, MPB documents, budget history (their own builds).
 
 The Senate Committee on Finance's report on HB 10858 is the next budget stage. `npm run build:senate-cr` parses its
