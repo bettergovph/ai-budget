@@ -1254,6 +1254,7 @@ function ItemTags({ x }: { x: BItem }) {
     if (x.o === 'house') tags.push(<span key="o" className="bc-chip">House only</span>);
     if (x.o === 'rest') tags.push(<span key="o" className="bc-chip" title="What the Senate’s printed total for this agency differs from its lines by: rows Annex A prints that we couldn’t place on a line.">Reconciling line</span>);
     if (x.o === 'projects') tags.push(<span key="o" className="bc-chip">projects only</span>);
+    if (x.o === 'bicam') tags.push(<span key="o" className="bc-chip bc-chip-bicam" title={`The bicameral conference’s matrix gives “${x.m ?? 'this heading'}” only as a total. Until its line items are out, this line carries the difference between that total and the lines and projects under this heading (pending ones at their starting amounts); it goes back to 0 as they’re itemized.`}>Not yet itemized</span>);
     if (x.a) tags.push(<span key="a" className="bc-chip">school list</span>);
   }
   return <>{tags}</>;
@@ -1284,7 +1285,7 @@ function ItemRow({ x, depth, dept, base, label, target, onPanel, pjOpen, onPj }:
             {x.ht && <span className="bc-ht" title="The House bill’s title">House: {x.ht}</span>}
           </span>
         ) : (
-          <span className="bc-class">{CLASS_LABEL[x.e] || 'Line'}{x.pj?.length ? <span className="bc-muted"> · {x.pj.length.toLocaleString()} projects</span> : null}</span>
+          <span className="bc-class">{x.o === 'bicam' && x.m ? <>Matrix: {x.m}</> : CLASS_LABEL[x.e] || 'Line'}{x.pj?.length ? <span className="bc-muted"> · {x.pj.length.toLocaleString()} projects</span> : null}</span>
         )}
         <ItemTags x={x} />
         <Pages x={x} />

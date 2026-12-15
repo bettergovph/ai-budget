@@ -12,3 +12,5 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
   --senate "${SENATE:-data/senate/2027}" \
   --senate-build "${SENATE_BUILD:-data/senate-build/2027/$SENATE_KEY}" \
   --out data/bicam/2027
+# Matrix rows the conference gives only as totals (DPWH's programs): a "not yet itemized" line each.
+"$PY" scripts/bicam/add_unitemized.py --out data/bicam/2027

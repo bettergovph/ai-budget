@@ -364,7 +364,7 @@ encoder names or notes) and the **editor** `/bicam/2027/editor` (no site header,
 `src/pages/BicamEditor.tsx`, an input per amount with House / Senate apply buttons and an Approve checkbox; amounts start at the House bill's; unlinked, noindex). **The public sees only approved amounts**; the rest read —. Every edit is an entry in an append-only D1 log
 (`bicam_log`, `scripts/bicam/bicam-schema.sql`); editors are reviewer sign-ins listed in `bicam_editors`; pages poll
 the log (public reads edge-cached 5 s). Static data `npm run build:bicam` → R2 `bicam/2027/` (`upload:bicam`). API:
-`src/worker/bicam.ts`; public API `/api/v1/bicam/2027` (+ 3 MCP tools) in `src/worker/bicam-api.ts`. Docs: `docs/bicam-2027.md` (placement, reconciling lines, setup).
+`src/worker/bicam.ts`; public API `/api/v1/bicam/2027` (+ 3 MCP tools) in `src/worker/bicam-api.ts`. Docs: `docs/bicam-2027.md` (placement, reconciling lines, setup). **Not yet itemized lines** (2026-12-14, DPWH): matrix rows the conference gives only as totals get one `u:` line each (`scripts/bicam/unitemized-2027.json`, added by `scripts/bicam/add_unitemized.py` after the build) carrying the row's total less its heading's lines, until the conference's project list is out.
 
 ### Citizen Reports (`/citizen-reports`, #53)
 
