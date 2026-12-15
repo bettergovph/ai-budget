@@ -317,16 +317,16 @@ function StageNotice() {
           Notice · Where the 2027 budget is now
         </p>
         <h2 id="story-notice-title" className="story-notice-title">
-          The Senate has approved the 2027 budget on third reading.
+          The bicameral conference is done. We're waiting for its committee report.
         </h2>
         <p className="story-notice-body">
-          The Senate amended House Bill No. 10858, which the House approved on third reading: first its Finance Committee's
-          report, then the amendments adopted on second reading, and it approved the bill on third reading. Both chambers now
-          settle one text in the bicameral conference. You are reading the NEP, where the budget started.
+          Both chambers approved their versions of the 2027 budget on third reading, and the bicameral conference has settled
+          them into one text. Its committee report, which both chambers then ratify, isn't out yet. You are reading the NEP,
+          where the budget started.
         </p>
       </div>
-      <Link className="story-notice-cta" to="/senate/2027/overview">
-        Go to the Senate's version <span aria-hidden="true">→</span>
+      <Link className="story-notice-cta" to="/bicam/2027">
+        See the Bicam <span aria-hidden="true">→</span>
       </Link>
       <div className="story-tl" style={{ '--n': n, '--i': current } as React.CSSProperties}>
         <span className="story-tl-track" aria-hidden="true"><span className="story-tl-fill" /></span>

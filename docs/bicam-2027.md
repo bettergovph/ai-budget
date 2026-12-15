@@ -203,6 +203,19 @@ publishable key the editor sends `Authorization: Bearer dev`, which the Worker t
 
 ## The tab
 
-"Live Bicam" is the top tab after Overview, with a flashing green dot (`.live-dot` in `src/site-header.css`; still for
-readers who ask for less motion). Since 2026-12-11 the nav has nine tabs: Review moved to the links at the top right and
-the 2026 Budget Tracker to the footer.
+"Bicam" is the top tab after Overview. From 2026-12-11 it was "Live Bicam" with a flashing green dot (`.live-dot` in
+`src/site-header.css`, still there for other live things); on 2026-12-15, the conference done, Jason asked to drop the dot
+and the "Live" (`BICAM_TITLE` in `src/lib/bicam.ts`). Since 2026-12-11 the nav has nine tabs: Review moved to the links at
+the top right and the 2026 Budget Tracker to the footer.
+
+## The conference is done (2026-12-15)
+
+Jason: "update the state that the bicam has been done ... say something about that we are waiting for the committee
+report on the landing ... say that the team is still reconciling the work and waiting for the report". The stages
+(`src/lib/budget-stage.ts`) mark Bicameral done and add **Ratification** (current: waiting for the bicameral conference
+committee report, which both chambers then ratify); the House section's stage strip has seven columns. Three notices say
+the same thing: the landing page's (`StageNotice` in `BudgetOverview.tsx`, top of the hero, "See the Bicam"), the NEP
+overview's (`StageNotice` in `Nep2027Story.tsx`) and the public Bicam page's (`Ongoing` in `BicamApp.tsx`: amber,
+"Report pending", no dot). The public bar reads "Up to date" without the pulse (the editor keeps "Live"). The API's
+`meta.notice` (`BICAM_NOTICE`) and the MCP tool descriptions say the conference is done and the report pending. When the
+report is out: move `current` to the GAA, rewrite the three notices, and add the bicam to the landing page's chapter 5.

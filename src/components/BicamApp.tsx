@@ -1,5 +1,5 @@
 /**
- * Live Bicam: the FY2027 budget line by line, the NEP, the House bill and the Senate's version beside the bicameral
+ * Bicam ("Live Bicam" until the conference ended, 2026-12-15): the FY2027 budget line by line, the NEP, the House bill and the Senate's version beside the bicameral
  * amount ("Bicam"; Jason first called it SGAB, then "change the sgab to just bicam") the team encodes, live. Jason, 2026-12-11: "a line by line encoder of the adjustments to be made during
  * the bicam ... display the NEP, HGAB, SENATE, then the SGAB (bicam) value ... defaulted to its HGAB or Senate values",
  * the annexes too ("ALL items from the versions ... even if they're removed"), every edit logged, "navigatable per how
@@ -310,19 +310,21 @@ function PublicCells({ b, h, s, k, c = 0, of, item = false, bold = false }: {
 }
 
 /**
- * The public's notice (Jason, 2026-12-12: "add an info about that it's ongoing and changes are in progress"): the
- * conference is still going, and every amount here is a change in progress until its report is signed and ratified.
+ * The public's notice. While the conference sat (Jason, 2026-12-12: "add an info about that it's ongoing and changes are
+ * in progress"), "Ongoing" with a flashing dot. Since it ended (2026-12-15: "say that the team is still reconciling the
+ * work and waiting for the report"), the same words as the landing page's notice: done, waiting for the committee report.
  */
 function Ongoing() {
   const { recent } = useLive();
   const last = recent.find((e) => !e.item.startsWith('set:'));
   return (
     <div className="bc-ongoing" role="status">
-      <span className="bc-ongoing-tag"><span className="live-dot" aria-hidden="true" />Ongoing</span>
+      <span className="bc-ongoing-tag">Report pending</span>
       <p>
-        <b>The bicameral conference is still in session, and these changes are in progress.</b> BetterGov’s encoders post
-        each decision as it’s approved; until then a line carries over its starting amount, in grey. Any amount here may
-        still change until the conference report is signed and both chambers ratify it.{last && <> Last change {ago(last.at)}.</>}
+        <b>The bicameral conference is done, and we’re waiting for its committee report.</b> BetterGov’s team is still
+        reconciling the conference’s work line by line and posts each decision as it’s approved; until then a line carries
+        over its starting amount, in grey. Any amount here may still change until the report is out and both chambers
+        ratify it.{last && <> Last change {ago(last.at)}.</>}
       </p>
     </div>
   );
@@ -517,8 +519,10 @@ function TopBar() {
             Starts from the <b>{BASE_LABEL[base]}</b><span className="bc-base-note">(admins switch this)</span>
           </span>
         )}
-        <span className={`bc-live bc-pulse ${online ? 'on' : 'off'}`} title={online ? `Live: entry #${seq}` : 'Offline: retrying'}>
-          <span className="bc-dot" />{online ? 'Live' : 'Offline'}
+        {/* The editor's "Live" pulses; since the conference ended (2026-12-15) the public's says "Up to date", still. */}
+        <span className={`bc-live bc-pulse ${online ? 'on' : 'off'} ${editorView ? '' : 'bc-still'}`}
+          title={online ? `${editorView ? 'Live' : 'Up to date'}: entry #${seq}` : 'Offline: retrying'}>
+          <span className="bc-dot" />{online ? (editorView ? 'Live' : 'Up to date') : 'Offline'}
         </span>
         {!editorView && last && <span className="bc-me">Last change {ago(last.at)}</span>}
         {editorView && me && (
@@ -613,7 +617,7 @@ function Shell({ mode }: { mode: BicamMode }) {
   return (
     <LiveContext.Provider value={live}>
       <div className={`bc-page bc-mode-${mode}`} ref={page}>
-        {!editorView && <SiteHeader crumb={BICAM_TITLE} compiledMeta="The bicameral conference, live" />}
+        {!editorView && <SiteHeader crumb={BICAM_TITLE} compiledMeta="The bicameral conference, line by line" />}
         <div className="bc-head" ref={head}>
           <div className="bc-head-title">
             <button type="button" className="bc-menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>Files</button>
@@ -627,7 +631,7 @@ function Shell({ mode }: { mode: BicamMode }) {
             ) : (
               <>
                 <h1>{BICAM_TITLE}: the 2027 budget in the bicameral conference</h1>
-                <span className="bc-head-sub">The NEP, the House bill (HB 10858) and the Senate’s version ({senate}), and what the conference changes, line by line</span>
+                <span className="bc-head-sub">The NEP, the House bill (HB 10858) and the Senate’s version ({senate}), and what the conference changed, line by line</span>
               </>
             )}
           </div>
@@ -690,11 +694,11 @@ function Summary() {
         ) : (
           <>
             <p className="bc-note">
-              The House and the Senate passed different versions of the 2027 budget. Their bicameral conference settles
-              them into one, the bill both chambers ratify. As BetterGov’s encoders learn what the conference decides, it
-              shows here, line by line and project by project, live. A line the conference hasn’t decided yet carries
-              over the {base}’s amount, in grey; a decided one is in black. A total is the whole budget as it stands.
-              Congress can’t appropriate more than the NEP’s programmed total.
+              The House and the Senate passed different versions of the 2027 budget. Their bicameral conference has
+              settled them into one, the bill both chambers ratify once its committee report is out. BetterGov’s team is
+              still reconciling what the conference decided, and posts it here line by line and project by project. A line
+              not posted yet carries over the {base}’s amount, in grey; a decided one is in black. A total is the whole
+              budget as it stands. Congress can’t appropriate more than the NEP’s programmed total.
             </p>
             {sumDecided(o.depts.map((d) => deptDecided(d.id, values))).k === 0 && <p className="bc-notice">No decisions from the bicameral conference yet: every line carries over the {base}’s amount.</p>}
           </>

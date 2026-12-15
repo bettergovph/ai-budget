@@ -13,7 +13,8 @@ export const BICAM_FY = 2027;
 export const BICAM_ROOT = `/bicam/${BICAM_FY}`;
 /** The encoders' own address: no site header, Clerk sign-in (Jason, 2026-12-11: "a different url"). */
 export const BICAM_EDITOR_ROOT = `${BICAM_ROOT}/editor`;
-export const BICAM_TITLE = 'Live Bicam';
+/** "Live Bicam" while the conference sat; "Bicam" since it ended (Jason, 2026-12-15). */
+export const BICAM_TITLE = 'Bicam';
 export const BICAM_API = `/api/bicam/${BICAM_FY}`;
 const BASE = `bicam/${BICAM_FY}`;
 
