@@ -155,7 +155,7 @@ export function docsHtml(origin: string): string {
   <a href="#hearings-search">Search what was said</a>
   <a href="#hearings-topics">Deliberation record by topic</a>
   <a href="#hearings-timeline">Timeline &amp; transcript</a>
-  <h4>Live Bicam FY2027</h4>
+  <h4>Bicam FY2027</h4>
   <a href="#bicam">Rules</a>
   <a href="#bicam-overview">Overview</a>
   <a href="#bicam-department">Department, line by line</a>
@@ -765,8 +765,8 @@ SELECT title, region, trace, nep_php, hgab3_php, delta_php
 FROM read_parquet('${DATA}/hgab/2027/dpwh/projects.parquet')
 WHERE trace = 'candidate_increase' ORDER BY delta_php DESC LIMIT 25;</code></pre>
 
-<h2 id="bicam">Live Bicam FY2027 (bicam/2027)</h2>
-<p>The FY2027 budget in the bicameral conference, line by line, as on <a href="${SITE}/bicam/2027">Live Bicam</a>:
+<h2 id="bicam">Bicam FY2027 (bicam/2027)</h2>
+<p>The FY2027 budget in the bicameral conference, line by line, as on <a href="${SITE}/bicam/2027">Bicam</a>:
 every line of the bill and every DPWH, farm-to-market road, NIA and HFEP project, with its NEP, House bill (HB 10858)
 and Senate (third reading) amounts and its bicameral amount as it stands. Answers are cached for 15 seconds.</p>
 <div class="note"><b>Rules.</b>
@@ -780,8 +780,8 @@ amounts.
 (4)&nbsp;Only approved decisions are public; encoders' drafts, names and notes are not.
 (4a)&nbsp;<code>posting_delayed: true</code> on a department: the conference decided its budget, but BetterGov is still
 reconciling the figures before posting them; its lines may still read as pending or carried over.
-(5)&nbsp;The conference is still in session: any amount may change until its report is signed and both chambers
-ratify it. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
+(5)&nbsp;The conference is done, but its committee report is not out yet and BetterGov is still reconciling its
+work: any amount may change until the report is out and both chambers ratify it. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
 (6)&nbsp;The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.</div>
 
 <div class="ep" id="bicam-overview"><span class="method">GET</span><code>/api/v1/bicam/2027</code></div>
@@ -793,7 +793,7 @@ annexes.</p>
 <pre><code>{
   "meta": { "dataset": "bicam", "fiscal_year": 2027, "starting_version": "house_bill",
             "senate_version": { "key": "r3", "label": "Third reading", "date": "2026-12-10" },
-            "last_decision_at": "…", "notice": "The bicameral conference is still in session, …" },
+            "last_decision_at": "…", "notice": "The bicameral conference is done, and its committee report is not out yet. …" },
   "data": {
     "totals": { "programmed": { "nep_php": 4494082001000, "house_php": 4494082001000,
                                 "senate_php": 4494082001000, "bicam_php": … },
@@ -999,6 +999,17 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <h2 id="changelog">What's new</h2>
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
+
+<h3>15 December 2026</h3>
+<ul>
+  <li><b>The bicameral conference is done.</b> The conference has settled the House bill and the Senate's version into
+      one text; its committee report, which both chambers ratify, is not out yet. "Live Bicam" is now
+      <a href="${SITE}/bicam/2027">Bicam</a> (same address, no flashing dot), and it, the
+      <a href="${SITE}/">Overview</a> and the NEP overview say so: our team is still reconciling the conference's work
+      line by line while we wait for the report. The stage timeline marks the bicameral conference done and adds
+      ratification, current. The API's <code>meta.notice</code> for <code>bicam/2027</code> says the same; its data
+      did not change.</li>
+</ul>
 
 <h3>14 December 2026</h3>
 <ul>

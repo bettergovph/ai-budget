@@ -12,6 +12,34 @@
 .bo-toc a:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.7); }
 
 
+/* Where the 2027 budget is now (StageNotice): a compact card at the top of the hero, as on the NEP overview. */
+.bo-notice {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; align-items: center;
+  max-width: 780px; margin: 0 0 36px; padding: 14px 20px 14px;
+  border-left: 4px solid #fcd116; border-radius: 6px; background: var(--paper); color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+.bo-notice-tag {
+  display: flex; align-items: center; gap: 7px; margin: 0 0 5px;
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3);
+}
+.bo-notice-icon {
+  display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--accent);
+  font-family: var(--font-hero); font-size: 10px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #fff;
+}
+.bo-notice-title { margin: 0; font-family: var(--font-hero); font-weight: 700; font-size: 19px; line-height: 1.25; letter-spacing: -0.01em; color: var(--ink); }
+.bo-notice-body { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.bo-notice-cta {
+  padding: 9px 16px; border-radius: 4px; background: var(--accent); font-family: var(--font-hero); font-weight: 700;
+  font-size: 14.5px; color: #fff; text-decoration: none; white-space: nowrap;
+}
+.bo-notice-cta:hover { background: var(--accent-deep); }
+.bo-notice-cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 640px) {
+  .bo-notice { grid-template-columns: 1fr; gap: 10px; }
+  .bo-notice-cta { justify-self: start; }
+}
+
 /* Chapters. */
 .bo-chapter { margin-top: 56px; padding-top: 24px; border-top: 2px solid var(--ink); }
 .bo-chapter-kicker { margin: 0 0 8px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute); }

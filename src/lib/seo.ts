@@ -151,21 +151,22 @@ const PORTAL_VIEWS: Record<string, string> = {
 export function pageMeta(pathname: string): PageMeta {
   const p = pathname.replace(/\/+$/, "") || "/";
 
-  // Live Bicam: the encoders' view (BicamEditor.tsx) is hidden (no menu, not in the sitemap) and noindex; the public view
-  // (Bicam.tsx, "Live Bicam" in the menu) is a page like any other.
+  // Bicam ("Live Bicam" until the conference ended, 2026-12-15): the encoders' view (BicamEditor.tsx) is hidden (no menu,
+  // not in the sitemap) and noindex; the public view (Bicam.tsx, "Bicam" in the menu) is a page like any other.
   if (p === "/bicam/2027/editor" || p.startsWith("/bicam/2027/editor/")) {
     return {
-      title: `Live Bicam Editor: FY 2027 · ${SITE}`,
+      title: `Bicam Editor: FY 2027 · ${SITE}`,
       description: "For the BetterGov team: encoding the bicameral conference's changes to the FY 2027 budget, line by line.",
       noindex: true,
     };
   }
   if (p === "/bicam" || p.startsWith("/bicam/")) {
     return {
-      title: `Live Bicam: the 2027 Budget in the Bicameral Conference, Line by Line · ${SITE}`,
+      title: `Bicam: the 2027 Budget in the Bicameral Conference, Line by Line · ${SITE}`,
       description:
-        "The FY 2027 budget in the bicameral conference, live: every line and project with the NEP, the House bill and the Senate's " +
-        "version beside what the conference changes, against the NEP's ceiling, department by department and project by project.",
+        "The FY 2027 budget in the bicameral conference: every line and project with the NEP, the House bill and the Senate's " +
+        "version beside what the conference changed, against the NEP's ceiling, department by department and project by project. " +
+        "The conference is done; its committee report is pending.",
     };
   }
 
@@ -175,7 +176,7 @@ export function pageMeta(pathname: string): PageMeta {
       title: `The 2027 Philippine Budget So Far — from the NEP to the Bicameral Conference · ${SITE}`,
       description:
         "The FY 2027 national budget, stage by stage: the President's ₱7.20 trillion proposal, the House hearings, the House bill, " +
-        "the Senate's versions through third reading, and what the bicameral conference has to settle, department by department and project by project.",
+        "the Senate's versions through third reading, and what the bicameral conference settled (its committee report is pending), department by department and project by project.",
     };
   }
   if (p === "/2027" || p === "/2027/overview") {

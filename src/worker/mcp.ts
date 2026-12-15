@@ -746,20 +746,20 @@ const TOOLS: Tool[] = [
   },
   {
     name: "get_bicam_2027_overview",
-    title: "Live Bicam: the FY2027 bicameral conference, live",
+    title: "Bicam: the FY2027 bicameral conference, line by line",
     description:
       "The FY2027 budget in the bicameral conference as it stands: the programmed and unprogrammed totals for the NEP, " +
       "the House bill, the Senate's version and the bicam; the bicam's programmed total against the NEP's ceiling " +
       "(Congress can't appropriate more); how many lines the conference has decided and when last; and every " +
       "department's totals with its id. A line's bicam amount is the conference's decision once approved (decided), " +
-      "else its starting amount (the House bill's unless the meta says otherwise). The conference is still in session: " +
-      "say so when you report a figure. Start here for any bicameral conference question.",
+      "else its starting amount (the House bill's unless the meta says otherwise). The conference is done but its " +
+      "committee report is pending and BetterGov is still reconciling its work: say so when you report a figure. Start here for any bicameral conference question.",
     inputSchema: { type: "object", properties: {} },
     handler: (env) => bicamOverview(env),
   },
   {
     name: "get_bicam_2027_department",
-    title: "Live Bicam: one department, line by line",
+    title: "Bicam: one department, line by line",
     description:
       "One department's lines and projects (DPWH's projects one by one) with the NEP, House bill, Senate and bicam " +
       "amounts, whether the conference decided each (and when), its headings and PDF pages. Filter to decided lines, to " +
@@ -787,7 +787,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_bicam_2027_changes",
-    title: "Live Bicam: the conference's decisions",
+    title: "Bicam: the conference's decisions",
     description:
       "The bicameral conference's decisions as BetterGov's encoders approved them, newest first: each line or project, " +
       "its decided amount beside the NEP, House bill and Senate amounts, and when; a withdrawn decision (the line is " +

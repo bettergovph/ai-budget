@@ -17,6 +17,7 @@ import SiteHeader from '../components/SiteHeader';
 import SiteFooter from '../components/SiteFooter';
 import { HgabStageStrip } from '../components/HgabBits';
 import { BUDGET_2027_STAGES } from '../lib/budget-stage';
+import { BICAM_ROOT } from '../lib/bicam';
 import { fetchHearings, type Hearing } from '../lib/hearings';
 import { loadNepIndex, type NepNationalIndex } from '../lib/nep2027';
 import { loadExplorerSummary, titleCase, type ExSummary } from '../lib/hgab-explorer';
@@ -110,6 +111,29 @@ function Ranked({ rows, tone }: { rows: { label: string; sub?: string; value: nu
   );
 }
 
+/**
+ * Where the 2027 budget is now, at the top of the hero (Jason, 2026-12-15: "update the state that the bicam has been
+ * done ... say something about that we are waiting for the committee report on the landing"). A compact notice, as on the
+ * NEP overview (StageNotice in Nep2027Story.tsx); the timeline is the stage strip just under the hero. The Bicam page's
+ * notice (BicamApp.tsx, Ongoing) says the same. When the report is out, rewrite both and move `current` in budget-stage.ts.
+ */
+function StageNotice() {
+  return (
+    <aside className="bo-notice" aria-labelledby="bo-notice-title">
+      <div>
+        <p className="bo-notice-tag"><span className="bo-notice-icon" aria-hidden="true">i</span>Notice · Where the 2027 budget is now</p>
+        <h2 id="bo-notice-title" className="bo-notice-title">The bicameral conference is done. We’re waiting for its committee report.</h2>
+        <p className="bo-notice-body">
+          The conference has settled the House bill and the Senate’s version into one text. Its committee report, which both
+          chambers ratify before the President signs the budget, isn’t out yet. Our team is still reconciling the
+          conference’s work, line by line.
+        </p>
+      </div>
+      <Link className="bo-notice-cta" to={BICAM_ROOT}>See the Bicam <span aria-hidden="true">→</span></Link>
+    </aside>
+  );
+}
+
 export default function BudgetOverview() {
   useEffect(() => { document.title = pageMeta('/').title; }, []);
   const nep = useLoad<NepNationalIndex>(loadNepIndex);
@@ -128,19 +152,20 @@ export default function BudgetOverview() {
 
   return (
     <>
-      <SiteHeader crumb="Overview" compiledMeta="The 2027 budget so far: NEP, House bill, Senate" headerClassName="masthead-hero-blend" />
+      <SiteHeader crumb="Overview" compiledMeta="The 2027 budget so far: NEP, House bill, Senate, bicam" headerClassName="masthead-hero-blend" />
       {/* The site's blue hero band, full width under the masthead, for the story's opening (Jason, 2026-12-10:
           "Use our blue hero background on the hero section for dramatic effect"). */}
       <header className="nep-dept-hero bo-hero">
         <div className="nep-dept-hero-inner">
-          <p className="nep-dept-hero-eyebrow">The story so far · as of the Senate’s {SENATE_CURRENT.short.toLowerCase()}, {versionDate(SENATE_CURRENT)}</p>
+          <StageNotice />
+          <p className="nep-dept-hero-eyebrow">The story so far · after the bicameral conference</p>
           <h1 className="nep-dept-hero-title bo-title">National Budget 2027</h1>
           <p className="bo-subtitle">From the President’s proposal to the bicameral conference</p>
           <p className="bo-dek">
             The 2027 budget has passed both chambers of Congress. The House approved its bill on third reading; the Senate
-            amended it and approved its own version on third reading. The two versions now go to a bicameral conference,
-            which settles one text for the President to sign. This page walks through what each stage did, and what the
-            conference has to decide.
+            amended it and approved its own version on third reading. A bicameral conference has since settled the two into
+            one text; its committee report, which both chambers ratify before the President signs the budget, isn’t out
+            yet. This page walks through what each stage did, and what the conference had to decide.
           </p>
           <nav className="bo-toc" aria-label="Chapters">
             {[['bo-nep', 'The proposal'], ['bo-hearings', 'The hearings'], ['bo-house', 'The House bill'], ['bo-senate', 'The Senate'],
@@ -216,14 +241,18 @@ export default function BudgetOverview() {
 
         {/* ---------------------------------------------- chapter 5: bicameral */}
         <Chapter
-          id="bo-bicam" no={5} when={`${bicam?.when ?? 'Next'}: the bicameral conference`}
-          title="What the bicameral conference has to settle"
+          id="bo-bicam" no={5} when={`${bicam?.when ?? 'Done'}: the bicameral conference · its committee report is pending`}
+          title="What the bicameral conference had to settle"
           lede={<>
-            The conference committee, members of both chambers, reconciles the House bill and the Senate’s version into one text. Both chambers
-            then ratify it, and the President signs it into law and may veto items. Neither version may go above what the President recommended,
-            so the conference is about where the budget goes, line by line and project by project, red-flag lines included.
+            The conference committee, members of both chambers, has reconciled the House bill and the Senate’s version into one text. We’re
+            waiting for its committee report: both chambers then ratify it, and the President signs it into law and may veto items. Neither
+            version could go above what the President recommended, so the conference was about where the budget goes, line by line and project
+            by project, red-flag lines included. Below, the two versions it started from; our team is still reconciling what it decided.
           </>}
-          more={[{ to: '/senate/2027/explorer', label: 'Every department, House bill against Senate' }, { to: SENATE_RED_FLAGS_ROOT, label: 'Red flags in both versions' }]}
+          more={[
+            { to: BICAM_ROOT, label: 'The Bicam, line by line' },
+            { to: '/senate/2027/explorer', label: 'Every department, House bill against Senate' }, { to: SENATE_RED_FLAGS_ROOT, label: 'Red flags in both versions' },
+          ]}
         >
           {sd.data && so.data ? (
             <BicamChapter deps={sd.data} o={so.data} rf={srf.data} />
@@ -237,6 +266,7 @@ export default function BudgetOverview() {
           lede="Every figure on this site is read from the published documents and can be traced to its page. Here is where to look next."
         >
           <ul className="bo-follow">
+            <li><Link to={BICAM_ROOT}><b>Bicam</b><span>The bicameral conference, line by line. Our team is still reconciling its work while we wait for the committee report.</span></Link></li>
             <li><Link to="/senate/2027/overview"><b>Senate 2027</b><span>The Senate’s versions against the House bill: every amendment, project and provision.</span></Link></li>
             <li><Link to="/hgab/2027/overview"><b>House Bill 2027</b><span>The House bill against the NEP, line by line, with the House hearings.</span></Link></li>
             <li><Link to="/2027/overview"><b>NEP 2027</b><span>The President’s proposal, department by department and line by line.</span></Link></li>
@@ -390,7 +420,7 @@ function SenateChapter({ o, vs }: { o: SenateOverview; vs: SenateVersionsFile | 
       </ol>
       {nothingSince && (
         <p className="bo-text">
-          The third reading changed nothing: its amounts and amendments are the second reading’s. It is the version the Senate takes to the
+          The third reading changed nothing: its amounts and amendments are the second reading’s. It is the version the Senate took to the
           bicameral conference.
         </p>
       )}

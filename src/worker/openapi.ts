@@ -885,13 +885,13 @@ const bicamOk = (description: string) => ({
 }) as const;
 const bicamCursor = { name: "cursor", in: "query", schema: { type: "string" }, description: "next_cursor from the previous page" } as const;
 
-/** Live Bicam (src/worker/bicam-api.ts). */
+/** Bicam, "Live Bicam" until the conference ended (src/worker/bicam-api.ts). */
 const BICAM_PATHS = {
   "/api/v1/bicam/2027": {
     get: {
       tags: ["bicam-2027"],
       operationId: "getBicam2027Overview",
-      summary: "Live Bicam overview",
+      summary: "Bicam overview",
       description:
         "The FY2027 budget in the bicameral conference as it stands: programmed and unprogrammed totals for the NEP, the " +
         "House bill, the Senate's version and the bicam; the bicam against the NEP's ceiling; how many lines are decided; " +
@@ -976,9 +976,10 @@ export const OPENAPI_SPEC = {
     {
       name: "bicam-2027",
       description:
-        "Live Bicam: the FY2027 budget in the bicameral conference, line by line, with the NEP, the House bill, the " +
+        "Bicam: the FY2027 budget in the bicameral conference, line by line, with the NEP, the House bill, the " +
         "Senate's version and the bicameral amount as it stands (the conference's decision once approved, else the " +
-        "line's starting amount). The conference is still in session; amounts may change until it reports.",
+        "line's starting amount). The conference is done; its committee report is pending, and amounts may change until " +
+        "it is out and both chambers ratify it.",
     },
     {
       name: "hgab-2027",
