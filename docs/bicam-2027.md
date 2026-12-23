@@ -456,8 +456,8 @@ pages that exist:
 | Menu | Address | Page |
 |---|---|---|
 | Overview | `/bicam/2027/overview` | `src/pages/BicamOverview.tsx`: the lede, six findings (whose amount where the chambers differ, the departments that move most, DPWH, the other three lists, foreign-assisted, put back), the totals, the stage strip, the four project lists as House bill → bicam bars, departments (all 43 with NEP, House, Senate, bicam and whose total the report follows), the documents |
-| Browser | `/bicam/2027` (and `/d/*`, `/approved`, `/changes`) | BicamApp, unchanged |
-| DPWH, Farm to Market, Health, Irrigation | `/bicam/2027/annex/{dpwh,fmr,hfep,nia}` | the annex pages |
+| Browser | `/bicam/2027` (and `/d/*`, `/approved`, `/changes`) | BicamApp, without its title row and "Report out" notice (below) |
+| DPWH, Farm to Market, Health, Irrigation | `/bicam/2027/{dpwh,fmr,hfep,nia}` (`?view=overview` or `projects`) | `src/pages/BicamProgram.tsx`, the Senate's program pages for the bicam (below); each a dropdown in the menu |
 | Foreign-assisted | `/bicam/2027/foreign-assisted` | `src/pages/BicamFap.tsx`: totals, the 12 largest changes on one scale, by department, every line (search, CSV), each linking to its Browser row |
 | About | `/bicam/2027/{sources,methodology,data}` | `src/pages/BicamAbout.tsx`: the report's five PDFs with pages and SHA-256 (the files on R2 are byte for byte the ones received); how the report is read and matched, the labels; the API, static files, CSVs |
 
@@ -465,6 +465,40 @@ The Overview and Foreign-assisted read `bicam/2027/report.json` (`loadBicamFigur
 `build_report.py` now writes `foreign_assisted.projects`, all 109 lines, largest first; older files have only `largest`
 (the page falls back to it). The figures leave out the NEP's unprogrammed appropriations (our NEP data has none): the
 Overview's tables show "—" for its NEP.
+
+### Program pages
+
+Jason: "The subnav links (Dpwh, farm to market, health, irrigation, foreign-assisted) aren't shortcuts to the browser.
+Those are table view, reports, charts, summaries per particular annex. See our senate version's pages for references".
+So each of the four project lists has the shape of `/senate/2027/<program>` (`SenateProgram.tsx`), with the bicam
+report as the newest column:
+
+- **Overview**: NEP, House bill, Senate and bicam totals, the change against the House bill and against the Senate;
+  the House bill → bicam bars (`ProgramBars`, shared with the section Overview); every project by its bicam label
+  (`PROGRAM_MOVE_GROUPS`: the Browser's labels plus "Same in all three" and "NEP only"), each linking to the list
+  filtered to it; by region, by program line (HFEP: kind of budget) and by office (DPWH, NIA), with a diverging bar of
+  the change and "projects changed".
+- **Projects**: DuckDB-Wasm over the program's parquet. Filters Region (`region=`), Bicam label (`mv=`, grouped like the
+  Browser's), Senate label (`st=`, the Senate's status; `none` = not in the Senate's list), program / kind of budget /
+  office chips from the Overview's tables, search (`q=`); sortable columns, pages of 50, a CSV of the filtered list.
+  Each title opens the project's row in the Browser; the Senate's status chip reads "Senate raised" etc. so it isn't
+  taken for what the bicam did; page links go to the NEP, House bill, Senate and bicam report PDFs.
+
+Data: `scripts/bicam/build_programs.py` (last step of `run.sh`) writes `bicam/2027/programs/<program>/projects.parquet`
+and `summary.json`. It walks the bicam's `d/<dept>.json` for the annex's projects and joins the Senate build's
+`compare/<program>/projects.parquet` by id for region, office, program line and the NEP / House / Senate pages. The
+report's own projects (`o: "gaa"`) and Senate rows without a region or program take them from the bicam headings (DPWH:
+path[2–3], "Basic Infrastructure Program (BIP) - " shortened to "BIP - "; NIA: path[3–4]; the others: the program most
+of the line's other projects have). `move` mirrors `bicamMove`; the build asserts its totals equal the annex's bicam
+total and its parts the report's. 2026-12-23: DPWH 19,206 projects (₱609.1B), FMR 1,262 (₱17.4B), HFEP 963 (₱18.0B),
+NIA 1,193 (₱18.8B; 30 without a region, the report's own). DuckDB-Wasm needs an absolute URL
+(`bicamProgramParquet`): a bare `/data/...` path is read as a local file and the query never returns.
+
+### The Browser's header
+
+Jason: "You can now remove the bicam browser header and "report out" notice to save space." The public Browser's
+title row (the h1, now for screen readers only) and the "Report out" notice (`Ongoing`) are gone: the sub-nav names the
+page, the totals bar follows it. The Files button stays on phones; the editor's header is unchanged.
 
 The Bicam tab, the drawer, `/bicam` and the Bicameral stage (`budget-stage.ts`) open the Overview; Ratification's note
 says the report is out. The new pages are in the sitemap and have their own titles (`seo.ts`). The executive report

@@ -1013,8 +1013,11 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 <ul>
   <li><b>The Bicam has a section menu, like the Senate's.</b> <a href="${SITE}/bicam/2027/overview">Overview</a> (what the
       committee report settled: whose amounts it took, the departments that change most, the four project lists against the
-      House bill), Browser (the line-by-line page at <code>/bicam/2027</code>), DPWH, Farm to Market, Health and Irrigation (the
-      project lists), <a href="${SITE}/bicam/2027/foreign-assisted">Foreign-assisted</a> (every loan- and grant-financed line
+      House bill), Browser (the line-by-line page at <code>/bicam/2027</code>, now without its title row and notice), DPWH, Farm to
+      Market, Health and Irrigation (each with an overview, by label, region, program line and office, and every project in a
+      filterable list with a CSV: <a href="${SITE}/bicam/2027/dpwh">DPWH</a>, <a href="${SITE}/bicam/2027/fmr">farm-to-market
+      roads</a>, <a href="${SITE}/bicam/2027/hfep">HFEP</a>, <a href="${SITE}/bicam/2027/nia">NIA</a>; the files are in
+      <code>bicam/2027/programs/</code>), <a href="${SITE}/bicam/2027/foreign-assisted">Foreign-assisted</a> (every loan- and grant-financed line
       against the NEP, the House bill and the Senate, with a CSV) and About (<a href="${SITE}/bicam/2027/sources">Sources</a>, with
       the report's PDFs and their SHA-256; Methodology; Download data). The Bicam tab opens the Overview.</li>
   <li><b>The bicameral conference committee report is out, and the <a href="${SITE}/bicam/2027">Bicam</a> follows it.</b>

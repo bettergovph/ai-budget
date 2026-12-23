@@ -395,10 +395,13 @@ via add_pages.py; docs: "The bicam report's pages"). Corrections go in final-202
 **Section menu** (2026-12-23, Jason: "Under bicam we now need a subnav to have our pages similar to the Senate"):
 `BicamHeader` (`src/components/BicamBits.tsx`, the Senate's `SenateHeader` shape) on every bicam page: Overview
 (`/bicam/2027/overview`, `src/pages/BicamOverview.tsx`), Browser (BicamApp at `/bicam/2027`, `/d/*`, `/approved`, `/changes`),
-DPWH / Farm to Market / Health / Irrigation (the annex pages), Foreign-assisted (`/bicam/2027/foreign-assisted`,
+DPWH / Farm to Market / Health / Irrigation (`/bicam/2027/{dpwh,fmr,hfep,nia}`, `BicamProgram.tsx`, the Senate program
+pages' shape: an Overview of totals, labels, regions, program lines and offices, and a DuckDB project list over
+`programs/<program>/projects.parquet` from `scripts/bicam/build_programs.py`, the last step of `run.sh`), Foreign-assisted (`/bicam/2027/foreign-assisted`,
 `BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
 in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
-line). The Bicam tab and the Bicameral stage open the Overview. Red Flags, Double Entries, Leaderboards, Districts and
+line). The Bicam tab and the Bicameral stage open the Overview. The public Browser has no title row or "Report out"
+notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Red Flags, Double Entries, Leaderboards, Districts and
 Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
 yet). Docs: `docs/bicam-2027.md`, "Section menu".
 
