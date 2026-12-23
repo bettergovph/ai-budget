@@ -64,6 +64,8 @@
   border-right: 1px solid var(--rule-soft); padding: 0.6rem 0.4rem 2rem; font-size: 0.8rem; background: var(--paper-2);
 }
 .bc-vol { margin-top: 0.7rem; }
+/* The General Summary's volume rows: the Browser menu's "Volume I-A" / "Volume I-B" jump here, below the sticky header. */
+.bc-sum-vol { scroll-margin-top: calc(var(--bc-head-h, 0px) + 0.25rem); }
 .bc-vol-h { font-family: var(--font-mono); font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); padding: 0 0.5rem 0.2rem; }
 .bc-file {
   display: flex; gap: 0.4rem; align-items: baseline; padding: 0.22rem 0.5rem; border-radius: 5px; color: var(--ink-2);

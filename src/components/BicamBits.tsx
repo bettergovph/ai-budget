@@ -13,23 +13,28 @@ import { SectionMenu } from './HgabBits';
 import { PROGRAM_NAV } from '../lib/hgab-ui';
 import * as fmt from '../lib/format';
 import { BICAM_ROOT } from '../lib/bicam';
-import { BICAM_ABOUT, BICAM_FAP_ROOT, BICAM_OVERVIEW, type Count } from '../lib/bicam-section';
+import { BICAM_ABOUT, BICAM_BROWSER, BICAM_FAP_ROOT, BICAM_OVERVIEW, type Count } from '../lib/bicam-section';
 import { BICAM_PROGRAM_VIEWS, bicamProgramPath } from '../lib/bicam-programs';
 import '../hgab.css';
 import '../senate.css';
 import '../bicam-section.css';
 
-/** Where the browser lives: its General Summary, departments, the "Changed" page and the history (not the annexes). */
-const isBrowser = (path: string) => path === BICAM_ROOT || ['/d/', '/approved', '/changes'].some((p) => path.startsWith(`${BICAM_ROOT}${p}`));
+/** Where the browser lives: its General Summary, departments, annexes, the "Changed" page and the history. */
+const isBrowser = (path: string) => path === BICAM_ROOT || ['/d/', '/annex/', '/approved', '/changes'].some((p) => path.startsWith(`${BICAM_ROOT}${p}`));
+/** The Browser menu's item being shown: the summary or one of its volume sections, an annex, "Changed"; a department, none. */
+function browserKey(path: string, hash: string): string | null {
+  if (path === BICAM_ROOT) return hash === '#vol-ia' || hash === '#vol-ib' ? hash.slice(1) : 'summary';
+  const annex = path.match(/\/annex\/([^/]+)$/)?.[1];
+  if (annex) return `annex-${annex}`;
+  return path === `${BICAM_ROOT}/approved` ? 'changed' : null;
+}
 
 export function BicamHeader({ crumb, compiledMeta, heroBlend = false }: { crumb?: ReactNode; compiledMeta?: ReactNode; heroBlend?: boolean }) {
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const path = pathname.replace(/\/+$/, '') || BICAM_ROOT;
   const view = new URLSearchParams(search).get('view') ?? 'overview';
-  const lead = [
-    { to: BICAM_OVERVIEW, label: 'Overview', on: path === BICAM_OVERVIEW },
-    { to: BICAM_ROOT, label: 'Browser', on: isBrowser(path) },
-  ];
+  const lead = [{ to: BICAM_OVERVIEW, label: 'Overview', on: path === BICAM_OVERVIEW }];
+  const browserOn = isBrowser(path);
   const programOn = (k: string) => path === `${BICAM_ROOT}/${k}`;
   const tail = [{ to: BICAM_FAP_ROOT, label: 'Foreign-assisted', on: path === BICAM_FAP_ROOT }];
   const aboutKey = BICAM_ABOUT.find((a) => path === a.to)?.key ?? null;
@@ -44,6 +49,7 @@ export function BicamHeader({ crumb, compiledMeta, heroBlend = false }: { crumb?
       subNav={
         <nav className="view-tabs section-tabs hgab-subnav" aria-label="FY2027 bicameral conference sections">
           {lead.map(link)}
+          <SectionMenu label="Browser" items={[...BICAM_BROWSER]} active={browserOn} currentKey={browserOn ? browserKey(path, hash) : null} />
           {PROGRAM_NAV.map((p) => (
             <SectionMenu
               key={p.key}
@@ -61,6 +67,14 @@ export function BicamHeader({ crumb, compiledMeta, heroBlend = false }: { crumb?
         <nav className="nep-drawer-nav hgab-drawer-nav" aria-label="FY2027 bicameral conference sections">
           <p className="hgab-drawer-eyebrow">The 2027 budget in the bicameral conference</p>
           {lead.map(link)}
+          <div className="hgab-drawer-group">
+            <Link to={BICAM_ROOT} className={browserOn ? 'active' : ''} aria-current={path === BICAM_ROOT && !hash ? 'page' : undefined}>Browser</Link>
+            <div className="hgab-drawer-sub">
+              {BICAM_BROWSER.filter((b) => b.key !== 'summary').map((b) => (
+                <Link key={b.key} to={b.to} className={browserOn && browserKey(path, hash) === b.key ? 'active' : ''}>{b.label}</Link>
+              ))}
+            </div>
+          </div>
           {PROGRAM_NAV.map((p) => (
             <div className="hgab-drawer-group" key={p.key}>
               <Link to={bicamProgramPath(p.key)} className={programOn(p.key) ? 'active' : ''}

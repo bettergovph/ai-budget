@@ -11,6 +11,21 @@ import { BICAM_ROOT } from './bicam';
 export const BICAM_OVERVIEW = `${BICAM_ROOT}/overview`;
 export const BICAM_FAP_ROOT = `${BICAM_ROOT}/foreign-assisted`;
 export const bicamDeptPath = (id: string) => `${BICAM_ROOT}/d/${id}`;
+/** The Browser's menu (Jason, 2026-12-23: "The browser needs its own dropdown as well for the Volume I-A, Volume I-B,
+ * Annexes: A-1 (FMR), A-3 (HFEP), A-4 (NIA), A-5 (DPWH), Changed in the Bicam report"; "we just need to link it to the
+ * browser sections"): the General Summary, its volume sections (`#vol-ia`, the summary table's volume rows), the annex
+ * pages and the "Changed" page, all BicamApp's. */
+export const BICAM_BROWSER = [
+  { key: 'summary', label: 'General Summary', to: BICAM_ROOT },
+  { key: 'vol-ia', label: 'Volume I-A', to: `${BICAM_ROOT}#vol-ia` },
+  { key: 'vol-ib', label: 'Volume I-B', to: `${BICAM_ROOT}#vol-ib` },
+  { key: 'annex-fmr', label: 'Annex A-1 (FMR)', to: `${BICAM_ROOT}/annex/fmr` },
+  { key: 'annex-hfep', label: 'Annex A-3 (HFEP)', to: `${BICAM_ROOT}/annex/hfep` },
+  { key: 'annex-nia', label: 'Annex A-4 (NIA)', to: `${BICAM_ROOT}/annex/nia` },
+  { key: 'annex-dpwh', label: 'Annex A-5 (DPWH)', to: `${BICAM_ROOT}/annex/dpwh` },
+  { key: 'changed', label: 'Changed in the bicam report', to: `${BICAM_ROOT}/approved` },
+] as const;
+
 export const BICAM_ABOUT = [
   { key: 'sources', label: 'Sources', to: `${BICAM_ROOT}/sources` },
   { key: 'methodology', label: 'Methodology', to: `${BICAM_ROOT}/methodology` },

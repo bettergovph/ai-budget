@@ -675,6 +675,18 @@ export default function BicamApp({ mode }: { mode: BicamMode }) {
 function Summary() {
   const { overview, values, paths, editorView } = useLive();
   const [exporting, setExporting] = useState<string | null>(null);
+  // The section menu's "Volume I-A" / "Volume I-B" link to the summary's volume rows (`#vol-ia`): scroll there, under
+  // the sticky header (the rows' scroll-margin-top), as the router doesn't.
+  // "General Summary" from the same menu goes back to the top.
+  const { hash, key } = useLocation();
+  const firstVisit = useRef(true);
+  useEffect(() => {
+    const first = firstVisit.current;
+    firstVisit.current = false;
+    if (!hash) { if (!first) window.scrollTo({ top: 0 }); return; }
+    const t = window.setTimeout(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' }), 50);
+    return () => window.clearTimeout(t);
+  }, [hash, key]);
   const o = overview!;
   const rows = new Map(o.depts.map((d) => [d.id, d]));
   const prog = o.depts.filter((d) => d.id !== UNPROGRAMMED);
@@ -732,7 +744,7 @@ function Summary() {
         <tbody>
           {o.volumes.map((v) => (
             <Fragment key={v.key}>
-              <tr className="bc-sum-vol"><td colSpan={8}>{v.name}</td></tr>
+              <tr className="bc-sum-vol" id={v.key}><td colSpan={8}>{v.name}</td></tr>
               {v.depts.map((id) => {
                 const d = rows.get(id)!;
                 const b = deptTotal(d, values);
