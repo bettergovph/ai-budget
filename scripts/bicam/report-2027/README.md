@@ -1,0 +1,25 @@
+# Reading the bicameral conference committee report (FY 2027)
+
+How the bicam amounts were set to the committee report on 2026-12-23 (`docs/bicam-2027.md`, "The committee report").
+A record, not a pipeline: the paths point at `/data/bicam-report-2027/` (the report's PDFs, the parsed rows, the
+maps, the backup), which isn't in the repo. Python 3; the fuzzy passes need `rapidfuzz`.
+
+Order:
+
+1. Parse Volumes I-A and I-B: `scripts/hgab-lines/parse_hb.py` with `parse_hb-enrolled.patch` (the enrolled print has
+   no line numbers), then `fixups.py` (two misreads: BSGC's tourism rows, a Southern Luzon State University row).
+   DepEd's schools list: `scripts/hgab-lines/parse_annex_deped.py` on Volume I-B.
+2. `flatten_bicam.py <data dir> <out>`: the bicam data's lines and projects, one row each.
+3. `match_lines.py`: report lines ↔ House lines by agency and full path (+ same-amount relabels whose titles agree).
+4. `targets.py` → `targets_h.py` (House lines the report renamed) → `targets2.py` (leftover report lines ↔ Senate /
+   NEP-only lines).
+5. `schools.py` (school lists), `dpwh_verify.py` + `dpwh_verify_ok.py` (DPWH Volume I-C matches),
+   `annex_verify.py` (FMR, HFEP, NIA), `nia_fix.py` (NIA projects to their sub-program lines).
+6. `gen_new_lines.py` → `scripts/bicam/gaa-2027.json` (what only the report has), then `scripts/bicam/add_gaa.py`.
+7. `assemble.py <patched data dir>`: every item's target; checks each department against the General Summary.
+8. `write_sql.py <copy of the live log as SQLite> [--out d1-fix --fix]`: guarded log entries (like the Worker's), run
+   with `wrangler d1 execute budget --remote --file=…` after a local dry run on a copy.
+9. `report.py <patched data dir>`: the change report.
+10. `build_report.py [--data data/bicam/2027] [--out data/bicam/2027/report.json]`: the executive report's figures
+    (`/bicam/2027/report`, unlinked); reads the change report's CSV, the General Summary, the patched rows and the public
+    API before and after (`backup/bicam-api-overview-after-20261223.json`). Upload with `upload:bicam`.

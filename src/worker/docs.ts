@@ -766,22 +766,22 @@ FROM read_parquet('${DATA}/hgab/2027/dpwh/projects.parquet')
 WHERE trace = 'candidate_increase' ORDER BY delta_php DESC LIMIT 25;</code></pre>
 
 <h2 id="bicam">Bicam FY2027 (bicam/2027)</h2>
-<p>The FY2027 budget in the bicameral conference, line by line, as on <a href="${SITE}/bicam/2027">Bicam</a>:
-every line of the bill and every DPWH, farm-to-market road, NIA and HFEP project, with its NEP, House bill (HB 10858)
-and Senate (third reading) amounts and its bicameral amount as it stands. Answers are cached for 15 seconds.</p>
+<p>The FY2027 budget as the bicameral conference settled it, line by line, as on <a href="${SITE}/bicam/2027">Bicam</a>:
+every line of the bill and every DPWH, farm-to-market road, NIA and HFEP project, with its NEP, House bill (HB 10858),
+Senate (third reading) and bicameral amounts. <b>The bicam is final</b> (since 2026-12-23): its amounts are the committee
+report's, fixed like the other versions' (<code>meta.final: true</code>).</p>
 <div class="note"><b>Rules.</b>
 (1)&nbsp;Amounts are integer pesos.
-(2)&nbsp;<code>bicam_php</code> is a line's approved amount once BetterGov's encoders approve it: <code>status</code>
-<code>decided</code> (the conference's decision) or <code>carried_over</code> (approved unchanged where the conference
-didn't debate it), with <code>approved_at</code>; until then it is the line's starting amount, <code>status</code>
-<code>pending</code> (the House bill's, or the Senate's where <code>starting_version</code> says so).
-(3)&nbsp;A total is the whole amount as it stands: decided lines at their decisions, the rest at their starting
-amounts.
-(4)&nbsp;Only approved decisions are public; encoders' drafts, names and notes are not.
-(4a)&nbsp;<code>posting_delayed: true</code> on a department: the conference decided its budget, but BetterGov is still
-reconciling the figures before posting them; its lines may still read as pending or carried over.
-(5)&nbsp;The conference is done, but its committee report is not out yet and BetterGov is still reconciling its
-work: any amount may change until the report is out and both chambers ratify it. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
+(2)&nbsp;<code>bicam_php</code> is the amount in the bicameral conference committee report: <code>status</code>
+<code>decided</code> where it differs from the House bill's amount, <code>carried_over</code> where it's the same.
+While the conference sat, BetterGov's encoders entered its decisions one by one (a line was <code>pending</code> until
+approved); <a href="#bicam-changes">/changes</a> keeps that history.
+(3)&nbsp;A total adds up its lines and projects; every department equals the report's General Summary.
+(4)&nbsp;Encoders' drafts, names and notes were never public.
+(5)&nbsp;The conference's committee report is out (2026-12-23) and every amount is its, the General Appropriations
+Act as enrolled. <code>only_in: "gaa"</code> on a line or project: in the report, but in neither the House bill nor the
+Senate's version as BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may
+veto items. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
 (6)&nbsp;The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.</div>
 
 <div class="ep" id="bicam-overview"><span class="method">GET</span><code>/api/v1/bicam/2027</code></div>
@@ -793,7 +793,7 @@ annexes.</p>
 <pre><code>{
   "meta": { "dataset": "bicam", "fiscal_year": 2027, "starting_version": "house_bill",
             "senate_version": { "key": "r3", "label": "Third reading", "date": "2026-12-10" },
-            "last_decision_at": "…", "notice": "The bicameral conference is done, and its committee report is not out yet. …" },
+            "last_decision_at": "…", "notice": "The bicameral conference committee report is out, and every bicam amount follows it …" },
   "data": {
     "totals": { "programmed": { "nep_php": 4494082001000, "house_php": 4494082001000,
                                 "senate_php": 4494082001000, "bicam_php": … },
@@ -816,7 +816,8 @@ and <code>cursor</code> (<code>next_cursor</code> from the page before).</p>
 curl "${O}/api/v1/bicam/2027/departments/department-of-public-works-and-highways?decided=true"</code></pre>
 
 <div class="ep" id="bicam-changes"><span class="method">GET</span><code>/api/v1/bicam/2027/changes</code></div>
-<p>The conference's decisions as approved, newest first: each line or project, <code>change</code>
+<p>History: how BetterGov's encoders entered the conference's decisions, newest first, ending with the committee
+report's amounts on 23 December 2026 (the amounts are final; this list no longer grows). Each line or project, <code>change</code>
 (<code>decided</code>, <code>carried_over</code>, or <code>withdrawn</code> when an approval is taken back and the line is pending again), its
 <code>bicam_php</code> beside the NEP, House and Senate amounts, <code>at</code> and <code>seq</code>. Parameters:
 <code>department</code>, <code>since</code> (only changes after this <code>seq</code>: poll with the last one you
@@ -999,6 +1000,21 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <h2 id="changelog">What's new</h2>
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
+
+<h3>23 December 2026</h3>
+<ul>
+  <li><b>The bicameral conference committee report is out, and the <a href="${SITE}/bicam/2027">Bicam</a> follows it.</b>
+      Every bicam amount, line by line and project by project (DPWH, farm-to-market roads, HFEP and NIA included), is now
+      the report's: the General Appropriations Act as enrolled. Lines and projects the report itemizes that neither the
+      House bill nor the Senate's version has are added, marked "Bicam report only" (<code>only_in: "gaa"</code> in
+      <code>/api/v1/bicam/2027</code>); DepEd's non-implementing schools list now has an id per line. The Overview, the
+      NEP overview and the API's <code>meta.notice</code> say the report is out.</li>
+  <li><b>The Bicam is final.</b> Its amounts are now fixed in the data, like the House bill's and the Senate's: every line
+      and project has its bicameral amount beside its NEP, House and Senate amounts (<code>meta.final: true</code>,
+      <code>bicam_php</code> on the annexes too). <code>status</code> is <code>decided</code> where the report's amount differs
+      from the House bill's, <code>carried_over</code> where it's the same; no line is pending. <code>/changes</code> is now
+      the history of how the amounts were encoded.</li>
+</ul>
 
 <h3>15 December 2026</h3>
 <ul>

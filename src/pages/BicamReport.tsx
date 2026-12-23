@@ -1,0 +1,861 @@
+/**
+ * `/bicam/2027/report/*`: an executive report on the bicameral conference committee report (the GAA as enrolled,
+ * "BICAM Report (H.B. No. 10858)"), in the shape of the Senate's (SenateReport.tsx) and the House bill review report's:
+ * a bar, pages on the left, cards and tables (hgab-review-report.css, senate.css). Jason, 2026-12-23: "make me the
+ * bicam report page similar to our other report pages". Not in any menu or the sitemap, and noindex (seo.ts).
+ *
+ * Every figure comes from bicam/2027/report.json (scripts/bicam/report-2027/build_report.py), built from the reconciled
+ * report: each line's and project's NEP, House bill, Senate (third reading) and bicam amounts, the departments against
+ * the General Summary, and the Bicam page before and after the update of 23 December. Nothing about encoders: no
+ * names, no drafts.
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import * as fmt from '../lib/format';
+import { cached, getJson } from '../lib/hgab';
+import { dataUrl } from '../lib/data-url';
+import { BICAM_ROOT } from '../lib/bicam';
+import { nameCase } from '../lib/senate';
+import '../hgab-review-report.css';
+import '../senate.css';
+import '../bicam-report.css';
+
+export const BICAM_REPORT_ROOT = `${BICAM_ROOT}/report`;
+
+type Followed = 'house' | 'senate' | 'between' | 'neither' | 'same' | 'both_changed';
+interface Amounts { nep: number; house: number; senate: number; bicam: number; before: number }
+interface Dept extends Amounts { id: string; roman: string | null; name: string }
+/** A line (named by its most specific heading, with fund source and expense class; `context` the program above it,
+ *  `where` its region and office) or a project (its title; `region`, `office`). */
+interface Item {
+  id: string; dept: string; department: string; agency: string; label: string; context?: string; where?: string;
+  nep: number; house: number; senate: number; bicam: number; followed: Followed; type?: string; region?: string; office?: string; was?: number; n?: number;
+}
+/** Where an item sits, under its name: department, agency (when it isn't the department's own name), program, place. */
+function itemSub(x: Item) {
+  const parts = [nameCase(x.department)];
+  if (x.agency && x.agency.toLowerCase() !== x.department.toLowerCase() && !x.region) parts.push(nameCase(x.agency));
+  if (x.context && x.context.toLowerCase() !== x.agency.toLowerCase()) parts.push(nameCase(x.context));
+  if (x.where) parts.push(nameCase(x.where));
+  if (x.region) parts.push(x.office ? `${x.region}, ${x.office}` : x.region);
+  if (x.type && x.type !== 'line') parts.push(TYPE_NAME[x.type]);
+  return parts.join(' · ');
+}
+interface Cell { n: number; house: number; senate: number; bicam: number }
+interface Program {
+  n: number; nep: number; house: number; senate: number; bicam: number;
+  kept: Cell; raised: Cell; cut: Cell; removed: Cell; new: Cell;
+  senate_added_kept: Cell; senate_added_dropped: Cell; house_inserted: Cell; house_inserted_removed: Cell;
+}
+interface Group { name: string; n: number; house: number; senate: number; bicam: number; removed_n: number; new_n: number }
+interface Report {
+  built_at: string;
+  senate_version: { key: string; label: string; date: string } | null;
+  ceiling: number;
+  totals: Record<'total' | 'programmed' | 'unprogrammed', Amounts>;
+  departments: Dept[];
+  dept_followed: Record<string, Followed>;
+  followed: Record<'activities' | 'lines' | 'dpwh' | 'fmr' | 'hfep' | 'nia', Record<Followed, { n: number; amount: number }>>;
+  big_vs_house: Item[];
+  big_vs_senate: Item[];
+  programs: Record<'dpwh' | 'fmr' | 'hfep' | 'nia', Program>;
+  dpwh: { raised: Item[]; removed: Item[]; new: Item[]; programs: Group[]; regions: Group[] };
+  foreign_assisted: {
+    n: number; nep: number; house: number; senate: number; bicam: number;
+    by_department: Array<{ department: string; n: number; nep: number; house: number; senate: number; bicam: number }>;
+    unprogrammed: { nep: number; house: number; senate: number; bicam: number };
+    largest: Item[];
+  };
+  new_items: { n: number; amount: number; groups: Array<{ department: string; type: string; n: number; amount: number }>; largest: Item[] };
+  dropped: { n: number; house: number; groups: Array<{ department: string; type: string; n: number; amount: number }>; largest: Item[] };
+  update: {
+    set_on: string; items: number; changed_on_page: number; carried_changed: number; delayed_flags_off: number;
+    entries: { first: number; corrections: number; already: number };
+    status_before: Record<'decided' | 'carried over' | 'pending' | 'new', number>;
+    status_after: Record<'decided' | 'carried over' | 'decided_at_house', number>;
+    overridden: { n: number; placeholders: number; by_department: Array<{ department: string; n: number; change: number }>; largest: Item[] };
+  };
+  source: { dpwh_projects: number; dpwh_total: number; fmr_total: number; agencies: Array<{ name: string; no: string }> };
+  checks: { departments: number; departments_match: number; grand_total_match: boolean };
+}
+
+const loadReport = () => cached('bicam:2027:report', () => getJson<Report>(dataUrl('bicam/2027/report.json'), 'Could not load the bicam report'));
+
+const TITLE = 'What the bicameral conference changed in the 2027 budget';
+const PAGES: ReadonlyArray<{ slug: string; label: string; note: string }> = [
+  { slug: '', label: 'Overview', note: '' },
+  { slug: 'bill', label: 'The whole bill', note: 'The totals, and every department in the NEP, the House bill, the Senate’s version and the report.' },
+  { slug: 'whose', label: 'House or Senate?', note: 'Where the two chambers disagreed, whose amount the conference kept, line by line and project by project.' },
+  { slug: 'largest', label: 'Largest changes', note: 'The lines the conference moved most from the House bill, and from the Senate’s version.' },
+  { slug: 'programs', label: 'Infrastructure programs', note: 'DPWH, farm-to-market roads, health facilities and irrigation, project by project.' },
+  { slug: 'dpwh', label: 'DPWH', note: 'DPWH by program and region, and the projects raised, removed and added.' },
+  { slug: 'foreign-assisted', label: 'Foreign-assisted projects', note: 'Less programmed budget for loan-funded projects, more in Unprogrammed Appropriations.' },
+  { slug: 'new-and-dropped', label: 'New and dropped', note: 'What the report has that neither chamber had, and the House items it doesn’t fund.' },
+  { slug: 'update', label: 'Our update', note: 'What changed on the Bicam page on 23 December, and the encoders’ decisions the report overrode.' },
+  { slug: 'about', label: 'About this report', note: 'Where every figure comes from, and what it does not say.' },
+];
+const reportPath = (slug: string) => (slug ? `${BICAM_REPORT_ROOT}/${slug}` : BICAM_REPORT_ROOT);
+
+const php = (v: number | null | undefined) => (v == null ? '—' : fmt.shortPhp(v));
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt.shortPhp(Math.abs(v))}`;
+const trillion = (v: number) => `${(v / 1e12).toFixed(3)}T`;
+const n = (v: number) => v.toLocaleString('en-US');
+const pct = (part: number, whole: number) => (whole ? `${((part / whole) * 100).toFixed(0)}%` : '—');
+const deptChange = (r: Report, id: string) => { const d = r.departments.find((x) => x.id === id); return d ? d.bicam - d.house : 0; };
+const itemPath = (x: { dept: string; id: string }) => `${BICAM_ROOT}/d/${x.dept}?item=${encodeURIComponent(x.id)}`;
+const PROGRAM_NAME = { dpwh: 'DPWH projects', fmr: 'Farm-to-market roads (DA)', hfep: 'Health facilities (DOH HFEP)', nia: 'Irrigation (NIA)' } as const;
+const TYPE_NAME: Record<string, string> = { line: 'Line', dpwh: 'DPWH project', fmr: 'Farm-to-market road', hfep: 'Health facility', nia: 'NIA project' };
+const FOLLOWED: Record<Followed, string> = {
+  house: 'House', senate: 'Senate', between: 'In between', neither: 'Neither', same: 'Both agreed', both_changed: 'Changed both',
+};
+const FOLLOWED_NOTE: Record<Followed, string> = {
+  house: 'the House bill’s amount', senate: 'the Senate’s amount', between: 'an amount between the two',
+  neither: 'more than both, or less than both', same: 'the amount both chambers had', both_changed: 'a different amount from the one both chambers had',
+};
+
+function useNoindex() {
+  useEffect(() => {
+    const m = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex, nofollow' });
+    document.head.appendChild(m);
+    return () => { m.remove(); };
+  }, []);
+}
+
+export default function BicamReport() {
+  useNoindex();
+  const { pathname } = useLocation();
+  const [s, setS] = useState<{ r: Report | null; err: string | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadReport().then((r) => { if (live) setS({ r, err: null }); }).catch((e) => { if (live) setS({ r: null, err: String(e?.message || e) }); });
+    return () => { live = false; };
+  }, []);
+  const page = pathname.slice(BICAM_REPORT_ROOT.length).replace(/^\/+|\/+$/g, '').split('/')[0];
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const pg = PAGES.find((x) => x.slug && x.slug === page);
+    document.title = `${pg ? `${pg.label} · ` : ''}${TITLE} · BetterGov.ph`;
+  }, [page]);
+  const r = s?.r ?? null;
+
+  return (
+    <div className="rr-app">
+      <header className="rr-bar">
+        <Link to="/" className="rr-brand"><img src="https://assets.bettergov.ph/logos/png/horizontal-primary.png" alt="BetterGov.ph" /></Link>
+        <div className="rr-bar-title">
+          <h1><Link to={BICAM_REPORT_ROOT}>{TITLE}</Link></h1>
+          <span>Executive report · FY2027 bicameral conference committee report · HB 10858</span>
+        </div>
+        <nav className="rr-bar-links" aria-label="Report">
+          <Link to={BICAM_ROOT} className="rr-btn">Bicam page</Link>
+          <Link to={`${BICAM_ROOT}/changes`} className="rr-btn">Log</Link>
+        </nav>
+      </header>
+      <div className="rr-layout">
+        <nav className="rr-toc" aria-label="Report pages">
+          <p className="rr-toc-h">Pages</p>
+          <ol>
+            {PAGES.map((pg) => (
+              <li key={pg.slug}>
+                <NavLink to={reportPath(pg.slug)} end={!pg.slug} className={({ isActive }) => (isActive ? 'is-on' : undefined)}>{pg.label}</NavLink>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <main className="rr-main">
+          <div className="rr-notice">
+            <p className="rr-stamp"><b>Under citizen review</b> · set on 23 December 2026 (Philippine time)</p>
+            <p>
+              Our reading of the bicameral conference committee report: the General Appropriations Act as enrolled (House Bill 10858, Volumes I-A, I-B,
+              I-C and II, and the General Summary), against the House bill and the Senate’s version ({r?.senate_version?.label.toLowerCase() ?? 'third reading'}).
+              Every department adds up to the report’s General Summary to the peso. Line by line, the match between versions is ours: before you cite one,
+              check it in the report.
+            </p>
+            <p><b>This report isn’t linked from the site yet; please don’t share it.</b> Both chambers still have to ratify the report, and the President may veto items when he signs it.</p>
+          </div>
+          {s?.err ? <div className="rr-gate"><h2>We couldn’t load the report</h2><p>{s.err}</p></div>
+            : !r ? <div className="rr-gate"><span role="status">Loading the report…</span></div> : (
+              <Routes>
+                <Route index element={<Overview r={r} />} />
+                <Route path="bill" element={<BillPage r={r} />} />
+                <Route path="whose" element={<WhosePage r={r} />} />
+                <Route path="largest" element={<LargestPage r={r} />} />
+                <Route path="programs" element={<ProgramsPage r={r} />} />
+                <Route path="dpwh" element={<DpwhPage r={r} />} />
+                <Route path="foreign-assisted" element={<ForeignAssistedPage r={r} />} />
+                <Route path="new-and-dropped" element={<NewDroppedPage r={r} />} />
+                <Route path="update" element={<UpdatePage r={r} />} />
+                <Route path="about" element={<AboutPage r={r} />} />
+                <Route path="*" element={<PageHead title="No such page"><p><Link to={BICAM_REPORT_ROOT}>Back to the overview</Link></p></PageHead>} />
+              </Routes>
+            )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+// --- Pieces, as the Senate report's ---------------------------------------------------------------------------------
+
+function PageHead({ title, children }: { title: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="rr-head">
+      <h2>{title}</h2>
+      {children && <div className="rr-lede">{children}</div>}
+    </header>
+  );
+}
+
+function Card({ label, value, note, tone, to }: { label: string; value: string; note?: ReactNode; tone?: 'up' | 'down'; to?: string }) {
+  const body = <><span className="rr-card-l">{label}</span><b className="rr-card-v">{value}</b>{note && <span className="rr-card-n">{note}</span>}</>;
+  const cls = `rr-card${tone ? ` sr-${tone}` : ''}`;
+  return to ? <Link className={cls} to={to}>{body}</Link> : <div className={cls}>{body}</div>;
+}
+
+function Chg({ v, base }: { v: number | null; base?: number | null }) {
+  if (v == null) return <span className="rr-muted">—</span>;
+  if (v === 0) return <span className="rr-muted">0</span>;
+  return (
+    <span className={`sr-chg ${v < 0 ? 'is-down' : 'is-up'}`}>
+      {signed(v)}{base ? <small> {v > 0 ? '+' : '−'}{Math.abs((v / base) * 100).toFixed(1)}%</small> : null}
+    </span>
+  );
+}
+
+function Finding({ head, children }: { head: ReactNode; children: ReactNode }) {
+  return <li><b>{head}</b> {children}</li>;
+}
+
+function Whose({ f }: { f: Followed }) {
+  return <span className={`bcr-whose is-${f}`} title={`The report has ${FOLLOWED_NOTE[f]}`}>{FOLLOWED[f]}</span>;
+}
+
+/** An amount cell: "—" for nothing in that version. */
+function Amt({ v }: { v: number }) {
+  return <td className="num">{v ? php(v) : <span className="rr-muted">—</span>}</td>;
+}
+
+/** One line or project: its name (linked to the Bicam page), where it is, and its amounts by version. */
+function ItemTable({ rows, show = 'house', was = false }: { rows: Item[]; show?: 'house' | 'senate'; was?: boolean }) {
+  return (
+    <div className="rr-table-wrap">
+      <table className="rr-table">
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col" className="num">NEP</th>
+            <th scope="col" className="num">House bill</th>
+            <th scope="col" className="num">Senate</th>
+            {was && <th scope="col" className="num" title="What the Bicam page had, approved by an encoder">Encoded before</th>}
+            <th scope="col" className="num">Report</th>
+            <th scope="col" className="num">{was ? 'Change' : show === 'house' ? 'vs House' : 'vs Senate'}</th>
+            {!was && <th scope="col">Kept</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((x) => (
+            <tr key={x.id}>
+              <td>
+                <Link to={itemPath(x)}>{nameCase(x.label)}</Link>
+                <span className="rr-sub">{itemSub(x)}</span>
+              </td>
+              <Amt v={x.nep} />
+              <Amt v={x.house} />
+              <Amt v={x.senate} />
+              {was && <td className="num">{php(x.was ?? 0)}</td>}
+              <td className="num"><b>{php(x.bicam)}</b></td>
+              <td className="num"><Chg v={was ? x.bicam - (x.was ?? 0) : x.bicam - (show === 'house' ? x.house : x.senate)} /></td>
+              {!was && <td><Whose f={x.followed} /></td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// --- Overview ---------------------------------------------------------------------------------------------------------
+
+function Overview({ r }: { r: Report }) {
+  const t = r.totals;
+  const L = r.followed.activities;
+  const differ = L.house.n + L.senate.n + L.between.n + L.neither.n;
+  const dp = r.programs.dpwh;
+  const byHouse = [...r.departments].filter((d) => d.id !== 'unprogrammed-appropriations').sort((a, b) => (b.bicam - b.house) - (a.bicam - a.house));
+  const up = byHouse.slice(0, 3);
+  const down = byHouse.slice(-3).reverse();
+  const deptF = Object.values(r.dept_followed);
+  const dpwhDept = r.departments.find((d) => d.id === 'department-of-public-works-and-highways')!;
+  // The foreign-assisted finding covers Unprogrammed's support to foreign-assisted projects.
+  const big = r.big_vs_house.filter((x) => !(x.dept === 'unprogrammed-appropriations' && /Foreign-Assisted/.test(x.label))).slice(0, 3);
+  return (
+    <>
+      <PageHead title="Overview">
+        <p>
+          What the bicameral conference committee report changes in the House bill and the Senate’s version, and what the data shows. Every line and project is
+          on the <Link to={BICAM_ROOT}>Bicam page</Link>, at the report’s amount.
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <div className="rr-cards is-4">
+          <Card label="Total new appropriations, report" value={trillion(t.total.bicam)} note={`${t.total.bicam === t.total.house ? 'the House bill’s, to the peso' : `${signed(t.total.bicam - t.total.house)} vs the House bill`}; ${signed(t.total.bicam - t.total.senate)} vs the Senate`} to={reportPath('bill')} />
+          <Card label="Programmed, against the NEP ceiling" value={trillion(t.programmed.bicam)} note={t.programmed.bicam === r.ceiling ? 'exactly at the ceiling' : `${signed(t.programmed.bicam - r.ceiling)} vs the ceiling`} to={reportPath('bill')} />
+          <Card label="Activities where the chambers disagreed" value={n(differ)} note={`the report keeps the Senate’s in ${n(L.senate.n)}, the House’s in ${n(L.house.n)}`} to={reportPath('whose')} />
+          <Card label="DPWH projects, report" value={php(dp.bicam)} tone={dp.bicam < dp.house ? 'down' : 'up'} note={`House bill ${php(dp.house)}; Senate ${php(dp.senate)}`} to={reportPath('dpwh')} />
+        </div>
+        <h3 className="rr-h3">Key findings</h3>
+        <ul className="sr-findings">
+          <Finding head={t.total.bicam === t.total.house ? 'The same total as the House bill, different lines.' : 'A different total.'}>
+            The report’s new appropriations are {trillion(t.total.bicam)}: programmed {trillion(t.programmed.bicam)}{t.programmed.bicam === r.ceiling ? ', exactly the NEP’s ceiling,' : ''} and
+            unprogrammed {php(t.unprogrammed.bicam)}{t.unprogrammed.bicam === t.unprogrammed.house ? ' (the House bill’s total; the Senate had ' + php(t.unprogrammed.senate) + ')' : ''}.
+            Inside that total the conference moves budget between departments and lines.
+          </Finding>
+          <Finding head="Where the chambers disagreed, the Senate’s amount was kept more often.">
+            Of the {n(differ)} activities (a program or project’s lines across its regions and offices) where the House bill and the Senate’s version differ, the report has the Senate’s amount in {n(L.senate.n)} ({pct(L.senate.n, differ)}), the
+            House’s in {n(L.house.n)} ({pct(L.house.n, differ)}), an amount in between in {n(L.between.n)}, and neither in {n(L.neither.n)}. Department by department, the report
+            has the Senate’s total in {n(deptF.filter((f) => f === 'senate').length)} of {n(deptF.length)} and the House’s in {n(deptF.filter((f) => f === 'house').length)}.
+            {' '}<Link to={reportPath('whose')}>House or Senate?</Link>
+          </Finding>
+          <Finding head="Gains and cuts, against the House bill.">
+            Most gained: {up.map((d, i) => <span key={d.id}>{i ? '; ' : ''}{nameCase(d.name)} {signed(d.bicam - d.house)}</span>)}. Most cut: {down.map((d, i) => <span key={d.id}>{i ? '; ' : ''}{nameCase(d.name)} {signed(d.bicam - d.house)}</span>)}.
+          </Finding>
+          <Finding head="DPWH lands between the chambers.">
+            The department ends at {php(dpwhDept.bicam)}: {signed(dpwhDept.bicam - dpwhDept.house)} from the House bill and {signed(dpwhDept.bicam - dpwhDept.senate)} from the Senate.
+            Its projects come to {php(dp.bicam)} ({n(dp.kept.n)} at the House amount, {n(dp.raised.n)} raised, {n(dp.cut.n)} cut, {n(dp.removed.n)} House projects removed); the report
+            keeps {n(dp.senate_added_kept.n)} of the Senate’s own projects and lists {n(dp.new.n)} that neither chamber had ({php(dp.new.bicam)}).
+          </Finding>
+          <Finding head="Less programmed budget for foreign-assisted projects, more on standby.">
+            Programmed budget for foreign-assisted projects goes from {php(r.foreign_assisted.house)} in the House bill to {php(r.foreign_assisted.bicam)} in the report
+            ({r.foreign_assisted.by_department.filter((d) => d.bicam !== d.house).slice(0, 4).map((d) => `${nameCase(d.department).replace(/^Department of /, '')} ${signed(d.bicam - d.house)}`).join(', ')}),
+            while Unprogrammed Appropriations’ support to foreign-assisted projects, a standby authority released only under the act’s conditions, goes from {php(r.foreign_assisted.unprogrammed.house)} to{' '}
+            {php(r.foreign_assisted.unprogrammed.bicam)} (the Senate had {php(r.foreign_assisted.unprogrammed.senate)}). <Link to={reportPath('foreign-assisted')}>Foreign-assisted projects</Link>
+          </Finding>
+          <Finding head="The biggest single moves.">
+            {big.map((x, i) => (
+              <span key={x.id}>{i ? ' ' : ''}{nameCase(x.label)} ({nameCase(x.department)}): {php(x.house)} in the House bill, {php(x.bicam)} in the report{x.senate !== x.house ? ` (Senate ${php(x.senate)})` : ''}.</span>
+            ))}
+            {' '}<Link to={reportPath('largest')}>Largest changes</Link>
+          </Finding>
+          <Finding head="Some of the report is new.">
+            {n(r.new_items.n)} lines and projects ({php(r.new_items.amount)}) are in the report but in neither chamber’s version as we read them; {n(r.dropped.n)} House items
+            ({php(r.dropped.house)} in the House bill) get nothing. <Link to={reportPath('new-and-dropped')}>New and dropped</Link>
+          </Finding>
+        </ul>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">In this report</h3>
+        <ul className="rr-pagelist">
+          {PAGES.filter((pg) => pg.slug).map((pg) => <li key={pg.slug}><Link to={reportPath(pg.slug)}>{pg.label}</Link><span>{pg.note}</span></li>)}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+// --- The whole bill ---------------------------------------------------------------------------------------------------
+
+function BillPage({ r }: { r: Report }) {
+  const t = r.totals;
+  const [sort, setSort] = useState<'house' | 'senate' | 'bicam' | 'order'>('house');
+  const rows = [...r.departments].sort((a, b) =>
+    sort === 'order' ? 0 : sort === 'bicam' ? b.bicam - a.bicam : Math.abs(b.bicam - b[sort]) - Math.abs(a.bicam - a[sort]));
+  const row = (label: string, a: Amounts, strong = false) => (
+    <tr>
+      <th scope="row">{strong ? <b>{label}</b> : label}</th>
+      <Amt v={a.nep} /><Amt v={a.house} /><Amt v={a.senate} />
+      <td className="num"><b>{php(a.bicam)}</b></td>
+      <td className="num"><Chg v={a.bicam - a.house} /></td>
+      <td className="num"><Chg v={a.bicam - a.senate} /></td>
+    </tr>
+  );
+  return (
+    <>
+      <PageHead title="The whole bill">
+        <p>The report’s totals, and every department and special purpose fund in the NEP, the House bill, the Senate’s version and the report (its General Summary).</p>
+      </PageHead>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Totals</h3>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col" /><th scope="col" className="num">NEP</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate</th><th scope="col" className="num">Report</th><th scope="col" className="num">vs House</th><th scope="col" className="num">vs Senate</th></tr></thead>
+            <tbody>
+              {row('Programmed appropriations', t.programmed)}
+              {row('Unprogrammed appropriations', t.unprogrammed)}
+              {row('Total new appropriations', t.total, true)}
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">
+          Congress can’t appropriate more than the NEP’s programmed total ({php(r.ceiling)}); the report’s is {t.programmed.bicam === r.ceiling ? 'exactly that' : signed(t.programmed.bicam - r.ceiling) + ' from it'}.
+        </p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Departments and funds</h3>
+        <div className="rr-filters" role="group" aria-label="Sort">
+          <span className="rr-filters-l">Sort by</span>
+          {([['house', 'Change vs House'], ['senate', 'Change vs Senate'], ['bicam', 'Report amount'], ['order', 'Bill order']] as const).map(([k, l]) => (
+            <button key={k} type="button" className={`rr-chip${sort === k ? ' is-on' : ''}`} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>
+          ))}
+        </div>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead>
+              <tr>
+                <th scope="col">Department or fund</th><th scope="col" className="num">NEP</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate</th>
+                <th scope="col" className="num">Report</th><th scope="col" className="num">vs House</th><th scope="col" className="num">vs Senate</th><th scope="col">Closer to</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((d) => (
+                <tr key={d.id}>
+                  <td><Link to={`${BICAM_ROOT}/d/${d.id}`}>{nameCase(d.name)}</Link></td>
+                  <Amt v={d.nep} /><Amt v={d.house} /><Amt v={d.senate} />
+                  <td className="num"><b>{php(d.bicam)}</b></td>
+                  <td className="num"><Chg v={d.bicam - d.house} base={d.house} /></td>
+                  <td className="num"><Chg v={d.bicam - d.senate} base={d.senate} /></td>
+                  <td><Whose f={r.dept_followed[d.id]} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">“Closer to”: the report’s department total is the House bill’s, the Senate’s, between them, or neither (more or less than both).</p>
+      </section>
+    </>
+  );
+}
+
+// --- House or Senate? -------------------------------------------------------------------------------------------------
+
+function WhosePage({ r }: { r: Report }) {
+  const KINDS = [['activities', 'Activities (lines summed across places)'], ['lines', 'Lines, one by one'], ['dpwh', PROGRAM_NAME.dpwh], ['fmr', PROGRAM_NAME.fmr], ['hfep', PROGRAM_NAME.hfep], ['nia', PROGRAM_NAME.nia]] as const;
+  const deptF = Object.entries(r.dept_followed);
+  return (
+    <>
+      <PageHead title="House or Senate?">
+        <p>
+          Where the House bill and the Senate’s version give a line or project different amounts, which one the report keeps. “Budget at stake” is the gap between the
+          two chambers on those items.
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead>
+              <tr>
+                <th scope="col">Items</th>
+                <th scope="col" className="num">Chambers differ</th>
+                <th scope="col" className="num">Senate’s kept</th>
+                <th scope="col" className="num">House’s kept</th>
+                <th scope="col" className="num">In between</th>
+                <th scope="col" className="num">Neither</th>
+                <th scope="col" className="num" title="Items both chambers gave the same amount, which the report changes">Both agreed, report changed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {KINDS.map(([k, label]) => {
+                const f = r.followed[k];
+                const differ = f.house.n + f.senate.n + f.between.n + f.neither.n;
+                const cell = (x: { n: number; amount: number }) => <td className="num">{n(x.n)} <span className="rr-sub">{pct(x.n, differ)} · {php(x.amount)}</span></td>;
+                return (
+                  <tr key={k}>
+                    <th scope="row">{label}</th>
+                    <td className="num">{n(differ)}</td>
+                    {cell(f.senate)}{cell(f.house)}{cell(f.between)}{cell(f.neither)}
+                    <td className="num">{n(f.both_changed.n)} <span className="rr-sub">{php(f.both_changed.amount)}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">
+          An activity is a program, activity or project with its expense class and fund source, its lines summed across regions and offices: the Senate
+          moved DepEd’s ₱31.2B for new school positions from the Central Office line to the regions’ lines, one change, not eighteen. The Senate’s
+          lettered foreign-assisted purposes in Unprogrammed Appropriations count as the one purpose the House bill and the report have. Read with
+          care: where budget moves to another activity (DA’s Animal Industry Development and Competitiveness Program went to the Bureau of Animal
+          Industry’s activities and the rice program), the old one reads as dropped. The amounts under each count are the House–Senate gap on those items.
+        </p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Department by department</h3>
+        <ul className="bcr-tally">
+          {(['senate', 'house', 'between', 'neither', 'same'] as const).map((f) => {
+            const ds = deptF.filter(([, x]) => x === f).map(([id]) => r.departments.find((d) => d.id === id)!);
+            return ds.length ? (
+              <li key={f}>
+                <Whose f={f} /> <b>{n(ds.length)}</b>
+                <span className="rr-sub">{ds.map((d) => nameCase(d.name)).join(' · ')}</span>
+              </li>
+            ) : null;
+          })}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+// --- Largest changes --------------------------------------------------------------------------------------------------
+
+function LargestPage({ r }: { r: Report }) {
+  return (
+    <>
+      <PageHead title="Largest changes">
+        <p>
+          The activities the report moves most, outside the DPWH, farm-to-market road, health facility and irrigation project lists: a program, activity or
+          project with its expense class and fund source, its lines summed across regions and offices (a line made of projects counts once, as its total).
+        </p>
+        <p>
+          A 0 can mean moved, not gone: the Senate’s version and the report drop DA’s Animal Industry Development and Competitiveness Program
+          ({php(r.big_vs_house.filter((x) => /^Animal Industry Development/.test(x.label)).reduce((a, x) => a + x.house, 0))} in the House bill), and DA ends
+          only {php(Math.abs(deptChange(r, 'department-of-agriculture')))} below the House bill: the budget went to other DA lines. The department totals on{' '}
+          <Link to={reportPath('bill')}>The whole bill</Link> are the firm figures.
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Against the House bill</h3>
+        <ItemTable rows={r.big_vs_house} />
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Against the Senate’s version</h3>
+        <p className="rr-note">Where the chambers differed and the report has neither the Senate’s amount nor, in most of these, the House’s.</p>
+        <ItemTable rows={r.big_vs_senate} show="senate" />
+      </section>
+    </>
+  );
+}
+
+// --- Infrastructure programs ------------------------------------------------------------------------------------------
+
+function ProgramsPage({ r }: { r: Report }) {
+  const KEYS = ['dpwh', 'fmr', 'hfep', 'nia'] as const;
+  const rowsOf = (label: string, get: (p: Program) => Cell, which: 'house' | 'bicam' | 'senate' = 'bicam') => (
+    <tr key={label}>
+      <th scope="row">{label}</th>
+      {KEYS.map((k) => { const c = get(r.programs[k]); return <td key={k} className="num">{n(c.n)} <span className="rr-sub">{php(c[which])}</span></td>; })}
+    </tr>
+  );
+  return (
+    <>
+      <PageHead title="Infrastructure programs">
+        <p>The four project lists, project by project: DPWH (Volume I-C), farm-to-market roads, health facilities (HFEP) and irrigation (NIA), in the House bill, the Senate’s version and the report.</p>
+      </PageHead>
+      <section className="rr-sec">
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col" />{KEYS.map((k) => <th key={k} scope="col" className="num">{PROGRAM_NAME[k]}</th>)}</tr></thead>
+            <tbody>
+              <tr><th scope="row">NEP</th>{KEYS.map((k) => <Amt key={k} v={r.programs[k].nep} />)}</tr>
+              <tr><th scope="row">House bill</th>{KEYS.map((k) => <Amt key={k} v={r.programs[k].house} />)}</tr>
+              <tr><th scope="row">Senate</th>{KEYS.map((k) => <Amt key={k} v={r.programs[k].senate} />)}</tr>
+              <tr><th scope="row"><b>Report</b></th>{KEYS.map((k) => <td key={k} className="num"><b>{php(r.programs[k].bicam)}</b></td>)}</tr>
+              <tr><th scope="row">vs House</th>{KEYS.map((k) => <td key={k} className="num"><Chg v={r.programs[k].bicam - r.programs[k].house} base={r.programs[k].house} /></td>)}</tr>
+              <tr><th scope="row">vs Senate</th>{KEYS.map((k) => <td key={k} className="num"><Chg v={r.programs[k].bicam - r.programs[k].senate} base={r.programs[k].senate} /></td>)}</tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">What happened to each project</h3>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col">Projects</th>{KEYS.map((k) => <th key={k} scope="col" className="num">{PROGRAM_NAME[k]}</th>)}</tr></thead>
+            <tbody>
+              {rowsOf('At the House bill’s amount', (p) => p.kept)}
+              {rowsOf('Raised', (p) => p.raised)}
+              {rowsOf('Cut, still funded', (p) => p.cut)}
+              {rowsOf('House projects removed (House amount)', (p) => p.removed, 'house')}
+              {rowsOf('Senate’s own projects kept', (p) => p.senate_added_kept)}
+              {rowsOf('Senate’s own projects dropped (Senate amount)', (p) => p.senate_added_dropped, 'senate')}
+              {rowsOf('In neither chamber’s list', (p) => p.new)}
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">
+          Counts, with the report’s budget for them (the House bill’s or the Senate’s where they get nothing). Of the projects the House inserted (no NEP amount), the report removes
+          {' '}{(['dpwh', 'fmr', 'hfep', 'nia'] as const).map((k, i) => <span key={k}>{i ? '; ' : ' '}{PROGRAM_NAME[k]}: {n(r.programs[k].house_inserted_removed.n)} of {n(r.programs[k].house_inserted.n)}</span>)}.
+        </p>
+      </section>
+    </>
+  );
+}
+
+// --- DPWH -------------------------------------------------------------------------------------------------------------
+
+function GroupTable({ rows, what }: { rows: Group[]; what: string }) {
+  return (
+    <div className="rr-table-wrap">
+      <table className="rr-table">
+        <thead><tr><th scope="col">{what}</th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate</th><th scope="col" className="num">Report</th><th scope="col" className="num">vs House</th><th scope="col" className="num">House projects removed</th><th scope="col" className="num">New</th></tr></thead>
+        <tbody>
+          {rows.map((g) => (
+            <tr key={g.name}>
+              <td>{g.name}</td><td className="num">{n(g.n)}</td><Amt v={g.house} /><Amt v={g.senate} />
+              <td className="num"><b>{php(g.bicam)}</b></td><td className="num"><Chg v={g.bicam - g.house} base={g.house} /></td>
+              <td className="num">{g.removed_n ? n(g.removed_n) : <span className="rr-muted">0</span>}</td>
+              <td className="num">{g.new_n ? n(g.new_n) : <span className="rr-muted">0</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DpwhPage({ r }: { r: Report }) {
+  const dp = r.programs.dpwh;
+  const dept = r.departments.find((d) => d.id === 'department-of-public-works-and-highways')!;
+  return (
+    <>
+      <PageHead title="DPWH">
+        <p>
+          DPWH ends at {php(dept.bicam)} ({signed(dept.bicam - dept.house)} from the House bill, {signed(dept.bicam - dept.senate)} from the Senate). Its project list, Volume I-C of the
+          report, has {n(r.source.dpwh_projects)} projects worth {php(r.source.dpwh_total)}.
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <div className="rr-cards is-4">
+          <Card label="Projects, report" value={php(dp.bicam)} note={`House bill ${php(dp.house)}; Senate ${php(dp.senate)}`} />
+          <Card label="Raised" value={n(dp.raised.n)} tone="up" note={`${signed(dp.raised.bicam - dp.raised.house)} over the House bill`} />
+          <Card label="House projects removed" value={n(dp.removed.n)} tone="down" note={`${php(dp.removed.house)} in the House bill`} />
+          <Card label="In neither chamber’s list" value={n(dp.new.n)} note={php(dp.new.bicam)} />
+        </div>
+        <h3 className="rr-h3">By program</h3>
+        <GroupTable rows={r.dpwh.programs} what="Program" />
+        <h3 className="rr-h3">By region</h3>
+        <GroupTable rows={r.dpwh.regions} what="Region" />
+        <p className="rr-note">
+          NCR includes the Central Office’s projects. Most of its fall is foreign-assisted projects
+          ({signed((r.foreign_assisted.by_department.find((d) => /public works/i.test(d.department))?.bicam ?? 0) - (r.foreign_assisted.by_department.find((d) => /public works/i.test(d.department))?.house ?? 0))} for DPWH’s); see{' '}
+          <Link to={reportPath('foreign-assisted')}>Foreign-assisted projects</Link>.
+        </p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Raised most</h3>
+        <ItemTable rows={r.dpwh.raised} />
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">House projects removed, largest first</h3>
+        <p className="rr-note">Projects with a House amount and no matching project in the report. A match is by office, region and title; where our match was in doubt, we left the House project at 0 and added the report’s as new.</p>
+        <ItemTable rows={r.dpwh.removed} />
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">In the report, in neither chamber’s list</h3>
+        <ItemTable rows={r.dpwh.new} />
+      </section>
+    </>
+  );
+}
+
+// --- Foreign-assisted projects ---------------------------------------------------------------------------------------
+
+function ForeignAssistedPage({ r }: { r: Report }) {
+  const f = r.foreign_assisted, u = f.unprogrammed;
+  return (
+    <>
+      <PageHead title="Foreign-assisted projects">
+        <p>
+          Projects funded by foreign loans and grants, with the government’s counterpart: the lines under “Foreign-Assisted Project(s)” and DPWH’s
+          foreign-assisted projects. The report gives them less programmed budget than either chamber, and more in Unprogrammed Appropriations’
+          support to foreign-assisted projects: a standby authority, released only under the conditions the act sets (such as revenue above the target).
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <div className="rr-cards is-4">
+          <Card label="Programmed, report" value={php(f.bicam)} tone="down" note={`House bill ${php(f.house)}; Senate ${php(f.senate)}`} />
+          <Card label="Programmed, vs the House bill" value={signed(f.bicam - f.house)} tone="down" note={`${n(f.n)} lines and projects`} />
+          <Card label="Unprogrammed support, report" value={php(u.bicam)} tone="up" note={`House bill ${php(u.house)}; Senate ${php(u.senate)}`} />
+          <Card label="Unprogrammed, vs the House bill" value={signed(u.bicam - u.house)} tone="up" note="standby: released only under the act’s conditions" />
+        </div>
+        <h3 className="rr-h3">By department</h3>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col">Department</th><th scope="col" className="num">Items</th><th scope="col" className="num">NEP</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Senate</th><th scope="col" className="num">Report</th><th scope="col" className="num">vs House</th><th scope="col" className="num">vs Senate</th></tr></thead>
+            <tbody>
+              {f.by_department.map((d) => (
+                <tr key={d.department}>
+                  <td>{nameCase(d.department)}</td><td className="num">{n(d.n)}</td><Amt v={d.nep} /><Amt v={d.house} /><Amt v={d.senate} />
+                  <td className="num"><b>{php(d.bicam)}</b></td><td className="num"><Chg v={d.bicam - d.house} base={d.house} /></td><td className="num"><Chg v={d.bicam - d.senate} base={d.senate} /></td>
+                </tr>
+              ))}
+              <tr>
+                <td><b>Programmed, all</b></td><td className="num">{n(f.n)}</td><Amt v={f.nep} /><Amt v={f.house} /><Amt v={f.senate} />
+                <td className="num"><b>{php(f.bicam)}</b></td><td className="num"><Chg v={f.bicam - f.house} base={f.house} /></td><td className="num"><Chg v={f.bicam - f.senate} base={f.senate} /></td>
+              </tr>
+              <tr>
+                <td>Unprogrammed Appropriations: support to foreign-assisted projects</td><td className="num" /><Amt v={u.nep} /><Amt v={u.house} /><Amt v={u.senate} />
+                <td className="num"><b>{php(u.bicam)}</b></td><td className="num"><Chg v={u.bicam - u.house} base={u.house} /></td><td className="num"><Chg v={u.bicam - u.senate} base={u.senate} /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">
+          The Senate’s version lists its unprogrammed support project by project (54 purposes, “A. DAR — …” to “AU. DOTR — …”); the House bill and the
+          report have one purpose. Which projects the unprogrammed amount is for, the report doesn’t itemize.
+        </p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Cut most</h3>
+        <ItemTable rows={f.largest} />
+      </section>
+    </>
+  );
+}
+
+// --- New and dropped --------------------------------------------------------------------------------------------------
+
+function GroupList({ rows, value }: { rows: Array<{ department: string; type: string; n: number; amount: number }>; value: string }) {
+  return (
+    <div className="rr-table-wrap">
+      <table className="rr-table">
+        <thead><tr><th scope="col">Department</th><th scope="col">Kind</th><th scope="col" className="num">Items</th><th scope="col" className="num">{value}</th></tr></thead>
+        <tbody>
+          {rows.slice(0, 25).map((g) => (
+            <tr key={`${g.department}:${g.type}`}><td>{nameCase(g.department)}</td><td>{TYPE_NAME[g.type]}</td><td className="num">{n(g.n)}</td><td className="num">{php(g.amount)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function NewDroppedPage({ r }: { r: Report }) {
+  return (
+    <>
+      <PageHead title="New and dropped">
+        <p>
+          Lines and projects the report itemizes that neither chamber’s version has (on the Bicam page, marked “Bicam report only”), and the House bill’s items the
+          report gives nothing.
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">In the report only: {n(r.new_items.n)} items, {php(r.new_items.amount)}</h3>
+        <p className="rr-note">
+          Some are a chamber’s item under a new name or in another place that we couldn’t match with confidence. Two agencies are new as agencies: {r.source.agencies.map((a) => `${nameCase(a.name)} (${a.no})`).join(' and ')}.
+        </p>
+        <GroupList rows={r.new_items.groups} value="Report" />
+        <h3 className="rr-h3">Largest</h3>
+        <ItemTable rows={r.new_items.largest} />
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">House items the report doesn’t fund: {n(r.dropped.n)} items, {php(r.dropped.house)} in the House bill</h3>
+        <GroupList rows={r.dropped.groups} value="House bill" />
+        <h3 className="rr-h3">Largest</h3>
+        <ItemTable rows={r.dropped.largest} />
+      </section>
+    </>
+  );
+}
+
+// --- Our update -------------------------------------------------------------------------------------------------------
+
+function UpdatePage({ r }: { r: Report }) {
+  const u = r.update;
+  const t = r.totals;
+  return (
+    <>
+      <PageHead title="Our update">
+        <p>
+          On 23 December we set every amount on the <Link to={BICAM_ROOT}>Bicam page</Link> to the report’s, after a backup of the edit log. What the page showed before was
+          the encoders’ approved decisions and, for everything not decided yet, the House bill’s amount.
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <div className="rr-cards is-4">
+          <Card label="Whole budget, before" value={trillion(t.total.before)} note={`programmed ${signed(t.programmed.before - r.ceiling)} vs the NEP ceiling`} tone="down" />
+          <Card label="Whole budget, now" value={trillion(t.total.bicam)} note={t.programmed.bicam === r.ceiling ? 'programmed exactly at the ceiling' : ''} tone="up" />
+          <Card label="Amounts that changed on the page" value={n(u.changed_on_page)} note={`of ${n(u.items)} lines and projects`} />
+          <Card label="Log entries" value={n(u.entries.first + u.entries.corrections)} note={`${n(u.entries.first)} first, ${n(u.entries.corrections)} corrections`} to={`${BICAM_ROOT}/changes`} />
+        </div>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col">Lines and projects</th><th scope="col" className="num">Before</th><th scope="col" className="num">Now</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Decided (the conference’s amount, approved)</th><td className="num">{n(u.status_before.decided)}</td><td className="num">{n(u.status_after.decided)}</td></tr>
+              <tr><th scope="row">Carried over (the House bill’s amount, approved)</th><td className="num">{n(u.status_before['carried over'])}</td><td className="num">{n(u.status_after['carried over'])}</td></tr>
+              <tr><th scope="row">Not decided yet (the House bill’s amount shown)</th><td className="num">{n(u.status_before.pending)}</td><td className="num">0</td></tr>
+              <tr><th scope="row">Not on the page (in the report only)</th><td className="num">{n(u.status_before.new)}</td><td className="num">0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">
+          “Decided” now includes {n(u.status_after.decided_at_house)} items an encoder had decided at the House bill’s amount, which the report keeps; as on the
+          Bicam page, they stay decided. Every amount is a new entry in the log, so any can be undone; nothing was deleted. The {n(u.delayed_flags_off)} “decided, posting delayed” notices are off. {n(u.entries.already)} items
+          already had the report’s amount, approved.
+        </p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Department totals, before and now</h3>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col">Department or fund</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Before</th><th scope="col" className="num">Now (report)</th><th scope="col" className="num">Change</th></tr></thead>
+            <tbody>
+              {[...r.departments].filter((d) => d.bicam !== d.before).sort((a, b) => Math.abs(b.bicam - b.before) - Math.abs(a.bicam - a.before)).map((d) => (
+                <tr key={d.id}><td>{nameCase(d.name)}</td><Amt v={d.house} /><td className="num">{php(d.before)}</td><td className="num"><b>{php(d.bicam)}</b></td><td className="num"><Chg v={d.bicam - d.before} /></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">{n(r.departments.filter((d) => d.bicam === d.before).length)} other departments and funds didn’t move: the encoders had them at the report’s total already.</p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Decisions the report overrode: {n(u.overridden.n)}</h3>
+        <p className="rr-note">
+          Lines and projects an encoder had approved as decided at an amount the report doesn’t have (besides {n(u.overridden.placeholders)} placeholder lines, “not yet itemized” and
+          “rest of the Senate’s change”, that held a department’s net change until the report itemized it). Many are pairs: the amount in another expense class or office, the
+          agency’s total the same.
+        </p>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col">Department</th><th scope="col" className="num">Decisions</th><th scope="col" className="num">Net change</th></tr></thead>
+            <tbody>{u.overridden.by_department.map((d) => <tr key={d.department}><td>{nameCase(d.department)}</td><td className="num">{n(d.n)}</td><td className="num"><Chg v={d.change} /></td></tr>)}</tbody>
+          </table>
+        </div>
+        <h3 className="rr-h3">Largest</h3>
+        <ItemTable rows={u.overridden.largest} was />
+        <p className="rr-note">Also {n(u.carried_changed)} items an encoder had carried over at the House amount have another amount in the report.</p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Corrections</h3>
+        <p className="rr-note">
+          A check after the first pass found lines we had matched wrongly; {n(u.entries.corrections)} more entries fixed them and no department total changed. House lines the report
+          renames (NIA’s eight new national irrigation projects, DA’s Agri-Transport lines, DOTr’s Active Transport lines) had been set to 0 and added again; they now carry the
+          report’s amounts. Senate lines the Senate’s print labels “Borongan Airport” are New Siargao, Camiguin, Mati and Daet airports in the report, now lines of their own.
+          Sorsogon State University’s ₱60M is for the dormitories, the Senate’s line.
+        </p>
+      </section>
+    </>
+  );
+}
+
+// --- About ------------------------------------------------------------------------------------------------------------
+
+function AboutPage({ r }: { r: Report }) {
+  return (
+    <>
+      <PageHead title="About this report" />
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Sources</h3>
+        <ul className="rr-list">
+          <li>The bicameral conference committee report, “BICAM Report (H.B. No. 10858)”: the General Appropriations Act as enrolled, Volumes I-A, I-B (with the farm-to-market road, HFEP and NIA lists) and I-C (DPWH’s {n(r.source.dpwh_projects)} projects), Volume II, the General Summary and the joint explanation.</li>
+          <li>The House bill (third reading) and the Senate’s version ({r.senate_version?.label.toLowerCase() ?? 'third reading'}{r.senate_version?.date ? `, ${new Date(r.senate_version.date).toLocaleDateString('en-PH', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}), as on the Bicam page.</li>
+          <li>The NEP, as the President submitted it.</li>
+        </ul>
+        <h3 className="rr-h3">How we read it</h3>
+        <ul className="rr-list">
+          <li>Every department and fund adds up to the report’s General Summary: {n(r.checks.departments_match)} of {n(r.checks.departments)}{r.checks.grand_total_match ? ', and the grand total to the peso' : ''}.</li>
+          <li>Lines are matched to the House bill’s by agency and full path, then by title where the report renames a line, then to the Senate’s lines by title and amount. A project is matched by region, office and title; a close match is kept only if its places and numbers agree, else the chamber’s project is 0 and the report’s is new.</li>
+          <li>A line made of projects (the farm-to-market roads’ regional lines, the HFEP line, NIA’s) is the sum of its projects, which is the report’s line.</li>
+        </ul>
+        <h3 className="rr-h3">What it does not say</h3>
+        <ul className="rr-list">
+          <li>Why the conference changed anything: the report gives amounts, not reasons.</li>
+          <li>What becomes law: both chambers ratify the report, and the President may veto items when he signs it.</li>
+          <li>DepEd’s School Building Program masterlist in Volume I-B is not itemized here; its lines carry its amount.</li>
+          <li>Unprogrammed appropriations are a standby authority, released only under the conditions the act sets (such as revenue above the target).</li>
+        </ul>
+        <p className="rr-note">Built {new Date(r.built_at).toLocaleString('en-PH', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Manila' })} (Philippine time).</p>
+      </section>
+    </>
+  );
+}

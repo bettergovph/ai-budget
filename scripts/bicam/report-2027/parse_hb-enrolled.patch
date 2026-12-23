@@ -1,0 +1,70 @@
+--- scripts/hgab-lines/parse_hb.py
++++ parse_hb.py (the enrolled print: synthesised line numbers)
+@@ -128,7 +128,30 @@
+         return best, bd
+ 
+ 
+-START_DEPT = {'1a': 0, '1b': 21, '1c': 21, '2': 0}
++SYNTH = __import__('os').environ.get('SYNTH_LINES') == '1'
++
++
++def synth_lines(vrows):
++    """Line numbers from row positions: the next row one pitch down is the next line, two pitches a blank line."""
++    ys = [y for y, _ in vrows if 32 < y <= 760]
++    gaps = sorted(b - a for a, b in zip(ys, ys[1:]) if 8 < b - a < 15)
++    pitch = gaps[len(gaps) // 2] if gaps else 11.7
++    out, n, prev = {}, None, None
++    for y in ys:
++        n = max(1, round((y - 57.8) / pitch) + 1) if n is None else n + max(1, round((y - prev) / pitch))
++        out[y], prev = n, y
++    return out
++
++
++def page_right_edge(page):
++    import collections
++    c = collections.Counter(round(w[2], 0) for w in page.get_text('words')
++                            if 45 < w[1] < 740 and AMT.match(w[4]) and ',' in w[4])
++    cols = [x for x, n in c.items() if n >= 2 and x > 540]
++    return max(cols) if cols else None
++
++
++START_DEPT = {'1a': 0, '1b': int(__import__('os').environ.get('START_DEPT_1B', 21)), '1c': 21, '2': 0}
+ 
+ 
+ def roman(s):
+@@ -153,6 +176,7 @@
+     ctx = {'dept_no': None, 'dept': None, 'agency_no': None, 'agency': None}
+     last_dept = [START_DEPT.get(vol, 0)]
+     tables = []
++    page_shift = {}
+     cur = None
+     state = 'TEXT'
+     pending_label = None
+@@ -166,14 +190,24 @@
+                 nums = [w[4] for w in ws if w[4].isdigit() and len(w[4]) <= 4]
+                 if nums and printed is None:
+                     printed = int(nums[0]) if ws[0][4].isdigit() else int(nums[-1])
++        synth = synth_lines(vrows)
++        if SYNTH:  # this print's margins move page to page: anchor on the right edge of the amount columns
++            r_edge = page_right_edge(page)
++            if r_edge is not None:
++                page_shift[pno % 2] = r_edge - 576.2
++            pshift = page_shift.get(pno % 2, page_shift.get(1 - pno % 2, 0.0))
+         for y, ws in vrows:
+-            if y < 45:
++            if y < 45 and not (SYNTH and y > 32 and not ws[-1][4].isdigit()
++                               and 'APPROPRIATIONS ACT' not in ' '.join(w[4] for w in ws)):
+                 continue
+-            if y > 740 and not (ws and INT.match(ws[0][4]) and ws[0][2] < 85):
++            if y > 740 and not (ws and INT.match(ws[0][4]) and ws[0][2] < 85) \
++                    and not (SYNTH and y < 756 and any(AMT.match(w[4]) and ',' in w[4] for w in ws)):
+                 continue  # footer (file name / page number); numbered body lines can run this low
+             lineno, shift, ws, left_lineno = strip_margins(ws, pw)
++            if lineno is None and SYNTH:  # the enrolled print has no margin line numbers: number rows by position
++                lineno, left_lineno = synth.get(y), True
+             if shift is None:
+-                shift = 13.6 if (printed or 0) % 2 == 1 else 0.0
++                shift = pshift if SYNTH else 13.6 if (printed or 0) % 2 == 1 else 0.0
+             ws = [(w[0] - shift, w[1], w[2] - shift, w[3], w[4]) for w in ws]
+             if not ws:
+                 if cur is not None:

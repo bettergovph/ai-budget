@@ -160,13 +160,21 @@ export function pageMeta(pathname: string): PageMeta {
       noindex: true,
     };
   }
+  // The executive report on the committee report (BicamReport.tsx): unlinked for now, kept out of search.
+  if (p === "/bicam/2027/report" || p.startsWith("/bicam/2027/report/")) {
+    return {
+      title: `What the bicameral conference changed in the 2027 budget — executive report · ${SITE}`,
+      description: "An executive report on the bicameral conference committee report (the GAA as enrolled): what it changed in the House bill and the Senate's version.",
+      noindex: true,
+    };
+  }
   if (p === "/bicam" || p.startsWith("/bicam/")) {
     return {
       title: `Bicam: the 2027 Budget in the Bicameral Conference, Line by Line · ${SITE}`,
       description:
         "The FY 2027 budget in the bicameral conference: every line and project with the NEP, the House bill and the Senate's " +
         "version beside what the conference changed, against the NEP's ceiling, department by department and project by project. " +
-        "The conference is done; its committee report is pending.",
+        "Every amount follows the conference's committee report, the GAA as enrolled.",
     };
   }
 
@@ -176,7 +184,7 @@ export function pageMeta(pathname: string): PageMeta {
       title: `The 2027 Philippine Budget So Far — from the NEP to the Bicameral Conference · ${SITE}`,
       description:
         "The FY 2027 national budget, stage by stage: the President's ₱7.20 trillion proposal, the House hearings, the House bill, " +
-        "the Senate's versions through third reading, and what the bicameral conference settled (its committee report is pending), department by department and project by project.",
+        "the Senate's versions through third reading, and what the bicameral conference settled in its committee report, department by department and project by project.",
     };
   }
   if (p === "/2027" || p === "/2027/overview") {

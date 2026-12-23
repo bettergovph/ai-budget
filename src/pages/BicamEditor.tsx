@@ -5,6 +5,9 @@
  * A gate first: sign in with Clerk (the project reviewer's sign-in: email and a code, or Google), then the Worker checks
  * the member's email is in `bicam_editors`. Only then the editor (src/components/BicamApp.tsx, mode "editor"). Without
  * a Clerk publishable key (local dev) it asks the Worker as "dev", which BICAM_DEV_EDITOR in .dev.vars answers.
+ *
+ * Since 2026-12-23 the bicam is final (BICAM_FINAL): the amounts are the committee report's, static data like the House
+ * bill's and the Senate's, so this page only says so and points to the public view and its log.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,7 +15,7 @@ import { SignIn } from '@clerk/react';
 import MemberProvider from '../components/HgabReviewMember';
 import BicamApp from '../components/BicamApp';
 import { useMember } from '../lib/hgab-review-member';
-import { BICAM_ROOT, BICAM_TITLE, BicamApiError, fetchMe, type BMe } from '../lib/bicam';
+import { BICAM_FINAL, BICAM_ROOT, BICAM_TITLE, BicamApiError, fetchMe, type BMe } from '../lib/bicam';
 import '../bicam.css';
 
 function Frame({ children }: { children: ReactNode }) {
@@ -72,6 +75,23 @@ function Gate() {
   return <BicamApp mode="editor" />;
 }
 
+function Final() {
+  return (
+    <Frame>
+      <h1>The bicam is final</h1>
+      <p className="bc-note">
+        Every amount is the bicameral conference committee report’s (the General Appropriations Act as enrolled), set on 23
+        December 2026 and fixed in the site’s data like the House bill’s and the Senate’s. There is nothing left to encode.
+      </p>
+      <p className="bc-note">
+        The edit log is kept as the history of how the team encoded it: <Link to={`${BICAM_ROOT}/changes`}>every change</Link>.
+        A correction goes to the team, who fix it in the data.
+      </p>
+    </Frame>
+  );
+}
+
 export default function BicamEditor() {
+  if (BICAM_FINAL) return <Final />;
   return <MemberProvider><Gate /></MemberProvider>;
 }

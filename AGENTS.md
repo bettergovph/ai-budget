@@ -364,11 +364,26 @@ encoder names or notes) and the **editor** `/bicam/2027/editor` (no site header,
 `src/pages/BicamEditor.tsx`, an input per amount with House / Senate apply buttons and an Approve checkbox; amounts start at the House bill's; unlinked, noindex). **The public sees only approved amounts**; the rest read —. Every edit is an entry in an append-only D1 log
 (`bicam_log`, `scripts/bicam/bicam-schema.sql`); editors are reviewer sign-ins listed in `bicam_editors`; pages poll
 the log (public reads edge-cached 5 s). Static data `npm run build:bicam` → R2 `bicam/2027/` (`upload:bicam`). API:
-`src/worker/bicam.ts`; public API `/api/v1/bicam/2027` (+ 3 MCP tools) in `src/worker/bicam-api.ts`. Docs: `docs/bicam-2027.md` (placement, reconciling lines, setup).
+`src/worker/bicam.ts`; public API `/api/v1/bicam/2027` (+ 3 MCP tools) in `src/worker/bicam-api.ts`. Docs: `docs/bicam-2027.md` (placement, reconciling lines, setup). **Not yet itemized lines** (2026-12-14, DPWH): matrix rows the conference gives only as totals get one `u:` line each (`scripts/bicam/unitemized-2027.json`, added by `scripts/bicam/add_unitemized.py` after the build) carrying the row's total less its heading's lines, until the conference's project list is out.
 **Since 2026-12-15 the conference is done** and its committee report pending: the tab is "Bicam" (no dot), the stages mark
 Bicameral done and Ratification current, and the landing page, the NEP overview and the Bicam page carry a notice that
 we're waiting for the report while the team reconciles the conference's work (`docs/bicam-2027.md`, "The conference is
 done"). When the report is out, rewrite those three notices and move `current` in `src/lib/budget-stage.ts`.
+**Since 2026-12-23 every amount follows the committee report** (the GAA as enrolled, "BICAM Report (H.B. No. 10858)"):
+55,917 log entries signed by an admin (backup of the log first, `/data/bicam-report-2027/backup/`), every item approved,
+all 43 departments equal to the report's General Summary (₱4,606,066,495,000). Lines, projects and agencies only the
+report has come from `scripts/bicam/gaa-2027.json` via `scripts/bicam/add_gaa.py` (`o: "gaa"`, "Bicam report only"),
+which also gives DepEd's shared school-list ids their own. How the report was read and matched, the corrections and the
+change report: `docs/bicam-2027.md`, "The committee report"; the matching scripts are in `scripts/bicam/report-2027/`
+(they read `/data/bicam-report-2027/`). Ratification stays current until the R.A. number is out.
+**Executive report** `/bicam/2027/report/*` (2026-12-23, unlinked, noindex, "please don't share it"), in the Senate report's
+shell: `src/pages/BicamReport.tsx`, figures from `bicam/2027/report.json` (`scripts/bicam/report-2027/build_report.py`;
+activities rather than lines for "whose amount" and the largest changes). Docs: `docs/bicam-2027.md`, "Executive report".
+**Static since 2026-12-23** (Jason: "it can now be hardcoded the same way with our house, senate, versions"): the bicam
+amount is `b` in the static data (`scripts/bicam/final-2027.json` frozen from the log by `freeze_final.py`, written by
+`add_final.py`, the last step of `run.sh`); `BICAM_FINAL` in `src/lib/bicam.ts` makes the page, the API and MCP read it
+(no polling), the editor show "final" and the Worker refuse writes (410). `bicam_log` is history only (`/changes`).
+Corrections go in final-2027.json. Upload the data before deploying code. Docs: `docs/bicam-2027.md`, "Static since 2026-12-23".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 

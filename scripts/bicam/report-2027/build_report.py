@@ -1,0 +1,267 @@
+"""bicam/2027/report.json: the executive report on the bicameral conference committee report (src/pages/BicamReport.tsx).
+
+  python3 scripts/bicam/report-2027/build_report.py [--data data/bicam/2027] [--out data/bicam/2027/report.json]
+
+Reads the reconciled report (/data/bicam-report-2027/: final targets, the change report's item CSV, the General
+Summary, the log's backup and plans) and the patched bicam data (overview, rows). Nothing about encoders: no names, no
+drafts (only approved values were ever public). Every amount is integer pesos.
+"""
+import argparse, collections, csv, datetime, json, os, re
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--data', default='data/bicam/2027')
+ap.add_argument('--out', default='data/bicam/2027/report.json')
+ap.add_argument('--work', default='/data/bicam-report-2027/')
+ap.add_argument('--after-api', default='backup/bicam-api-overview-after-20261223.json', help='the public API after the update, under --work')
+args = ap.parse_args()
+W = args.work
+csv.field_size_limit(1 << 24)
+
+ov = json.load(open(os.path.join(args.data, 'overview.json')))
+G = json.load(open(W + 'work/summary/general-summary.json'))
+API0 = json.load(open(W + 'backup/bicam-api-overview-20261223T050435Z.json'))['data']
+API1 = json.load(open(W + args.after_api))['data']
+ROWS = json.load(open(W + 'work/map/bicam-rows-patched.json'))
+ITEMS = list(csv.DictReader(open(W + 'report/bicam-report-changes-all-items.csv')))
+plans = [json.load(open(W + f'work/{d}/plan.json')) for d in ('d1', 'd1-fix', 'd1-fix2')]
+row = {r['id']: r for r in ROWS}
+I = lambda v: int(v) if v not in (None, '') else 0
+
+# ---- departments: NEP, House, Senate (overview), bicam (General Summary), the public page before ----
+gs = collections.defaultdict(list)
+for g in G: gs[g['hb'] * 1000].append(g)
+norm = lambda s: re.sub(r'[^a-z]', '', s.lower())
+before = {d['id']: d['bicam_php'] for d in API0['departments']}
+depts = []
+for d in ov['depts']:
+    c = gs.get(d['house'], [])
+    g = next((x for x in c if norm(d['name'])[:12] in norm(x['label'])), c[0] if c else None)
+    depts.append({'id': d['id'], 'roman': d.get('roman'), 'name': d['name'], 'nep': d['nep'], 'house': d['house'],
+                  'senate': d['senate'], 'bicam': g['bicam'] * 1000, 'before': before.get(d['id'])})
+UNPROG = 'unprogrammed-appropriations'
+def tot(key, only=None):
+    return sum(d[key] for d in depts if only is None or (d['id'] == UNPROG) == (only == 'u'))
+totals = {k: {v: tot(v, o) for v in ('nep', 'house', 'senate', 'bicam', 'before')} for k, o in (('total', None), ('programmed', 'p'), ('unprogrammed', 'u'))}
+
+# ---- items: the leaves (lines whose amount isn't their projects', and projects); lines whose amount is their projects' get it ----
+TYPE = {'line': 'line', 'DPWH project': 'dpwh', 'FMR project': 'fmr', 'HFEP facility': 'hfep', 'NIA project': 'nia'}
+def is_artifact(x):
+    """Encoding placeholders and DPWH program lines the project tree carries: not the conference's lines."""
+    return x['id'].startswith(('u:', 'r:')) or x['how_matched'].startswith('DPWH program line')
+# A line's name, from its full path: the most specific heading (not the generic "REGULAR PROGRAMS › Operations"), with its
+# fund source and expense class (DOTr's MOOE and CO lines of one project are two items); the program above it and the
+# place (region › office) apart. The change report's label is only the path's last three parts ("NCR › Central Office ›
+# Loan Proceeds", no project).
+GENERIC = {'REGULAR PROGRAMS', 'A. REGULAR PROGRAMS', 'Operations', 'General Administration and Support', 'Support to Operations',
+           'Locally-Funded Project(s)', 'Locally - Funded Project(s)', 'PROJECT(S)', 'B. PROJECT(S)', 'PROJECTS',
+           'Foreign-Assisted Project(s)', 'PURPOSE(S)'}
+FUNDS = {'Loan Proceeds', 'GOP Counterpart', 'Grant Proceeds'}
+PLACE = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region|Nationwide|Central Office$)|\((NCR|CAR|BARMM|NIR)\)')
+CLASS = {'1': 'PS', '2': 'MOOE', '3': 'FinEx', '6': 'CO'}
+def split_path(r):
+    """(the path above the place, the place, fund source, expense class) of a line."""
+    labs = list(r.get('labels') or [])
+    fund = labs.pop() if labs and labs[-1] in FUNDS else None
+    k = next((i for i, x in enumerate(labs) if PLACE.search(x)), len(labs))
+    cls = None if r.get('labels', [''])[:1] == ['PURPOSE(S)'] else CLASS.get(str(r.get('e')))
+    return labs[:k], labs[k:], fund, cls
+def line_name(r, fallback):
+    if not r.get('labels'): return fallback, '', ''
+    above, where, fund, cls = split_path(r)
+    prog = [x for x in above if x not in GENERIC]
+    name = re.sub(r'^\d+\.\s*', '', prog[-1]) if prog else (above or where)[-1]
+    if where[:1] == ['National Capital Region (NCR)'] and where[1:] == ['Central Office']: where = ['Central Office']
+    extra = [x for x in (fund, cls) if x]
+    return name + (f' ({", ".join(extra)})' if extra else ''), (prog[-2] if len(prog) > 1 else ''), ' › '.join(where)
+
+items = []
+for x in ITEMS:
+    r = row.get(x['id'], {})
+    name, ctx, where = line_name(r, x['label']) if x['type'] == 'line' else (r.get('t') or x['label'], '', '')
+    items.append({'id': x['id'], 'dept': x['dept'], 'department': x['department'], 'agency': x['agency'], 'type': TYPE[x['type']],
+                  'label': name, 'context': ctx, 'where': where, 'path': r.get('labels') or [], 'region': r.get('r'), 'office': r.get('of'),
+                  'parent': r.get('parent'), 'nep': I(x['nep']), 'house': I(x['house']), 'senate': I(x['senate']), 'bicam': I(x['after']),
+                  'before': I(x['before_public']), 'before_state': x['before_state'], 'overrode': x['overrode_decision'] == 'yes',
+                  'new': x['new_in_report'] == 'yes', 'artifact': is_artifact(x)})
+# lines whose amount is the sum of their projects (FMR regional lines, the HFEP line, NIA's): the House's plus the projects' changes
+pj_delta = collections.Counter()
+for it in items:
+    if it['parent']: pj_delta[(it['parent'], 'h')] += it['house']; pj_delta[(it['parent'], 's')] += it['senate']; pj_delta[(it['parent'], 'b')] += it['bicam']
+pj_lines = []
+for r in ROWS:
+    if r['kind'] == 'line' and r.get('has_pj'):
+        b = r['h'] + pj_delta[(r['id'], 'b')] - pj_delta[(r['id'], 'h')]
+        name, ctx, where = line_name(r, ' › '.join(r['labels'][-3:]))
+        pj_lines.append({'id': r['id'], 'dept': r['dept'], 'department': next(d['name'] for d in depts if d['id'] == r['dept']),
+                         'agency': r['agency'], 'type': 'line', 'label': name, 'context': ctx, 'where': where, 'path': r['labels'],
+                         'nep': r['n'], 'house': r['h'], 'senate': r['s'], 'bicam': b, 'projects': True})
+
+# the leaves add up to each department's change: check
+chg = collections.Counter()
+for it in items: chg[it['dept']] += it['bicam'] - it['house']
+bad = [d['id'] for d in depts if chg[d['id']] != d['bicam'] - d['house']]
+print('departments whose items add up to the General Summary:', len(depts) - len(bad), 'of', len(depts), bad[:5])
+
+def followed(h, s, b):
+    if h == s: return 'same' if b == h else 'both_changed'
+    if b == h: return 'house'
+    if b == s: return 'senate'
+    if min(h, s) < b < max(h, s): return 'between'
+    return 'neither'
+def short(it, extra=()):
+    o = {k: it[k] for k in ('id', 'dept', 'department', 'agency', 'label', 'context', 'where', 'nep', 'house', 'senate', 'bicam') if it.get(k) not in (None, '')}
+    for k in ('nep', 'house', 'senate', 'bicam'): o.setdefault(k, 0)
+    o['followed'] = followed(it['house'], it['senate'], it['bicam'])
+    for k in extra:
+        if it.get(k) is not None: o[k] = it[k]
+    return o
+
+real_lines = [it for it in items if it['type'] == 'line' and not it['artifact']] + pj_lines
+# whose version, by kind: count and the budget at stake (|House − Senate|)
+def whose(xs):
+    c = collections.Counter(); amt = collections.Counter()
+    for it in xs:
+        f = followed(it['house'], it['senate'], it['bicam'])
+        c[f] += 1; amt[f] += abs(it['house'] - it['senate']) if f not in ('same', 'both_changed') else abs(it['bicam'] - it['house'])
+    return {k: {'n': c[k], 'amount': amt[k]} for k in ('house', 'senate', 'between', 'neither', 'same', 'both_changed')}
+# activities: an activity's lines summed across its places. The line-level picture splits what is one decision: the Senate
+# moved DepEd's ₱31.2B for new school positions from the Central Office line to the regions' lines, and the report kept
+# that; as lines it reads "₱31.2B cut" plus seventeen raises, as an activity a small net change.
+acts = collections.OrderedDict()
+for it in real_lines:
+    r = row.get(it['id'], {})
+    above, where, fund, cls = split_path(r) if r.get('labels') else ([it['id']], [], None, None)
+    # The Senate lists its support to foreign-assisted projects purpose by purpose ("A. DAR — …" to "AU. DOTR — …",
+    # ₱102.9B); the House bill and the report have one purpose, "3. Support to Foreign-Assisted Projects".
+    if it['dept'] == UNPROG and len(above) == 2 and re.match(r'^[A-Z]{1,2}\. [A-Z]+ — ', above[1]):
+        above = ['PURPOSE(S)', '3. Support to Foreign-Assisted Projects']
+    k = (it['dept'], it['agency'].lower(), tuple(above), fund, cls)
+    a = acts.setdefault(k, {'lines': [], 'places': set()})
+    a['lines'].append(it); a['places'].add(' › '.join(where))
+activities = []
+for a in acts.values():
+    ls = a['lines']; top = max(ls, key=lambda it: abs(it['bicam'] - it['house']))
+    x = {k: top.get(k) for k in ('id', 'dept', 'department', 'agency', 'label', 'context', 'where')}
+    if len(ls) > 1: x['where'] = f"{len(a['places'])} places" if len(a['places']) > 1 else x['where']; x['label'] = re.sub(r'\s+$', '', x['label'])
+    x.update({v: sum(it[v] for it in ls) for v in ('nep', 'house', 'senate', 'bicam')}, n=len(ls))
+    activities.append(x)
+print('activities:', len(activities), 'from', len(real_lines), 'lines')
+by_kind = {'activities': whose([a for a in activities]), 'lines': whose([it for it in real_lines if not it.get('projects')])}
+for t in ('dpwh', 'fmr', 'hfep', 'nia'): by_kind[t] = whose([it for it in items if it['type'] == t])
+dept_whose = {d['id']: followed(d['house'], d['senate'], d['bicam']) for d in depts}
+
+# ---- the largest changes ----
+big_house = sorted((it for it in activities if it['bicam'] != it['house']), key=lambda it: -abs(it['bicam'] - it['house']))[:40]
+big_senate = sorted((it for it in activities if it['bicam'] != it['senate'] and it['house'] != it['senate']), key=lambda it: -abs(it['bicam'] - it['senate']))[:25]
+
+# ---- programs (project by project) ----
+def program(t):
+    xs = [it for it in items if it['type'] == t]
+    def s(pred, f=lambda it: it['bicam'] - it['house']):
+        ys = [it for it in xs if pred(it)]; return {'n': len(ys), 'house': sum(it['house'] for it in ys), 'senate': sum(it['senate'] for it in ys), 'bicam': sum(it['bicam'] for it in ys)}
+    return {
+        'n': len(xs), 'house': sum(it['house'] for it in xs), 'senate': sum(it['senate'] for it in xs), 'bicam': sum(it['bicam'] for it in xs),
+        'nep': sum(it['nep'] for it in xs),
+        'kept': s(lambda it: it['house'] > 0 and it['bicam'] == it['house']),
+        'raised': s(lambda it: it['house'] > 0 and it['bicam'] > it['house']),
+        'cut': s(lambda it: 0 < it['bicam'] < it['house']),
+        'removed': s(lambda it: it['house'] > 0 and it['bicam'] == 0),
+        'senate_added_kept': s(lambda it: it['house'] == 0 and it['senate'] > 0 and it['bicam'] > 0),
+        'senate_added_dropped': s(lambda it: it['house'] == 0 and it['senate'] > 0 and it['bicam'] == 0),
+        'new': s(lambda it: it['new']),
+        'house_inserted': s(lambda it: it['house'] > 0 and it['nep'] == 0),
+        'house_inserted_removed': s(lambda it: it['house'] > 0 and it['nep'] == 0 and it['bicam'] == 0),
+    }
+programs = {t: program(t) for t in ('dpwh', 'fmr', 'hfep', 'nia')}
+D = [it for it in items if it['type'] == 'dpwh']
+dpwh = {
+    'raised': [short(it, ('region', 'office')) for it in sorted((x for x in D if x['house'] > 0 and x['bicam'] > x['house']), key=lambda x: -(x['bicam'] - x['house']))[:25]],
+    'removed': [short(it, ('region', 'office')) for it in sorted((x for x in D if x['house'] > 0 and x['bicam'] == 0), key=lambda x: -x['house'])[:25]],
+    'new': [short(it, ('region', 'office')) for it in sorted((x for x in D if x['new']), key=lambda x: -x['bicam'])[:25]],
+    'programs': [], 'regions': [],
+}
+# One name per program and region: the Senate's annex prints "CONVERGENCE AND SPECIAL SUPPORT PROGRAM" and "MIMAROPA Region".
+CANON = {'mimaropa region': 'MIMAROPA'}
+for key, idx in (('programs', 1), ('regions', None)):
+    g = collections.defaultdict(list); shown = {}
+    for it in D:
+        k = (it['region'] if idx is None else (it['path'][idx] if len(it['path']) > idx else '—')) or '—'
+        c = CANON.get(k.lower(), k); kk = c.lower()
+        if kk not in shown or (shown[kk].isupper() and not c.isupper()): shown[kk] = c
+        g[kk].append(it)
+    dpwh[key] = sorted(({'name': shown[k], 'n': len(v), 'house': sum(x['house'] for x in v), 'senate': sum(x['senate'] for x in v), 'bicam': sum(x['bicam'] for x in v),
+                         'removed_n': sum(1 for x in v if x['house'] > 0 and x['bicam'] == 0), 'new_n': sum(1 for x in v if x['new'])} for k, v in g.items()),
+                       key=lambda x: -x['bicam'])
+
+# ---- foreign-assisted projects: lines under "Foreign-Assisted Project(s)" and DPWH's "Foreign-assisted projects" ----
+# The report cuts their programmed budget (DOTr's railways, DPWH's loan projects) while Unprogrammed Appropriations'
+# support to foreign-assisted projects rises: budget that waits for revenue instead of being programmed.
+FA = [it for it in items if not it['artifact'] and it['type'] in ('line', 'dpwh') and any(x.lower().startswith('foreign-assisted project') for x in it['path'])]
+fa_d = collections.defaultdict(list)
+for it in FA: fa_d[it['department']].append(it)
+fa_sum = lambda v: {'n': len(v), **{k: sum(x[k] for x in v) for k in ('nep', 'house', 'senate', 'bicam')}}
+ua_fap = next(a for a in activities if a['dept'] == UNPROG and a['label'] == 'Support to Foreign-Assisted Projects')
+foreign_assisted = {
+    **fa_sum(FA),
+    'by_department': sorted(({'department': k, **fa_sum(v)} for k, v in fa_d.items()), key=lambda x: x['bicam'] - x['house']),
+    'unprogrammed': {k: ua_fap[k] for k in ('nep', 'house', 'senate', 'bicam')},
+    'largest': [short(it, ('type', 'region', 'office')) for it in sorted(FA, key=lambda it: it['bicam'] - it['house'])[:20]],
+}
+print('foreign-assisted (programmed):', {k: foreign_assisted[k] for k in ('n', 'house', 'senate', 'bicam')}, 'unprogrammed support:', foreign_assisted['unprogrammed'])
+
+# ---- new in the report, and House items it doesn't fund ----
+def group(xs, val):
+    g = collections.defaultdict(lambda: [0, 0])
+    for it in xs: g[(it['department'], it['type'])][0] += 1; g[(it['department'], it['type'])][1] += val(it)
+    return [{'department': k[0], 'type': k[1], 'n': v[0], 'amount': v[1]} for k, v in sorted(g.items(), key=lambda kv: -kv[1][1])]
+NEW = [it for it in items if it['new']]
+DROP = [it for it in items if it['house'] > 0 and it['bicam'] == 0 and not it['artifact']]
+new_items = {'n': len(NEW), 'amount': sum(it['bicam'] for it in NEW), 'groups': group(NEW, lambda it: it['bicam']),
+             'largest': [short(it, ('type',)) for it in sorted(NEW, key=lambda it: -it['bicam'])[:25]]}
+dropped = {'n': len(DROP), 'house': sum(it['house'] for it in DROP), 'groups': group(DROP, lambda it: it['house']),
+           'largest': [short(it, ('type',)) for it in sorted(DROP, key=lambda it: -it['house'])[:25]]}
+
+# ---- the update to the Bicam page (2026-12-23): before (public, approved values only) and after ----
+st0 = collections.Counter('pending' if it['before_state'] in ('not set', 'draft') else it['before_state'] for it in items)
+st1 = collections.Counter('carried over' if it['bicam'] == it['house'] else 'decided' for it in items)
+ov_rows = [it for it in items if it['overrode'] and not it['artifact']]
+ph_rows = [it for it in items if it['overrode'] and it['artifact']]
+byd = collections.defaultdict(lambda: [0, 0])
+for it in ov_rows: byd[it['department']][0] += 1; byd[it['department']][1] += it['bicam'] - it['before']
+update = {
+    'set_on': '2026-12-23',
+    'entries': {'first': plans[0]['entries'], 'corrections': plans[1]['entries'] + plans[2]['entries'], 'already': plans[0]['skipped']['already']},
+    'items': len(items),
+    # As the public page counted them (its API, before and after): an item an encoder decided at the House bill's amount
+    # stays decided (126 of them); the change report's CSV calls those carried over.
+    'status_before': {'decided': API0['decided']['lines'], 'carried over': API0['decided']['carried_over'],
+                      'pending': len(items) - sum(1 for it in items if it['new']) - API0['decided']['lines'] - API0['decided']['carried_over'],
+                      'new': sum(1 for it in items if it['new'])},
+    'status_after': {'decided': API1['decided']['lines'], 'carried over': API1['decided']['carried_over'],
+                     'decided_at_house': API1['decided']['lines'] - st1.get('decided', 0)},
+    'changed_on_page': sum(1 for it in items if it['bicam'] != it['before']),
+    'overridden': {'n': len(ov_rows), 'placeholders': len(ph_rows),
+                   'by_department': [{'department': k, 'n': v[0], 'change': v[1]} for k, v in sorted(byd.items(), key=lambda kv: -kv[1][0])],
+                   'largest': [dict(short(it), was=it['before']) for it in sorted(ov_rows, key=lambda it: -abs(it['bicam'] - it['before']))[:20]]},
+    'carried_changed': sum(1 for it in items if it['before_state'] == 'carried over' and it['bicam'] != it['before']),
+    'delayed_flags_off': sum(1 for d in API0['departments'] if d['posting_delayed']),
+    'decided_before_api': API0['decided'],
+}
+annex = json.load(open(W + 'work/annex/summary.json')); dsum = json.load(open(W + 'work/dpwh/summary.json'))
+out = {
+    'built_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+    'senate_version': ov.get('senate'),
+    'ceiling': ov['totals']['programmed']['nep'],
+    'totals': totals, 'departments': depts, 'dept_followed': dept_whose,
+    'followed': by_kind, 'big_vs_house': [short(it, ('n',)) for it in big_house], 'big_vs_senate': [short(it, ('n',)) for it in big_senate],
+    'programs': programs, 'dpwh': dpwh, 'foreign_assisted': foreign_assisted, 'new_items': new_items, 'dropped': dropped, 'update': update,
+    'source': {'dpwh_projects': dsum['enrolled_projects'], 'dpwh_total': dsum['enrolled_total'],
+               'fmr_total': annex['fmr']['enrolled_list_total'], 'agencies': [{'name': a['name'], 'no': a['no']} for a in json.load(open(W + 'work/map/gaa-2027.json'))['agencies']]},
+    'checks': {'departments': len(depts), 'departments_match': sum(1 for d in depts if d['bicam'] is not None) if not bad else len(depts) - len(bad),
+               'grand_total_match': totals['total']['bicam'] == 4606066495000},
+}
+json.dump(out, open(args.out, 'w'), ensure_ascii=False, separators=(',', ':'))
+print('wrote', args.out, os.path.getsize(args.out) // 1024, 'KB')
+print('whose (lines):', {k: v['n'] for k, v in by_kind['lines'].items()})
+print('whose (activities):', {k: v['n'] for k, v in by_kind['activities'].items()})
+print('totals:', {k: v['bicam'] for k, v in totals.items()})

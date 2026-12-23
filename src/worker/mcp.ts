@@ -748,12 +748,12 @@ const TOOLS: Tool[] = [
     name: "get_bicam_2027_overview",
     title: "Bicam: the FY2027 bicameral conference, line by line",
     description:
-      "The FY2027 budget in the bicameral conference as it stands: the programmed and unprogrammed totals for the NEP, " +
+      "The FY2027 budget as the bicameral conference settled it: the programmed and unprogrammed totals for the NEP, " +
       "the House bill, the Senate's version and the bicam; the bicam's programmed total against the NEP's ceiling " +
-      "(Congress can't appropriate more); how many lines the conference has decided and when last; and every " +
-      "department's totals with its id. A line's bicam amount is the conference's decision once approved (decided), " +
-      "else its starting amount (the House bill's unless the meta says otherwise). The conference is done but its " +
-      "committee report is pending and BetterGov is still reconciling its work: say so when you report a figure. Start here for any bicameral conference question.",
+      "(Congress can't appropriate more); how many lines the conference changed; and every department's totals with its " +
+      "id. The bicam is final: every amount is the committee report's (the General Appropriations Act as enrolled, " +
+      "2026-12-23), decided where it differs from the House bill's, carried over where it's the same. The report still " +
+      "needs both chambers' ratification and the President's signature (who may veto items): say so when you report a figure. Start here for any bicameral conference question.",
     inputSchema: { type: "object", properties: {} },
     handler: (env) => bicamOverview(env),
   },
@@ -762,13 +762,14 @@ const TOOLS: Tool[] = [
     title: "Bicam: one department, line by line",
     description:
       "One department's lines and projects (DPWH's projects one by one) with the NEP, House bill, Senate and bicam " +
-      "amounts, whether the conference decided each (and when), its headings and PDF pages. Filter to decided lines, to " +
-      "lines where two versions differ, or by words; page with cursor. Department ids come from get_bicam_2027_overview.",
+      "amounts (the bicam's the committee report's), whether the conference changed each from the House bill (decided), its " +
+      "headings and PDF pages. Filter to decided lines, to lines where two versions differ, or by words; page with cursor. " +
+      "Department ids come from get_bicam_2027_overview.",
     inputSchema: {
       type: "object",
       properties: {
         id: { type: "string", description: "Department id, e.g. 'department-of-health'" },
-        decided: { type: "boolean", description: "true: only lines the conference decided; false: only those it hasn't" },
+        decided: { type: "boolean", description: "true: only lines the conference changed from the House bill (decided); false: only those it carried over" },
         differ: { type: "string", enum: ["nep-house", "house-senate"], description: "Only lines where these two versions differ" },
         query: { type: "string", description: "Words in the headings, a project's title, office or region" },
         limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
@@ -787,11 +788,12 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_bicam_2027_changes",
-    title: "Bicam: the conference's decisions",
+    title: "Bicam: how the decisions were encoded",
     description:
-      "The bicameral conference's decisions as BetterGov's encoders approved them, newest first: each line or project, " +
-      "its decided amount beside the NEP, House bill and Senate amounts, and when; a withdrawn decision (the line is " +
-      "pending again) and corrections too. Filter by department, or take only the changes after a seq you already have.",
+      "History: the bicameral conference's decisions as BetterGov's encoders approved them, newest first (each line or " +
+      "project, its amount beside the NEP, House bill and Senate amounts, and when; withdrawn decisions and corrections " +
+      "too), ending with the committee report's amounts on 2026-12-23. The amounts are final now; for them, use " +
+      "get_bicam_2027_overview and get_bicam_2027_department. Filter by department, or take only the changes after a seq.",
     inputSchema: {
       type: "object",
       properties: {

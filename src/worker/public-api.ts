@@ -48,6 +48,7 @@ import {
   hgabRegions,
 } from "./hgab-api";
 import { bicamChanges, bicamDepartment, bicamOverview } from "./bicam-api";
+import { BICAM_FINAL } from "../lib/bicam";
 
 export const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026] as const;
 
@@ -989,6 +990,8 @@ export function preflight(): Response {
 
 /** Live data (Live Bicam): a few seconds' cache, here and at the edge. */
 function okLive(body: unknown): Response {
+  // The bicam is final (static amounts): cached like the other versions' answers.
+  if (BICAM_FINAL) return ok(body);
   return Response.json(body, { headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=15, s-maxage=15" } });
 }
 

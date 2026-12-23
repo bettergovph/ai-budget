@@ -17,6 +17,9 @@ and "make the input visible immediately instead of inline editing".
 | Public | `/bicam/2027` ("Live Bicam", the tab after Overview; in the sitemap) | read only; the site's header; a line the conference hasn't decided carries over its starting amount (the House bill's) in grey, a decided one is black (Jason, 2026-12-12: "the pending lines can carry over the previous values now"; it read — from 2026-12-11); totals are the whole amount as it stands, decided lines at their decisions and the rest at their starting amounts ("it should sum all and not just the changes"), with "3 of 40 decided"; the bar shows the bicam total against the ceiling and how many lines are decided; no encoder's name or note |
 | Editor | `/bicam/2027/editor` (linked from nowhere, noindex) | no site header; Clerk sign-in first, then the Worker checks `bicam_editors`; an input per amount |
 
+**Static since 2026-12-23** (see "Static since 2026-12-23" at the end): the bicam's amounts are in the static data like
+the House bill's and the Senate's; the log is history and the editor takes no more edits.
+
 Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.tsx` and `src/pages/BicamEditor.tsx`
 (the sign-in gate, the only one that loads Clerk). Sub-pages: `/d/<dept>`, `/annex/<key>`, and the log: the public's
 `/changes` (every change, no names), the editor's `/log` (every edit, names, notes, undo).
@@ -106,6 +109,38 @@ some reconciliation difficulties."
   budget. Posting it here is delayed while BetterGov reconciles the figures; until then its lines may still read as
   pending or carried over." (`DELAYED_TEXT`, src/lib/bicam.ts), a tag beside it on the General Summary and the Approved
   page, and an orange dot in the files. The API: `posting_delayed` on every department, and `posting_delayed_note`.
+
+## Not yet itemized (2026-12-14)
+
+Jason, with the DPWH matrix (₱649,056,577K): "work out how we can enter this for DPWH", then "What's important is the
+649,056,577 based on the image". The matrix gives DPWH's programs only as totals, and they match neither the House's
+nor the Senate's projects, nor any mix of the two (Network Development is above the higher of the two for every
+project; Convergence is above the House's plus every Senate insertion). The conference has its own project list, not
+out yet.
+
+- **One line per matrix row** the conference gives only as a total: `scripts/bicam/unitemized-2027.json` (id `u:…`, the
+  heading it goes first under, `m` the matrix row as printed), added to the built department files by
+  `scripts/bicam/add_unitemized.py` (run.sh runs it after the build; safe to run again). The line has no amount in any
+  version (`o: "bicam"`); the editor tags it "Not yet itemized" and shows its matrix row.
+- **Its amount** is the row's total less what the lines and projects under its heading come to (pending ones at their
+  starting amounts), so the heading and the department add up to the conference's while the projects wait. When the
+  list is out, encode the projects and bring the line back to 0. An approved project under the heading before then
+  moves the heading's total: change the line by as much.
+- **DPWH (2026-12-14)**: 11 lines (Support to Operations' maintenance, repair and rehabilitation; the five Op
+  programs; LFP National Building Program; the four FAP rows), encoded with the PPP Strategic Support Fund (the
+  Senate's ₱500M) after Francis's four lines: DPWH ₱649,056,577,000, as the matrix. A matrix "Op:" row is its program
+  without its foreign-assisted projects; Op: Flood counts the Senate's NCR river-basin program, Op: Convergence the
+  Senate's own Convergence insertions, LFP: NBP the Senate's National Building Program buildings. The matrix's STO
+  maintenance row (₱22,933,634K) and the rows below the screenshot (₱1,556,631K, unchanged) together are Support to
+  Operations less Pre-FS/DED, right-of-way and contractual obligations; the bicam's cut there (₱12,198,000K) is ₱3.198B
+  deeper than the Senate's two lines, with no split given.
+- **DOTr (2026-12-14)**: 7 lines, for the matrix rows whose change the matrix doesn't split between lines: six
+  foreign-assisted projects (MMSP, NSCR, NDADP, NCICPP, MSCIP, DPTMP: loan proceeds and GOP counterpart) and MARINA's
+  Management Information System (+₱100M on PS/MOOE/CO). With Francis's lines, the Senate's airports, Libreng Sakay,
+  LTFRB building and busway (each Senate insertion printed at three levels: the Central Office row is the one encoded,
+  its NCR twin carried at 0), OTS and the Coast Guard (the Senate's), and PNR's subsidy (₱393,432K, in Budgetary
+  Support to Government Corporations), and every other line carried over: DOTr ₱222,078,538,000, as the matrix.
+- **The API** names the line's kind in `only_in`: `"bicam"`.
 
 ## The log (D1)
 
@@ -219,3 +254,102 @@ overview's (`StageNotice` in `Nep2027Story.tsx`) and the public Bicam page's (`O
 "Report pending", no dot). The public bar reads "Up to date" without the pulse (the editor keeps "Live"). The API's
 `meta.notice` (`BICAM_NOTICE`) and the MCP tool descriptions say the conference is done and the report pending. When the
 report is out: move `current` to the GAA, rewrite the three notices, and add the bicam to the landing page's chapter 5.
+
+## The committee report (2026-12-23)
+
+Jason: "Here's the drive for the bicam report. We need to update our numbers based on this. This includes the annexes as
+well. Backup first the live bicam values and give me a report of what was changed." The report is the GAA as enrolled
+(Volumes I-A, I-B, I-C and II, the General Summary, the Joint Explanation and the provisions matrix), "BICAM Report
+(H.B. No. 10858)". Every bicam amount now follows it, as log entries (signed by an admin, note "Bicameral conference committee
+report …"): approved 1 (decided) where the report's amount differs from the House bill's, 2 (carried over) where it's
+the same. The "Decided, posting delayed" flags went off.
+
+How it was read (scripts outside the repo, `/data/bicam-report-2027/`):
+- **Lines**: Volumes I-A and I-B parsed with `scripts/hgab-lines/parse_hb.py` (the enrolled print has no line
+  numbers: they're synthesised from the row spacing, and each page's margin from the amount column's right edge), then
+  matched to the House bill's line items by agency name and full path. Lines the report has and the House doesn't go on
+  the Senate's or the NEP's line where one matches (same agency and class, near-identical title, same amount), else they
+  are new lines. A House line with no exact match is paired with a leftover report line in the same agency, place and
+  expense class when the titles agree in any word order, or one contains the other at the House's or the Senate's
+  amount (the report renames some: NIA's eight new national irrigation projects, DA's "Agri-Transport Support and
+  Infrastructure Project", DOTr's "Active Transport Program"). A pairing with a Senate line needs a word that tells
+  them apart in common (the Senate's print labels several DOTr airports "Borongan Airport"). Every department adds up to
+  the report's General Summary exactly.
+- **DepEd's non-implementing schools list**: `parse_annex_deped.py` on the enrolled Volume I-B.
+- **DPWH**: Volume I-C (17,446 projects, ₱609,078,158,000) matched to the House and Senate projects by title within
+  office, region and activity; a low-confidence match is kept only if its place names and numbers agree, else the
+  House/Senate project goes to 0 and the report's is a new project. DPWH's Operations lines in Volume I-B are 0 (the
+  project tree carries them), as are the `u:` not-yet-itemized lines (DPWH's and DOTr's).
+- **Farm-to-market roads, HFEP, NIA**: the enrolled lists (Volume I-B annexes) matched the same way.
+
+**Corrections.** The first pass (55,861 entries) missed the renamed House lines (it set them to 0 and added them again
+as new) and paired six Senate lines by a loose title match; a re-check added 56 entries (renamed House lines back at
+the report's amounts, the 21 copies cleared with a NULL entry, the airports and the LTFRB building on lines of their
+own, Sorsogon State University's ₱60M on the Senate's dormitories line). No department total changed.
+
+**Change report**: `/data/bicam-report-2027/report/bicam-report-changes.md` (department totals before and after,
+decisions the report overrode, new and dropped items, DPWH and annexes, caveats) and two CSVs (every item; changed items
+only). The scripts that read and matched the report and wrote the log entries are in `scripts/bicam/report-2027/`
+(paths point at `/data/bicam-report-2027/`; the parsed report and the maps are there, not in the repo).
+
+Data (`scripts/bicam/add_gaa.py`, run by `run.sh` after `add_unitemized.py`): every id a department file held more
+than once (DepEd's schools list, printed without line numbers, and six House lines sharing a page and line) gets `:` and
+six hex digits of its place; and the lines, projects and agencies the report itemizes that no version has, from
+`scripts/bicam/gaa-2027.json`, with `o: "gaa"` and `gp` (the report's page). The page and the API mark them "Bicam
+report only" (`only_in: "gaa"`). The notices (landing, NEP overview, Bicam page, API, MCP, /docs) say the report is out;
+the stages still mark Ratification current until both chambers have ratified it.
+
+## Executive report (unlinked, 2026-12-23)
+
+Jason: "can you make me the bicam report page similar to our other report pages". `/bicam/2027/report/*`
+(`src/pages/BicamReport.tsx`, `src/bicam-report.css`) in the Senate report's shell (`hgab-review-report.css`,
+`senate.css`): a bar, pages on the left, cards, findings and tables. Not in any menu or the sitemap, noindex (`seo.ts`,
+X-Robots-Tag), "Under citizen review … please don't share it". Ten pages: Overview, The whole bill, House or Senate?,
+Largest changes, Infrastructure programs, DPWH, Foreign-assisted projects, New and dropped, Our update, About. Item rows
+link to the Bicam page (`/bicam/2027/d/<dept>?item=<id>`). Nothing about encoders: no names, no drafts.
+
+Figures: `bicam/2027/report.json` from `scripts/bicam/report-2027/build_report.py` (reads `/data/bicam-report-2027/`:
+the General Summary, the change report's item CSV, the patched rows, the plans, and the public API before and after
+the update; writes `data/bicam/2027/report.json`, uploaded with `upload:bicam`). Rules worth knowing:
+- **Activities, not lines**, for "whose amount" and the largest changes: a program, activity or project with its
+  expense class and fund source, its lines summed across regions and offices. Line by line, one decision reads as many
+  (the Senate moved DepEd's ₱31.2B for new school positions from the Central Office line to the regions' lines; as
+  lines, "₱31.2B cut" plus seventeen raises). Both counts are on the page.
+- The Senate's 54 lettered unprogrammed purposes ("A. DAR — …" to "AU. DOTR — …", ₱102.9B) count as the one
+  purpose the House bill and the report have, "Support to Foreign-Assisted Projects".
+- A line's name comes from its full path (the most specific heading, with fund source and expense class); the change
+  report's label is only the path's last three parts.
+- A 0 can mean moved: DA's Animal Industry Development and Competitiveness Program (₱20.0B) is 0 in the Senate's
+  version and the report, and DA ends only ₱1.65B below the House; the page says so.
+- Statuses are the public page's (its API): 126 items an encoder decided at the House amount stay decided.
+
+## Static since 2026-12-23
+
+Jason: "instead of edit entries it can now be hardcoded the same way with our house, senate, versions right? as it's
+unlikely we will be editing it further. This makes our bicam static from now on instead of relying on bicam_logs from
+now on."
+
+- **The amounts:** `scripts/bicam/freeze_final.py <log sqlite>` reads a copy of `bicam_log` (`wrangler d1 export`, or the
+  local D1 file seeded from it) and computes each item's amount as the public API did (newest approved entry, else the
+  House bill's; a line its projects set follows them). It refuses drafts, base settings and orphan ids, and with
+  `--check <saved /api/v1/bicam/2027>` that every department equals the API's. It writes
+  `scripts/bicam/final-2027.json`: `departments` (43 totals) and `amounts` (only the 4,556 ids whose amount differs
+  from the House bill's), with the log's last seq (93,999) and time (2026-12-23T06:12:28Z).
+- **The data:** `scripts/bicam/add_final.py` (the last step of `run.sh`, after `add_gaa.py`) puts `b` on every line,
+  project and node; `bicam`, `decided` and `carried` on departments; `bicam` on agencies, the overview rows, the annexes
+  and the totals; and `final` (source, set_on, log) on the overview. It stops if a department differs from
+  final-2027.json or an amount is missing. Idempotent. Programmed ₱4,494,082,001,000 (the ceiling), unprogrammed
+  ₱111,984,494,000; DPWH ₱649,056,577,000.
+- **Status:** decided where the report's amount differs from the House bill's (4,556), carried over where it's the same
+  (66,823). Under the log, 126 items an encoder approved at the House amount counted as decided (4,682); static, they
+  are carried over. The executive report's "Our update" keeps the log's counts (it describes the update as applied).
+- **The code:** `BICAM_FINAL` (`src/lib/bicam.ts`). The page builds its values from `b` (`staticValues`), never polls
+  and never reads the log except for history (`/changes`, an item's panel). The editor shows "The bicam is final"
+  (`Final` in `src/pages/BicamEditor.tsx`); the Worker answers 410 `bicam_final` to every write (edit, undo, bulk,
+  settings). The public API and MCP read `b` (`meta.final: true`, `meta.source`); `decided=true` means changed from
+  the House bill; answers are cached like the other versions' (5 min, 1 h at the edge) instead of 15 s.
+- **Deploy order:** upload `bicam/2027/` to R2 first (the new fields are additive; the old code ignores them), then
+  deploy the code. Code without the new data reads every bicam amount as the House bill's.
+- **A correction** (the team is still verifying): change `scripts/bicam/final-2027.json` (the amount by id, and the
+  department total), rerun `scripts/bicam/run.sh` (or just `add_final.py --out data/bicam/2027`), upload, and log it on
+  the page. Don't write to `bicam_log` again; it stays as it was on 2026-12-23 (93,999 entries).

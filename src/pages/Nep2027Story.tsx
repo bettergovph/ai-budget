@@ -317,12 +317,12 @@ function StageNotice() {
           Notice · Where the 2027 budget is now
         </p>
         <h2 id="story-notice-title" className="story-notice-title">
-          The bicameral conference is done. We're waiting for its committee report.
+          The bicameral conference committee report is out.
         </h2>
         <p className="story-notice-body">
           Both chambers approved their versions of the 2027 budget on third reading, and the bicameral conference has settled
-          them into one text. Its committee report, which both chambers then ratify, isn't out yet. You are reading the NEP,
-          where the budget started.
+          them into one text: its committee report, which both chambers then ratify. You are reading the NEP, where the budget
+          started; the Bicam page has the report's amounts.
         </p>
       </div>
       <Link className="story-notice-cta" to="/bicam/2027">
