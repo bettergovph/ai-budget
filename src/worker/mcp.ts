@@ -750,9 +750,9 @@ const TOOLS: Tool[] = [
     description:
       "The FY2027 budget as the bicameral conference settled it: the programmed and unprogrammed totals for the NEP, " +
       "the House bill, the Senate's version and the bicam; the bicam's programmed total against the NEP's ceiling " +
-      "(Congress can't appropriate more); how many lines the conference changed; and every department's totals with its " +
+      "(Congress can't appropriate more); how many lines the bicam report changed from the House bill; and every department's totals with its " +
       "id. The bicam is final: every amount is the committee report's (the General Appropriations Act as enrolled, " +
-      "2026-12-23), decided where it differs from the House bill's, carried over where it's the same. The report still " +
+      "2026-12-23), changed where it differs from the House bill's, unchanged where it's the same. The report still " +
       "needs both chambers' ratification and the President's signature (who may veto items): say so when you report a figure. Start here for any bicameral conference question.",
     inputSchema: { type: "object", properties: {} },
     handler: (env) => bicamOverview(env),
@@ -762,14 +762,14 @@ const TOOLS: Tool[] = [
     title: "Bicam: one department, line by line",
     description:
       "One department's lines and projects (DPWH's projects one by one) with the NEP, House bill, Senate and bicam " +
-      "amounts (the bicam's the committee report's), whether the conference changed each from the House bill (decided), its " +
-      "headings and PDF pages. Filter to decided lines, to lines where two versions differ, or by words; page with cursor. " +
+      "amounts (the bicam's the committee report's), whether the report changed each from the House bill (status changed " +
+      "or unchanged), its headings and PDF pages. Filter to changed lines, to lines where two versions differ, or by words; page with cursor. " +
       "Department ids come from get_bicam_2027_overview.",
     inputSchema: {
       type: "object",
       properties: {
         id: { type: "string", description: "Department id, e.g. 'department-of-health'" },
-        decided: { type: "boolean", description: "true: only lines the conference changed from the House bill (decided); false: only those it carried over" },
+        changed: { type: "boolean", description: "true: only lines the bicam report changed from the House bill; false: only those it left unchanged" },
         differ: { type: "string", enum: ["nep-house", "house-senate"], description: "Only lines where these two versions differ" },
         query: { type: "string", description: "Words in the headings, a project's title, office or region" },
         limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
@@ -779,7 +779,7 @@ const TOOLS: Tool[] = [
     },
     handler: (env, a) =>
       bicamDepartment(env, requireStr(a, "id"), {
-        decided: typeof a.decided === "boolean" ? a.decided : undefined,
+        changed: typeof a.changed === "boolean" ? a.changed : typeof a.decided === "boolean" ? a.decided : undefined,
         differ: str(a, "differ") === "nep-house" || str(a, "differ") === "house-senate" ? (str(a, "differ") as "nep-house" | "house-senate") : undefined,
         query: str(a, "query"),
         limit: Math.min(Math.max(num(a, "limit") ?? 500, 1), 5000),
