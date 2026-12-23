@@ -17,6 +17,9 @@ and "make the input visible immediately instead of inline editing".
 | Public | `/bicam/2027` ("Live Bicam", the tab after Overview; in the sitemap) | read only; the site's header; a line the conference hasn't decided carries over its starting amount (the House bill's) in grey, a decided one is black (Jason, 2026-12-12: "the pending lines can carry over the previous values now"; it read — from 2026-12-11); totals are the whole amount as it stands, decided lines at their decisions and the rest at their starting amounts ("it should sum all and not just the changes"), with "3 of 40 decided"; the bar shows the bicam total against the ceiling and how many lines are decided; no encoder's name or note |
 | Editor | `/bicam/2027/editor` (linked from nowhere, noindex) | no site header; Clerk sign-in first, then the Worker checks `bicam_editors`; an input per amount |
 
+**Static since 2026-12-23** (see "Static since 2026-12-23" at the end): the bicam's amounts are in the static data like
+the House bill's and the Senate's; the log is history and the editor takes no more edits.
+
 Both are `src/components/BicamApp.tsx` (`mode`); the pages are `src/pages/Bicam.tsx` and `src/pages/BicamEditor.tsx`
 (the sign-in gate, the only one that loads Clerk). Sub-pages: `/d/<dept>`, `/annex/<key>`, and the log: the public's
 `/changes` (every change, no names), the editor's `/log` (every edit, names, notes, undo).
@@ -319,3 +322,34 @@ the update; writes `data/bicam/2027/report.json`, uploaded with `upload:bicam`).
 - A 0 can mean moved: DA's Animal Industry Development and Competitiveness Program (₱20.0B) is 0 in the Senate's
   version and the report, and DA ends only ₱1.65B below the House; the page says so.
 - Statuses are the public page's (its API): 126 items an encoder decided at the House amount stay decided.
+
+## Static since 2026-12-23
+
+Jason: "instead of edit entries it can now be hardcoded the same way with our house, senate, versions right? as it's
+unlikely we will be editing it further. This makes our bicam static from now on instead of relying on bicam_logs from
+now on."
+
+- **The amounts:** `scripts/bicam/freeze_final.py <log sqlite>` reads a copy of `bicam_log` (`wrangler d1 export`, or the
+  local D1 file seeded from it) and computes each item's amount as the public API did (newest approved entry, else the
+  House bill's; a line its projects set follows them). It refuses drafts, base settings and orphan ids, and with
+  `--check <saved /api/v1/bicam/2027>` that every department equals the API's. It writes
+  `scripts/bicam/final-2027.json`: `departments` (43 totals) and `amounts` (only the 4,556 ids whose amount differs
+  from the House bill's), with the log's last seq (93,999) and time (2026-12-23T06:12:28Z).
+- **The data:** `scripts/bicam/add_final.py` (the last step of `run.sh`, after `add_gaa.py`) puts `b` on every line,
+  project and node; `bicam`, `decided` and `carried` on departments; `bicam` on agencies, the overview rows, the annexes
+  and the totals; and `final` (source, set_on, log) on the overview. It stops if a department differs from
+  final-2027.json or an amount is missing. Idempotent. Programmed ₱4,494,082,001,000 (the ceiling), unprogrammed
+  ₱111,984,494,000; DPWH ₱649,056,577,000.
+- **Status:** decided where the report's amount differs from the House bill's (4,556), carried over where it's the same
+  (66,823). Under the log, 126 items an encoder approved at the House amount counted as decided (4,682); static, they
+  are carried over. The executive report's "Our update" keeps the log's counts (it describes the update as applied).
+- **The code:** `BICAM_FINAL` (`src/lib/bicam.ts`). The page builds its values from `b` (`staticValues`), never polls
+  and never reads the log except for history (`/changes`, an item's panel). The editor shows "The bicam is final"
+  (`Final` in `src/pages/BicamEditor.tsx`); the Worker answers 410 `bicam_final` to every write (edit, undo, bulk,
+  settings). The public API and MCP read `b` (`meta.final: true`, `meta.source`); `decided=true` means changed from
+  the House bill; answers are cached like the other versions' (5 min, 1 h at the edge) instead of 15 s.
+- **Deploy order:** upload `bicam/2027/` to R2 first (the new fields are additive; the old code ignores them), then
+  deploy the code. Code without the new data reads every bicam amount as the House bill's.
+- **A correction** (the team is still verifying): change `scripts/bicam/final-2027.json` (the amount by id, and the
+  department total), rerun `scripts/bicam/run.sh` (or just `add_final.py --out data/bicam/2027`), upload, and log it on
+  the page. Don't write to `bicam_log` again; it stays as it was on 2026-12-23 (93,999 entries).

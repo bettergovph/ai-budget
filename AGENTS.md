@@ -379,6 +379,11 @@ change report: `docs/bicam-2027.md`, "The committee report"; the matching script
 **Executive report** `/bicam/2027/report/*` (2026-12-23, unlinked, noindex, "please don't share it"), in the Senate report's
 shell: `src/pages/BicamReport.tsx`, figures from `bicam/2027/report.json` (`scripts/bicam/report-2027/build_report.py`;
 activities rather than lines for "whose amount" and the largest changes). Docs: `docs/bicam-2027.md`, "Executive report".
+**Static since 2026-12-23** (Jason: "it can now be hardcoded the same way with our house, senate, versions"): the bicam
+amount is `b` in the static data (`scripts/bicam/final-2027.json` frozen from the log by `freeze_final.py`, written by
+`add_final.py`, the last step of `run.sh`); `BICAM_FINAL` in `src/lib/bicam.ts` makes the page, the API and MCP read it
+(no polling), the editor show "final" and the Worker refuse writes (410). `bicam_log` is history only (`/changes`).
+Corrections go in final-2027.json. Upload the data before deploying code. Docs: `docs/bicam-2027.md`, "Static since 2026-12-23".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 
