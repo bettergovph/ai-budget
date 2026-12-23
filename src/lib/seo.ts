@@ -205,6 +205,15 @@ export function pageMeta(pathname: string): PageMeta {
         "beside the House bill and the Senate's version: projects put back, left out and added, by region and district.",
     };
   }
+  if (p === "/bicam/2027/double-appropriations") {
+    return {
+      title: `Double appropriations in DPWH in the 2027 bicam report · ${SITE}`,
+      description:
+        "Pairs of DPWH lines funded twice, followed from the FY 2027 NEP through the House bill and the Senate's version to the bicameral " +
+        "conference committee report: which are still double, which the bicam made double again or for the first time, which were fixed, " +
+        "and the printed page of every line.",
+    };
+  }
   if (p === "/bicam/2027/foreign-assisted") {
     return {
       title: `Foreign-assisted projects in the 2027 bicam report · ${SITE}`,

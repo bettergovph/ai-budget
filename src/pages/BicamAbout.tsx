@@ -184,6 +184,7 @@ function Data() {
     { path: 'bicam/2027/d/<department>.json', what: 'One department’s lines and projects with the NEP, House bill, Senate and bicam amounts, headings and PDF pages (DPWH’s is the largest).' },
     { path: 'bicam/2027/programs/<dpwh|fmr|hfep|nia>/projects.parquet', what: 'One project list, a row per project: the four amounts, the labels, region, office, program line and every version’s page (Parquet; the program pages query it).' },
     { path: 'bicam/2027/programs/<dpwh|fmr|hfep|nia>/summary.json', what: 'The same list added up: by label, region, program line and office.' },
+    { path: 'bicam/2027/double-appropriations.json', what: 'The DPWH pairs funded twice, each line’s amount in the NEP, the House bill, the Senate’s version and the bicam report, with the report’s page and wording (.csv: a row per line).' },
   ];
   return (
     <>

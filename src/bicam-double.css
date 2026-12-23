@@ -1,0 +1,34 @@
+/* Double appropriations in DPWH, followed into the bicam (/bicam/2027/double-appropriations): the Senate page's table
+   (senate-double.css) with a fourth stage, the bicam report's, marked in the bicam's amber; and a bar per stage. */
+.bda-main { --bda-bicam: #c98a12; --bda-bicam-soft: #fbf3e2; }
+
+.bda-table { min-width: 1180px; }
+/* Four stages: each page number under its amount, so the table fits a laptop screen. */
+.bda-table .sda-amt .sda-page { display: block; margin-left: 0; }
+.bda-table th.bda-th-bicam { box-shadow: inset 0 -3px 0 var(--bda-bicam); }
+.sda-amt.bda-amt-bicam { font-weight: 600; }
+.bda-bw { color: #7a5408; }
+
+/* Pairs funded twice at each stage: grey bars for the versions before, amber for the bicam. */
+.bda-stages { margin: 18px 0 6px; max-width: 640px; }
+.bda-stages figcaption { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.bda-stages ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.bda-stages li { display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px; align-items: center; gap: 10px; font-size: 13px; }
+.bda-stage-name { color: var(--ink-2); }
+.bda-stage-bar { height: 14px; border-radius: 3px; background: var(--paper-3, #f1f1ee); overflow: hidden; }
+.bda-stage-bar i { display: block; height: 100%; border-radius: 3px; background: #9a9a94; }
+.bda-stages li.is-bicam .bda-stage-name { font-weight: 600; color: var(--ink); }
+.bda-stages li.is-bicam .bda-stage-bar i { background: var(--bda-bicam); }
+.bda-stage-val { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.bda-stage-val b { color: var(--ink); font-size: 13px; }
+
+.bda-who { max-width: 640px; }
+
+@media (max-width: 720px) {
+  .bda-table { min-width: 0; }
+  .bda-stages li { grid-template-columns: 92px minmax(0, 1fr); }
+  .bda-stage-val { grid-column: 2; margin-top: -4px; }
+  .bda-table .sda-pair tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bda-table .sda-pair td.sda-res { grid-column: span 1; }
+  .bda-table .sda-pair tr.sda-more td.sda-amt::before { display: block; }
+}

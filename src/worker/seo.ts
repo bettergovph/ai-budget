@@ -167,6 +167,7 @@ const STATIC_SITEMAP_PATHS = [
   "/bicam/2027/hfep",
   "/bicam/2027/nia",
   "/bicam/2027/foreign-assisted",
+  "/bicam/2027/double-appropriations",
   "/bicam/2027/sources",
   "/bicam/2027/methodology",
   "/bicam/2027/data",
