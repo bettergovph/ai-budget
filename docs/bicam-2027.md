@@ -467,7 +467,7 @@ pages that exist:
 | Menu | Address | Page |
 |---|---|---|
 | Overview | `/bicam/2027/overview` | `src/pages/BicamOverview.tsx`: the lede, six findings (whose amount where the chambers differ, the departments that move most, DPWH, the other three lists, foreign-assisted, put back), the totals, the stage strip, the four project lists as House bill → bicam bars, departments (all 43 with NEP, House, Senate, bicam and whose total the report follows), the documents |
-| Browser | `/bicam/2027` (and `/d/*`, `/approved`, `/changes`) | BicamApp, without its title row and "Report out" notice (below) |
+| Browser ▾ | `/bicam/2027` (and `/d/*`, `/annex/*`, `/approved`, `/changes`) | BicamApp, without its title row and "Report out" notice (below). A dropdown (`BICAM_BROWSER`, below): General Summary, Volume I-A, Volume I-B, Annex A-1 (FMR), A-3 (HFEP), A-4 (NIA), A-5 (DPWH), Changed in the bicam report |
 | DPWH, Farm to Market, Health, Irrigation | `/bicam/2027/{dpwh,fmr,hfep,nia}` (`?view=overview` or `projects`) | `src/pages/BicamProgram.tsx`, the Senate's program pages for the bicam (below); each a dropdown in the menu |
 | Foreign-assisted | `/bicam/2027/foreign-assisted` | `src/pages/BicamFap.tsx`: totals, the 12 largest changes on one scale, by department, every line (search, CSV), each linking to its Browser row |
 | About | `/bicam/2027/{sources,methodology,data}` | `src/pages/BicamAbout.tsx`: the report's five PDFs with pages and SHA-256 (the files on R2 are byte for byte the ones received); how the report is read and matched, the labels; the API, static files, CSVs |
@@ -512,6 +512,16 @@ of the line's other projects have). `move` mirrors `bicamMove`; the build assert
 total and its parts the report's. 2026-12-23: DPWH 19,206 projects (₱609.1B), FMR 1,262 (₱17.4B), HFEP 963 (₱18.0B),
 NIA 1,193 (₱18.8B; 30 without a region, the report's own). DuckDB-Wasm needs an absolute URL
 (`bicamProgramParquet`): a bare `/data/...` path is read as a local file and the query never returns.
+
+### The Browser's menu
+
+Jason: "The browser needs its own dropdown as well for the Volume I-A, Volume I-B, Annexes: A-1 (FMR), A-3 (HFEP), A-4
+(NIA), A-5 (DPWH), Changed in the Bicam report", then "We don't need to create the page, we just need to link it to the
+browser sections". `BICAM_BROWSER` (`src/lib/bicam-section.ts`) links the Browser's own pages: the General Summary
+(`/bicam/2027`), its volume rows (`/bicam/2027#vol-ia`, `#vol-ib`: the summary table's volume rows carry the volume's
+key as their id, `Summary` scrolls to the hash under the sticky totals bar, `.bc-sum-vol` scroll-margin), the four annex
+pages (`/annex/{fmr,hfep,nia,dpwh}`) and `/approved`. The item shown is marked (`browserKey`); a department page marks
+only the Browser. In the mobile drawer the same links sit under "Browser".
 
 ### The Browser's header
 
