@@ -31,7 +31,8 @@ const TITLE = "The People’s Budget Portal";
 const SUBTITLE = "The volunteer-powered and citizen-funded budget portal for the 2027 Philippine National Budget";
 const png = (file: string) => `data:image/png;base64,${readFileSync(resolve(ROOT, "public/brand", file)).toString("base64")}`;
 const LOGO = png("bettergov-horizontal-white.png");
-// PBC's logo beside BetterGov's (Jason, 2026-12-23); the "color-dark" file is the one for dark backgrounds (white lettering).
+// PBC's logo beside BetterGov's, in its own colours (the "color-dark" file is the one for dark backgrounds, white
+// lettering), sized to sit with BetterGov's (Jason, 2026-12-23: "keep the blue, just make it smaller").
 const PBC_LOGO = png("pbc-logo-color-dark.png");
 
 const CSS = `
@@ -41,9 +42,9 @@ const CSS = `
     padding-top: 40px !important; padding-bottom: 64px !important; }
   .og-brand { display: flex; align-items: center; justify-content: space-between; }
   .og-brand .logos { display: flex; align-items: center; gap: 26px; }
-  .og-brand .logos i { width: 1px; height: 56px; background: rgba(255, 255, 255, 0.4); }
+  .og-brand .logos i { width: 1px; height: 46px; background: rgba(255, 255, 255, 0.4); }
   .og-brand img { height: 40px; width: auto; display: block; }
-  .og-brand img.pbc { height: 84px; }
+  .og-brand img.pbc { height: 62px; }
   .og-brand span { font: 500 18px/1 var(--font-mono); color: rgba(255, 255, 255, 0.8); letter-spacing: 0.01em; }
   .bo-hero .bo-title { margin-top: auto !important; max-width: none !important; font-size: 112px !important; line-height: 0.98 !important; }
   .bo-hero .bo-subtitle { margin-top: 28px !important; max-width: 40ch !important; font-size: 34px !important; line-height: 1.25 !important; }
