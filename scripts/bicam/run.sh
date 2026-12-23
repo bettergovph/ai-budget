@@ -17,3 +17,6 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
 # The bicameral conference committee report (2026-12-23): unique ids, and the lines and projects it itemizes that no
 # version here has (scripts/bicam/gaa-2027.json).
 "$PY" scripts/bicam/add_gaa.py --out data/bicam/2027
+# Since 2026-12-23 the bicam is final: every amount is the committee report's, static like the House bill's and the
+# Senate's (`b`, from scripts/bicam/final-2027.json, frozen from the edit log by freeze_final.py).
+"$PY" scripts/bicam/add_final.py --out data/bicam/2027
