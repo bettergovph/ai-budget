@@ -573,7 +573,7 @@ and share renderer, as the Senate's; no versions.
   page (`gp`) or its Browser row.
 
 **Boards** (29): regions (DPWH budgets per region = the change, Put back, Left out); DPWH offices (Biggest DPWH budgets,
-increases, cuts, amounts put back, projects put back, amounts left out, Senate-added projects kept, Biggest new projects =
+increases, cuts, amounts put back, projects put back, amounts left out, Senate inserted projects, New bicam inserted projects =
 report only, House-added projects kept, Biggest increases over the NEP); legislative districts (section
 `bicam-districts`, `entrySet: 'placed'`: Biggest DPWH budgets by district, Biggest district increases / cuts, Most put
 back / left out by district, Most budget not in the House bill, Central Office projects by district; each footnotes what

@@ -115,7 +115,7 @@ export const BICAM_DOC = 'Bicameral conference committee report on HB 10858';
 
 export const BICAM_BOARD_SECTIONS: ReadonlyArray<{ key: BoardSection; label: string; blurb: string }> = [
   { key: 'bicam-picture', label: 'The big picture', blurb: 'The bicam’s DPWH changes by region.' },
-  { key: 'bicam-dpwh', label: '2027: the bicam against the House bill', blurb: 'DPWH projects by DPWH office (DEO), as the House bill lists them, in the bicam report.' },
+  { key: 'bicam-dpwh', label: '2027: BICAM DPWH Projects', blurb: 'DPWH projects by DPWH office (DEO), as the House bill lists them, in the bicam report.' },
   { key: 'bicam-districts', label: '2027: legislative districts in the bicam', blurb: 'The bicam report’s DPWH projects placed in each legislative district, as in the Legislative Districts list. Each project counts once, so no amount is shared.' },
   { key: 'bicam-wholebill', label: '2027: the whole bill in the bicam, by department', blurb: 'Departments, agencies and budget items: the bicam report against the House bill. Not tied to any district.' },
 ];
@@ -202,7 +202,7 @@ const BOARDS_DEF: BoardDef[] = [
     residual: (d) => outside(d, (b) => b.left_out_php, (v) => `Not in any district: ${v} of House bill projects left out under the DPWH Central Office and regional offices.`),
   },
 
-  // 2027: the bicam against the House bill
+  // 2027: BICAM DPWH Projects
   {
     id: 'bicam-largest', section: 'bicam-dpwh', kind: 'ranking', value: 'php', order: 'desc', tone: 'change',
     kicker: 'Bicam report',
@@ -263,7 +263,7 @@ const BOARDS_DEF: BoardDef[] = [
   {
     id: 'senate-kept', section: 'bicam-dpwh', kind: 'ranking', value: 'php', order: 'desc', tone: 'up',
     kicker: 'Bicam report',
-    title: 'Senate-added projects kept',
+    title: 'Senate inserted projects',
     subtitle: 'DPWH projects the Senate inserted, with no House bill line, that stay in the bicam report, by DPWH office.',
     metric: (e) => B(e).senate_kept_php, keep: (e) => B(e).senate_kept_rows > 0,
     detail: (e) => inProjects(B(e).senate_kept_rows),
@@ -273,7 +273,7 @@ const BOARDS_DEF: BoardDef[] = [
   {
     id: 'report-only', section: 'bicam-dpwh', kind: 'ranking', value: 'php', order: 'desc', tone: 'up',
     kicker: 'Bicam report',
-    title: 'Biggest new projects',
+    title: 'New bicam inserted projects',
     subtitle: 'DPWH projects only the bicam report lists, in neither the House bill nor the Senate’s version, by DPWH office.',
     metric: (e) => B(e).report_only_php, keep: (e) => B(e).report_only_rows > 0,
     detail: (e) => inProjects(B(e).report_only_rows),
