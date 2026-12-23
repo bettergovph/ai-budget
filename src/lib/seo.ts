@@ -195,6 +195,15 @@ export function pageMeta(pathname: string): PageMeta {
         "and departments, agencies and budget items by the bicam's change. Each board is an image to download and share.",
     };
   }
+  // The district pages (BicamDistricts.tsx, BicamDistrict.tsx); a district page puts its name before this title.
+  if (p === "/bicam/2027/districts" || p.startsWith("/bicam/2027/districts/")) {
+    return {
+      title: `Bicam 2027 by district — DPWH budget per office and district · ${SITE}`,
+      description:
+        "The FY 2027 bicameral conference committee report's DPWH budget for every DPWH district engineering office and the legislative districts it serves, " +
+        "beside the House bill and the Senate's version: projects put back, left out and added, by region and district.",
+    };
+  }
   if (p === "/bicam/2027/foreign-assisted") {
     return {
       title: `Foreign-assisted projects in the 2027 bicam report · ${SITE}`,

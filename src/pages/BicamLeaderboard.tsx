@@ -116,6 +116,7 @@ function Gallery({ data, region, regions, onRegion }: {
         compact
         crumb="Leaderboards"
         title="Bicam leaderboards"
+        note={NOTE}
         dek={<>
           What the bicam report changes from the House bill, ranked: DPWH district engineering offices (DEOs) by the budget
           the bicam puts back, leaves out or adds, then departments, agencies and budget items across the whole bill. The
@@ -123,9 +124,7 @@ function Gallery({ data, region, regions, onRegion }: {
           the Senate removed, and leaves out {t.left_out_rows.toLocaleString()} House bill projects worth {formatValue(t.left_out_php, 'php')}.
           Each board opens as an image to download and share.
         </>}
-      >
-        <p className="hgab-pagehead-note">{NOTE}</p>
-      </BicamHero>
+      />
       <main className="nep-main hgab-lb-main">
         <div className="hgab-lb-toolbar">
           <RegionSelect value={region} regions={regions} onChange={onRegion} />

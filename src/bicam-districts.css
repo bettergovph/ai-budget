@@ -1,0 +1,12 @@
+/* /bicam/2027/districts and /bicam/2027/districts/:id: the bicam report by DPWH office and district (with senate-districts.css). */
+/* The bicam's own projects and NEP projects it puts back: violet, beside the Senate's blue (insertions) and teal (put back). */
+.is-bicam_new { --hgab-group: #7a4fb3; }
+.sdx-table th small { display: block; font-size: 11px; font-weight: 400; color: var(--ink-3, #6b7385); }
+.sdx-table tr.bdx-row-put_back .sdx-bar i { background: #1f7f86; }
+.sdx-table tr.bdx-row-senate_kept .sdx-bar i { background: #2f6fb3; }
+.sdx-table tr.bdx-row-report_only .sdx-bar i,
+.sdx-table tr.bdx-row-nep_put_back .sdx-bar i { background: #7a4fb3; }
+.sdx-table tr.bdx-row-senate_dropped th, .sdx-table tr.bdx-row-senate_dropped td { color: var(--ink-3, #6b7385); }
+.bdx-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 28px; margin-top: 8px; }
+.bdx-tops h3 { margin: 0 0 6px; font-family: var(--font-body); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-2); }
+.bdx-tops h3 small { margin-left: 6px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink-3, #6b7385); }

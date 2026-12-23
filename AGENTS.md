@@ -408,7 +408,7 @@ pages' shape: an Overview of totals, labels, regions, program lines and offices,
 `BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
 in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
 line). The Bicam tab and the Bicameral stage open the Overview. The public Browser has no title row or "Report out"
-notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Red Flags, Double Entries, Districts and
+notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Red Flags, Double Entries and
 Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
 yet). Docs: `docs/bicam-2027.md`, "Section menu".
 **Leaderboards** (2026-12-23, after Browser in the menu): `/bicam/2027/leaderboard[/:board]` (`src/pages/BicamLeaderboard.tsx`,
@@ -419,7 +419,19 @@ agencies, budget items = lines added up across places, outside DPWH). Data `lead
 `scripts/bicam/build_leaderboard.py` (last step of `run.sh`; ties entries + Central/regional offices to the program and the
 program to `report.json`). Share images print NEP → House → Senate → Bicam (`StageAmounts.bicam`, optional; region images
 drop the NEP column when the bars get too thin). Titles short and plain, kicker "Bicam report" (Jason: "I want titles
-simplified"). Office rows link to the DPWH project list filtered by office (`office=` takes several, `|`-joined).
+simplified"). Office rows link to the bicam district pages (until 2026-12-23 districts: the DPWH project list filtered by
+office; `office=` takes several, `|`-joined).
+**Districts** (2026-12-23, after Leaderboards, a menu of Overview / District Engineering Offices / Legislative Districts):
+`/bicam/2027/districts` and `/districts/:id` (`src/pages/BicamDistricts.tsx`, `BicamDistrict.tsx`, data and words in
+`src/lib/bicam-districts.ts`), the House district cards, list, sidebar and page layout through `DistrictSiteContext`, as
+the Senate's (`BicamDistrictsProvider` in `src/components/BicamDistrictBits.tsx`: card tab "2027: House bill vs Bicam",
+History's fourth figure "2027 Bicam", sorts and sidebar by the bicam amount). Data `districts.json` from
+`scripts/bicam/build_districts.py` (in `run.sh` before the leaderboards; reads the House index, the Senate's current
+version and the bicam DPWH parquet; checks each office's House figure against the index, the off-card split, and the
+program against `report.json`). Each office: House bill / Senate / Bicam, status against the House bill (unchanged, put
+back, raised, reduced, left out; Senate-added kept, new in the bicam, NEP put back, Senate-added dropped), House
+insertions kept, its 8 largest put back / left out / new (linking Browser rows). District pages link the House bill's
+and the Senate's page for the same district.
 Docs: `docs/bicam-2027.md`, "Leaderboards".
 
 ### Citizen Reports (`/citizen-reports`, #53)
