@@ -10,6 +10,8 @@ import { BICAM_ROOT } from './bicam';
 
 export const BICAM_OVERVIEW = `${BICAM_ROOT}/overview`;
 export const BICAM_FAP_ROOT = `${BICAM_ROOT}/foreign-assisted`;
+/** The leaderboards (BicamLeaderboard.tsx, src/lib/bicam-leaderboard.ts). */
+export const BICAM_LEADERBOARD_ROOT = `${BICAM_ROOT}/leaderboard`;
 export const bicamDeptPath = (id: string) => `${BICAM_ROOT}/d/${id}`;
 /** The Browser's menu (Jason, 2026-12-23: "The browser needs its own dropdown as well for the Volume I-A, Volume I-B,
  * Annexes: A-1 (FMR), A-3 (HFEP), A-4 (NIA), A-5 (DPWH), Changed in the Bicam report"; "we just need to link it to the

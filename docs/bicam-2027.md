@@ -535,8 +535,43 @@ says the report is out. The new pages are in the sitemap and have their own titl
 (`/bicam/2027/report/*`) stays unlinked.
 
 **Not yet** (they need data the bicam doesn't have yet): Red Flags and Double Entries (a `bicam` key in the Senate
-build's `compare/redflags.json` and `compare/double-appropriations.json`), Leaderboards and Districts (the bicam as a
-Senate-like version directory, so `build_leaderboard.py` and `build_districts.py` run as they are behind
-`LeaderboardSiteContext` / `DistrictSiteContext`), Provisions (no parse of the enrolled GAA's provisions yet; the
+build's `compare/redflags.json` and `compare/double-appropriations.json`), Districts (the bicam as a Senate-like version
+directory, so `build_districts.py` runs as it is behind `DistrictSiteContext`), Provisions (no parse of the enrolled GAA's provisions yet; the
 conference's provisions matrix is in `/data/bicam-report-2027/src/`).
 
+## Leaderboards (2026-12-23)
+
+Jason: "Merge 162. Then let's work on the leaderboards". `/bicam/2027/leaderboard` (gallery) and
+`/bicam/2027/leaderboard/:board` (`src/pages/BicamLeaderboard.tsx`), after Browser in the section menu. Boards in
+`src/lib/bicam-leaderboard.ts`, drawn with the House leaderboards' pieces (`HgabLeaderboardBits`, `LeaderboardSiteContext`)
+and share renderer, as the Senate's; no versions.
+
+**Data**: `data/bicam/2027/leaderboard.json` from `scripts/bicam/build_leaderboard.py` (last step of `run.sh`), in
+`LeaderboardData`'s shape:
+
+- `entries`: the House leaderboard's 190 DPWH office groups (Lone / Shared, same people), each with a `bicam` block from
+  `programs/dpwh/projects.parquet` rows under the office's House bill label (`districts.json`, 2027 hgab3
+  `matched_label`): projects, NEP / House / Senate / bicam totals, change (bicam − House), put back (Senate removed or
+  NEP only, bicam amount), left out (House bill projects with no bicam amount, House amount), Senate insertions kept /
+  dropped, report only, House insertions (no NEP line) kept / left out, raised / reduced.
+- `totals.bicam` {all, deo, central, other}; Central Office and regional offices are never ranked, each board footnotes
+  them. The build checks entries + outside = the whole program, and the program = `report.json`'s DPWH totals.
+- `regions`: the same blocks per region.
+- `whole_bill`: departments and agencies from `overview.json` (agencies with no budget in either version skipped);
+  budget items = lines outside DPWH added up across their places (the executive report's activities, names by its
+  `line_name`), only those the bicam changed; checked to add up to each department's change. Each item links its report
+  page (`gp`) or its Browser row.
+
+**Boards** (22): regions (DPWH budgets per region = the change, Put back, Left out); DPWH offices (Biggest DPWH budgets,
+increases, cuts, amounts put back, projects put back, amounts left out, Senate-added projects kept, Biggest new projects =
+report only, House-added projects kept, Biggest increases over the NEP); whole bill (department increases / cuts / in %,
+agency increases / cuts, item increases / cuts, Biggest new items). Titles (Jason: "I want titles simplified. I never
+liked things "how the bicam changed ..." … Make it straight forward"): a few plain words, kicker only "Bicam report";
+the subtitle has the definition.
+
+**Images**: each row prints NEP → House → Senate → Bicam (`StageAmounts.bicam`; the last amount red / green against the
+House bill). Region images drop the NEP column on the narrow shapes when the bars would be under a tenth of the width.
+File names `bettergov-bicam-2027-<board>-<shape>.png`. All 22 boards × 4 shapes render and fit (checked headless).
+
+**Links**: an office row (and its people) opens the bicam DPWH project list filtered by its office;
+`BicamProgram`'s `office=` takes several offices joined with `|` for shared groups. No bicam district pages yet.

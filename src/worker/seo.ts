@@ -160,6 +160,7 @@ const STATIC_SITEMAP_PATHS = [
   "/",
   "/bicam/2027",
   "/bicam/2027/overview",
+  "/bicam/2027/leaderboard",
   "/bicam/2027/dpwh",
   "/bicam/2027/fmr",
   "/bicam/2027/hfep",

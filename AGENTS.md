@@ -408,9 +408,19 @@ pages' shape: an Overview of totals, labels, regions, program lines and offices,
 `BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
 in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
 line). The Bicam tab and the Bicameral stage open the Overview. The public Browser has no title row or "Report out"
-notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Red Flags, Double Entries, Leaderboards, Districts and
+notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Red Flags, Double Entries, Districts and
 Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
 yet). Docs: `docs/bicam-2027.md`, "Section menu".
+**Leaderboards** (2026-12-23, after Browser in the menu): `/bicam/2027/leaderboard[/:board]` (`src/pages/BicamLeaderboard.tsx`,
+boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 22 boards: regions
+(change, put back, left out), DPWH offices as the House leaderboard groups them (biggest budgets, increases, cuts, put back
+amount and count, left out, Senate-added kept, new in the report, House-added kept, over the NEP), whole bill (departments,
+agencies, budget items = lines added up across places, outside DPWH). Data `leaderboard.json` from
+`scripts/bicam/build_leaderboard.py` (last step of `run.sh`; ties entries + Central/regional offices to the program and the
+program to `report.json`). Share images print NEP → House → Senate → Bicam (`StageAmounts.bicam`, optional; region images
+drop the NEP column when the bars get too thin). Titles short and plain, kicker "Bicam report" (Jason: "I want titles
+simplified"). Office rows link to the DPWH project list filtered by office (`office=` takes several, `|`-joined).
+Docs: `docs/bicam-2027.md`, "Leaderboards".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 

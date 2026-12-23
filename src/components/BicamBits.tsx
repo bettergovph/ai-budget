@@ -3,8 +3,9 @@
  * "Under bicam we now need a subnav to have our pages similar to the Senate"): the masthead with the section's sub-nav,
  * the hero, the notice the pages end with, and the House bill → bicam bars of a project list. The sub-nav: Overview,
  * Browser (the line-by-line browser, BicamApp: in the Senate's "Line by line" place), the four project lists' menus
- * (Overview, Projects: their own pages, BicamProgram.tsx, as the Senate's), Foreign-assisted, About. Red Flags, Double
- * Entries, Leaderboards, Districts and Provisions join it as their bicam pages are built.
+ * (Overview, Projects: their own pages, BicamProgram.tsx, as the Senate's), Foreign-assisted, About, and Leaderboards
+ * after the Browser (BicamLeaderboard.tsx). Red Flags, Double Entries, Districts and Provisions join it as their bicam
+ * pages are built.
  */
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -13,7 +14,7 @@ import { SectionMenu } from './HgabBits';
 import { PROGRAM_NAV } from '../lib/hgab-ui';
 import * as fmt from '../lib/format';
 import { BICAM_ROOT } from '../lib/bicam';
-import { BICAM_ABOUT, BICAM_BROWSER, BICAM_FAP_ROOT, BICAM_OVERVIEW, type Count } from '../lib/bicam-section';
+import { BICAM_ABOUT, BICAM_BROWSER, BICAM_FAP_ROOT, BICAM_LEADERBOARD_ROOT, BICAM_OVERVIEW, type Count } from '../lib/bicam-section';
 import { BICAM_PROGRAM_VIEWS, bicamProgramPath } from '../lib/bicam-programs';
 import '../hgab.css';
 import '../senate.css';
@@ -36,6 +37,8 @@ export function BicamHeader({ crumb, compiledMeta, heroBlend = false }: { crumb?
   const lead = [{ to: BICAM_OVERVIEW, label: 'Overview', on: path === BICAM_OVERVIEW }];
   const browserOn = isBrowser(path);
   const programOn = (k: string) => path === `${BICAM_ROOT}/${k}`;
+  // After the Browser, as in the Senate's sub-nav (Red Flags and Double Entries join before it as they are built).
+  const mid = [{ to: BICAM_LEADERBOARD_ROOT, label: 'Leaderboards', on: path === BICAM_LEADERBOARD_ROOT || path.startsWith(`${BICAM_LEADERBOARD_ROOT}/`) }];
   const tail = [{ to: BICAM_FAP_ROOT, label: 'Foreign-assisted', on: path === BICAM_FAP_ROOT }];
   const aboutKey = BICAM_ABOUT.find((a) => path === a.to)?.key ?? null;
   const link = (n: { to: string; label: string; on: boolean }) => (
@@ -50,6 +53,7 @@ export function BicamHeader({ crumb, compiledMeta, heroBlend = false }: { crumb?
         <nav className="view-tabs section-tabs hgab-subnav" aria-label="FY2027 bicameral conference sections">
           {lead.map(link)}
           <SectionMenu label="Browser" items={[...BICAM_BROWSER]} active={browserOn} currentKey={browserOn ? browserKey(path, hash) : null} />
+          {mid.map(link)}
           {PROGRAM_NAV.map((p) => (
             <SectionMenu
               key={p.key}
@@ -75,6 +79,7 @@ export function BicamHeader({ crumb, compiledMeta, heroBlend = false }: { crumb?
               ))}
             </div>
           </div>
+          {mid.map(link)}
           {PROGRAM_NAV.map((p) => (
             <div className="hgab-drawer-group" key={p.key}>
               <Link to={bicamProgramPath(p.key)} className={programOn(p.key) ? 'active' : ''}
