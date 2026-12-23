@@ -1,56 +1,156 @@
-/* The 2027 budget's story so far (/, BudgetOverview.tsx): a long read in chapters, built on the site's tokens. */
-.bo-main { padding-top: 8px; }
+/* The landing page (/, BudgetOverview.tsx): the People's Budget Portal, built on the bicam report (2026-12-23), on the
+   site's tokens. Chart colours: the bicam amber (the bicam pages' --bco-bicam), earlier versions grey; the Senate purple
+   (--bco-senate) and the House a light step of its blue where the two are told apart (validated: the site blue and the
+   purple are too close). */
+.bo-main {
+  padding-top: 8px;
+  --bo-bicam: #c98a12; --bo-bicam-deep: #a87108; --bo-bicam-soft: #fff3c4;
+  --bo-senate: #6a4fc0; --bo-house: #6aabf1; --bo-other: #b6bdc9; --bo-context: #c3c9d3; --bo-axis: #c2c2c2;
+}
 
 /* The opening, on the site's blue hero band (nep-dept-hero), larger than a section's. */
-.bo-hero .nep-dept-hero-inner { padding-top: 56px; padding-bottom: 60px; }
-.bo-hero .bo-title { max-width: 18ch; font-size: clamp(36px, 5.6vw, 76px); line-height: 1.0; letter-spacing: -0.03em; color: #fff; }
-.bo-subtitle { margin: 14px 0 0; font-family: var(--font-hero); font-size: clamp(22px, 2.6vw, 34px); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: rgba(255, 255, 255, 0.92); max-width: 32ch; }
-.bo-dek { margin: 22px 0 26px; font-size: 19px; line-height: 1.55; color: rgba(255, 255, 255, 0.86); max-width: 66ch; }
-.bo-toc { display: flex; flex-wrap: wrap; gap: 8px 10px; }
-.bo-toc a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 6px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; font-size: 13.5px; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.06); }
-.bo-toc a span { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--accent-deep); font: 600 11px/20px var(--font-mono); text-align: center; }
-.bo-toc a:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.7); }
+.bo-hero .nep-dept-hero-inner { padding-top: 48px; padding-bottom: 56px; }
+.bo-hero .bo-title { max-width: 16ch; font-size: clamp(36px, 5.6vw, 76px); line-height: 1.0; letter-spacing: -0.03em; color: #fff; }
+.bo-subtitle { margin: 14px 0 0; font-family: var(--font-hero); font-size: clamp(20px, 2.4vw, 30px); font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; color: rgba(255, 255, 255, 0.92); max-width: 36ch; }
 
-
-/* Where the 2027 budget is now (StageNotice): a compact card at the top of the hero, as on the NEP overview. */
+/* Where the 2027 budget is now (StageNotice): a wide, one-row strip at the top of the hero (2026-12-23; was a card). */
 .bo-notice {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; align-items: center;
-  max-width: 780px; margin: 0 0 36px; padding: 14px 20px 14px;
+  display: flex; align-items: baseline; gap: 14px;
+  margin: 0 0 32px; padding: 10px 18px;
   border-left: 4px solid #fcd116; border-radius: 6px; background: var(--paper); color: var(--ink);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
 .bo-notice-tag {
-  display: flex; align-items: center; gap: 7px; margin: 0 0 5px;
+  flex: 0 0 auto; display: flex; align-items: center; gap: 7px; margin: 0;
   font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3);
 }
 .bo-notice-icon {
   display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--accent);
   font-family: var(--font-hero); font-size: 10px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #fff;
 }
-.bo-notice-title { margin: 0; font-family: var(--font-hero); font-weight: 700; font-size: 19px; line-height: 1.25; letter-spacing: -0.01em; color: var(--ink); }
-.bo-notice-body { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
-.bo-notice-cta {
-  padding: 9px 16px; border-radius: 4px; background: var(--accent); font-family: var(--font-hero); font-weight: 700;
-  font-size: 14.5px; color: #fff; text-decoration: none; white-space: nowrap;
-}
-.bo-notice-cta:hover { background: var(--accent-deep); }
-.bo-notice-cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.bo-notice-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.bo-notice-text strong { font-family: var(--font-hero); font-weight: 700; color: var(--ink); }
 @media (max-width: 640px) {
-  .bo-notice { grid-template-columns: 1fr; gap: 10px; }
-  .bo-notice-cta { justify-self: start; }
+  .bo-notice { flex-direction: column; gap: 4px; padding: 10px 14px; margin-bottom: 24px; }
+  .bo-notice-text { font-size: 13.5px; }
 }
 
-/* Chapters. */
-.bo-chapter { margin-top: 56px; padding-top: 24px; border-top: 2px solid var(--ink); }
-.bo-chapter-kicker { margin: 0 0 8px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute); }
-.bo-chapter-no { color: var(--accent-deep); font-weight: 600; }
-.bo-chapter-title { margin: 0 0 12px; font-size: clamp(24px, 3vw, 34px); line-height: 1.12; letter-spacing: -0.015em; color: var(--ink); max-width: 30ch; }
-.bo-chapter-lede { margin: 0 0 18px; font-size: 16.5px; line-height: 1.6; color: var(--ink-2); max-width: 72ch; }
+/* The hero's call to action (HeroCta): white on the blue band, under the dek and above the chapters. */
+.bo-cta { margin: 28px 0 0; }
+.bo-cta-btn {
+  display: inline-flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: 6px;
+  background: #fff; color: var(--accent-deep); font-family: var(--font-hero); font-weight: 700; font-size: 18px;
+  text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.bo-cta-btn:hover { background: #fcd116; color: var(--ink); }
+.bo-cta-btn:focus-visible { outline: 3px solid #fcd116; outline-offset: 3px; }
+@media (max-width: 720px) {
+  .bo-cta { margin-top: 22px; }
+  .bo-cta-btn { padding: 12px 20px; font-size: 16px; }
+}
+
+/* Sections. */
+.bo-sec { margin-top: 52px; padding-top: 22px; border-top: 2px solid var(--ink); }
+.bo-sec-title { margin: 0 0 10px; font-size: clamp(24px, 3vw, 34px); line-height: 1.12; letter-spacing: -0.015em; color: var(--ink); }
+.bo-sec-lede { margin: 0 0 18px; font-size: 16.5px; line-height: 1.55; color: var(--ink-2); max-width: 64ch; }
 .bo-text { margin: 12px 0; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); max-width: 80ch; }
 .bo-h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .bo-more { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font-size: 13.5px; }
 .bo-more a { color: var(--accent-deep); }
 .bo-waiting { margin: 10px 0; font-size: 13.5px; color: var(--ink-mute); }
+
+/* 1. Where the 2027 budget goes: the total, then the ten largest as amber bars on one scale. */
+.bo-goes { display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(0, 2fr); gap: 24px 56px; align-items: start; margin-top: 6px; }
+.bo-big { margin: 0; font-family: var(--font-hero); font-size: clamp(44px, 5.6vw, 68px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: var(--ink); }
+.bo-big small { font-size: 0.5em; letter-spacing: -0.01em; }
+.bo-goes-cap { margin: 8px 0 14px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+/* The whole budget as one bar in two parts, and its legend with what each part is. */
+.bo-seg-whole { margin: 0 0 12px; }
+.bo-seg-part.is-bicam { background: var(--bo-bicam); color: #0b0b0b; }
+.bo-seg-part.is-auto { background: var(--bo-other); color: #0b0b0b; }
+.bo-whole { display: grid; gap: 10px; margin: 0 0 14px; }
+.bo-whole dt { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.bo-whole dt b { margin-left: auto; font-family: var(--font-mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.bo-whole dt i { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; }
+.bo-whole dt i.is-bicam { background: var(--bo-bicam); }
+.bo-whole dt i.is-auto { background: var(--bo-other); }
+.bo-whole dd { margin: 2px 0 0 19px; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+.bo-note { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-3); max-width: 46ch; }
+.bo-goes-chart, .bo-seg-fig { margin: 0; }
+.bo-goes-chart figcaption, .bo-seg-fig figcaption { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.bo-bars { list-style: none; margin: 0; padding: 0; }
+.bo-bars li { display: grid; grid-template-columns: minmax(130px, 16rem) minmax(0, 1fr) 5.5rem; align-items: center; gap: 12px; padding: 5px 0; }
+.bo-bars-name { justify-self: start; font-size: 14px; line-height: 1.3; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+.bo-bars-name:hover { color: var(--accent-deep); border-bottom-color: currentColor; }
+.bo-bars-track { height: 14px; }
+.bo-bars-track i { display: block; height: 100%; background: var(--bo-bicam); border-radius: 0 4px 4px 0; }
+.bo-bars li:hover .bo-bars-track i { background: var(--bo-bicam-deep); }
+.bo-bars-val { font-family: var(--font-mono); font-size: 13.5px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.bo-bars-rest { margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
+.bo-bars-rest a { color: var(--accent-deep); }
+
+/* 2. What the conference decided: one whole split into parts, then four tiles. */
+.bo-seg { display: flex; gap: 2px; height: 28px; margin: 0 0 10px; }
+.bo-seg-part {
+  flex-basis: 0; min-width: 4px; display: flex; align-items: center; padding-left: 10px; border-radius: 4px;
+  font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.bo-seg-part.is-senate { background: var(--bo-senate); color: #fff; }
+.bo-seg-part.is-house { background: var(--bo-house); color: #0b0b0b; }
+.bo-seg-part.is-other { background: var(--bo-other); color: #0b0b0b; padding-left: 0; }
+.bo-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; font-size: 13.5px; color: var(--ink-2); }
+.bo-legend li { display: flex; align-items: center; gap: 7px; }
+.bo-legend i { width: 12px; height: 12px; border-radius: 3px; }
+.bo-legend i.is-senate { background: var(--bo-senate); }
+.bo-legend i.is-house { background: var(--bo-house); }
+.bo-legend i.is-other { background: var(--bo-other); }
+.bo-legend b { font-weight: 600; color: var(--ink); }
+.bo-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 24px 0 0; }
+.bo-tile { margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+.bo-tile-big { margin: 0; font-family: var(--font-hero); font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--ink); }
+.bo-tile-big small { font-size: 18px; font-weight: 600; letter-spacing: 0; color: var(--ink-3); }
+.bo-tile-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.bo-tile > a { margin-top: auto; padding-top: 4px; font-size: 13px; color: var(--accent-deep); }
+/* An amount in the four versions: columns from one baseline, the bicam's amber, each value on its cap. */
+.bo-cols figcaption { font-size: 14px; font-weight: 600; }
+.bo-cols figcaption a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+.bo-cols figcaption a:hover { color: var(--accent-deep); border-bottom-color: currentColor; }
+.bo-cols ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
+.bo-cols li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 136px; }
+.bo-cols li b { margin-bottom: 4px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
+.bo-cols-bar { display: block; width: 24px; background: var(--bo-context); border-radius: 4px 4px 0 0; }
+.bo-cols li small { align-self: stretch; padding-top: 5px; border-top: 1px solid var(--bo-axis); font-size: 11.5px; text-align: center; color: var(--ink-3); }
+.bo-cols li.is-bicam b { font-size: 12.5px; color: var(--ink); }
+.bo-cols li.is-bicam .bo-cols-bar { background: var(--bo-bicam); }
+.bo-cols li.is-bicam small { font-weight: 600; color: var(--ink); }
+
+/* 3. How it got here: the stages as one timeline; each opens to what it changed. */
+.bo-path { position: relative; list-style: none; margin: 4px 0 0; padding: 0; }
+.bo-path::before { content: ''; position: absolute; left: 9px; top: 24px; bottom: 24px; width: 2px; background: var(--rule); }
+.bo-step { position: relative; }
+.bo-step-head {
+  display: grid; grid-template-columns: 20px 7.5rem minmax(0, 1fr) auto 24px; align-items: center; gap: 14px;
+  padding: 14px 0; border-bottom: 1px solid var(--rule-soft); list-style: none;
+}
+.bo-step-head::-webkit-details-marker { display: none; }
+summary.bo-step-head { cursor: pointer; }
+summary.bo-step-head:hover .bo-step-name { color: var(--accent-deep); }
+summary.bo-step-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.bo-step-dot { position: relative; z-index: 1; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--ink); background: var(--ink); box-shadow: 0 0 0 3px var(--paper); }
+.bo-step.is-bicam .bo-step-dot { border-color: var(--bo-bicam); background: var(--bo-bicam); box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--bo-bicam-soft); }
+.bo-step.is-now .bo-step-dot { border-color: var(--accent); background: var(--paper); }
+.bo-step-when { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mute); }
+.bo-step-name { font-family: var(--font-hero); font-size: 17px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+.bo-step.is-now .bo-step-name { color: var(--ink-2); }
+.bo-step-fig { grid-column: 4; font-size: 14px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.bo-step-open { grid-column: 5; position: relative; width: 24px; height: 24px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 50%; }
+.bo-step-open::before, .bo-step-open::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 2px; margin: -1px 0 0 -5px; background: var(--ink-2); transition: transform 0.15s ease; }
+.bo-step-open::after { transform: rotate(90deg); }
+details[open] > summary .bo-step-open::after { transform: rotate(0deg); }
+summary.bo-step-head:hover .bo-step-open { border-color: var(--accent); }
+.bo-step-body { padding: 4px 0 24px 34px; border-bottom: 1px solid var(--rule-soft); }
+.bo-step-body > .bo-text:first-child { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .bo-step-open::before, .bo-step-open::after { transition: none; } }
 
 /* Big figures in a row. */
 .bo-figures { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
@@ -91,7 +191,9 @@
 .bo-table td.bo-up { color: var(--positive); }
 
 /* Where to go next. */
-.bo-follow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.bo-follow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1100px) { .bo-follow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .bo-follow { grid-template-columns: 1fr; } }
 .bo-follow a { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 6px; text-decoration: none; background: var(--paper); }
 .bo-follow a:hover { border-color: var(--accent); }
 .bo-follow b { font-size: 15px; color: var(--ink); }
@@ -108,9 +210,24 @@
 @media (max-width: 720px) {
   .bo-hero .nep-dept-hero-inner { padding-top: 30px; padding-bottom: 34px; }
   .bo-hero .bo-title { font-size: 40px; }
-  .bo-subtitle { font-size: 20px; }
-  .bo-dek { font-size: 16px; margin: 14px 0 18px; }
+  .bo-subtitle { font-size: 19px; }
+}
+@media (max-width: 900px) {
+  .bo-goes { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .bo-bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 6px 0; }
+  .bo-bars-name { grid-column: 1 / -1; }
+  .bo-step-head { grid-template-columns: 20px minmax(0, 1fr) 24px; grid-template-areas: 'dot when open' 'dot name open' 'dot fig open'; gap: 2px 12px; }
+  .bo-step-dot { grid-area: dot; align-self: start; margin-top: 2px; }
+  .bo-step-when { grid-area: when; }
+  .bo-step-name { grid-area: name; }
+  .bo-step-fig { grid-area: fig; text-align: left; font-size: 13.5px; }
+  .bo-step-open { grid-area: open; }
+  .bo-step-body { padding-left: 0; }
 }
 @media (max-width: 560px) {
   .bo-figures li { border-left: 0; padding-left: 0; }
 }
+/* The four-version table's first row: the whole budget, above the departments. */
+.bo-table tr.bo-table-total td { font-weight: 600; border-bottom: 2px solid var(--rule-strong, var(--ink-3)); }

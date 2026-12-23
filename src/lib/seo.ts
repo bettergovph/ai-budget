@@ -173,8 +173,9 @@ export function pageMeta(pathname: string): PageMeta {
     return {
       title: `Bicam 2027: what the bicameral conference committee report settled · ${SITE}`,
       description:
-        "The FY 2027 bicameral conference committee report against the House bill and the Senate's version: whose amounts it took, " +
-        "the departments that change most, DPWH, farm-to-market roads, health facilities and irrigation project by project, and the report's documents.",
+        "The FY 2027 budget as the bicameral conference committee report has it, with the NEP, the House bill and the Senate's version beside " +
+        "each figure: whose amounts it took, the departments that change most from the NEP, DPWH, farm-to-market roads, health facilities and " +
+        "irrigation project by project, and the report's documents.",
     };
   }
   const bp = /^\/bicam\/2027\/(dpwh|fmr|hfep|nia)$/.exec(p);
@@ -229,13 +230,13 @@ export function pageMeta(pathname: string): PageMeta {
     };
   }
 
-  // The landing page (BudgetOverview.tsx, 2026-12-10): the 2027 budget's story so far.
+  // The landing page (BudgetOverview.tsx): the People's Budget Portal, built on the bicam report since 2026-12-23.
   if (p === "/" || p === "/overview") {
     return {
-      title: `The 2027 Philippine Budget So Far — from the NEP to the Bicameral Conference · ${SITE}`,
+      title: `The People's Budget Portal — the 2027 Philippine Budget as Congress Ratified It · ${SITE}`,
       description:
-        "The FY 2027 national budget, stage by stage: the President's ₱7.20 trillion proposal, the House hearings, the House bill, " +
-        "the Senate's versions through third reading, and what the bicameral conference settled in its committee report, department by department and project by project.",
+        "Where the FY 2027 national budget goes, as the bicameral conference committee report Congress ratified has it: its total, " +
+        "its largest departments, what the conference decided, and how it got there from the President's proposal, the House bill and the Senate's version.",
     };
   }
   if (p === "/2027" || p === "/2027/overview") {

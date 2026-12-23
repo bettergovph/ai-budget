@@ -1,15 +1,18 @@
 /**
- * `/bicam/2027/overview`: the bicameral conference committee report against the House bill and the Senate's version,
- * in the Senate overview's shape (SenateOverview.tsx; Jason, 2026-12-23: "Under bicam we now need a subnav to have our
- * pages similar to the Senate"): what the report settled, the four programs project by project, the departments, the
- * report's documents.
+ * `/bicam/2027/overview`: the 2027 budget as the bicameral conference committee report has it, the version Congress
+ * ratified, with the NEP, the House bill and the Senate's version beside each figure (Jason, 2026-12-23: "it keeps
+ * referring to the house bill project when it's now the full flow from nep to bicam ... just have a bicam summary overall
+ * with references/comparison across other versions that way we're fixed with the latest version"). In the Senate
+ * overview's shape (SenateOverview.tsx): the summary, the whole flow, what the report settled, the four programs project
+ * by project, the departments (set against the NEP, the House bill or the Senate: "Compare with", `vs=`), the documents.
  *
  * Reads bicam/2027/report.json (scripts/bicam/report-2027/build_report.py), the file the hidden executive report reads
- * too; this page shows only figures, never the report's address. The NEP's figures leave out unprogrammed
- * appropriations (its data has none), so the NEP is "—" there, never a House addition.
+ * too; this page shows only figures, never the report's address. report.json's NEP side has no unprogrammed
+ * appropriations (our NEP data leaves them out); the NEP prints the same ₱111,984,494,000 as the House bill and the
+ * report (NEP_UNPROGRAMMED), so that is the NEP's here, never a House addition.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { SectionHead } from '../components/shared';
 import { KpiStrip } from '../components/Nep2027Bits';
@@ -21,8 +24,9 @@ import { pageMeta } from '../lib/seo';
 import { titleCase } from '../lib/hgab-explorer';
 import { BICAM_ROOT } from '../lib/bicam';
 import {
-  BICAM_DOCS, BICAM_FAP_ROOT, BICAM_OVERVIEW, BICAM_PROGRAM_NAME, BICAM_PROGRAMS,
-  bicamDeptPath, bicamDocUrl, loadBicamFigures, type BicamFigures, type BicamProgramKey, type Followed,
+  BICAM_DOCS, BICAM_FAP_ROOT, BICAM_OVERVIEW, BICAM_PROGRAM_NAME, BICAM_PROGRAMS, BICAM_VS, BICAM_VS_LABEL, NEP_UNPROGRAMMED,
+  bicamDeptPath, bicamDocUrl, deptIn, deptNep, loadBicamFigures, nepTotals,
+  type BicamFigures, type BicamProgramKey, type BicamVs, type Followed,
 } from '../lib/bicam-section';
 import { bicamProgramList, bicamProgramPath } from '../lib/bicam-programs';
 import '../nep2027.css';
@@ -30,7 +34,6 @@ import '../hgab-explorer.css';
 import '../hgab-overview.css';
 import '../bicam-section.css';
 
-const UNPROG = 'unprogrammed-appropriations';
 type Dept = BicamFigures['departments'][number];
 const B = (v: number | null | undefined) => `₱${fmt.shortPhp(Math.abs(v ?? 0), 'B')}`;
 const T_ = (v: number) => `₱${fmt.shortPhp(v, 'T')}`;
@@ -38,14 +41,25 @@ const sgn = (v: number) => `${v < 0 ? '−' : '+'}${B(v)}`;
 const n = (v: number) => v.toLocaleString();
 const plural = (k: number, one: string, many = `${one}s`) => `${n(k)} ${k === 1 ? one : many}`;
 const deptName = (s: string) => titleCase(s).replace(/^Department of (the )?/i, '').replace(/^Budgetary Support to Government Corporations$/i, 'Government corporations');
-/** The NEP has no unprogrammed appropriations in our data: "—", not zero. */
-const nepOf = (d: Dept) => (d.id === UNPROG ? null : d.nep);
+/** "the NEP", "the House bill", "the Senate". */
+const the = (vs: BicamVs) => `the ${BICAM_VS_LABEL[vs]}`;
+/** "the NEP’s", "the House bill’s", "the Senate’s". */
+const theirs = (vs: BicamVs) => `the ${BICAM_VS_LABEL[vs]}’s`;
 
 const FOLLOWED_LABEL: Record<Followed, string> = {
   house: 'House bill', senate: 'Senate', between: 'Between', neither: 'Neither', same: 'Unchanged', both_changed: 'Both agreed; changed',
 };
 
 export default function BicamOverview() {
+  const [params, setParams] = useSearchParams();
+  const vsParam = params.get('vs');
+  const vs: BicamVs = (BICAM_VS as readonly string[]).includes(vsParam ?? '') ? (vsParam as BicamVs) : 'nep';
+  const setVs = (next: BicamVs) => {
+    const p = new URLSearchParams(window.location.search);
+    if (next === 'nep') p.delete('vs');
+    else p.set('vs', next);
+    setParams(p, { replace: true, preventScrollReset: true });
+  };
   const [r, setR] = useState<BicamFigures | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -56,13 +70,19 @@ export default function BicamOverview() {
   if (!r) return <BicamLoading what="the bicam report's figures" />;
 
   const T = r.totals;
+  const N = nepTotals(T);
   const L = r.followed.lines;
   const differ = L.house.n + L.senate.n + L.between.n + L.neither.n;
   const dpwh = r.programs.dpwh;
-  const byChange = [...r.departments].sort((a, b) => (a.bicam - a.house) - (b.bicam - b.house));
-  const cuts = byChange.filter((d) => d.bicam < d.house).slice(0, 8);
-  const raises = byChange.filter((d) => d.bicam > d.house).reverse().slice(0, 8);
-  const changed = r.departments.filter((d) => d.bicam !== d.house).length;
+  const nepChanged = r.departments.filter((d) => d.bicam !== deptNep(d)).length;
+  const nepMoved = r.departments.reduce((a, d) => a + Math.max(0, d.bicam - deptNep(d)), 0);
+  const dpwhTop = dpwh.bicam > Math.max(dpwh.nep, dpwh.house, dpwh.senate);
+  // The departments, against the version compared with.
+  const base = (d: Dept) => deptIn(d, vs);
+  const byChange = [...r.departments].sort((a, b) => (a.bicam - base(a)) - (b.bicam - base(b)));
+  const cuts = byChange.filter((d) => d.bicam < base(d)).slice(0, 8);
+  const raises = byChange.filter((d) => d.bicam > base(d)).reverse().slice(0, 8);
+  const changed = r.departments.filter((d) => d.bicam !== base(d)).length;
 
   return (
     <>
@@ -71,11 +91,15 @@ export default function BicamOverview() {
       <main className="nep-main">
         <div className="hgab-ov-intro">
           <p className="hgab-ov-lede">
-            The bicameral conference committee report sets the 2027 budget at {T_(T.total.bicam)}:{' '}
-            {T_(T.programmed.bicam)} programmed, the NEP’s ceiling to the peso, and {B(T.unprogrammed.bicam)} unprogrammed.
-            {' '}Where the House bill and the Senate differ on a line, the report takes the Senate’s amount{' '}
+            The bicameral conference committee report sets the 2027 budget at {T_(T.total.bicam)}
+            {T.total.bicam === N.total ? ', the NEP’s total to the peso' : ''}: {T_(T.programmed.bicam)} programmed
+            {T.programmed.bicam === N.programmed ? ', the NEP’s ceiling,' : ''} and {B(T.unprogrammed.bicam)} unprogrammed
+            {T.unprogrammed.bicam === N.unprogrammed ? ', the NEP’s amount' : ''}.
+            {' '}What changed on the way, from the NEP through the House bill and the Senate’s version, is where the budget goes:{' '}
+            {n(nepChanged)} of {n(r.departments.length)} departments and funds end with another total than the NEP’s, {B(nepMoved)} moved
+            between them. Where the House bill and the Senate differ on a line, the report takes the Senate’s amount{' '}
             {L.senate.n > L.house.n ? 'more often' : 'less often'}: on {n(L.senate.n)} lines, against {n(L.house.n)} for the House bill’s.
-            {' '}DPWH projects come to {B(dpwh.bicam)}, more than in either chamber’s version.
+            {' '}DPWH projects come to {B(dpwh.bicam)}{dpwhTop ? ', more than in the NEP or either chamber’s version' : ''}.
           </p>
           <p className="hgab-ov-scope">
             The report settles one text from House Bill 10858 and the Senate’s version; both chambers ratified it on 23
@@ -83,37 +107,46 @@ export default function BicamOverview() {
             bill and the Senate beside it, and the four project lists further down.
           </p>
         </div>
-        <WhatHappened r={r} />
         <KpiStrip
           items={[
-            { label: 'Total, bicam report', value: T_(T.total.bicam), sub: T.total.bicam === T.total.house ? 'the same as the House bill, to the peso' : `${sgn(T.total.bicam - T.total.house)} vs the House bill` },
-            { label: 'Programmed', value: T_(T.programmed.bicam), sub: T.programmed.bicam === T.programmed.nep ? 'the NEP’s ceiling, to the peso' : `${sgn(T.programmed.bicam - T.programmed.nep)} vs the NEP` },
-            { label: 'Unprogrammed', value: B(T.unprogrammed.bicam), sub: `House bill ${B(T.unprogrammed.house)}, Senate ${B(T.unprogrammed.senate)}` },
-            { label: 'Lines the chambers differ on', value: n(differ), sub: `the Senate’s amount on ${n(L.senate.n)}, the House bill’s on ${n(L.house.n)}` },
+            { label: 'Total, bicam report', value: T_(T.total.bicam), sub: T.total.bicam === N.total ? 'the NEP’s total, to the peso' : `${sgn(T.total.bicam - N.total)} vs the NEP` },
+            { label: 'Programmed', value: T_(T.programmed.bicam), sub: T.programmed.bicam === N.programmed ? 'the NEP’s ceiling, to the peso' : `${sgn(T.programmed.bicam - N.programmed)} vs the NEP` },
+            { label: 'Unprogrammed', value: B(T.unprogrammed.bicam), sub: `NEP ${B(N.unprogrammed)}, House bill ${B(T.unprogrammed.house)}, Senate ${B(T.unprogrammed.senate)}` },
+            { label: 'Departments changed from the NEP', value: `${n(nepChanged)} of ${n(r.departments.length)}`, sub: `${B(nepMoved)} moved between them` },
           ]}
         />
         <HgabStageStrip here="Bicameral" />
+        <Flow r={r} />
+        <WhatHappened r={r} differ={differ} />
 
         <section className="nep-section">
           <SectionHead
             eyebrow="Project by project"
             headline="The four project lists in the bicam report"
-            dek="Every House bill project, with what the report does to it: kept, raised, reduced or removed, and the projects it takes from the Senate’s version or adds on its own. Each list has its own pages: the breakdowns by region and program, and every project with the NEP, House bill and Senate beside it."
+            dek="Each list in the bicam report, with the NEP, the House bill and the Senate beside it, and where its projects come from: kept from the House bill, raised, taken from the Senate’s version, added in the report or put back from the NEP. Each list has its own pages: the breakdowns by region and program, and every project in all four versions."
           />
           <div className="senate-programs">
             {BICAM_PROGRAMS.map((k) => <ProgramCard key={k} k={k} r={r} />)}
           </div>
         </section>
 
-        <section className="nep-section">
+        <section className="nep-section" id="departments">
           <SectionHead
             eyebrow="By department"
-            headline={`${changed} of ${r.departments.length} departments and funds change from the House bill`}
-            dek={<>Each department’s NEP, House bill, Senate and bicam report totals; “vs House bill” is the report minus the House bill. <Link to={BICAM_ROOT}>See every line →</Link></>}
+            headline={`${changed} of ${r.departments.length} departments and funds end with another total than ${theirs(vs)}`}
+            dek={<>Each department’s total in the NEP, the House bill, the Senate and the bicam report; the change is the report minus {the(vs)}. <Link to={BICAM_ROOT}>See every line →</Link></>}
           />
+          <div className="bco-vs" role="group" aria-label="Compare the bicam report with">
+            <span className="bco-vs-label" aria-hidden="true">Compare with</span>
+            <span className="bco-vs-seg">
+              {BICAM_VS.map((k) => (
+                <button key={k} type="button" aria-pressed={vs === k} onClick={() => setVs(k)}>{BICAM_VS_LABEL[k]}</button>
+              ))}
+            </span>
+          </div>
           <div className="senate-split">
-            <DeptList title="Largest cuts from the House bill" rows={cuts} />
-            <DeptList title="Largest increases over the House bill" rows={raises} />
+            <DeptList title={`Largest cuts from ${the(vs)}`} rows={cuts} vs={vs} />
+            <DeptList title={`Largest increases over ${the(vs)}`} rows={raises} vs={vs} />
           </div>
           <details className="hgab-details">
             <summary>All departments and funds</summary>
@@ -122,7 +155,7 @@ export default function BicamOverview() {
                 <thead>
                   <tr>
                     <th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th>
-                    <th className="num">Bicam report</th><th className="num">vs House bill</th><th className="num">vs Senate</th>
+                    <th className="num">Bicam report</th><th className="num">vs {BICAM_VS_LABEL[vs]}</th>
                     <th title="Whose total the report's matches: the House bill's, the Senate's, one between them, or neither">Follows</th>
                   </tr>
                 </thead>
@@ -130,12 +163,11 @@ export default function BicamOverview() {
                   {r.departments.map((d) => (
                     <tr key={d.id}>
                       <td className="nep-td-name"><Link to={bicamDeptPath(d.id)}>{titleCase(d.name)}</Link></td>
-                      <td className="num nep-td-base">{nepOf(d) != null ? fmt.shortPhp(d.nep) : '—'}</td>
+                      <td className="num nep-td-base">{fmt.shortPhp(deptNep(d))}</td>
                       <td className="num nep-td-base">{fmt.shortPhp(d.house)}</td>
                       <td className="num nep-td-base">{fmt.shortPhp(d.senate)}</td>
                       <td className="num nep-td-amt">{fmt.shortPhp(d.bicam)}</td>
-                      <td className="num"><SignedChange v={d.bicam - d.house} base={d.house} /></td>
-                      <td className="num"><SignedChange v={d.bicam - d.senate} base={d.senate} /></td>
+                      <td className="num"><SignedChange v={d.bicam - base(d)} base={base(d)} /></td>
                       <td className="bco-follows">{FOLLOWED_LABEL[r.dept_followed[d.id] ?? 'same']}</td>
                     </tr>
                   ))}
@@ -154,9 +186,10 @@ export default function BicamOverview() {
           </ul>
           <p className="nep-provenance">
             The bicameral conference committee report on House Bill 10858. All amounts in pesos. Built {r.built_at.slice(0, 10)}.
-            {' '}Totals: House bill {fmt.php(T.total.house, { unit: 'full' })}, Senate {fmt.php(T.total.senate, { unit: 'full' })},
-            bicam report {fmt.php(T.total.bicam, { unit: 'full' })}. The NEP’s {fmt.php(T.programmed.nep, { unit: 'full' })} is
-            programmed only: our NEP data has no unprogrammed appropriations.
+            {' '}Totals: NEP {fmt.php(N.total, { unit: 'full' })}, House bill {fmt.php(T.total.house, { unit: 'full' })}, Senate{' '}
+            {fmt.php(T.total.senate, { unit: 'full' })}, bicam report {fmt.php(T.total.bicam, { unit: 'full' })}. The NEP’s
+            {' '}{fmt.php(NEP_UNPROGRAMMED, { unit: 'full' })} unprogrammed is the amount the NEP prints (Volume III); our NEP data,
+            line by line, leaves unprogrammed appropriations out.
           </p>
         </section>
         <BicamNotice />
@@ -166,13 +199,58 @@ export default function BicamOverview() {
   );
 }
 
-/** What the report did with the two chambers' versions: six findings, each computed from report.json and linked. */
-function WhatHappened({ r }: { r: BicamFigures }) {
+/** The same figures in each version, in the order the budget went: totals, the four project lists, foreign-assisted projects. */
+function Flow({ r }: { r: BicamFigures }) {
+  const T = r.totals;
+  const N = nepTotals(T);
+  const P = r.programs;
+  const fa = r.foreign_assisted;
+  const rows: { label: ReactNode; v: [number, number, number, number]; sub?: boolean }[] = [
+    { label: 'Total', v: [N.total, T.total.house, T.total.senate, T.total.bicam] },
+    { label: 'Programmed', v: [N.programmed, T.programmed.house, T.programmed.senate, T.programmed.bicam], sub: true },
+    { label: 'Unprogrammed', v: [N.unprogrammed, T.unprogrammed.house, T.unprogrammed.senate, T.unprogrammed.bicam], sub: true },
+    ...BICAM_PROGRAMS.map((k) => ({ label: <Link to={bicamProgramPath(k)}>{BICAM_PROGRAM_NAME[k]}</Link>, v: [P[k].nep, P[k].house, P[k].senate, P[k].bicam] as [number, number, number, number] })),
+    { label: <Link to={BICAM_FAP_ROOT}>Foreign-assisted projects (programmed)</Link>, v: [fa.nep, fa.house, fa.senate, fa.bicam] },
+  ];
+  return (
+    <section className="nep-section" aria-labelledby="bicam-flow">
+      <SectionHead
+        eyebrow="The whole flow"
+        headline={<span id="bicam-flow">From the NEP to the bicam report</span>}
+        dek="The same figures in each version, in the order the budget went: the President’s proposal, the House bill, the Senate’s version and the bicam report, the budget Congress ratified."
+      />
+      <div className="nep-table-wrap">
+        <table className="nep-table bco-flow">
+          <thead>
+            <tr>
+              <th></th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th>
+              <th className="num bco-col-bicam">Bicam report</th><th className="num">vs NEP</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((x, i) => (
+              <tr key={i} className={x.sub ? 'bco-flow-sub' : undefined}>
+                <td className="nep-td-name">{x.label}</td>
+                <td className="num nep-td-base">{fmt.shortPhp(x.v[0])}</td>
+                <td className="num nep-td-base">{fmt.shortPhp(x.v[1])}</td>
+                <td className="num nep-td-base">{fmt.shortPhp(x.v[2])}</td>
+                <td className="num nep-td-amt bco-col-bicam">{fmt.shortPhp(x.v[3])}</td>
+                <td className="num"><SignedChange v={x.v[3] - x.v[0]} base={x.v[0]} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** What the report did, from the NEP through both chambers' versions: six findings, each computed from report.json and linked. */
+function WhatHappened({ r, differ }: { r: BicamFigures; differ: number }) {
   const L = r.followed.lines;
-  const differ = L.house.n + L.senate.n + L.between.n + L.neither.n;
-  const byChange = [...r.departments].sort((a, b) => (a.bicam - a.house) - (b.bicam - b.house));
-  const cuts = byChange.filter((d) => d.bicam < d.house).slice(0, 3);
-  const raises = byChange.filter((d) => d.bicam > d.house).reverse().slice(0, 3);
+  const byChange = [...r.departments].sort((a, b) => (a.bicam - deptNep(a)) - (b.bicam - deptNep(b)));
+  const cuts = byChange.filter((d) => d.bicam < deptNep(d)).slice(0, 3);
+  const raises = byChange.filter((d) => d.bicam > deptNep(d)).reverse().slice(0, 3);
   const P = r.programs;
   const d = P.dpwh;
   const ins = r.insertions;
@@ -181,6 +259,11 @@ function WhatHappened({ r }: { r: BicamFigures }) {
   const fa = r.foreign_assisted;
   const others = (['fmr', 'hfep', 'nia'] as const);
   const items: { head: ReactNode; body: ReactNode; to: string; link: string }[] = [
+    {
+      head: <>Largest increases over the NEP: {raises.map((x, i) => <span key={x.id}>{i ? ', ' : ''}{deptName(x.name)} <b className="is-up">{sgn(x.bicam - deptNep(x))}</b></span>)}</>,
+      body: <>Largest cuts from the NEP: {cuts.map((x, i) => <span key={x.id}>{i ? ', ' : ''}{deptName(x.name)} <b className="is-down">{sgn(x.bicam - deptNep(x))}</b></span>)}. The programmed total stays at the NEP’s ceiling, so every increase is a cut somewhere else.</>,
+      to: '#departments', link: 'Every department, in all four versions',
+    },
     {
       head: <>Where the chambers differ: the Senate’s amount on <b>{n(L.senate.n)}</b> lines, the House bill’s on <b>{n(L.house.n)}</b></>,
       body: <>
@@ -191,12 +274,7 @@ function WhatHappened({ r }: { r: BicamFigures }) {
       to: `${BICAM_ROOT}/approved`, link: 'What the report changed from the House bill',
     },
     {
-      head: <>Largest cuts from the House bill: {cuts.map((x, i) => <span key={x.id}>{i ? ', ' : ''}{deptName(x.name)} <b className="is-down">{sgn(x.bicam - x.house)}</b></span>)}</>,
-      body: <>Largest increases: {raises.map((x, i) => <span key={x.id}>{i ? ', ' : ''}{deptName(x.name)} <b className="is-up">{sgn(x.bicam - x.house)}</b></span>)}. The programmed total stays at the NEP’s ceiling, so every increase is a cut somewhere else.</>,
-      to: BICAM_ROOT, link: 'Every department, line by line',
-    },
-    {
-      head: <>DPWH projects: {B(d.house)} in the House bill, {B(d.senate)} in the Senate, <b>{B(d.bicam)}</b> in the report</>,
+      head: <>DPWH projects: {B(d.nep)} in the NEP, {B(d.house)} in the House bill, {B(d.senate)} in the Senate, <b>{B(d.bicam)}</b> in the report</>,
       body: <>
         The report removes {plural(d.removed.n, 'House project')} ({B(d.removed.house)}) and reduces {n(d.cut.n)}; it keeps{' '}
         {plural(d.senate_added_kept.n, 'Senate insertion')} ({B(d.senate_added_kept.bicam)}) and adds {plural(d.new.n, 'project')} neither
@@ -206,17 +284,22 @@ function WhatHappened({ r }: { r: BicamFigures }) {
       to: bicamProgramPath('dpwh', 'projects'), link: 'Every DPWH project',
     },
     {
-      head: <>{others.map((k, i) => <span key={k}>{i ? '; ' : ''}{SHORT[k]} {B(P[k].house)} → <b>{B(P[k].bicam)}</b></span>)}</>,
-      body: <>The other three programs listed project by project, the House bill against the report. {others.filter((k) => P[k].bicam > P[k].house).map((k) => SHORT[k]).join(' and ') || 'None'} rise; {others.filter((k) => P[k].bicam < P[k].house).map((k) => SHORT[k]).join(' and ') || 'none'} fall.</>,
+      head: <>{others.map((k, i) => <span key={k}>{i ? '; ' : ''}{SHORT[k]} {B(P[k].nep)} → <b>{B(P[k].bicam)}</b></span>)}</>,
+      body: <>
+        The other three project lists, the NEP’s against the report’s. In the House bill: {others.map((k) => `${SHORT[k].toLowerCase()} ${B(P[k].house)}`).join(', ')};
+        in the Senate: {others.map((k) => `${SHORT[k].toLowerCase()} ${B(P[k].senate)}`).join(', ')}.
+        {' '}{others.filter((k) => P[k].bicam > P[k].nep).map((k) => SHORT[k]).join(' and ') || 'None'} end above the NEP;{' '}
+        {others.filter((k) => P[k].bicam < P[k].nep).map((k) => SHORT[k]).join(' and ') || 'none'} below.
+      </>,
       to: bicamProgramPath('hfep'), link: 'Health facilities, project by project',
     },
     {
-      head: <>Foreign-assisted projects: {B(fa.house)} in the House bill, <b>{B(fa.bicam)}</b> in the report</>,
+      head: <>Foreign-assisted projects: {B(fa.nep)} in the NEP, {B(fa.house)} in the House bill, {B(fa.senate)} in the Senate, <b>{B(fa.bicam)}</b> in the report</>,
       body: <>
         The report programs {plural(fa.n, 'loan- and grant-financed line')} at {B(fa.bicam)}
-        {fa.bicam < Math.min(fa.house, fa.senate) ? <>, below both chambers (Senate {B(fa.senate)})</> : <> (Senate {B(fa.senate)})</>}, and
-        {fa.unprogrammed.bicam > fa.unprogrammed.house ? ' raises' : ' sets'} the unprogrammed support for them from {B(fa.unprogrammed.house)} to{' '}
-        {B(fa.unprogrammed.bicam)}: budget released only with revenue beyond the program or new financing.
+        {fa.bicam < Math.min(fa.nep, fa.house, fa.senate) ? ', below the NEP and both chambers,' : ''} and puts {B(fa.unprogrammed.bicam)} of
+        unprogrammed support behind them (House bill {B(fa.unprogrammed.house)}, Senate {B(fa.unprogrammed.senate)}): budget released only
+        with revenue beyond the program or new financing.
       </>,
       to: BICAM_FAP_ROOT, link: 'Foreign-assisted projects',
     },
@@ -232,16 +315,16 @@ function WhatHappened({ r }: { r: BicamFigures }) {
   return (
     <section className="nep-section senate-what" aria-labelledby="bicam-what">
       <SectionHead
-        eyebrow="The House bill and the Senate → the bicam report"
+        eyebrow="The NEP → the House bill → the Senate → the bicam report"
         headline={<span id="bicam-what">What the bicam report settled</span>}
-        dek="The report against House Bill 10858 as the House approved it and the Senate’s version as the Senate approved it on third reading."
+        dek="The report against the NEP the President proposed, House Bill 10858 as the House approved it, and the Senate’s version as the Senate approved it on third reading."
       />
       <ol className="senate-what-list">
         {items.map((it, i) => (
           <li key={i}>
             <h3>{it.head}</h3>
             <p>{it.body}</p>
-            <Link to={it.to}>{it.link} →</Link>
+            {it.to.startsWith('#') ? <a href={it.to}>{it.link} →</a> : <Link to={it.to}>{it.link} →</Link>}
           </li>
         ))}
       </ol>
@@ -251,21 +334,21 @@ function WhatHappened({ r }: { r: BicamFigures }) {
 
 const SHORT: Record<BicamProgramKey, string> = { dpwh: 'DPWH projects', fmr: 'Farm-to-market roads', hfep: 'Health facilities', nia: 'Irrigation' };
 
-/** One program: the House bill → bicam bars (ProgramBars), opening the program's page. */
+/** One program: the bicam report's total against the NEP's, the House bill → bicam bars (ProgramBars), opening the program's page. */
 function ProgramCard({ k, r }: { k: BicamProgramKey; r: BicamFigures }) {
   const p = r.programs[k];
   return (
     <Link to={bicamProgramPath(k)} className="senate-program-card">
       <h3>{BICAM_PROGRAM_NAME[k]}</h3>
       <p className="senate-pc-total">
-        <span>House bill <b>{fmt.shortPhp(p.house)}</b></span>
+        <span>NEP <b>{fmt.shortPhp(p.nep)}</b></span>
         <span aria-hidden="true">→</span>
         <span>Bicam <b>{fmt.shortPhp(p.bicam)}</b></span>
-        <SignedChange v={p.bicam - p.house} base={p.house} />
+        <SignedChange v={p.bicam - p.nep} base={p.nep} />
       </p>
       <ProgramBars p={p} nepN={r.insertions?.bicam_only.nep_put_back[k]?.n ?? 0} />
       <p className="senate-pc-nep">
-        Senate {fmt.shortPhp(p.senate)} · NEP {fmt.shortPhp(p.nep)}
+        House bill {fmt.shortPhp(p.house)} · Senate {fmt.shortPhp(p.senate)}
         {p.senate_added_dropped.n ? <> · {plural(p.senate_added_dropped.n, 'Senate insertion')} left out</> : null}
       </p>
       <span className="senate-pc-open">See every project →</span>
@@ -273,24 +356,27 @@ function ProgramCard({ k, r }: { k: BicamProgramKey; r: BicamFigures }) {
   );
 }
 
-function DeptList({ title, rows }: { title: string; rows: Dept[] }) {
+function DeptList({ title, rows, vs }: { title: string; rows: Dept[]; vs: BicamVs }) {
   return (
     <div>
       <h3 className="senate-split-title">{title}</h3>
+      <div className="nep-table-wrap">
       <table className="nep-table">
-        <thead><tr><th>Department or fund</th><th className="num">House bill</th><th className="num">Senate</th><th className="num">Bicam report</th><th className="num">vs House bill</th></tr></thead>
+        <thead><tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th><th className="num">Bicam report</th><th className="num">vs {BICAM_VS_LABEL[vs]}</th></tr></thead>
         <tbody>
           {rows.map((d) => (
             <tr key={d.id}>
               <td className="nep-td-name"><Link to={bicamDeptPath(d.id)}>{titleCase(d.name)}</Link></td>
+              <td className="num nep-td-base">{fmt.shortPhp(deptNep(d))}</td>
               <td className="num nep-td-base">{fmt.shortPhp(d.house)}</td>
               <td className="num nep-td-base">{fmt.shortPhp(d.senate)}</td>
               <td className="num nep-td-amt">{fmt.shortPhp(d.bicam)}</td>
-              <td className="num"><SignedChange v={d.bicam - d.house} base={d.house} /></td>
+              <td className="num"><SignedChange v={d.bicam - deptIn(d, vs)} base={deptIn(d, vs)} /></td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

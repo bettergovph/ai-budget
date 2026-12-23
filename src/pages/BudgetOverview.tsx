@@ -1,33 +1,51 @@
 /**
- * `/` (and `/overview`): the 2027 budget's story so far, the site's landing page as the bicameral conference
- * approaches (Jason, 2026-12-10: "Let's create a new landing page "Overview" as we prepare for the Bicam. Make it a
- * storytelling page to go through the highlights and progress of the budget ... Make it very thorough").
+ * `/` (and `/overview`): the site's landing page, "The People's Budget Portal".
  *
- * Six chapters, in the order the budget went: the President's proposal (NEP), the House hearings, the House bill, the
- * Senate's versions, what the bicameral conference has to settle, and how to follow it. Every figure is computed from
- * files the stage sections already publish (no data of its own): the NEP index and the hearings index (Worker API),
- * the House bill's line-by-line summary, PBC's red-flag basket (hgab-redflags.ts), and the Senate's versions, overview,
- * departments and red-flag files. No finding cards (Jason, 2026-12-11: "we can't do that otherwise we will be selective and
- * biased, let's remove all cards for now"): the chapters show figures, rankings and tables only. A chapter whose data doesn't
- * load says so and the rest still read. Versions are compared, never added.
+ * First a storytelling page in six numbered chapters, NEP to bicam (Jason, 2026-12-10: "Make it a storytelling page to go
+ * through the highlights and progress of the budget"). Since 2026-12-23 it is built on the version Congress ratified
+ * (Jason: "having old sections and their numbers may find it confusing for 1st time visitors ... We want them to focus on
+ * the bicam version. Perhaps just write the story and just have the old versions expand. So we can compress it and just
+ * make it graphical"; and "the description is too long and no one reads those anymore"):
+ *
+ *   1. Where the 2027 budget goes: the whole budget, ₱7.20 trillion (the bicam report's new appropriations plus the NEP's
+ *      automatic appropriations, NEP_AUTOMATIC), and the new appropriations' ten largest departments and funds.
+ *   2. What the conference decided: whose amount it took where the chambers differed, DPWH and foreign-assisted projects
+ *      in the four versions, two figures.
+ *   3. How it got here: the stages as one timeline; each earlier stage opens to what the old chapter showed (the NEP's
+ *      rankings, the hearings, the House bill's and the Senate's changes), and the bicam's to the four-version table.
+ *   4. Go deeper, and the sources.
+ *
+ * Every figure is computed from files the stage sections already publish (no data of its own): the bicam report's figures
+ * (report.json), the NEP index and the hearings index (Worker API), the House bill's line-by-line summary, PBC's red-flag
+ * basket (hgab-redflags.ts), and the Senate's versions, overview and red-flag files. No finding cards (Jason, 2026-12-11:
+ * "we can't do that otherwise we will be selective and biased, let's remove all cards for now"): figures, charts and
+ * tables only. A part whose data doesn't load says so and the rest still read. Versions are compared, never added.
+ *
+ * Chart colours: the bicam is amber (the bicam pages' --bco-bicam), earlier versions grey context; where the House and the
+ * Senate are told apart, the Senate is purple (--bco-senate) and the House a light step of its blue (the site blue and
+ * the purple are too close to tell apart; checked with the dataviz palette validator, 2026-12-23).
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import SiteHeader from '../components/SiteHeader';
 import SiteFooter from '../components/SiteFooter';
-import { HgabStageStrip } from '../components/HgabBits';
 import { BUDGET_2027_STAGES } from '../lib/budget-stage';
 import { BICAM_ROOT } from '../lib/bicam';
+import {
+  BICAM_DISTRICTS_ROOT, BICAM_FAP_ROOT, BICAM_OVERVIEW, NEP_AUTOMATIC, NEP_AUTOMATIC_INTEREST, NEP_AUTOMATIC_NTA, UNPROGRAMMED_ID,
+  bicamDeptPath, deptNep, loadBicamFigures, nepTotals, wholeBudget, type BicamFigures,
+} from '../lib/bicam-section';
+import { bicamProgramPath } from '../lib/bicam-programs';
+import { CITIZEN_REPORTS_ROOT } from '../lib/citizen-reports';
 import { fetchHearings, type Hearing } from '../lib/hearings';
 import { loadNepIndex, type NepNationalIndex } from '../lib/nep2027';
 import { loadExplorerSummary, titleCase, type ExSummary } from '../lib/hgab-explorer';
 import { RED_FLAGS_ROOT, RED_FLAG_TOTALS } from '../lib/hgab-redflags';
 import {
-  SENATE_EXPLORER_ROOT, loadSenateDepartments, loadSenateOverview, loadSenateVersions, senateProgramPath,
-  type SenateDepartments, type SenateOverview, type SenateVersionsFile,
+  SENATE_EXPLORER_ROOT, loadSenateOverview, loadSenateVersions, senateProgramPath, type SenateOverview, type SenateVersionsFile,
 } from '../lib/senate';
 import { SENATE_CURRENT, SENATE_VERSIONS, senateVersionPath, versionDate } from '../lib/senate-versions';
-import { SENATE_RED_FLAGS_ROOT, loadSenateRedFlags, type SenateRedFlagsData } from '../lib/senate-redflags';
+import { loadSenateRedFlags, type SenateRedFlagsData } from '../lib/senate-redflags';
 import { pageMeta } from '../lib/seo';
 import '../nep2027.css';
 import '../hgab.css';
@@ -60,7 +78,7 @@ const deptName = (s: string) => titleCase(s).replace(/\s*\([^)]*\)\s*$/, '').rep
 const rowName = (d: { label: string; sub: string | null }) => (d.sub && !/special purpose fund|^lgu allocations/i.test(d.sub) ? deptName(d.sub) : d.label);
 const STAGE = (name: string) => BUDGET_2027_STAGES.find((s) => s.name === name);
 
-/** Each source loads on its own; a chapter renders when its sources are in. */
+/** Each source loads on its own; a part renders when its sources are in. */
 function useLoad<T>(load: () => Promise<T>): { data: T | null; failed: boolean } {
   const [state, set] = useState<{ data: T | null; failed: boolean }>({ data: null, failed: false });
   useEffect(() => {
@@ -72,24 +90,22 @@ function useLoad<T>(load: () => Promise<T>): { data: T | null; failed: boolean }
   return state;
 }
 
-function Chapter({ id, no, when, title, lede, children, more }: {
-  id: string; no: number; when: string; title: ReactNode; lede?: ReactNode; children: ReactNode; more?: { to: string; label: string }[];
-}) {
+function Section({ id, title, lede, children }: { id: string; title: ReactNode; lede?: ReactNode; children: ReactNode }) {
   return (
-    <section className="bo-chapter" id={id} aria-labelledby={`${id}-h`}>
-      <p className="bo-chapter-kicker"><span className="bo-chapter-no">Chapter {no}</span> · {when}</p>
-      <h2 id={`${id}-h`} className="bo-chapter-title">{title}</h2>
-      {lede && <p className="bo-chapter-lede">{lede}</p>}
+    <section className="bo-sec" id={id} aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`} className="bo-sec-title">{title}</h2>
+      {lede && <p className="bo-sec-lede">{lede}</p>}
       {children}
-      {more && more.length > 0 && (
-        <p className="bo-more">{more.map((m) => <Link key={m.to + m.label} to={m.to}>{m.label} →</Link>)}</p>
-      )}
     </section>
   );
 }
 
+function More({ links }: { links: { to: string; label: string }[] }) {
+  return <p className="bo-more">{links.map((m) => <Link key={m.to + m.label} to={m.to}>{m.label} →</Link>)}</p>;
+}
+
 function Waiting({ failed, what }: { failed: boolean; what: string }) {
-  return <p className="bo-waiting" role="status">{failed ? `Couldn't load ${what} just now. The rest of the story still reads; try again later.` : `Loading ${what}…`}</p>;
+  return <p className="bo-waiting" role="status">{failed ? `Couldn't load ${what} just now. The rest of the page still reads; try again later.` : `Loading ${what}…`}</p>;
 }
 
 /** Ranked rows with a bar on one scale: label, amount, change. */
@@ -113,26 +129,32 @@ function Ranked({ rows, tone }: { rows: { label: string; sub?: string; value: nu
 
 /**
  * Where the 2027 budget is now, at the top of the hero (Jason, 2026-12-15: "update the state that the bicam has been
- * done ... say something about that we are waiting for the committee report on the landing"). A compact notice, as on the
- * NEP overview (StageNotice in Nep2027Story.tsx); the timeline is the stage strip just under the hero. The Bicam page's
- * notice (BicamApp.tsx, Ongoing) said the same. Since 2026-12-23 the committee report is out, the Bicam page follows it,
- * and both chambers have ratified it (Jason: "it has been ratified just today"); when the President signs it, move
- * `current` in budget-stage.ts and rewrite this.
+ * done ... say something about that we are waiting for the committee report on the landing"). Since 2026-12-23 the
+ * committee report is out and both chambers have ratified it (Jason: "it has been ratified just today"); when the
+ * President signs it, move `current` in budget-stage.ts and rewrite this. A wide one-row strip since 2026-12-23 (Jason:
+ * "Make the notice wide so it only occupies a shorter height. Or make it a strip"); its button moved under the hero's
+ * title (HeroCta).
  */
 function StageNotice() {
   return (
     <aside className="bo-notice" aria-labelledby="bo-notice-title">
-      <div>
-        <p className="bo-notice-tag"><span className="bo-notice-icon" aria-hidden="true">i</span>Notice · Where the 2027 budget is now</p>
-        <h2 id="bo-notice-title" className="bo-notice-title">Congress has ratified the 2027 budget. It goes to the President to sign.</h2>
-        <p className="bo-notice-body">
-          On 23 December the House and the Senate ratified the bicameral conference committee report, which settles the
-          House bill and the Senate’s version into one budget. The President signs it into law and may veto items. The
-          Bicam page has the report’s amounts, line by line and project by project.
-        </p>
-      </div>
-      <Link className="bo-notice-cta" to={BICAM_ROOT}>See the Bicam <span aria-hidden="true">→</span></Link>
+      <p className="bo-notice-tag"><span className="bo-notice-icon" aria-hidden="true">i</span>Notice</p>
+      <p className="bo-notice-text">
+        <strong id="bo-notice-title">Congress has ratified the 2027 budget. It goes to the President to sign.</strong>{' '}
+        On 23 December the House and the Senate ratified the bicameral conference committee report, which settles their two
+        versions into one budget. The President signs it into law and may veto items.
+      </p>
     </aside>
+  );
+}
+
+/** The hero's call to action (Jason, 2026-12-23: "Add a button "See the Bicam version" below the hero as our call to action
+ *  which opens the Browser"): the bicam report, line by line. */
+function HeroCta() {
+  return (
+    <p className="bo-cta">
+      <Link className="bo-cta-btn" to={BICAM_ROOT}>See the Bicam version <span aria-hidden="true">→</span></Link>
+    </p>
   );
 }
 
@@ -143,146 +165,61 @@ export default function BudgetOverview() {
   const hs = useLoad<ExSummary>(loadExplorerSummary);
   const sv = useLoad<SenateVersionsFile>(loadSenateVersions);
   const so = useLoad<SenateOverview>(() => loadSenateOverview());
-  const sd = useLoad<SenateDepartments>(() => loadSenateDepartments());
+  const bf = useLoad<BicamFigures>(loadBicamFigures);
   const srf = useLoad<SenateRedFlagsData>(loadSenateRedFlags);
-
-  const cur = SENATE_CURRENT;
-  const first = SENATE_VERSIONS[0];
-  const prog = so.data?.totals['PROGRAMMED APPROPRIATIONS'];
-  const bicam = STAGE('Bicameral');
-  const tbS = srf.data?.taken_back.by[cur.key];
 
   return (
     <>
       <SiteHeader crumb="Overview" compiledMeta="The 2027 budget so far: NEP, House bill, Senate, bicam" headerClassName="masthead-hero-blend" />
-      {/* The site's blue hero band, full width under the masthead, for the story's opening (Jason, 2026-12-10:
-          "Use our blue hero background on the hero section for dramatic effect"). */}
+      {/* The site's blue hero band, full width under the masthead (Jason, 2026-12-10: "Use our blue hero background on the
+          hero section for dramatic effect"). The title since 2026-12-23 (Jason: "rename the hero title to "The People's
+          Budget Portal""; was "National Budget 2027"), no paragraph under it ("no one reads those anymore"). */}
       <header className="nep-dept-hero bo-hero">
         <div className="nep-dept-hero-inner">
           <StageNotice />
-          <p className="nep-dept-hero-eyebrow">The story so far · ratified by Congress</p>
-          <h1 className="nep-dept-hero-title bo-title">National Budget 2027</h1>
-          <p className="bo-subtitle">From the President’s proposal to the bill Congress ratified</p>
-          <p className="bo-dek">
-            The 2027 budget has passed both chambers of Congress. The House approved its bill on third reading; the Senate
-            amended it and approved its own version on third reading. A bicameral conference has since settled the two into
-            one text, and both chambers ratified its committee report on 23 December; the President signs the budget into
-            law and may veto items. This page walks through what each stage did, and what the conference decided.
-          </p>
-          <nav className="bo-toc" aria-label="Chapters">
-            {[['bo-nep', 'The proposal'], ['bo-hearings', 'The hearings'], ['bo-house', 'The House bill'], ['bo-senate', 'The Senate'],
-              ['bo-bicam', 'The bicameral conference'], ['bo-follow', 'Follow it']].map(([id, label], i) => (
-              <a key={id} href={`#${id}`}><span>{i + 1}</span>{label}</a>
-            ))}
-          </nav>
+          <p className="nep-dept-hero-eyebrow">FY 2027 national budget · ratified by Congress</p>
+          <h1 className="nep-dept-hero-title bo-title">The People’s Budget Portal</h1>
+          <p className="bo-subtitle">The 2027 budget, from the President’s proposal to the bill Congress ratified</p>
+          <HeroCta />
         </div>
       </header>
       <main className="nep-main bo-main">
-        <HgabStageStrip here="" />
+        <Section id="bo-goes" title="Where the 2027 budget goes">
+          {bf.data ? <WhereItGoes r={bf.data} /> : <Waiting failed={bf.failed} what="the bicam report" />}
+        </Section>
 
-        {/* ---------------------------------------------------- chapter 1: NEP */}
-        <Chapter
-          id="bo-nep" no={1} when={STAGE('NEP')?.when ?? 'August 2026'}
-          title={nep.data ? <>The President proposes {words(nep.data.national.amount)}</> : 'The President proposes'}
-          lede={nep.data ? <>
-            The National Expenditure Program is the budget the President submits to Congress. For 2027 it asks for{' '}
-            {words(nep.data.national.amount)}, {words(nep.data.national.amount - nep.data.national.base_amount)} ({pct(nep.data.national.amount - nep.data.national.base_amount, nep.data.national.base_amount)}) more
-            than the {nep.data.baseline_year} budget, across {n(nep.data.national.line_items)} lines.
+        <Section
+          id="bo-decided" title="What the conference decided"
+          lede={bf.data ? <>
+            The House bill and the Senate’s version differed on {n(differCount(bf.data))} lines. The conference settled each one, and
+            both chambers ratified its report on 23 December.
           </> : undefined}
-          more={[{ to: '/2027/overview', label: 'The NEP, department by department' }, { to: '/2027/search', label: 'Search every NEP line' }]}
         >
-          {nep.data ? <NepChapter nep={nep.data} /> : <Waiting failed={nep.failed} what="the NEP" />}
-        </Chapter>
+          {bf.data ? <Decided r={bf.data} /> : <Waiting failed={bf.failed} what="the bicam report" />}
+        </Section>
 
-        {/* ----------------------------------------------- chapter 2: hearings */}
-        <Chapter
-          id="bo-hearings" no={2} when={STAGE('House hearings')?.when ?? 'August–September 2026'}
-          title="The House asks agencies to defend their budgets"
-          lede={<>Before writing its bill, the House Committee on Appropriations holds briefings and hearings where each agency explains its budget and answers questions.</>}
-          more={[{ to: '/hearings', label: 'Watch and read the hearings' }]}
-        >
-          {hear.data ? <HearingsChapter hearings={hear.data} /> : <Waiting failed={hear.failed} what="the hearings" />}
-        </Chapter>
+        <Section id="bo-path" title="How it got here" lede="Four versions, one budget. Open a stage to see what it changed.">
+          <Path nep={nep} hear={hear} hs={hs} so={so} sv={sv.data} srf={srf.data} bf={bf} />
+        </Section>
 
-        {/* ---------------------------------------------- chapter 3: House bill */}
-        <Chapter
-          id="bo-house" no={3} when="House Bill 10858, approved on third reading"
-          title={hs.data ? <>The House moves {words(hs.data.moved.raised_php)}, and raises the red-flag lines by {words(RED_FLAG_TOTALS.all.change)}</> : 'The House writes its bill'}
-          lede={hs.data ? <>
-            The Constitution doesn’t let Congress raise the budget the President recommends, so what the House decides is where it goes. It cuts{' '}
-            {words(hs.data.moved.cut_php)} from some lines and puts the same into others, and the lines the People’s Budget Coalition flags as
-            red flags come out {words(RED_FLAG_TOTALS.all.change)} higher in all than in the NEP: some raised, a few cut.
-          </> : undefined}
-          more={[
-            { to: '/hgab/2027/overview', label: 'The House bill' }, { to: '/hgab/2027/explorer', label: 'Every line against the NEP' },
-            { to: '/hgab/2027/dpwh?view=projects', label: 'Every DPWH project' },
-          ]}
-        >
-          {hs.data ? <HouseChapter hs={hs.data} /> : <Waiting failed={hs.failed} what="the House bill" />}
-        </Chapter>
-
-        {/* --------------------------------------------------- chapter 4: Senate */}
-        <Chapter
-          id="bo-senate" no={4} when={SENATE_VERSIONS.map((v) => `${v.label.toLowerCase()} ${versionDate(v)}`).join(' · ')}
-          title={prog ? (
-            <>The Senate moves {words(prog.increase)}{tbS?.share != null ? <>, and takes back {Math.round(tbS.share * 100)}% of the House’s red-flag additions</> : null}</>
-          ) : 'The Senate amends the House bill'}
-          lede={prog ? <>
-            The Senate amends the House bill in stages: first its Committee on Finance’s report ({versionDate(first)}), then the amendments
-            adopted on second reading, then the bill it approved on third reading. Under the same constitutional limit, it moves{' '}
-            {words(prog.increase)} between lines, more than the House did{tbS?.share != null && srf.data ? <>, and of the {words(srf.data.taken_back.added)} the House
-            added to the red-flag lines it raised, it takes back {words(tbS.back)}</> : null}.
-          </> : undefined}
-          more={[
-            { to: '/senate/2027/overview', label: 'The Senate’s version' }, { to: SENATE_EXPLORER_ROOT, label: 'Every Senate amendment, line by line' },
-            { to: senateProgramPath('dpwh', 'projects'), label: 'DPWH projects in the Senate' },
-          ]}
-        >
-          {so.data ? <SenateChapter o={so.data} vs={sv.data} /> : <Waiting failed={so.failed} what="the Senate’s version" />}
-        </Chapter>
-
-        {/* ---------------------------------------------- chapter 5: bicameral */}
-        <Chapter
-          id="bo-bicam" no={5} when={`${bicam?.when ?? 'Done'}: the bicameral conference · its committee report ratified 23 December`}
-          title="What the bicameral conference had to settle"
-          lede={<>
-            The conference committee, members of both chambers, has reconciled the House bill and the Senate’s version into one text, and
-            both chambers ratified its committee report on 23 December; the President signs it into law and may veto items. Neither
-            version could go above what the President recommended, so the conference was about where the budget goes, line by line and project
-            by project, red-flag lines included. Below, the two versions it started from; the Bicam page has what it changed.
-          </>}
-          more={[
-            { to: BICAM_ROOT, label: 'The Bicam, line by line' },
-            { to: '/senate/2027/explorer', label: 'Every department, House bill against Senate' }, { to: SENATE_RED_FLAGS_ROOT, label: 'Red flags in both versions' },
-          ]}
-        >
-          {sd.data && so.data ? (
-            <BicamChapter deps={sd.data} o={so.data} rf={srf.data} />
-          ) : <Waiting failed={sd.failed || so.failed} what="the two versions" />}
-        </Chapter>
-
-        {/* -------------------------------------------------- chapter 6: follow */}
-        <Chapter
-          id="bo-follow" no={6} when="Now"
-          title="Follow the budget, and help check it"
-          lede="Every figure on this site is read from the published documents and can be traced to its page. Here is where to look next."
-        >
+        <Section id="bo-follow" title="Go deeper">
+          {/* The earlier versions have their links in "How it got here" and the top tabs. */}
           <ul className="bo-follow">
-            <li><Link to={BICAM_ROOT}><b>Bicam</b><span>The bicameral conference, line by line and project by project, as its committee report has it.</span></Link></li>
-            <li><Link to="/senate/2027/overview"><b>Senate 2027</b><span>The Senate’s versions against the House bill: every amendment, project and provision.</span></Link></li>
-            <li><Link to="/hgab/2027/overview"><b>House Bill 2027</b><span>The House bill against the NEP, line by line, with the House hearings.</span></Link></li>
-            <li><Link to="/2027/overview"><b>NEP 2027</b><span>The President’s proposal, department by department and line by line.</span></Link></li>
+            <li><Link to={BICAM_ROOT}><b>Bicam 2027</b><span>The version Congress ratified, line by line and project by project.</span></Link></li>
+            <li><Link to={BICAM_DISTRICTS_ROOT}><b>Your district</b><span>The DPWH projects the bicam report places in each legislative district.</span></Link></li>
             <li><Link to="/infrastructure"><b>Infrastructure</b><span>DPWH projects, roads and bridges, multi-purpose buildings, flood control and schools.</span></Link></li>
-            <li><Link to="/review"><b>Review DPWH projects</b><span>Help check the documents behind each DPWH project in the House bill.</span></Link></li>
+            <li><Link to="/review"><b>Review DPWH projects</b><span>Help check the documents behind each DPWH project.</span></Link></li>
             <li><Link to="/hgab/2027/letter"><b>Write to your representative</b><span>A letter for your district, with the projects placed in it.</span></Link></li>
+            <li><Link to={CITIZEN_REPORTS_ROOT}><b>Citizen reports</b><span>Analyses of the budget by citizens, journalists and civic groups, each with its own methods.</span></Link></li>
             <li><Link to="/gaa"><b>Past budgets</b><span>Every enacted budget since 2000, to compare 2027 with.</span></Link></li>
             <li><a href="/docs"><b>Data and API</b><span>Every dataset behind these pages, to download or query.</span></a></li>
           </ul>
-        </Chapter>
+        </Section>
 
         <section className="bo-sources" aria-labelledby="bo-sources-h">
           <h2 id="bo-sources-h">Where these figures come from</h2>
           <ul>
+            <li>The bicam report: the bicameral conference committee report on House Bill 10858, read line by line and project by project and matched to the House bill and the Senate’s version. <Link to="/bicam/2027/methodology">How we read it</Link></li>
             <li>The NEP: the FY2027 National Expenditure Program (DBM){nep.data ? `, ${n(nep.data.national.line_items)} lines` : ''}. <Link to="/2027/methodology">How we read it</Link></li>
             <li>The hearings: the House Committee on Appropriations’ published recordings, transcribed. <Link to="/hearings">The hearings</Link></li>
             <li>The House bill: House Bill 10858 as approved on third reading, read line by line and matched to the NEP. <Link to="/hgab/2027/sources">Sources</Link></li>
@@ -290,58 +227,316 @@ export default function BudgetOverview() {
             <li>Red flags: the People’s Budget Coalition’s red-flag basket, followed through each stage in our data. <Link to={RED_FLAGS_ROOT}>The basket</Link></li>
           </ul>
           <p>
-            The House and Senate figures were read by computer and checked against each document’s printed totals; a single line may
-            still be paired wrongly, so confirm a figure on its page of the document before you cite it. A cut, a raise or a new line is a
-            change between two documents, nothing more: the documents don’t say who asked for it or why.
+            Every version was read by computer and checked against each document’s printed totals; a single line may still be paired
+            wrongly, so confirm a figure on its page of the document before you cite it. A cut, a raise or a new line is a change
+            between two documents, nothing more: the documents don’t say who asked for it or why.
           </p>
         </section>
       </main>
-      <SiteFooter source="SOURCES: NEP 2027 (DBM) · HOUSE BILL 10858 · THE SENATE'S VERSIONS OF HB 10858" />
+      <SiteFooter source="SOURCES: THE BICAMERAL CONFERENCE COMMITTEE REPORT · NEP 2027 (DBM) · HOUSE BILL 10858 · THE SENATE'S VERSIONS OF HB 10858" />
     </>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Chapter 1: the NEP
+// 1. Where the 2027 budget goes
 // ---------------------------------------------------------------------------
 
-function NepChapter({ nep }: { nep: NepNationalIndex }) {
-  const depts = nep.departments.filter((d) => d.section === '1');
-  const up = [...depts].sort((a, b) => (b.amount - b.base_amount) - (a.amount - a.base_amount)).slice(0, 5);
-  const down = [...depts].sort((a, b) => (a.amount - a.base_amount) - (b.amount - b.base_amount)).slice(0, 5);
+/**
+ * The whole budget (Jason, 2026-12-23: "put in the 7.2 Trillion budget to include everything and not just the new
+ * appropriation"): the bicam report's new appropriations plus the NEP's automatic appropriations, as one bar in two parts;
+ * then the ten largest departments and funds of the new appropriations as amber bars on one scale. Unprogrammed
+ * appropriations are outside the total, as in the NEP's ₱7.20 trillion, and outside the bars.
+ */
+function WhereItGoes({ r }: { r: BicamFigures }) {
+  const T = r.totals;
+  const whole = wholeBudget(T.programmed.bicam);
+  const parts = [
+    { key: 'bicam', label: 'New appropriations', v: T.programmed.bicam },
+    { key: 'auto', label: 'Automatic appropriations', v: NEP_AUTOMATIC },
+  ];
+  const ranked = r.departments.filter((d) => d.id !== UNPROGRAMMED_ID).sort((a, b) => b.bicam - a.bicam);
+  const top = ranked.slice(0, 10);
+  const rest = ranked.slice(10);
+  const max = top[0]?.bicam || 1;
+  return (
+    <div className="bo-goes">
+      <div className="bo-goes-total">
+        <p className="bo-big">₱{(whole / 1e12).toFixed(2)}<small> trillion</small></p>
+        <p className="bo-goes-cap">the whole 2027 budget, with the new appropriations Congress ratified</p>
+        <div className="bo-seg bo-seg-whole" role="img" aria-label={parts.map((p) => `${p.label}: ${words(p.v)}, ${pct(p.v, whole)}`).join('; ')}>
+          {parts.map((p) => (
+            <span key={p.key} className={`bo-seg-part is-${p.key}`} style={{ flexGrow: p.v }} title={`${p.label}: ${words(p.v)} (${pct(p.v, whole)})`}>
+              {pct(p.v, whole)}
+            </span>
+          ))}
+        </div>
+        <dl className="bo-whole">
+          <div>
+            <dt><i className="is-bicam" aria-hidden="true" />New appropriations <b>{short(T.programmed.bicam)}</b></dt>
+            <dd>What Congress decides each year, line by line in the bicam report.</dd>
+          </div>
+          <div>
+            <dt><i className="is-auto" aria-hidden="true" />Automatic appropriations <b>{short(NEP_AUTOMATIC)}</b></dt>
+            <dd>
+              Set by standing laws, outside the bill: {short(NEP_AUTOMATIC_NTA)} National Tax Allotment for LGUs,{' '}
+              {short(NEP_AUTOMATIC_INTEREST)} interest on the debt, {short(NEP_AUTOMATIC - NEP_AUTOMATIC_NTA - NEP_AUTOMATIC_INTEREST)} more. The NEP’s amounts.
+            </dd>
+          </div>
+        </dl>
+        <p className="bo-note">
+          {T.programmed.bicam === T.programmed.nep ? 'The same total as the President’s proposal, to the peso. ' : `The President proposed ${words(wholeBudget(T.programmed.nep))}. `}
+          Not in it: {words(T.unprogrammed.bicam)} of unprogrammed appropriations, on standby, used only if revenue beats its target or
+          new loans come in.
+        </p>
+      </div>
+      <figure className="bo-goes-chart">
+        <figcaption>The new appropriations’ ten largest departments and funds</figcaption>
+        <ol className="bo-bars">
+          {top.map((d) => (
+            <li key={d.id} title={`${deptName(d.name)}: ${words(d.bicam)}, ${pct(d.bicam, T.programmed.bicam)} of the new appropriations. NEP ${short(deptNep(d))}, House bill ${short(d.house)}, Senate ${short(d.senate)}.`}>
+              <Link className="bo-bars-name" to={bicamDeptPath(d.id)}>{deptName(d.name)}</Link>
+              <span className="bo-bars-track" aria-hidden="true"><i style={{ width: `${(d.bicam / max) * 100}%` }} /></span>
+              <b className="bo-bars-val">{short(d.bicam)}</b>
+            </li>
+          ))}
+        </ol>
+        <p className="bo-bars-rest">
+          The other {rest.length}: {short(rest.reduce((a, d) => a + d.bicam, 0))} in all.{' '}
+          <Link to={BICAM_OVERVIEW}>Every department and fund, beside the NEP, the House bill and the Senate →</Link>
+        </p>
+      </figure>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 2. What the conference decided
+// ---------------------------------------------------------------------------
+
+const differCount = (r: BicamFigures) => {
+  const L = r.followed.lines;
+  return L.house.n + L.senate.n + L.between.n + L.neither.n;
+};
+
+function Decided({ r }: { r: BicamFigures }) {
+  const L = r.followed.lines;
+  const total = differCount(r);
+  const parts = [
+    { key: 'senate', label: 'The Senate’s amount', v: L.senate.n },
+    { key: 'house', label: 'The House bill’s amount', v: L.house.n },
+    { key: 'other', label: 'Another amount', v: L.between.n + L.neither.n },
+  ].filter((p) => p.v > 0);
+  const P = r.programs.dpwh;
+  const fa = r.foreign_assisted;
+  const changed = r.departments.filter((d) => d.bicam !== deptNep(d)).length;
   return (
     <>
-      <div className="bo-split">
-        <div>
-          <h3 className="bo-h3">The largest increases over {nep.baseline_year}</h3>
-          <Ranked tone="up" rows={up.map((d) => ({ label: deptName(d.description), value: d.amount - d.base_amount, to: `/2027/d/${d.id}`, note: d.base_amount ? ` ${pct(d.amount - d.base_amount, d.base_amount)}` : undefined }))} />
+      <figure className="bo-seg-fig">
+        <figcaption>Where they differed, the bicam report took…</figcaption>
+        <div className="bo-seg" role="img" aria-label={parts.map((p) => `${p.label}: ${n(p.v)} lines, ${pct(p.v, total)}`).join('; ')}>
+          {parts.map((p) => (
+            <span key={p.key} className={`bo-seg-part is-${p.key}`} style={{ flexGrow: p.v }} title={`${p.label}: ${n(p.v)} lines (${pct(p.v, total)})`}>
+              {p.v / total >= 0.08 ? pct(p.v, total) : ''}
+            </span>
+          ))}
         </div>
-        <div>
-          <h3 className="bo-h3">The largest decreases from {nep.baseline_year}</h3>
-          <Ranked tone="down" rows={down.map((d) => ({ label: deptName(d.description), value: d.amount - d.base_amount, to: `/2027/d/${d.id}`, note: d.base_amount ? ` ${pct(d.amount - d.base_amount, d.base_amount)}` : undefined }))} />
+        <ul className="bo-legend">
+          {parts.map((p) => <li key={p.key}><i className={`is-${p.key}`} aria-hidden="true" />{p.label} <b>{n(p.v)} lines</b></li>)}
+        </ul>
+      </figure>
+      <div className="bo-tiles">
+        <FourVersions
+          title="DPWH projects" to={bicamProgramPath('dpwh')}
+          v={[['NEP', P.nep], ['House bill', P.house], ['Senate', P.senate], ['Bicam', P.bicam]]}
+        />
+        <FourVersions
+          title="Foreign-assisted projects" to={BICAM_FAP_ROOT}
+          v={[['NEP', fa.nep], ['House bill', fa.house], ['Senate', fa.senate], ['Bicam', fa.bicam]]}
+        />
+        <div className="bo-tile">
+          <p className="bo-tile-big">{n(changed)} <small>of {n(r.departments.length)}</small></p>
+          <p className="bo-tile-text">departments and funds end with another total than the NEP’s</p>
+          <Link to={BICAM_OVERVIEW}>Department by department →</Link>
+        </div>
+        <div className="bo-tile">
+          <p className="bo-tile-big">{n(P.new.n)}</p>
+          <p className="bo-tile-text">DPWH projects neither chamber had, {words(P.new.bicam)} in all</p>
+          <Link to={`${bicamProgramPath('dpwh', 'projects')}&mv=added`}>See them →</Link>
         </div>
       </div>
     </>
   );
 }
 
+/** One amount in the four versions as columns from a zero baseline: the earlier versions grey, the bicam amber, every
+ *  value on its cap. */
+function FourVersions({ title, to, v }: { title: string; to: string; v: [string, number][] }) {
+  const max = Math.max(1, ...v.map(([, x]) => x));
+  return (
+    <figure className="bo-tile bo-cols">
+      <figcaption><Link to={to}>{title}</Link></figcaption>
+      <ol>
+        {v.map(([label, x], i) => (
+          <li key={label} className={i === v.length - 1 ? 'is-bicam' : ''} title={`${title}, ${label}: ${words(x)}`}>
+            <b>{short(x)}</b>
+            <span className="bo-cols-bar" style={{ height: `${Math.max(2, (x / max) * 96)}px` }} aria-hidden="true" />
+            <small>{label}</small>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Chapter 2: the hearings
+// 3. How it got here: the stages, each opening to what it changed
 // ---------------------------------------------------------------------------
 
-function HearingsChapter({ hearings }: { hearings: Hearing[] }) {
-  const fy = hearings.filter((h) => !h.fiscal_year || h.fiscal_year === '2027');
-  const secs = fy.reduce((a, h) => a + (h.duration_seconds ?? 0), 0);
-  const views = fy.reduce((a, h) => a + (h.view_count ?? 0), 0);
-  const dates = fy.map((h) => h.published_at).filter((d): d is string => !!d).sort();
-  const agencies = new Set(fy.map((h) => h.agency).filter(Boolean));
-  const longest = [...fy].sort((a, b) => (b.duration_seconds ?? 0) - (a.duration_seconds ?? 0)).slice(0, 5);
+type Load<T> = { data: T | null; failed: boolean };
+
+function Step({ when, name, fig, state = 'done', children }: {
+  when: string; name: string; fig?: ReactNode; state?: 'done' | 'bicam' | 'now'; children?: ReactNode;
+}) {
+  const head = (
+    <>
+      <span className="bo-step-dot" aria-hidden="true" />
+      <span className="bo-step-when">{when}</span>
+      <span className="bo-step-name">{name}</span>
+      {fig && <span className="bo-step-fig">{fig}</span>}
+    </>
+  );
+  if (!children) return <li className={`bo-step is-${state}`}><div className="bo-step-head">{head}</div></li>;
+  return (
+    <li className={`bo-step is-${state}`}>
+      <details>
+        <summary className="bo-step-head">{head}<span className="bo-step-open" aria-hidden="true" /></summary>
+        <div className="bo-step-body">{children}</div>
+      </details>
+    </li>
+  );
+}
+
+function Path({ nep, hear, hs, so, sv, srf, bf }: {
+  nep: Load<NepNationalIndex>; hear: Load<Hearing[]>; hs: Load<ExSummary>; so: Load<SenateOverview>;
+  sv: SenateVersionsFile | null; srf: SenateRedFlagsData | null; bf: Load<BicamFigures>;
+}) {
+  const prog = so.data?.totals['PROGRAMMED APPROPRIATIONS'];
+  const tbS = srf?.taken_back.by[SENATE_CURRENT.key];
+  const hearN = hear.data?.filter((h) => !h.fiscal_year || h.fiscal_year === '2027');
+  return (
+    <ol className="bo-path">
+      <Step
+        when={STAGE('NEP')?.when ?? 'Aug 2026'} name="The President’s proposal (NEP)"
+        fig={nep.data ? <>Asks for {words(nep.data.national.amount)}</>
+          : bf.data ? <>Asks for {words(wholeBudget(bf.data.totals.programmed.nep))}</> : undefined}
+      >
+        {nep.data ? <>
+          <p className="bo-text">
+            The National Expenditure Program is the budget the President submits to Congress. For 2027 it asks for{' '}
+            {words(nep.data.national.amount)}, {words(nep.data.national.amount - nep.data.national.base_amount)} ({pct(nep.data.national.amount - nep.data.national.base_amount, nep.data.national.base_amount)}) more
+            than the {nep.data.baseline_year} budget, across {n(nep.data.national.line_items)} lines
+            {bf.data ? <>: {words(bf.data.totals.programmed.nep)} of new appropriations, the part Congress decides, and{' '}
+              {words(nep.data.national.amount - bf.data.totals.programmed.nep)} of automatic appropriations, which standing laws set.
+              Another {words(nepTotals(bf.data.totals).unprogrammed)} of unprogrammed appropriations is on standby, outside the total</> : null}.
+          </p>
+          <NepChanges nep={nep.data} />
+        </> : <Waiting failed={nep.failed} what="the NEP" />}
+        <More links={[{ to: '/2027/overview', label: 'The NEP, department by department' }, { to: '/2027/search', label: 'Search every NEP line' }]} />
+      </Step>
+
+      <Step
+        when={STAGE('House hearings')?.when ?? 'Aug–Sep 2026'} name="House hearings"
+        fig={hearN ? <>{n(hearN.length)} hearings, {n(Math.round(hearN.reduce((a, h) => a + (h.duration_seconds ?? 0), 0) / 3600))} hours</> : undefined}
+      >
+        <p className="bo-text">Before writing its bill, the House Committee on Appropriations holds briefings and hearings where each agency explains its budget and answers questions.</p>
+        {hearN ? <Hearings hearings={hearN} /> : <Waiting failed={hear.failed} what="the hearings" />}
+        <More links={[{ to: '/hearings', label: 'Watch and read the hearings' }]} />
+      </Step>
+
+      <Step
+        when="3rd reading" name="The House bill (HB 10858)"
+        fig={hs.data ? <>Moves {words(hs.data.moved.raised_php)} between lines</> : undefined}
+      >
+        {hs.data ? <>
+          <p className="bo-text">
+            The Constitution doesn’t let Congress raise the budget the President recommends, so what the House decides is where it goes.
+            It cuts {words(hs.data.moved.cut_php)} from some lines and puts the same into others, and the lines the People’s Budget
+            Coalition flags as red flags come out {words(RED_FLAG_TOTALS.all.change)} higher in all than in the NEP: some raised, a few cut.
+          </p>
+          <HouseChanges hs={hs.data} />
+        </> : <Waiting failed={hs.failed} what="the House bill" />}
+        <More links={[
+          { to: '/hgab/2027/overview', label: 'The House bill' }, { to: '/hgab/2027/explorer', label: 'Every line against the NEP' },
+          { to: '/hgab/2027/dpwh?view=projects', label: 'Every DPWH project' },
+        ]} />
+      </Step>
+
+      <Step
+        when="Nov–Dec 2026" name="The Senate’s version"
+        fig={prog ? <>Moves {words(prog.increase)} between lines</> : undefined}
+      >
+        {prog ? <>
+          <p className="bo-text">
+            The Senate amends the House bill in stages: its Committee on Finance’s report ({versionDate(SENATE_VERSIONS[0])}), the
+            amendments adopted on second reading, then the bill it approved on third reading. Under the same constitutional limit, it
+            moves {words(prog.increase)} between lines{tbS?.share != null && srf ? <>, and of the {words(srf.taken_back.added)} the House
+            added to the red-flag lines it raised, it takes back {words(tbS.back)} ({Math.round(tbS.share * 100)}%)</> : null}.
+          </p>
+          {so.data && <SenateChanges o={so.data} vs={sv} />}
+        </> : <Waiting failed={so.failed} what="the Senate’s version" />}
+        <More links={[
+          { to: '/senate/2027/overview', label: 'The Senate’s version' }, { to: SENATE_EXPLORER_ROOT, label: 'Every Senate amendment, line by line' },
+          { to: senateProgramPath('dpwh', 'projects'), label: 'DPWH projects in the Senate' },
+        ]} />
+      </Step>
+
+      <Step when="Dec 23, 2026" name="The bicameral conference" state="bicam" fig="Ratified by both chambers">
+        <p className="bo-text">
+          The conference committee, members of both chambers, settled the House bill and the Senate’s version into one text; both
+          chambers ratified its report on 23 December. The departments and funds whose new appropriations end furthest from the
+          NEP’s, in all four versions:
+        </p>
+        {bf.data ? <AllVersions r={bf.data} /> : <Waiting failed={bf.failed} what="the bicam report" />}
+        <More links={[
+          { to: BICAM_OVERVIEW, label: 'The bicam overview' }, { to: BICAM_ROOT, label: 'Every line in the Browser' },
+          { to: '/bicam/2027/leaderboard', label: 'The bicam leaderboards' },
+        ]} />
+      </Step>
+
+      <Step when={STAGE('Signing')?.when ?? 'Now'} name="The President signs" state="now" fig="May veto items before it becomes law" />
+    </ol>
+  );
+}
+
+/** The NEP's largest changes from the year before. */
+function NepChanges({ nep }: { nep: NepNationalIndex }) {
+  const depts = nep.departments.filter((d) => d.section === '1');
+  const up = [...depts].sort((a, b) => (b.amount - b.base_amount) - (a.amount - a.base_amount)).slice(0, 5);
+  const down = [...depts].sort((a, b) => (a.amount - a.base_amount) - (b.amount - b.base_amount)).slice(0, 5);
+  return (
+    <div className="bo-split">
+      <div>
+        <h3 className="bo-h3">The largest increases over {nep.baseline_year}</h3>
+        <Ranked tone="up" rows={up.map((d) => ({ label: deptName(d.description), value: d.amount - d.base_amount, to: `/2027/d/${d.id}`, note: d.base_amount ? ` ${pct(d.amount - d.base_amount, d.base_amount)}` : undefined }))} />
+      </div>
+      <div>
+        <h3 className="bo-h3">The largest decreases from {nep.baseline_year}</h3>
+        <Ranked tone="down" rows={down.map((d) => ({ label: deptName(d.description), value: d.amount - d.base_amount, to: `/2027/d/${d.id}`, note: d.base_amount ? ` ${pct(d.amount - d.base_amount, d.base_amount)}` : undefined }))} />
+      </div>
+    </div>
+  );
+}
+
+function Hearings({ hearings }: { hearings: Hearing[] }) {
+  const views = hearings.reduce((a, h) => a + (h.view_count ?? 0), 0);
+  const dates = hearings.map((h) => h.published_at).filter((d): d is string => !!d).sort();
+  const agencies = new Set(hearings.map((h) => h.agency).filter(Boolean));
+  const longest = [...hearings].sort((a, b) => (b.duration_seconds ?? 0) - (a.duration_seconds ?? 0)).slice(0, 5);
   const fmtDate = (d: string) => new Date(`${d}T00:00:00+08:00`).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', timeZone: 'Asia/Manila' });
   return (
     <>
       <ul className="bo-figures">
-        <li><b>{n(fy.length)}</b><span>hearings and briefings recorded</span></li>
-        <li><b>{n(Math.round(secs / 3600))} hours</b><span>of questions and answers, transcribed</span></li>
         <li><b>{n(agencies.size)}</b><span>agencies and groups heard</span></li>
         <li><b>{n(views)}</b><span>views of the recordings</span></li>
       </ul>
@@ -356,11 +551,7 @@ function HearingsChapter({ hearings }: { hearings: Hearing[] }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Chapter 3: the House bill
-// ---------------------------------------------------------------------------
-
-function HouseChapter({ hs }: { hs: ExSummary }) {
+function HouseChanges({ hs }: { hs: ExSummary }) {
   const st = hs.lines.status;
   return (
     <>
@@ -394,11 +585,7 @@ function HouseChapter({ hs }: { hs: ExSummary }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Chapter 4: the Senate
-// ---------------------------------------------------------------------------
-
-function SenateChapter({ o, vs }: { o: SenateOverview; vs: SenateVersionsFile | null }) {
+function SenateChanges({ o, vs }: { o: SenateOverview; vs: SenateVersionsFile | null }) {
   const cur = SENATE_CURRENT;
   const cuts = o.biggest.filter((d) => d.net < 0).slice(0, 5);
   const raises = [...o.biggest].filter((d) => d.net > 0).reverse().slice(0, 5);
@@ -440,40 +627,37 @@ function SenateChapter({ o, vs }: { o: SenateOverview; vs: SenateVersionsFile | 
   );
 }
 
-// ---------------------------------------------------------------------------
-// Chapter 5: the bicameral conference
-// ---------------------------------------------------------------------------
-
-function BicamChapter({ deps, o, rf }: { deps: SenateDepartments; o: SenateOverview; rf: SenateRedFlagsData | null }) {
-  const cur = SENATE_CURRENT;
-  const rows = deps.departments.filter((d) => d.roman && d.house != null && d.senate != null);
-  const differ = rows.filter((d) => (d.senate ?? 0) !== (d.house ?? 0));
-  const gap = differ.reduce((a, d) => a + Math.abs((d.senate ?? 0) - (d.house ?? 0)), 0);
-  const top = [...differ].sort((a, b) => Math.abs((b.senate ?? 0) - (b.house ?? 0)) - Math.abs((a.senate ?? 0) - (a.house ?? 0))).slice(0, 12);
-  const rfDiffer = rf ? rf.lines.filter((l) => l.by && l.by[cur.key] !== l.house).length : 0;
+/** The whole budget and the twelve departments and funds whose bicam total ends furthest from the NEP's, in all four
+ *  versions: the table view behind the charts above. */
+function AllVersions({ r }: { r: BicamFigures }) {
+  const N = nepTotals(r.totals);
+  const top = [...r.departments].filter((d) => d.bicam !== deptNep(d))
+    .sort((a, b) => Math.abs(b.bicam - deptNep(b)) - Math.abs(a.bicam - deptNep(a))).slice(0, 12);
   return (
     <>
-      <ul className="bo-figures">
-        {rf && <li><b>{n(rfDiffer)}</b><span>of PBC’s {n(rf.lines.filter((l) => l.by).length)} red-flag lines differ</span></li>}
-        <li><b>{n(differ.length)}</b><span>of {n(rows.length)} departments and funds differ</span></li>
-        <li><b>{short(gap / 2)}</b><span>moved between departments and funds, House bill to Senate</span></li>
-        <li><b>{n(o.provisions)}</b><span>Senate amendments to the provisions</span></li>
-      </ul>
-      <h3 className="bo-h3">The largest differences, department by department</h3>
       <div className="nep-table-wrap">
         <table className="nep-table bo-table">
           <thead>
-            <tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate, {cur.short}</th><th className="num">Senate vs House</th></tr>
+            <tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th><th className="num">Bicam report</th><th className="num">Bicam vs NEP</th></tr>
           </thead>
           <tbody>
+            <tr className="bo-table-total">
+              <td className="nep-td-name">All new appropriations</td>
+              <td className="num nep-td-base">{short(N.total)}</td>
+              <td className="num">{short(r.totals.total.house)}</td>
+              <td className="num">{short(r.totals.total.senate)}</td>
+              <td className="num"><b>{short(r.totals.total.bicam)}</b></td>
+              <td className="num">{r.totals.total.bicam === N.total ? 'the same' : signed(r.totals.total.bicam - N.total)}</td>
+            </tr>
             {top.map((d) => {
-              const g = (d.senate ?? 0) - (d.house ?? 0);
+              const g = d.bicam - deptNep(d);
               return (
-                <tr key={d.name}>
-                  <td className="nep-td-name">{d.id ? <Link to={`/senate/2027/explorer/${d.id}`}>{deptName(d.name)}</Link> : deptName(d.name)}</td>
-                  <td className="num nep-td-base">{d.nep != null ? short(d.nep) : '—'}</td>
+                <tr key={d.id}>
+                  <td className="nep-td-name"><Link to={bicamDeptPath(d.id)}>{deptName(d.name)}</Link></td>
+                  <td className="num nep-td-base">{short(deptNep(d))}</td>
                   <td className="num">{short(d.house)}</td>
                   <td className="num">{short(d.senate)}</td>
+                  <td className="num"><b>{short(d.bicam)}</b></td>
                   <td className={`num ${g < 0 ? 'bo-down' : 'bo-up'}`}>{signed(g)}</td>
                 </tr>
               );
@@ -481,6 +665,10 @@ function BicamChapter({ deps, o, rf }: { deps: SenateDepartments; o: SenateOverv
           </tbody>
         </table>
       </div>
+      <p className="bo-text">
+        New appropriations, unprogrammed included ({short(N.unprogrammed)}, the same in the House bill and the report). The
+        whole budget adds the NEP’s {short(NEP_AUTOMATIC)} of automatic appropriations, which no version of the bill carries.
+      </p>
     </>
   );
 }
