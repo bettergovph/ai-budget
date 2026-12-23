@@ -69,6 +69,7 @@
     "build:mpb-documents": "tsx scripts/build-mpb-documents.ts",
     "build:mpb-senate": "tsx scripts/build-mpb-senate.ts",
     "build:citizen-reports": "tsx scripts/build-citizen-report-shots.ts",
+    "build:og": "tsx scripts/build-og-image.ts",
     "build:hgab-review-howto": "tsx scripts/build-hgab-review-howto.ts",
     "import:cycle": "tsx scripts/import-budget-cycle.ts",
     "verify:cycle": "tsx scripts/verify-budget-cycle.ts",
