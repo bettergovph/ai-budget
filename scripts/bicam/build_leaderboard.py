@@ -9,6 +9,12 @@ last version:
   projects are the bicam DPWH rows (programs/dpwh/projects.parquet, build_programs.py) under the label the House bill
   lists for it (districts.json, the office's 2027 hgab3 `matched_label`). Rows under no ranked office (Central Office,
   regional offices) are carried as `outside`, never ranked.
+- Legislative-district boards (`placed_entries`) rank each legislative district by the bicam's DPWH projects placed in it,
+  exactly as the Legislative Districts list places them (build_districts.place: a House bill project where the House
+  bill's cards place it, a project the House bill doesn't have by an office that serves only one district). Each project
+  counts once, so no amount is shared; a row is the district and its representative, no office, no Lone/Shared tier.
+  The list's own figures (put back, left out, not in the House bill, by office) are copied from districts.json and
+  checked against the rows, so a board and the list never disagree. Projects placed in no district are `not_placed`.
 - Whole-bill boards rank departments and agencies (overview.json, the General Summary) and budget items (activities:
   a line's amounts added up across its places, as the executive report does, so a move from the Central Office to the
   regions reads as the small net change it is) by the bicam's change: the committee report's amount minus the House
@@ -18,7 +24,7 @@ Every row carries its NEP, House bill, Senate and bicam amounts (the share image
 LeaderboardData's shape (entries, regions, totals, whole_bill) so the House board pieces can draw it; each entry and
 region also carries a `bicam` block. Integer pesos; null is "no figure".
 
-Usage: build_leaderboard.py [--out data/bicam/2027] [--hgab data/hgab/2027]
+Usage: build_leaderboard.py [--out data/bicam/2027] [--hgab data/hgab/2027] [--senate data/senate/2027]
 """
 import argparse
 import glob
@@ -33,6 +39,9 @@ from urllib.parse import quote
 
 import duckdb
 import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_districts  # noqa: E402  (the Legislative Districts list's placement, shared)
 
 ROOT = "/bicam/2027"
 DPWH = "department-of-public-works-and-highways"
@@ -186,10 +195,78 @@ def activities(lines):
 
 # ---------------------------------------------------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Legislative districts (the Legislative Districts list's placed projects)
+# ---------------------------------------------------------------------------------------------------------------------
+
+ROMAN = {"I", "II", "III", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII"}
+
+
+def region_key(label):
+    """A copy of regionKeyOf (src/lib/hgab.ts, scripts/build-hgab-leaderboard.ts)."""
+    if not label:
+        return None
+    s = re.sub(r"[‐-―]", "-", label.upper())
+    if re.search(r"\bNCR\b|NATIONAL CAPITAL|METRO MANILA", s):
+        return "NCR"
+    if re.search(r"\bCAR\b|CORDILLERA", s):
+        return "CAR"
+    if re.search(r"\bBARMM\b|BANGSAMORO|\bARMM\b", s):
+        return "BARMM"
+    if re.search(r"\bNIR\b|NEGROS ISLAND", s):
+        return "NIR"
+    if re.search(r"MIMAROPA|\bIV-?B\b", s):
+        return "MIMAROPA"
+    if re.search(r"CALABARZON|\bIV-?A\b", s):
+        return "IV-A"
+    if "CARAGA" in s:
+        return "XIII"
+    m = re.search(r"\bREGION\s+([IVX]+)\b", s)
+    return m.group(1) if m and m.group(1) in ROMAN else None
+
+
+def person_of(d):
+    """A district's seat holder as the House leaderboard builds one (personOf in scripts/build-hgab-leaderboard.ts), for a
+    district no ranked office serves; it links the bicam district page."""
+    r = d.get("representative") or None
+    if r and r.get("status") == "ambiguous":
+        name = r.get("name") or " / ".join(c["name"] for c in r.get("candidates") or [] if c.get("name")) or None
+    else:
+        name = (r or {}).get("name") or None
+    has_photo = bool(r and r.get("portrait_url"))
+    return {
+        "district_id": d["id"], "district": d["label"], "jurisdiction": d.get("jurisdiction"), "district_label": d.get("district_label"),
+        "region": region_key(d.get("region")), "name": name, "status": r["status"] if r else "missing",
+        "portrait_url": r.get("portrait_url") if r else None,
+        "portrait_credit": (" · ".join(x for x in (r.get("portrait_attribution"), r.get("portrait_license")) if x) or None) if has_photo else None,
+        "portrait_source_url": r.get("portrait_source_url") if has_photo else None,
+        "profile_url": r.get("profile_url") if r else None, "juris_url": r.get("juris_url") if r else None,
+        "bill_count": r.get("bill_count") if r else None, "leadership_roles": list((r or {}).get("leadership_roles") or []),
+        "href": f"{ROOT}/districts/{quote(d['id'], safe='')}",
+    }
+
+
+def list_sums(rows):
+    """The Legislative Districts list's figures for a set of rows (build_districts.load_rows, with `st`): put back is the
+    House bill projects the Senate removed and the bicam puts back; not in the House bill, the Senate-added kept, new
+    in the report and NEP put back."""
+    added = rows[rows.st.isin(build_districts.ADDED_STATUSES)]
+    pb, lo = rows[rows.st == "put_back"], rows[rows.st == "left_out"]
+    central = rows[rows.office == "Central Office"]
+    return {
+        "rows": len(rows), "house_php": int(rows.house_php.sum()), "senate_php": int(rows.senate_php.sum()), "bicam_php": int(rows.bicam_php.sum()),
+        "change_php": int(rows.bicam_php.sum() - rows.house_php.sum()),
+        "put_back_rows": len(pb), "put_back_php": int(pb.bicam_php.sum()), "left_out_rows": len(lo), "left_out_php": int(lo.house_php.sum()),
+        "added_rows": len(added), "added_php": int(added.bicam_php.sum()),
+        "central_rows": len(central), "central_php": int(central.bicam_php.sum()),
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/bicam/2027")
     ap.add_argument("--hgab", default="data/hgab/2027")
+    ap.add_argument("--senate", default="data/senate/2027")
     args = ap.parse_args()
     data, hgab = args.out, args.hgab
 
@@ -228,6 +305,41 @@ def main():
     for k in ("house", "bicam", "nep"):
         if all_block[f"{k}_php"] != rep[k]:
             raise SystemExit(f"DPWH {k}: projects {all_block[f'{k}_php']:,} != report {rep[k]:,}")
+
+    # ---- legislative districts: the projects the Legislative Districts list places in each (build_districts.place) ----
+    prow = build_districts.load_rows(data, hgab, args.senate)
+    where, _ = build_districts.place(prow, build_districts.placement_context(districts, json.load(open(f"{hgab}/locations.json"))))
+    listed = json.load(open(f"{data}/districts.json"))["placed"]
+    district_of = {i: w[0] for i, w in where.items()}
+    if set(district_of.values()) != set(listed):
+        raise SystemExit("districts.json is not this placement: rebuild it (build_districts.py) first")
+    prow["district"] = prow.id.map(district_of)
+    person = {p["district_id"]: p for e in entries for p in e["people"]}
+    card = {d["id"]: d for d in districts["districts"]}
+    placed_entries = []
+    for d, sub in rows[rows.id.isin(district_of)].assign(district=lambda x: x.id.map(district_of)).groupby("district"):
+        P, mine = listed[d], prow[prow.district == d]
+        blk, sums = block(sub), list_sums(mine)
+        for k in ("house_php", "senate_php", "bicam_php"):
+            if blk[k] != P[k] or sums[k] != P[k]:
+                raise SystemExit(f"{d}: {k} {blk[k]:,} / {sums[k]:,} != districts.json {P[k]:,}")
+        for k in ("put_back_php", "left_out_php", "added_php", "rows"):
+            if sums[k] != P[k]:
+                raise SystemExit(f"{d}: {k} {sums[k]:,} != districts.json {P[k]:,}")
+        who = person.get(d) or person_of(card[d])
+        if not who.get("region"):
+            raise SystemExit(f"{d}: no region")
+        placed_entries.append({
+            "key": d, "tier": "A", "region": who["region"], "people": [who], "offices": [], "href": who["href"],
+            "bicam": blk,
+            "placed": {**{k: P[k] for k in ("rows", "put_back_rows", "put_back_php", "left_out_rows", "left_out_php", "added_rows", "added_php")},
+                       "by_office": P["by_office"]},
+        })
+    placed_entries.sort(key=lambda e: e["people"][0]["district"])
+    placed_sums, not_placed_sums = list_sums(prow[prow.district.notna()]), list_sums(prow[prow.district.isna()])
+    for k in ("rows", "house_php", "bicam_php"):
+        if placed_sums[k] + not_placed_sums[k] != list_sums(prow)[k]:
+            raise SystemExit(f"placed + not placed {k} != the program")
 
     regions = []
     for reg in house_lb["regions"]:
@@ -295,11 +407,13 @@ def main():
     out = {
         "schema": house_lb["schema"], "fiscal_year": 2027, "dataset": "dpwh", "version": "bicam",
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source_commit": commit,
-        "totals": {**house_lb["totals"], "bicam": {"all": all_block, "deo": block(rows[inside]), "central": block(central), "other": block(other)}},
-        "entries": entries, "regions": regions,
+        "totals": {**house_lb["totals"], "bicam": {"all": all_block, "deo": block(rows[inside]), "central": block(central), "other": block(other),
+                                                   "placed": placed_sums, "not_placed": not_placed_sums}},
+        "entries": entries, "placed_entries": placed_entries, "regions": regions,
         "credits": house_lb["credits"],
         "notes": [
             "Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress.",
+            "On the legislative-district boards, a district’s amount is the projects placed in it: where the documents put the work, not who asked for it.",
             "The bicam report changes amounts; it does not say why it puts back, removes or changes a project, or who asked for it.",
             "The NEP, the House bill, the Senate’s version and the bicam report are versions of one budget: compare them, never add them.",
             "Congress ratified the bicam report on 23 December 2026. It is not law until the President signs it, and the President may veto items.",
@@ -313,7 +427,8 @@ def main():
     with open(f"{data}/leaderboard.json", "w") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     t = all_block
-    print(f"leaderboard: {len(entries)} office groups, {len(regions)} regions, {len(dep_rows)} departments, {len(agency_rows)} agencies, "
+    print(f"leaderboard: {len(entries)} office groups, {len(placed_entries)} legislative districts (placed ₱{placed_sums['bicam_php']:,}, "
+          f"not placed ₱{not_placed_sums['bicam_php']:,}), {len(regions)} regions, {len(dep_rows)} departments, {len(agency_rows)} agencies, "
           f"{len(line_rows)} changed items (of {len(acts)}); DPWH bicam {t['bicam_php']:,} vs House {t['house_php']:,}; "
           f"put back {t['put_back_rows']:,} ({t['put_back_php']:,}), left out {t['left_out_rows']:,} ({t['left_out_php']:,}); "
           f"outside bicam {out_block['bicam_php']:,}", file=sys.stderr)

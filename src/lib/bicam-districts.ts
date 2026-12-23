@@ -46,6 +46,8 @@ export const BICAM_OFFICE_STATUSES = [
 export type BicamOfficeStatus = (typeof BICAM_OFFICE_STATUSES)[number];
 /** The statuses of projects the House bill doesn't have (₱0 there). */
 export const BICAM_ONLY_STATUSES: readonly BicamOfficeStatus[] = ['senate_kept', 'report_only', 'nep_put_back', 'senate_dropped'];
+/** The projects the bicam report has that the House bill doesn't (the "Not in House bill" column). */
+export const BICAM_ADDED_STATUSES = ['senate_kept', 'report_only', 'nep_put_back'] as const;
 /** Projects with no amount in the bicam report. */
 export const NOT_IN_BICAM: readonly BicamOfficeStatus[] = ['left_out', 'senate_dropped'];
 export const BICAM_STATUS_WORDS: Record<BicamOfficeStatus, { label: string; plain: string }> = {
@@ -92,17 +94,23 @@ export interface BicamOffice extends BicamTally {
   /** The office's largest projects the House bill doesn't have, in the report (Senate-added kept, new, NEP put back). */
   top_new: BicamTop[];
 }
-/** The House bill's own projects' statuses: the only ones placed in a legislative district. */
+/** The House bill's own projects' statuses (files built before the bicam's additions were placed, 2026-12-23, placed only these). */
 export const HOUSE_STATUSES = ['put_back', 'left_out', 'reduced', 'raised', 'unchanged'] as const;
 export type HouseStatus = (typeof HOUSE_STATUSES)[number];
+/**
+ * A legislative district's placed projects: the bicam report's. A House bill project sits where the House bill's cards
+ * place it; a project the House bill doesn't have is placed by its office when that office serves only one district.
+ */
 export interface BicamPlaced extends BicamTally {
   put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number;
-  /** One tally per status (files built before 2026-12-23 evening have none). */
-  status?: Record<HouseStatus, BicamTally>;
+  /** The projects the House bill doesn't have (Senate-added kept, new in the report, NEP put back); files built before 2026-12-23 night have none. */
+  added_rows?: number; added_php?: number;
+  /** One tally per status (files built before 2026-12-23 evening have none; before 2026-12-23 night, the House bill's only). */
+  status?: Partial<Record<BicamOfficeStatus, BicamTally>>;
   /**
-   * The office that lists them in the House bill, split as the House bill's Legislative Districts cards split it: the
-   * district's own office, another district office, the DPWH Central Office, a regional office. A project is placed by the
-   * place its title names, so a Central Office project can be placed in a district. They add up to the district's figures.
+   * The office that lists them, split as the House bill's Legislative Districts cards split it: the district's own office,
+   * another district office, the DPWH Central Office, a regional office. A House bill project is placed by the place its
+   * title names, so a Central Office project can be placed in a district. They add up to the district's figures.
    */
   by_office?: Record<PlacedOffice, BicamTally>;
   /** How they were placed: the place the title names, or an office that serves only this district. */
@@ -112,7 +120,7 @@ export interface BicamPlaced extends BicamTally {
 export const PLACED_OFFICES = ['own', 'other_deo', 'central', 'regional'] as const;
 export type PlacedOffice = (typeof PLACED_OFFICES)[number];
 export const PLACED_OFFICE_WORDS: Record<PlacedOffice, { label: string; short: string; plain: string }> = {
-  own: { label: 'Own office', short: 'its own DPWH office', plain: 'Listed in the House bill under the district’s own DPWH office' },
+  own: { label: 'Own district', short: 'its own DPWH office', plain: 'Listed under the district’s own DPWH office (in the House bill; in the bicam report for a project the House bill doesn’t have)' },
   other_deo: { label: 'Another district office', short: 'another district office', plain: 'Listed in the House bill under a DPWH district office that does not serve this district, or whose line changed office or has none' },
   central: { label: 'Central Office', short: 'the DPWH Central Office', plain: 'Listed in the House bill under the DPWH Central Office; placed here by the place its title names' },
   regional: { label: 'Regional office', short: 'a DPWH regional office', plain: 'Listed in the House bill under a DPWH regional office' },
@@ -141,8 +149,13 @@ export interface BicamDistrictsFile {
   /** The DPWH program: offices plus the budget on no card. */
   total: BicamTally;
   regions: Record<string, BicamTally & { offices: number; districts: number; put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number }>;
-  /** Projects placed in each legislative district (locations.json): House bill projects only. */
+  /** The bicam report's projects placed in each legislative district (see BicamPlaced). */
   placed: Record<string, BicamPlaced>;
+  /**
+   * The projects placed in no district: House bill projects the House bill's cards don't place, and the projects the House
+   * bill doesn't have under a shared office, the Central Office or a regional office (files built before 2026-12-23 night have none).
+   */
+  not_placed?: Record<'house' | 'added_shared' | 'added_central' | 'added_regional' | 'added_other', BicamTally>;
   checks: string[];
 }
 
@@ -166,7 +179,7 @@ const plus = (a: BicamTally, b: BicamTally): BicamTally => ({
 /** An office's figures for one status (zero when the file has none). */
 export const officeStatus = (o: BicamOffice, s: BicamOfficeStatus): BicamTally => o.status[s] ?? NO_TALLY;
 /** The projects the bicam report has that the House bill doesn't: the Senate's it keeps, its own, NEP projects put back. */
-export const bicamAdds = (o: BicamOffice): BicamTally => (['senate_kept', 'report_only', 'nep_put_back'] as const).map((s) => officeStatus(o, s)).reduce(plus, NO_TALLY);
+export const bicamAdds = (o: BicamOffice): BicamTally => BICAM_ADDED_STATUSES.map((s) => officeStatus(o, s)).reduce(plus, NO_TALLY);
 /** An office's House bill projects: its rows, less the ones the House bill doesn't have. */
 export const houseRows = (o: BicamOffice) => o.rows - BICAM_ONLY_STATUSES.reduce((a, s) => a + officeStatus(o, s).rows, 0);
 /** An office's projects in the bicam report: its rows, less the ones the report leaves out. */
@@ -238,15 +251,15 @@ export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; office
   { key: 'change', dir: 'asc', label: 'Biggest cut from the House bill' },
   { key: 'put_back', dir: 'desc', label: 'Most budget put back' },
   { key: 'left_out', dir: 'desc', label: 'Most budget left out' },
-  { key: 'added', dir: 'desc', label: 'Most budget not in the House bill', offices: true },
-  { key: 'own', dir: 'desc', label: 'Largest own office amount (bicam)', placed: true },
+  { key: 'added', dir: 'desc', label: 'Most budget not in the House bill' },
+  { key: 'own', dir: 'desc', label: 'Largest own district amount (bicam)', placed: true },
   { key: 'central', dir: 'desc', label: 'Largest Central Office amount (bicam)', placed: true },
   { key: 'name', dir: 'asc', label: 'Name' },
 ];
 export const LIST_SORT_COLUMNS: Record<ListSortKey, string> = {
   region: 'Region', name: 'Name', rows: 'Projects', house: 'House bill', senate: 'Senate', bicam: 'Bicam', change: 'Change',
   put_back: 'Put back', left_out: 'Left out', added: 'Not in the House bill',
-  own: 'Own office (bicam)', other_deo: 'Another district office (bicam)', central: 'Central Office (bicam)', regional: 'Regional office (bicam)',
+  own: 'Own district (bicam)', other_deo: 'Another district office (bicam)', central: 'Central Office (bicam)', regional: 'Regional office (bicam)',
 };
 
 /** A list row's figures: a district's placed projects, or an office group's projects. */

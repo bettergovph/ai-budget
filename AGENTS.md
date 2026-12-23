@@ -412,9 +412,11 @@ notice any more (Jason: "remove the bicam browser header and "report out" notice
 Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
 yet). Docs: `docs/bicam-2027.md`, "Section menu".
 **Leaderboards** (2026-12-23, after Browser in the menu): `/bicam/2027/leaderboard[/:board]` (`src/pages/BicamLeaderboard.tsx`,
-boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 22 boards: regions
+boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 29 boards: regions
 (change, put back, left out), DPWH offices as the House leaderboard groups them (biggest budgets, increases, cuts, put back
-amount and count, left out, Senate-added kept, new in the report, House-added kept, over the NEP), whole bill (departments,
+amount and count, left out, Senate-added kept, new in the report, House-added kept, over the NEP), legislative districts
+(7 boards over `placed_entries`, the Legislative Districts list's placed projects via `build_districts.place`, checked
+against `districts.json`; `entrySet: 'placed'`, no office or tier on their rows), whole bill (departments,
 agencies, budget items = lines added up across places, outside DPWH). Data `leaderboard.json` from
 `scripts/bicam/build_leaderboard.py` (last step of `run.sh`; ties entries + Central/regional offices to the program and the
 program to `report.json`). Share images print NEP → House → Senate → Bicam (`StageAmounts.bicam`, optional; region images
@@ -433,10 +435,18 @@ back, raised, reduced, left out; Senate-added kept, new in the bicam, NEP put ba
 insertions kept, its 8 largest put back / left out / new (linking Browser rows). District pages link the House bill's
 and the Senate's page for the same district. Both lists have the House list's layout (sidebar, controls, then "Show as:
 Cards · Table", `layout=table`, `src/components/BicamDistrictLists.tsx`); table rows show each representative's face; a
-card's statuses are one compact table (`StatusTable`). The Legislative list splits each district's placed projects as the House
-bill's cards do (own office, another district office, Central Office; how placed), checked against the House split
-(`placed[*].by_office`, `by_basis`).
-Docs: `docs/bicam-2027.md`, "Leaderboards".
+card's statuses are one compact table (`StatusTable`). The Legislative list holds the bicam report's projects: House bill
+projects where the House bill's cards place them, the projects the House bill doesn't have by their office when it serves
+only one district (shared and Central Office ones are `not_placed`); it splits each district as the House bill's cards
+do (own district, another district office, Central Office; how placed), checked against the House split
+(`placed[*].by_office`, `by_basis`), and a lone office's district matches the office's bicam amount less what the House
+places elsewhere.
+**Reworded and split report lines** (2026-12-23): 51 Volume I-C lines (₱2.86B) the report matching left as report-only
+are a NEP / House / Senate project printed in other words or split; `scripts/bicam/relink-2027.json` (hand-checked
+against the PDF) folds each into its project in `add_gaa.py` → `add_final.py` → `add_pages.py` (`gt`, `gs`) →
+`build_programs.py` (`report_title`, `report_lines`) → `build_report.py`; DPWH report-only 527 → 476. Lines the GAA
+prints twice stay as printed.
+Docs: `docs/bicam-2027.md`, "Leaderboards", "Reworded and split report lines".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 

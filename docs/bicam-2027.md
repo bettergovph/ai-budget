@@ -299,6 +299,40 @@ six hex digits of its place; and the lines, projects and agencies the report ite
 report only" (`only_in: "gaa"`). The notices (landing, NEP overview, Bicam page, API, MCP, /docs) say the report is out;
 the stages still mark Ratification current until both chambers have ratified it.
 
+### Reworded and split report lines (2026-12-23)
+
+Jason asked whether the "New bicam inserted projects" board's projects
+(`/bicam/2027/dpwh?view=projects&mv=added`) are really bicam-only insertions, then: "Fix those reworded and split and
+update the bicam pages and leadeboards". Of the 527 DPWH projects (₱18.83B) only in the report, a check by office,
+km posts / stations, coordinates and amount, then the PDF (`/data/bicam-report-2027/work/checks/`
+`dpwh-added-verify-20261223.csv`, `classify2.py`, `pdfcheck.py`) found about 56 lines (₱3.69B) that are a NEP, House or
+Senate project the report prints in other words or km posts (each printed once: Candoni–Sipalay K0161 ₱40.6M is one
+line on p.182), 5 called splits, and about 20 the GAA prints twice (Sominot road pp.667–668, Kiharong pp.977/982, San
+Gabriel and Sevilla each twice on p.756, Linconan pp.993/995, Anupul pp.711/712, Bukidnon's Senate MPBs). The rest are
+new by their titles.
+
+**Fix**: `scripts/bicam/relink-2027.json`, checked one by one: 51 lines (₱2,857,700,000; 49 reworded, 2 Zapote River
+revetment lines that split House project 4299) onto 50 projects. `add_gaa.py` leaves the line out (and a heading only
+it filled), `add_final.py` adds its amount to the project (it checks the amount is the report's), `add_pages.py` gives
+the project the line's page when it has none and `gt` (the report's wording, " — under <activity>" when the report
+prints it under another activity) or `gs` (how many lines, when split), `build_programs.py` writes `report_title` /
+`report_lines` to the program parquet, and `build_report.py` folds them the same way in report.json and
+report-insertions.json. The Browser shows "Bicam report: …" under the project's title, and the program page's list
+shows it too (and in the CSV). Department totals don't change. Left as report lines on purpose: Maharlika Highway's
+four road-widening lines (₱2B; Road Widening is another activity than the House's rehabilitation line; only the
+rehabilitation part within K0816–K0831 relinks to House 880), Parian–Bucal, Kaybagal (could be the Iconic Tower),
+Quezon Eco-Tourism San Antonio, Guimbal (NEP), the two Oton–Buray lines, Dinalungan Zone 2, and four doubtful ones
+(Wawandue, Ninong Isidro, Sta. Quiteria, Gusa). The printed-twice lines stay too (a Double entries page is planned).
+
+**Effect**: DPWH only in the report 527 → 476 (₱18.83B → ₱15.97B), projects 19,206 → 19,155. Of the 50 projects, 34
+removed → same, 8 stays removed → put back, 2 NEP only → put back (NEP), 4 removed → new amount (the report's is lower:
+Maharlika ₱1B → ₱500M, Passi Bypass ₱191.6M → ₱132.6M, Guimbal–Igbaras ₱48M → ₱32M, Tulludan MPB ₱8M → ₱4M), 1
+Senate insertion removed → kept (Natan MPB), and Zapote new amount → same. Insertions page: put back 3,609 → 3,617,
+stays removed 485 → 477, House insertions removed 392 → 371, in the report only 692 → 643. Three lines sit under
+another activity in the report (Candoni–Sipalay, Siocon–Sirawai, Tulludan): the project keeps the House bill's heading,
+so on the report page Network Development reads ₱11,995,000 more and Asset Preservation as much less than the report's
+own program totals.
+
 ## Executive report (unlinked, 2026-12-23)
 
 Jason: "can you make me the bicam report page similar to our other report pages". `/bicam/2027/report/*`
@@ -384,7 +418,7 @@ Every project keeps its Senate label (`st`, `STATUS_LABEL`) and gets a second fo
 | `added` | Bicam report only | in no version, in the report (replaces the old `o: gaa` chip on projects) |
 | none | | the same in all three, or NEP only and not in the report |
 
-Counts (Senate removed → put back / stays removed): DPWH 3,325 / 215, farm-to-market roads 198 / 204, NIA 84 / 65,
+Counts (Senate removed → put back / stays removed): DPWH 3,333 / 207 (3,325 / 215 before the relink below), farm-to-market roads 198 / 204, NIA 84 / 65,
 HFEP 2 / 1. The chips are amber with a left rule (green for put back and kept, red for removals), after the Senate's.
 **Annex filter:** Jason, the same day: "Our recent dropdown filter does not styled similar to our other dropdowns (see
 our reviewer filters with multiple choices)" and "The senate dropdown can be removed. The bicam multiple-choice
@@ -406,10 +440,10 @@ bicam/2027/report". `/bicam/2027/report/insertions` (`InsertionsPage`), figures 
 (`build_report.py`, the change report's project items with the Bicam page's labels: `bicam_move()` mirrors `bicamMove`
 in `src/lib/bicam.ts`, the Senate label comes from the data's `st`; regions normalized by `region_name()`). The four
 project lists only (DPWH, FMR, HFEP, NIA); lines are on Largest changes and New and dropped.
-- Removed by the Senate (House > 0, Senate 0): 4,094; put back in the bicam 3,609 (₱100.6B; 3,549 at the House amount;
-  3,258 House insertions; DPWH 3,325, FMR 198, NIA 84, HFEP 2), stays removed 485. By region, and the 30 largest.
-- House insertions (no NEP amount): 6,971 (₱189.2B); Senate removed 3,564; report keeps 6,499 at the House amount,
-  changes 80, removes 392. These agree with Infrastructure programs' `house_inserted` counts.
+- Removed by the Senate (House > 0, Senate 0): 4,094; put back in the bicam 3,617 (₱101.2B; 3,557 at the House amount;
+  3,265 House insertions; DPWH 3,333, FMR 198, NIA 84, HFEP 2), stays removed 477. By region, and the 30 largest.
+- House insertions (no NEP amount): 6,971 (₱189.2B); Senate removed 3,564; report keeps 6,519 at the House amount,
+  changes 81, removes 371. These agree with Infrastructure programs' `house_inserted` counts.
 - Senate insertions (in the Senate's version, not the House bill): 1,650; kept 1,402, new amount 30, removed 218
   (agree with `senate_added_kept` / `senate_added_dropped`).
 - Report only (no version, or NEP only): 692 (₱24.8B), 40 from the NEP.
@@ -509,7 +543,7 @@ and `summary.json`. It walks the bicam's `d/<dept>.json` for the annex's project
 report's own projects (`o: "gaa"`) and Senate rows without a region or program take them from the bicam headings (DPWH:
 path[2–3], "Basic Infrastructure Program (BIP) - " shortened to "BIP - "; NIA: path[3–4]; the others: the program most
 of the line's other projects have). `move` mirrors `bicamMove`; the build asserts its totals equal the annex's bicam
-total and its parts the report's. 2026-12-23: DPWH 19,206 projects (₱609.1B), FMR 1,262 (₱17.4B), HFEP 963 (₱18.0B),
+total and its parts the report's. 2026-12-23: DPWH 19,155 projects (₱609.1B; 19,206 before the relink), FMR 1,262 (₱17.4B), HFEP 963 (₱18.0B),
 NIA 1,193 (₱18.8B; 30 without a region, the report's own). DuckDB-Wasm needs an absolute URL
 (`bicamProgramParquet`): a bare `/data/...` path is read as a local file and the query never returns.
 
@@ -555,22 +589,41 @@ and share renderer, as the Senate's; no versions.
   dropped, report only, House insertions (no NEP line) kept / left out, raised / reduced.
 - `totals.bicam` {all, deo, central, other}; Central Office and regional offices are never ranked, each board footnotes
   them. The build checks entries + outside = the whole program, and the program = `report.json`'s DPWH totals.
+- `placed_entries` (Jason, 2026-12-23: "update our leaderboard. And create a leaderboard for the legislative list"): one
+  row per legislative district with projects placed in it (250), placed exactly as the Legislative Districts list places
+  them: `build_leaderboard.py` imports `build_districts.py`'s `load_rows`, `placement_context` and `place`, so the two
+  can't drift. A row has only the place fields (`key` = district id, `tier` 'A', `region`, `people` = its
+  representative, `offices` [], `href` = the bicam district page), a `bicam` block over its placed rows (with NEP, for
+  the images' stage line) and `placed`, the list's own figures copied from `districts.json` (rows, put back = House bill
+  projects the Senate removed and the bicam put back, left out, added = not in the House bill, `by_office`). The build
+  stops unless each district's House, Senate and bicam amounts, put back, left out and added equal `districts.json`'s, to
+  the peso, and unless `districts.json` was built from the same placement. Districts no ranked office serves (five, in
+  Lanao del Sur, Maguindanao and Tawi-Tawi) get their seat holder from the House index (`person_of`, a copy of
+  `personOf`). `totals.bicam.placed` / `not_placed` sum the list's figures; placed + not placed = the program.
 - `regions`: the same blocks per region.
 - `whole_bill`: departments and agencies from `overview.json` (agencies with no budget in either version skipped);
   budget items = lines outside DPWH added up across their places (the executive report's activities, names by its
   `line_name`), only those the bicam changed; checked to add up to each department's change. Each item links its report
   page (`gp`) or its Browser row.
 
-**Boards** (22): regions (DPWH budgets per region = the change, Put back, Left out); DPWH offices (Biggest DPWH budgets,
-increases, cuts, amounts put back, projects put back, amounts left out, Senate-added projects kept, Biggest new projects =
-report only, House-added projects kept, Biggest increases over the NEP); whole bill (department increases / cuts / in %,
+**Boards** (29): regions (DPWH budgets per region = the change, Put back, Left out); DPWH offices (Biggest DPWH budgets,
+increases, cuts, amounts put back, projects put back, amounts left out, Senate inserted projects, New bicam inserted projects =
+report only, House-added projects kept, Biggest increases over the NEP); legislative districts (section
+`bicam-districts`, `entrySet: 'placed'`: Biggest DPWH budgets by district, Biggest district increases / cuts, Most put
+back / left out by district, Most budget not in the House bill, Central Office projects by district; each footnotes what
+no district holds, `totals.bicam.not_placed`); whole bill (department increases / cuts / in %,
 agency increases / cuts, item increases / cuts, Biggest new items). Titles (Jason: "I want titles simplified. I never
 liked things "how the bicam changed ..." … Make it straight forward"): a few plain words, kicker only "Bicam report";
 the subtitle has the definition.
 
 **Images**: each row prints NEP → House → Senate → Bicam (`StageAmounts.bicam`; the last amount red / green against the
 House bill). Region images drop the NEP column on the narrow shapes when the bars would be under a tenth of the width.
-File names `bettergov-bicam-2027-<board>-<shape>.png`. All 22 boards × 4 shapes render and fit (checked headless).
+File names `bettergov-bicam-2027-<board>-<shape>.png`. All 22 boards × 4 shapes render and fit (checked headless); the
+7 district boards too (2026-12-23). A district board (`isPlacedBoard` in `src/lib/hgab-leaderboard.ts`) ranks
+`placed_entries` (`rankEntries`), and the shared pieces drop what belongs to offices: no Lone / Shared tag or mark
+(`PlaceCell tier={false}`, `tierMarks`), no DEO badge (no offices), "legislative districts" in the count and the empty
+line, and its own image note, disclaimer ("Figures are the DPWH projects placed in each legislative district, not a
+representative's") and source line (`shareOf`).
 
 **Links**: an office row (and its people) opens its bicam district page (`/bicam/2027/districts/<id>`, `bicam_href`
 in the build, as the Senate's `senate_href`). `BicamProgram`'s `office=` still takes several offices joined with `|`.
@@ -598,18 +651,28 @@ bill; no office) are held out here too, so each office's House figure equals the
 - `top_put_back`, `top_left_out`, `top_new`: the 8 largest, `[bicam item id, title, amount]`.
 
 Also `deo`, `residual` (Central Office, regional offices, unmatched, office change, no office), `total`, `regions` and
-`placed` (projects placed in each legislative district by `locations.json`, House bill rows only, with a `status` tally
-per House bill status, a `by_office` tally and a `by_basis` tally, split as the House bill's Legislative Districts cards
-split them (`scripts/build-hgab-locations.ts`): `by_office` by the office that lists the line in the House bill, `own`
-(the district's office group, unless the line changed office or has none), `other_deo`, `central`, `regional`;
-`by_basis` by how it was placed, `title_psgc` or `deo_to_leg`. Each adds up to the district's totals, and each House
-bill amount equals the House split's in `locations.json`, to the peso (its rows also count NEP-only lines). A project is
-placed by the place its title names, whoever carries it out, so Central Office projects are placed too: of the 15,122
-placed, 12,196 own office (₱160.5B in the bicam report), 39 another district office (₱1.12B), 2,887 Central Office
-(₱287.2B), none regional. Checks: each office's
+`placed` (the bicam report's projects placed in each legislative district, with a `status` tally per status,
+`added_rows` / `added_php` for the projects the House bill doesn't have, a `by_office` tally and a `by_basis` tally).
+A House bill project sits where the House bill's cards place it (`locations.json`; the lines the House holds back for a
+review stay off). A project the House bill doesn't have (Senate-added, new in the report, NEP put back, and the
+Senate's dropped insertions) is placed by its office when that office serves only one district (its office group has
+one district), `own` and `deo_to_leg`; one under a shared office, a regional office or the Central Office is not placed
+(we don't read its title). Districts split as the House bill's Legislative Districts cards split them
+(`scripts/build-hgab-locations.ts`): `by_office` by the office that lists the line, `own` (the district's office group,
+unless the line changed office or has none), `other_deo`, `central`, `regional`; `by_basis` by how it was placed,
+`title_psgc` or `deo_to_leg`. Each adds up to the district's totals, and each House bill amount equals the House split's
+in `locations.json`, to the peso (its rows also count NEP-only lines). `not_placed` holds the rest (`house`,
+`added_shared`, `added_central`, `added_regional`, `added_other`); placed plus not placed is the program. A district
+whose office serves only it has that office's bicam amount under `own`, less the office's House bill projects placed in
+another district or held back (checked for all 151 such offices). A House bill project is placed by the place its title
+names, whoever carries it out, so Central Office projects are placed too: of the 16,063 placed, 13,137 own office
+(₱177.65B in the bicam report), 39 another district office (₱1.16B), 2,887 Central Office (₱289.03B), none regional;
+938 of them not in the House bill (₱16.61B). Not placed: 1,150 House bill projects (₱83.33B in the bicam report),
+268 additions under shared offices (₱5.18B), 395 under the Central Office (₱52.73B). Checks: each office's
 House bill figure = the index's `fy2027.hgab3_php`; each residual = the index's; offices + residual = the program =
-`report.json` (House and bicam). Totals: on cards House ₱174.83B → Senate ₱151.67B → bicam ₱192.15B; 2,741 put back
-(₱35.40B), 340 left out (₱5.43B), 1,233 not in the House bill (₱22.37B).
+`report.json` (House and bicam). Totals: on cards House ₱174.83B → Senate ₱151.67B → bicam ₱192.11B; 2,746 put back
+(₱35.49B), 308 left out (₱4.88B), 1,200 not in the House bill (₱21.79B). (After the relink of reworded and split report
+lines, 2026-12-23; before it 16,090 placed, 964 not in the House bill ₱17.07B, on cards 1,233 ₱22.37B.)
 
 **Pages**: the overview (KPIs, where the DPWH budget sits with House bill / Senate / Bicam / change, regions with put
 back and left out), the cards (first tab "2027: House bill vs Bicam": House → Bicam, a bar of what moved against the
@@ -646,7 +709,29 @@ initials when there is no portrait).
 - The Legislative list splits each district's projects by office (Jason: "Our list-legislative has the district and the
   central office combined, can we separate their columns and just add the total for both"; then "We haven't broken them
   down similar to what we did with the house"): the House bill cards' split, with the bicam's amounts. The table's "By
-  office, bicam · projects" columns (Own office, Another district office, Central Office; a regional office column only
+  office, bicam · projects" columns (Own district, Another district office, Central Office; a regional office column only
   if one ever has a project; each sortable, `tsort=own` / `other_deo` / `central`) come before "All offices" (the old
   columns). A card ends with the House card's "Placed by" and "Listed under" lists (`.hgab-dp-how`, bicam amounts); the
   line above the list and the district page's placed section give the split too.
+- The Legislative list holds the bicam report's projects, not only the House bill's (Jason, 2026-12-23: "the 4.68B we
+  don't want the house bill on that table, we need the bicam equivalent"). Until then a district held only the House bill
+  projects placed in it, so Ilocos Norte 1st's own office read ₱4.68B against ₱4.89B for the same office on the
+  leaderboards: the ₱215M gap was 10 projects the House bill doesn't have (3 Senate-added kept ₱150M, 7 new in the bicam
+  ₱65M). Now it reads ₱4.89B (443 projects); 123 of the 150 districts with an office of their own match the office to
+  the peso, and the other 27 differ by ₱1.25B in all (House bill projects the House cards place in another district by
+  their title, or hold back). The table gains "Not in House bill" (sortable, `tsort=added`, and a sort-menu entry on
+  both lists); a card's status table lists every status the bicam has (`CARD_STATUSES`). The House bill column stays
+  for comparison. The Legislative table (twelve columns) has 6px cell padding and a 150px district column so it fits
+  beside the sidebar at 1280px.
+- A team member's ₱4.94B for Ilocos Norte 1st is the office's rows in Volume I-B's DPWH table (provision 24,
+  "Appropriations for Activities or Projects"), added up: ₱4,890,732,000 of projects plus ₱48,997,000 for the office's
+  own General Administration and Support (Personnel Services ₱46,959,000, MOOE ₱2,038,000) = ₱4,939,729,000. Volume I-B
+  files the office's ₱4.2M Rainwater Collector System under the Central Office; Volume I-C lists it under the office, as
+  we do. The office's 11 subtotals in Volume I-C add up to our ₱4,894,932,000 exactly, section by section, so no
+  project is missing. The office's routine maintenance and preliminary engineering shares in Volume I-C (₱78.37M,
+  pages 7–92) and its General Administration share are not projects and are on no district page.
+- "Own office" reads "Own district" (Jason, 2026-12-23: "In the list-legislative instead of "own office" should it be
+  "own district""): the table column and the sort entries (`PLACED_OFFICE_WORDS.own.label`, `LIST_SORT_PRESETS`,
+  `LIST_SORT_COLUMNS.own` in `src/lib/bicam-districts.ts`). The card's "Listed under" list and the explanations keep
+  "its own DPWH office": what the column holds is the projects listed under the district's own district engineering
+  office.

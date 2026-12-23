@@ -12,8 +12,9 @@
  *   BicamDistrictBits): a row per card, a lone district with its office or a shared office with every district it
  *   serves, and the office's House bill, Senate and bicam amounts, change, put back, left out and the projects the House
  *   bill doesn't have, once, not split. Its sidebar is the cards' (by district or by office, the bicam's figures).
- * - Legislative Districts (`?view=list-legislative`): each district's own placed projects, as cards (the default) or a
- *   table (`layout=table`); the sidebar gives each district's placed projects' bicam amount.
+ * - Legislative Districts (`?view=list-legislative`): each district's own placed projects (the bicam report's: House bill
+ *   projects where the House bill's cards place them, the rest by an office that serves only that district), as cards
+ *   (the default) or a table (`layout=table`); the sidebar gives each district's placed projects' bicam amount.
  *
  * Search, region, order and the sidebar's browse mode live in the address (`q`, `region`, `tsort`/`tdir`, `by`); a column
  * header sorts by its figure; `#d-<district>` lands on a district's card or row, `#region-<key>` on a region's heading
@@ -37,7 +38,7 @@ import {
 import { DEO_MEANING, displayName } from '../lib/hgab-leaderboard';
 import { useDistrictSite } from '../lib/district-site';
 import {
-  BICAM_DISTRICTS_ROOT, DEFAULT_LIST_SORT, HOUSE_STATUSES, LIST_SORT_COLUMNS, LIST_SORT_PRESETS, PLACED_BASES, PLACED_BASIS_WORDS, PLACED_OFFICES, PLACED_OFFICE_WORDS, bicamDistrictPath, bicamDistrictsHref,
+  BICAM_DISTRICTS_ROOT, DEFAULT_LIST_SORT, CARD_STATUSES, LIST_SORT_COLUMNS, LIST_SORT_PRESETS, PLACED_BASES, PLACED_BASIS_WORDS, PLACED_OFFICES, PLACED_OFFICE_WORDS, bicamDistrictPath, bicamDistrictsHref,
   bicamDistrictSources, districtOffices, firstDir, layoutOf, listSortOf, sortByFigure, statusRows, sumOffices, type BicamDistrictsData,
   type BicamPlaced, type BicamTally, type ListDir, type ListFigures, type ListSort, type ListSortKey, type PlacedOffice,
 } from '../lib/bicam-districts';
@@ -313,7 +314,7 @@ function OfficeCell({ office, t }: { office: PlacedOffice; t: BicamTally | undef
 function placedTotals(placed: Record<string, BicamPlaced>) {
   const zero = (): BicamTally => ({ rows: 0, house_php: 0, senate_php: 0, bicam_php: 0 });
   const by_office = Object.fromEntries(PLACED_OFFICES.map((o) => [o, zero()])) as Record<PlacedOffice, BicamTally>;
-  const t = { ...zero(), put_back_rows: 0, put_back_php: 0, left_out_rows: 0, left_out_php: 0, by_office };
+  const t = { ...zero(), put_back_rows: 0, put_back_php: 0, left_out_rows: 0, left_out_php: 0, added_rows: 0, added_php: 0, by_office };
   for (const p of Object.values(placed)) {
     for (const k of ['rows', 'house_php', 'senate_php', 'bicam_php'] as const) {
       t[k] += p[k];
@@ -321,6 +322,7 @@ function placedTotals(placed: Record<string, BicamPlaced>) {
     }
     t.put_back_rows += p.put_back_rows; t.put_back_php += p.put_back_php;
     t.left_out_rows += p.left_out_rows; t.left_out_php += p.left_out_php;
+    t.added_rows += p.added_rows ?? 0; t.added_php += p.added_php ?? 0;
   }
   return t;
 }
@@ -591,6 +593,9 @@ export function PlacedView({ data }: { data: BicamDistrictsData }) {
   const narrowed = Boolean(lp.q.trim() || lp.region) && (tree.length <= 3 || kept.length <= NARROW);
   const all = useMemo(() => placedTotals(placed), [placed]);
   const { own, other_deo: other, central } = all.by_office;
+  // The projects the House bill doesn't have that no district gets: under a shared office, a regional office or the Central Office.
+  const np = data.bicam.not_placed;
+  const addedOff = np ? [np.added_shared, np.added_central, np.added_regional, np.added_other].reduce((a, t) => ({ rows: a.rows + t.rows, php: a.php + t.bicam_php }), { rows: 0, php: 0 }) : null;
   return (
     <>
       <BicamHeader
@@ -603,10 +608,11 @@ export function PlacedView({ data }: { data: BicamDistrictsData }) {
         title="Legislative Districts"
         dek={
           <>
-            One {table ? 'row' : 'card'} per legislative district, with the House bill’s DPWH projects placed in it: by the
-            place the project’s title names, or by a DPWH office that serves only that district. Each project counts once,
-            so no figure is shared. {table
-              ? 'Each row has their House bill, Senate and bicam amounts, and the projects the bicam report puts back and leaves out.'
+            One {table ? 'row' : 'card'} per legislative district, with the bicam report’s DPWH projects placed in it. A House
+            bill project sits where the House bill’s cards place it: by the place its title names, or by a DPWH office that
+            serves only that district. A project the House bill doesn’t have is placed by its office when that office serves
+            only that district. Each project counts once, so no figure is shared. {table
+              ? 'Each row has their House bill, Senate and bicam amounts, and the projects the bicam report puts back, leaves out and adds.'
               : 'Each card shows what the bicam report does with them.'}
           </>
         }
@@ -622,11 +628,12 @@ export function PlacedView({ data }: { data: BicamDistrictsData }) {
       <ListFrame
         offCard={
           <p className="hgab-dx-offcard">
-            <strong>{n(all.rows)}</strong> House bill projects are placed in one legislative district: {fmt.php(all.house_php)} in
-            the House bill, {fmt.php(all.bicam_php)} in the bicam report. In the House bill, {n(own.rows)} are listed under the
-            district’s own DPWH office ({fmt.php(own.bicam_php)} in the bicam report), {n(other.rows)} under another district
-            office ({fmt.php(other.bicam_php)}) and {n(central.rows)} under the Central Office ({fmt.php(central.bicam_php)}).
-            The projects the bicam report adds are not placed.{' '}
+            <strong>{n(all.rows)}</strong> projects are placed in one legislative district: {fmt.php(all.bicam_php)} in the
+            bicam report, {fmt.php(all.house_php)} in the House bill. {n(own.rows)} are listed under the district’s own DPWH
+            office ({fmt.php(own.bicam_php)} in the bicam report), {n(other.rows)} under another district office
+            ({fmt.php(other.bicam_php)}) and {n(central.rows)} under the Central Office ({fmt.php(central.bicam_php)}).
+            {all.added_rows > 0 && <> They include {n(all.added_rows)} projects the House bill doesn’t have ({fmt.php(all.added_php)}), placed by their office.</>}
+            {addedOff && addedOff.rows > 0 && <> Another {n(addedOff.rows)} projects the House bill doesn’t have ({fmt.php(addedOff.php)}) are under a shared office or the Central Office, so they are not placed.</>}{' '}
             <Link to={bicamDistrictsHref('list')}>Or see each district’s DPWH office →</Link>
           </p>
         }
@@ -652,11 +659,11 @@ export function PlacedView({ data }: { data: BicamDistrictsData }) {
         foot={
           <>
             <p className="hgab-dx-note">
-              A district’s figures add the House bill projects placed in it, in the House bill, the Senate’s version and the
-              bicam report. “By office” splits them by the office that lists them in the House bill, as the House bill’s
-              cards do: the district’s own office, another district office, or the Central Office (a Central Office project
-              is placed by the place its title names). The offices add up to the district’s figures. A project the bicam
-              report leaves out adds nothing to its Bicam figure. The House bill, the
+              A district’s figures add the projects placed in it, in the House bill, the Senate’s version and the bicam
+              report; a project the House bill doesn’t have is ₱0 in its House bill figure. “By office” splits them by the
+              office that lists them, as the House bill’s cards do: the district’s own office, another district office, or the
+              Central Office (a Central Office project is placed by the place its title names). The offices add up to the
+              district’s figures. A project the bicam report leaves out adds nothing to its Bicam figure. The House bill, the
               Senate’s version and the bicam report are versions of one budget: compare them, never add them.
             </p>
             {copy.foot}
@@ -679,19 +686,19 @@ function PlacedTable({ data, cards, groups, lp }: {
   const all = placedTotals(data.bicam.placed);
   // The offices with any placed project (a regional office has none now; its column comes back if one does).
   const officeCols = PLACED_OFFICES.filter((o) => all.by_office[o].rows > 0);
-  const COLS = 1 + officeCols.length + 7;
+  const COLS = 1 + officeCols.length + 8;
   return (
     <div className="nep-table-wrap">
-      <table className="nep-table sdx-table bdx-dt">
+      <table className="nep-table sdx-table bdx-dt bdx-dt-placed">
         <caption className="visually-hidden">
-          House bill projects placed in each legislative district: the bicam amount by the office that lists them in the House
-          bill, then all of them in the House bill, the Senate’s version and the bicam report
+          The bicam report’s projects placed in each legislative district: the bicam amount by the office that lists them,
+          then all of them in the House bill, the Senate’s version and the bicam report
         </caption>
         <thead>
           <tr className="bdx-dt-groups">
             <SortTh k="name" lp={lp} num={false} rowSpan={2}>Legislative district · representative</SortTh>
-            <th scope="colgroup" colSpan={officeCols.length} className="bdx-dt-group" title="The office that lists the project in the House bill, as on the House bill's cards">By office, bicam · projects</th>
-            <th scope="colgroup" colSpan={7} className="bdx-dt-group">All offices</th>
+            <th scope="colgroup" colSpan={officeCols.length} className="bdx-dt-group" title="The office that lists the project, as on the House bill's cards">By office, bicam · projects</th>
+            <th scope="colgroup" colSpan={8} className="bdx-dt-group">All offices</th>
           </tr>
           <tr>
             {officeCols.map((o) => <SortTh key={o} k={o} lp={lp} title={PLACED_OFFICE_WORDS[o].plain}>{PLACED_OFFICE_WORDS[o].label}</SortTh>)}
@@ -702,6 +709,7 @@ function PlacedTable({ data, cards, groups, lp }: {
             <SortTh k="change" lp={lp}>Change</SortTh>
             <SortTh k="put_back" lp={lp}>Put back</SortTh>
             <SortTh k="left_out" lp={lp}>Left out</SortTh>
+            <SortTh k="added" lp={lp} title="Projects the House bill doesn’t have: Senate-added and kept, new in the bicam report, NEP projects put back">Not in House bill</SortTh>
           </tr>
         </thead>
         <tbody>
@@ -716,6 +724,7 @@ function PlacedTable({ data, cards, groups, lp }: {
             <td className="num">{n(all.rows)}</td>
             <Money v={all.house_php} /><Money v={all.senate_php} /><Money v={all.bicam_php} /><Change to={all.bicam_php} from={all.house_php} />
             <Count rows={all.put_back_rows} php={all.put_back_php} /><Count rows={all.left_out_rows} php={all.left_out_php} />
+            <Count rows={all.added_rows} php={all.added_php} />
           </tr>
         </tfoot>
       </table>
@@ -740,8 +749,9 @@ function PlacedSectionRows({ k, cards, placed, cols, officeCols }: {
                 <td className="num">{n(p.rows)}</td><Money v={p.house_php} /><Money v={p.senate_php} /><Money v={p.bicam_php} />
                 <Change to={p.bicam_php} from={p.house_php} />
                 <Count rows={p.put_back_rows} php={p.put_back_php} /><Count rows={p.left_out_rows} php={p.left_out_php} />
+                <Count rows={p.added_rows ?? 0} php={p.added_php ?? 0} />
               </>
-            ) : <td colSpan={cols - 1} className="hgab-ds-null">No House bill project placed here</td>}
+            ) : <td colSpan={cols - 1} className="hgab-ds-null">No project placed here</td>}
           </tr>
         );
       })}
@@ -796,7 +806,7 @@ function PlacedHow({ byOffice, byBasis }: { byOffice: NonNullable<BicamPlaced['b
     <div className="hgab-dp-how">
       <p className="hgab-dp-how-head">Placed by <small>bicam amounts</small></p>
       <ul>{PLACED_BASES.filter((b) => byBasis[b].rows > 0).map((b) => line(b, PLACED_BASIS_WORDS[b].short, PLACED_BASIS_WORDS[b].plain, byBasis[b]))}</ul>
-      <p className="hgab-dp-how-head">Listed under <small>in the House bill · bicam amounts</small></p>
+      <p className="hgab-dp-how-head">Listed under <small>bicam amounts</small></p>
       <ul>{PLACED_OFFICES.filter((o) => byOffice[o].rows > 0).map((o) => line(o, PLACED_OFFICE_WORDS[o].short, PLACED_OFFICE_WORDS[o].plain, byOffice[o]))}</ul>
     </div>
   );
@@ -827,19 +837,19 @@ const PlacedCard = memo(function PlacedCard({ card, p }: { card: DistrictCard; p
             net={p.bicam_php - p.house_php}
             from="House bill"
             to="Bicam"
-            scope="The House bill projects placed in this district, in the House bill and the bicam report"
+            scope="The projects placed in this district, in the House bill and the bicam report"
           />
           <StatusTable
             caption={`${card.label}: its placed projects by what the bicam report does with them`}
             rows={p.status
-              ? statusRows((s) => p.status?.[s as (typeof HOUSE_STATUSES)[number]], HOUSE_STATUSES)
+              ? statusRows((s) => p.status?.[s], CARD_STATUSES)
               : statusRows((s) => (s === 'put_back' ? { rows: p.put_back_rows, house_php: 0, senate_php: 0, bicam_php: p.put_back_php }
                 : s === 'left_out' ? { rows: p.left_out_rows, house_php: p.left_out_php, senate_php: 0, bicam_php: 0 } : undefined), ['put_back', 'left_out'])}
           />
           {p.by_office?.own && p.by_basis && <PlacedHow byOffice={p.by_office} byBasis={p.by_basis} />}
         </div>
       ) : (
-        <p className="hgab-dc-br-empty hgab-dp-none">No House bill project is placed in this district. Its office’s projects name other places, or none.</p>
+        <p className="hgab-dc-br-empty hgab-dp-none">No project is placed in this district. Its office’s projects name other places, or none.</p>
       )}
       <footer className="hgab-card-ctas">
         <Link className="hgab-cta hgab-cta-primary" to={bicamDistrictPath(card.id)}>Open district →</Link>

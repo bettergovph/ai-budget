@@ -26,7 +26,7 @@ import { Link } from 'react-router-dom';
 import { REGION_LABELS, type RegionKey } from '../lib/hgab';
 import { DeoBadges } from './HgabBits';
 import {
-  displayName, entryTitle, formatPesoFull, formatValue, leaderboardPath, officeLabel, rankByCongress,
+  displayName, entryTitle, formatPesoFull, formatValue, isPlacedBoard, leaderboardPath, officeLabel, rankByCongress,
   rankEntries, seatHolders, rankMembers, rankRegions, residualLine, shortDistrict, stageChange, tierText, valueTone,
   type BoardDef, type LeaderEntry, type LeaderPerson, type LeaderRegion, type LeaderSlice, type LeaderboardData,
   type RankedPerson, type RankedRow, type ShareFormat, type ValueKind,
@@ -289,6 +289,11 @@ function entryTileRow(rank: number, e: LeaderEntry, value: number): TileRow {
   };
 }
 
+/** A legislative district's row on a district board: the district, its representative; no office badge, no tier. */
+function placedTileRow(rank: number, e: LeaderEntry, value: number): TileRow {
+  return { key: e.key, rank, people: e.people, label: e.people[0]?.district ?? e.key, sub: seatHolders(e, 1), value };
+}
+
 function personTileRow(r: RankedPerson, offices: string[]): TileRow {
   return {
     key: r.person.district_id, rank: r.rank, people: [r.person], label: personLabel(r.person), sub: shortDistrict(r.person),
@@ -364,10 +369,13 @@ export function BoardTile({ data, board, region }: { data: LeaderboardData; boar
   } else {
     const rows: TileRow[] = board.kind === 'members'
       ? rankMembers(data, { region: scoped, limit: 3 }).rows.map((r) => personTileRow(r, districtOffices(data, r.person.district_id)))
-      : rankEntries(data, board, { region: scoped, limit: 3 }).rows.map((r) => ({ ...entryTileRow(r.rank, r.entry, r.value), change: stageChange(board.stages?.entry?.(r.entry)) }));
+      : rankEntries(data, board, { region: scoped, limit: 3 }).rows.map((r) => ({
+        ...(isPlacedBoard(board) ? placedTileRow(r.rank, r.entry, r.value) : entryTileRow(r.rank, r.entry, r.value)),
+        change: stageChange(board.stages?.entry?.(r.entry)),
+      }));
     const max = Math.max(...rows.map((r) => Math.abs(r.value)), 0) || 1;
     body = rows.length === 0 ? (
-      <p className="hgab-lb-top-none">No DPWH office {scoped ? `in ${regionName(scoped)} ` : ''}is on this board.</p>
+      <p className="hgab-lb-top-none">No {isPlacedBoard(board) ? 'legislative district' : 'DPWH office'} {scoped ? `in ${regionName(scoped)} ` : ''}is on this board.</p>
     ) : (
       <ol className="hgab-lb-top">
         {rows.map((r, i) => {
@@ -671,7 +679,8 @@ function PeopleCell({ people }: { people: LeaderPerson[] }) {
  * page). The tier closes both. The amount beside it is the office's, never a
  * person's.
  */
-export function PlaceCell({ entry, face = 28 }: { entry: LeaderEntry; face?: number }) {
+/** A row's place: the district (or a shared office) and its seat holders; `tier` off on a district board's rows. */
+export function PlaceCell({ entry, face = 28, tier = true }: { entry: LeaderEntry; face?: number; tier?: boolean }) {
   const shared = officeLabel(entry) != null;
   return (
     <td className="hgab-lb-place-cell">
@@ -691,7 +700,7 @@ export function PlaceCell({ entry, face = 28 }: { entry: LeaderEntry; face?: num
           </li>
         ))}
       </ul>
-      <TierTag entry={entry} />
+      {tier && <TierTag entry={entry} />}
     </td>
   );
 }

@@ -1011,12 +1011,34 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>Correction: bicam projects the report rewords or splits</b>. 51 DPWH lines in the bicam report (₱2.86B) were
+      counted as projects only the report has, and the project they reprint showed as removed. Each is a NEP, House bill
+      or Senate project the report prints in other words, other km posts, or as several lines (checked against the
+      report's pages). They now count as that project, and its row shows the report's wording ("Bicam report: …").
+      DPWH projects only in the report: 476 (₱15.97B), was 527 (₱18.83B). 34 projects read the same as the House bill
+      (were removed), 8 are put back, 2 are NEP projects put back, 4 have the report's lower amount, and 1 Senate
+      insertion is kept. Department totals don't change. The <a href="${SITE}/bicam/2027/dpwh?view=projects&amp;mv=added">DPWH
+      list</a>, the leaderboards ("New bicam inserted projects": 476) and the districts follow. Data:
+      <code>bicam/2027/programs/dpwh/projects.parquet</code> (<code>report_title</code>, <code>report_lines</code>),
+      <code>bicam/2027/d/department-of-public-works-and-highways.json</code> (<code>gt</code>, <code>gs</code>).</li>
+  <li><b>Bicam leaderboards by legislative district</b>: <a href="${SITE}/bicam/2027/leaderboard">seven new boards</a>
+      rank the legislative districts by the bicam report's DPWH projects placed in each, exactly as the Legislative
+      Districts list places them: biggest budgets, increases, cuts, put back, left out, budget not in the House bill, and
+      Central Office projects by the district their titles name. Each project counts once, so no amount is shared. Data:
+      <code>bicam/2027/leaderboard.json</code> (<code>placed_entries</code>).</li>
+  <li><b>Bicam Legislative Districts, the bicam's own projects</b>: <a href="${SITE}/bicam/2027/districts?view=list-legislative">each
+      district</a> now holds the bicam report's projects, not only the House bill's. The 938 projects the House bill
+      doesn't have (₱16.61B: Senate-added and kept, new in the report, NEP put back) are placed by their DPWH office when it
+      serves only one district, so a district's own-office figure matches its office's on the bicam leaderboards
+      (Ilocos Norte 1st: ₱4.89B, was ₱4.68B). Those under a shared office or the Central Office are not placed. The table
+      adds a "Not in House bill" column. Data: <code>bicam/2027/districts.json</code> (<code>placed[*].added_php</code>,
+      <code>not_placed</code>).</li>
   <li><b>Bicam districts</b>: <a href="${SITE}/bicam/2027/districts">the bicam report by DPWH office and legislative
       district</a>, in the House bill's district pages' design: every district's card with House bill → Bicam, the
       projects the bicam puts back, leaves out and adds, a page per district, and the projects placed in each district.
       Both lists have the district sidebar and show as cards or as one table with each representative's face, sortable
       by any column. Each district's placed projects are split as the House bill's cards split them: by the
-      office that lists them (its own office, another district office, the Central Office) and by how they were placed. The bicam leaderboards now link each office to
+      office that lists them (its own district, another district office, the Central Office) and by how they were placed. The bicam leaderboards now link each office to
       its district page. Data: <code>bicam/2027/districts.json</code>.</li>
   <li><b>Bicam leaderboards</b>: <a href="${SITE}/bicam/2027/leaderboard">22 boards</a> of what the bicameral conference
       committee report changes from the House bill: DPWH budgets by region; DPWH offices by the budget the bicam puts back,

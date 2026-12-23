@@ -53,3 +53,10 @@
 th.bco-col-bicam { background: #fff3c4; }
 /* The bicam label in a word, after the project's title. */
 .hgab-ex-name .bco-tag { margin-left: 6px; white-space: nowrap; vertical-align: 2px; }
+/* How the bicam report prints a project it reworded or split (scripts/bicam/relink-2027.json). */
+.senate-rename.bco-report-t::before { content: 'Bicam report: '; }
+/* "Changes to this page" on a program page (PageChanges). */
+.bco-changes { max-width: 900px; margin: 24px 0 8px; }
+.bco-changes h2 { margin: 0 0 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.bco-changes ul { margin: 0; padding: 0; list-style: none; }
+.bco-changes li { font-family: var(--font-body); font-size: 12.5px; line-height: 1.55; color: var(--ink-3); }

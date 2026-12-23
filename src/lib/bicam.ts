@@ -95,6 +95,11 @@ export interface BProject {
   o?: 'gaa';
   /** The committee report's page: [GAA document, PDF page]. */
   gp?: [string, number];
+  /** How the committee report prints it when it reworded it or split it into several lines (one per such line;
+   *  scripts/bicam/relink-2027.json, add_pages.py). */
+  gt?: string[];
+  /** The number of lines the report prints it as, when it split it. */
+  gs?: number;
 }
 
 export type BItem = BLine | BProject;

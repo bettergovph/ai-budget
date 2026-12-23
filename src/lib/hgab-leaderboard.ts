@@ -186,6 +186,12 @@ export interface LeaderboardData {
     districts_without_office: { id: string; label: string }[];
   };
   entries: LeaderEntry[];
+  /**
+   * The bicam leaderboards: one row per legislative district, the projects placed in it (scripts/bicam/build_leaderboard.py).
+   * Each carries only the place fields (key, tier 'A', region, people, offices [], href) and its site's own figures; the
+   * shared pieces read only the place fields, and boards with `entrySet: 'placed'` rank them.
+   */
+  placed_entries?: LeaderEntry[];
   /** REGION_ORDER order; DEO groups only. */
   regions: LeaderRegion[];
   credits: { portraits: string; representatives: string; documents: string };
@@ -347,7 +353,7 @@ export type BoardSection = 'fy2027' | 'wholebill' | 'history' | 'mpb' | 'members
   // The Senate leaderboards (src/lib/senate-leaderboard.ts).
   | 'senate-picture' | 'senate-dpwh' | 'senate-wholebill'
   // The bicam leaderboards (src/lib/bicam-leaderboard.ts).
-  | 'bicam-picture' | 'bicam-dpwh' | 'bicam-wholebill';
+  | 'bicam-picture' | 'bicam-dpwh' | 'bicam-districts' | 'bicam-wholebill';
 export type ValueKind = 'php' | 'signed_php' | 'count' | 'pct' | 'share';
 
 export const BOARD_SECTIONS: ReadonlyArray<{ key: BoardSection; label: string; blurb: string }> = [
@@ -373,6 +379,12 @@ export interface BoardDef {
   order: 'desc' | 'asc';
   /** Ranking boards: the figure ranked. */
   metric?: (e: LeaderEntry) => number | null;
+  /**
+   * Ranking boards over legislative districts (the bicam's; `isPlacedBoard`): rows from `data.placed_entries`, one per
+   * district with the projects placed in it, so a row is a district and its representative, with no office and no
+   * Lone/Shared tier. Unset: the DPWH office groups (`data.entries`).
+   */
+  entrySet?: 'placed';
   /** Ranking boards: who may appear (sign, floors). Rows with a null metric never appear. */
   keep?: (e: LeaderEntry) => boolean;
   /** Regions boards: the figure ranked per region. */
@@ -918,6 +930,11 @@ function inRegion(e: LeaderEntry, region: string | null | undefined): boolean {
   return !region || e.region === region;
 }
 
+/** A board over legislative districts (the projects placed in each), not DPWH offices: no office, no Lone/Shared tier. */
+export function isPlacedBoard(board: Pick<BoardDef, 'kind' | 'entrySet'>): boolean {
+  return board.kind === 'ranking' && board.entrySet === 'placed';
+}
+
 /** A ranking board's rows: eligible entries with a figure, best first, ties by district label. */
 export function rankEntries(
   data: LeaderboardData,
@@ -927,7 +944,7 @@ export function rankEntries(
   if (!board.metric) return { rows: [], eligible: 0 };
   const m = board.metric;
   const dir = board.order === 'asc' ? 1 : -1;
-  const pool = data.entries
+  const pool = (isPlacedBoard(board) ? data.placed_entries ?? [] : data.entries)
     .filter((e) => inRegion(e, opts.region))
     .map((e) => ({ e, v: m(e) }))
     .filter((x): x is { e: LeaderEntry; v: number } => x.v != null && Number.isFinite(x.v) && (!board.keep || board.keep(x.e)))

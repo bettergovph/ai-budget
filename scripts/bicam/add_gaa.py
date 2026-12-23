@@ -14,6 +14,10 @@ Two things, both safe to run again:
    no NEP, House or Senate amount, `o: "gaa"`, and `gp`: its [GAA document, PDF page].
    Their amounts are log entries, like every other bicameral amount.
 
+3. Report lines that are a project a version already has, printed in other words or as several lines
+   (scripts/bicam/relink-2027.json, checked 2026-12-23): not added as lines of their own (and taken out again where an
+   earlier run added them); add_final.py and add_pages.py give their amount, page and wording to the original.
+
 Run by scripts/bicam/run.sh after add_unitemized.py.
   python3 scripts/bicam/add_gaa.py --out data/bicam/2027
 """
@@ -76,6 +80,30 @@ def child(node_list: list[dict], label: str, kind: str) -> dict:
     return n
 
 
+def drop_relinked(nodes: list[dict], ids: set[str]) -> int:
+    """Takes the relinked report lines out of a tree, and the headings only they filled; returns how many."""
+    n = 0
+    keep = []
+    for nd in nodes:
+        had = bool(nd.get("x") or nd.get("c"))
+        k = 0
+        xs = nd.get("x") or []
+        if any(x["id"] in ids for x in xs):
+            nd["x"] = [x for x in xs if x["id"] not in ids]
+            k += len(xs) - len(nd["x"])
+            if not nd["x"]:
+                del nd["x"]
+        if nd.get("c"):
+            k += drop_relinked(nd["c"], ids)
+            if not nd["c"]:
+                del nd["c"]
+        n += k
+        if nd.get("x") or nd.get("c") or not (had and k):
+            keep.append(nd)
+    nodes[:] = keep
+    return n
+
+
 def no_key(no: str | None) -> tuple:
     return tuple(int(p) if p.isdigit() else p for p in re.split(r"[.]", no or "~"))
 
@@ -84,8 +112,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/bicam/2027")
     ap.add_argument("--config", default=os.path.join(HERE, "gaa-2027.json"))
+    ap.add_argument("--relink", default=os.path.join(HERE, "relink-2027.json"))
     args = ap.parse_args()
     config = json.load(open(args.config))
+    relinked = {r["line"] for r in json.load(open(args.relink))["lines"]} if os.path.exists(args.relink) else set()
+    missing = relinked - {r["id"] for r in config["lines"]}
+    if missing:
+        raise SystemExit(f"add_gaa: relinked lines that aren't report lines here: {sorted(missing)[:5]}")
     ov_path = os.path.join(args.out, "overview.json")
     overview = json.load(open(ov_path))
     lines_by_dept: dict[str, list[dict]] = {}
@@ -122,10 +155,11 @@ def main() -> None:
             ids = [a["id"] for a in dept["agencies"]]
             ov_list.insert(min(len(ov_list), ids.index(row["id"])), ov_ag)
             new_ag += 1
+        removed = sum(drop_relinked(a["tree"], relinked) for a in dept["agencies"]) if relinked else 0
         have = {x["id"] for a in dept["agencies"] for _, x in walk(a["tree"], [])}
         added = 0
         for row in lines_by_dept.get(d["id"], []):
-            if row["id"] in have:
+            if row["id"] in have or row["id"] in relinked:
                 continue
             agency = next(a for a in dept["agencies"] if a["id"] == row["agency"])
             nodes = agency["tree"]
@@ -171,14 +205,15 @@ def main() -> None:
                 p["gp"] = row["gp"]
             line.setdefault("pj", []).append(p)
             added += 1
-        if not (reid or new_ag or added):
+        if not (reid or new_ag or added or removed):
             continue
         dept["lines"] = sum(count_items(a["tree"]) for a in dept["agencies"])
         body = json.dumps(dept, ensure_ascii=False, separators=(",", ":"))
         with open(path, "w") as f:
             f.write(body)
         d["lines"], d["bytes"] = dept["lines"], len(body.encode())
-        print(f"{d['id']}: {reid} ids made unique, {new_ag} agencies and {added} lines from the bicam report added; {dept['lines']:,} lines")
+        print(f"{d['id']}: {reid} ids made unique, {new_ag} agencies and {added} lines from the bicam report added"
+              f"{f', {removed} relinked lines taken out' if removed else ''}; {dept['lines']:,} lines")
 
     with open(ov_path, "w") as f:
         json.dump(overview, f, ensure_ascii=False, separators=(",", ":"))

@@ -84,6 +84,20 @@ for x in ITEMS:
                   'parent': r.get('parent'), 'nep': I(x['nep']), 'house': I(x['house']), 'senate': I(x['senate']), 'bicam': I(x['after']),
                   'before': I(x['before_public']), 'before_state': x['before_state'], 'overrode': x['overrode_decision'] == 'yes',
                   'new': x['new_in_report'] == 'yes', 'artifact': is_artifact(x)})
+# Report lines that are a project a version already has, in other words or as one of several lines
+# (scripts/bicam/relink-2027.json, 2026-12-23): their amount is that project's, not a new item's (as add_final.py does).
+RELINK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'relink-2027.json')))['lines']
+by_id = {it['id']: it for it in items}
+for r in RELINK:
+    line, orig = by_id.get(r['line']), by_id.get(r['item'])
+    if not line or not orig or line['bicam'] != r['b']:
+        raise SystemExit(f"build_report: relink {r['line']} → {r['item']} doesn't fit the change report's items")
+    orig['bicam'] += line['bicam']
+    orig['before'] += line['before']
+    orig['relinked'] = True
+gone = {r['line'] for r in RELINK}
+items = [it for it in items if it['id'] not in gone]
+print('relinked report lines folded into their projects:', len(gone))
 # lines whose amount is the sum of their projects (FMR regional lines, the HFEP line, NIA's): the House's plus the projects' changes
 pj_delta = collections.Counter()
 for it in items:
