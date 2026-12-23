@@ -752,6 +752,10 @@ function NewDroppedPage({ r }: { r: Report }) {
 function UpdatePage({ r }: { r: Report }) {
   const u = r.update;
   const t = r.totals;
+  // Now = what the report changed from the House bill (Jason, 2026-12-23: "replace the "decided" with what actually
+  // changed in the bicam report"); the encoders' "decided at the House amount" items are unchanged.
+  const changedNow = u.status_after.decided - u.status_after.decided_at_house;
+  const unchangedNow = u.status_after['carried over'] + u.status_after.decided_at_house;
   return (
     <>
       <PageHead title="Our update">
@@ -769,18 +773,18 @@ function UpdatePage({ r }: { r: Report }) {
         </div>
         <div className="rr-table-wrap">
           <table className="rr-table">
-            <thead><tr><th scope="col">Lines and projects</th><th scope="col" className="num">Before</th><th scope="col" className="num">Now</th></tr></thead>
+            <thead><tr><th scope="col">Lines and projects</th><th scope="col" className="num">Before (encoded)</th><th scope="col" className="num">Now (the report)</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Decided (the conference’s amount, approved)</th><td className="num">{n(u.status_before.decided)}</td><td className="num">{n(u.status_after.decided)}</td></tr>
-              <tr><th scope="row">Carried over (the House bill’s amount, approved)</th><td className="num">{n(u.status_before['carried over'])}</td><td className="num">{n(u.status_after['carried over'])}</td></tr>
+              <tr><th scope="row">Decided by the encoders; now, changed in the report (it differs from the House bill’s amount)</th><td className="num">{n(u.status_before.decided)}</td><td className="num">{n(changedNow)}</td></tr>
+              <tr><th scope="row">Carried over by the encoders; now, unchanged (the House bill’s amount)</th><td className="num">{n(u.status_before['carried over'])}</td><td className="num">{n(unchangedNow)}</td></tr>
               <tr><th scope="row">Not decided yet (the House bill’s amount shown)</th><td className="num">{n(u.status_before.pending)}</td><td className="num">0</td></tr>
               <tr><th scope="row">Not on the page (in the report only)</th><td className="num">{n(u.status_before.new)}</td><td className="num">0</td></tr>
             </tbody>
           </table>
         </div>
         <p className="rr-note">
-          “Decided” now includes {n(u.status_after.decided_at_house)} items an encoder had decided at the House bill’s amount, which the report keeps; as on the
-          Bicam page, they stay decided. Every amount is a new entry in the log, so any can be undone; nothing was deleted. The {n(u.delayed_flags_off)} “decided, posting delayed” notices are off. {n(u.entries.already)} items
+          “Now” counts what the report changed: an item is changed where the report’s amount differs from the House bill’s, unchanged where it’s the same, as on
+          the Bicam page. The {n(u.status_after.decided_at_house)} items an encoder had decided at the House bill’s amount, which the report keeps, count as unchanged. Every amount is a new entry in the log, so any can be undone; nothing was deleted. The {n(u.delayed_flags_off)} “decided, posting delayed” notices are off. {n(u.entries.already)} items
           already had the report’s amount, approved.
         </p>
       </section>

@@ -1233,14 +1233,17 @@ export async function handlePublicApi(request: Request, env: Env, url: URL): Pro
     }
     m = /^\/api\/v1\/bicam\/2027\/departments\/([^/]+)$/.exec(path);
     if (m) {
-      const decided = sp.get("decided");
+      // `changed` (since the bicam is final); `decided`, its name before, still works.
+      const decided = sp.get("changed") ?? sp.get("decided");
       const differ = sp.get("differ");
       if (differ && differ !== "nep-house" && differ !== "house-senate") {
         throw new ApiError(400, "bad_differ", "differ is nep-house or house-senate");
       }
       return okLive(await bicamDepartment(env, pathSegment(m[1]), {
-        decided: decided === "true" ? true : decided === "false" ? false : undefined,
+        changed: decided === "true" ? true : decided === "false" ? false : undefined,
         differ: (differ ?? undefined) as "nep-house" | "house-senate" | undefined,
+        senateStatus: sp.get("senate_status") || undefined,
+        bicamMove: sp.get("bicam_move") || undefined,
         query: sp.get("q") ?? undefined,
         limit: intParam(sp.get("limit"), 500, 1, 5000),
         cursor: sp.get("cursor"),

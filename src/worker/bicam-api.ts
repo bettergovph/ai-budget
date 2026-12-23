@@ -22,7 +22,7 @@
  */
 import { ApiError } from "./public-api";
 import {
-  BICAM_FINAL, CLASS_LABEL, DELAYED_TEXT, STATUS_LABEL, UNPROGRAMMED, applyEntries, delayedOf, approvalCounts, baseFor, deptTotal, finalAt,
+  BICAM_FINAL, CLASS_LABEL, DELAYED_TEXT, MOVE_LABEL, STATUS_LABEL, UNPROGRAMMED, bicamMove, applyEntries, delayedOf, approvalCounts, baseFor, deptTotal, finalAt,
   isProject, itemDecided, publicValue, staticValues, walkItems,
   type BDept, type BItem, type BOverview, type BValue, type Values,
 } from "../lib/bicam";
@@ -38,15 +38,15 @@ const DEPT_ID_RE = /^[a-z0-9-]{1,100}$/;
 // (it read "still in session", then "report not out yet", before).
 export const BICAM_NOTICE =
   "The bicam is final: every bicam amount is the bicameral conference committee report's (the General Appropriations " +
-  "Act as enrolled, set 2026-12-23), fixed like the House bill's and the Senate's. Status is decided where it differs " +
-  "from the House bill's amount, carried_over where it's the same. Lines and projects with only_in 'gaa' are in the report but in neither the House bill nor the Senate's version as " +
+  "Act as enrolled, set 2026-12-23), fixed like the House bill's and the Senate's. Status is changed where the report's " +
+  "amount differs from the House bill's, unchanged where it's the same. Lines and projects with only_in 'gaa' are in the report but in neither the House bill nor the Senate's version as " +
   "BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may veto items. Amounts are " +
   "integer pesos; the NEP, the House bill, the Senate's version and the bicam are versions of one budget: compare them, " +
   "never add them.";
 
 const RULES = BICAM_FINAL ? [
   "Amounts are integer pesos.",
-  "bicam: the amount in the bicameral conference committee report (the GAA as enrolled); status decided where it differs from the House bill's amount, carried_over where it's the same.",
+  "bicam: the amount in the bicameral conference committee report (the GAA as enrolled); status changed where it differs from the House bill's amount, unchanged where it's the same.",
   "A total adds up its lines and projects; every department equals the report's General Summary.",
   "/changes is the history of how BetterGov's encoders entered the amounts (the edit log); the amounts no longer change.",
   "Congress can't appropriate more than the NEP's programmed total: ceiling compares the bicam's programmed total with it.",
@@ -151,8 +151,10 @@ export async function bicamOverview(env: BicamApiEnv) {
       bicam_php: bicam,
       bicam_minus_house_php: bicam - d.house,
       bicam_minus_senate_php: bicam - d.senate,
-      decided: approvalCounts(d, values).decided,
-      carried_over: approvalCounts(d, values).carried,
+      // Final: what the report changed from the House bill; live: what the encoders approved as decided or carried over.
+      ...(BICAM_FINAL
+        ? { changed: approvalCounts(d, values).decided, unchanged: approvalCounts(d, values).carried }
+        : { decided: approvalCounts(d, values).decided, carried_over: approvalCounts(d, values).carried }),
       starting_version: startingName(baseFor(values, d.id)),
       // Decided by the conference, but the encoders are still reconciling it before posting (Jason, 2026-12-13).
       posting_delayed: !!delayedOf(values, d.id),
@@ -160,6 +162,10 @@ export async function bicamOverview(env: BicamApiEnv) {
       api_url: `${SITE}/api/v1/bicam/${FY}/departments/${d.id}`,
     };
   });
+  const counts = o.depts.reduce((acc, d) => {
+    const c = approvalCounts(d, values);
+    return { decided: acc.decided + c.decided, carried: acc.carried + c.carried };
+  }, { decided: 0, carried: 0 });
   const prog = depts.filter((d) => d.programmed);
   const ua = depts.find((d) => !d.programmed);
   const bicamProg = prog.reduce((a, d) => a + d.bicam_php, 0);
@@ -190,7 +196,9 @@ export async function bicamOverview(env: BicamApiEnv) {
           status: room > 0 ? "under" : room === 0 ? "at" : "over",
         },
       },
-      decided: { lines: depts.reduce((a, d) => a + d.decided, 0), carried_over: depts.reduce((a, d) => a + d.carried_over, 0), last_decision_at: last },
+      ...(BICAM_FINAL
+        ? { changed: { lines: counts.decided, unchanged_lines: counts.carried, set_on: o.final?.set_on ?? null } }
+        : { decided: { lines: counts.decided, carried_over: counts.carried, last_decision_at: last } }),
       departments: depts,
       annexes: o.annexes.map((a) => ({
         key: a.key, title: a.title, department_id: a.dept, senate_document: a.senate_doc, house_document: a.house_doc,
@@ -212,7 +220,11 @@ export async function bicamOverview(env: BicamApiEnv) {
 // ---------------------------------------------------------------------------
 
 export interface BicamDeptOpts {
-  decided?: boolean;
+  /** Final: changed from the House bill (true) or unchanged (false); live: approved or not. */
+  changed?: boolean;
+  /** Only projects with this Senate label (`senate_status`) or this bicam label (`bicam_move`). */
+  senateStatus?: string;
+  bicamMove?: string;
   differ?: "nep-house" | "house-senate";
   query?: string;
   limit: number;
@@ -251,11 +263,13 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       const setByProjects = !isProj && !!x.pj?.length;
       // A line its projects set is decided when all of them are; its decisions are counted on its projects.
       const approvedAll = setByProjects ? d.t > 0 && d.k + d.c === d.t : d.k + d.c > 0;
-      const status = !approvedAll ? "pending" : d.k > 0 ? "decided" : "carried_over";
+      const status = !approvedAll ? "pending" : d.k > 0 ? (BICAM_FINAL ? "changed" : "decided") : (BICAM_FINAL ? "unchanged" : "carried_over");
       const decided = status !== "pending";
       if (!setByProjects) { decidedHere += d.k; carriedHere += d.c; }
-      // Final: decided means changed from the House bill (every line is settled); live, it meant approved.
-      if (opts.decided != null && (BICAM_FINAL ? status === "decided" : decided) !== opts.decided) continue;
+      // Final: changed from the House bill (every line is settled); live, approved.
+      if (opts.changed != null && (BICAM_FINAL ? status === "changed" : decided) !== opts.changed) continue;
+      if (opts.senateStatus && (!isProj || x.st !== opts.senateStatus)) continue;
+      if (opts.bicamMove && (!isProj || bicamMove(x, publicValue(x, values, base)) !== opts.bicamMove)) continue;
       if (opts.differ === "nep-house" && x.n === x.h) continue;
       if (opts.differ === "house-senate" && x.h === x.s) continue;
       const headings = path.map((n) => n.l);
@@ -266,7 +280,7 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       const e = values.get(x.id);
       rows.push(itemRow(x, {
         agency: a.name, headings, parent: parent?.id ?? null, bicam: publicValue(x, values, base), decided,
-        projectsDecided: setByProjects ? d.k + d.c : null, decidedAt: e && (e.approved === 1 || e.approved === 2) ? e.at : null, annexA,
+        projectsDecided: setByProjects ? (BICAM_FINAL ? d.k : d.k + d.c) : null, decidedAt: e && (e.approved === 1 || e.approved === 2) ? e.at : null, annexA,
         status,
       }));
     }
@@ -287,8 +301,7 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       house_php: row.house,
       senate_php: row.senate,
       bicam_php: bicamTotal,
-      decided: decidedHere,
-      carried_over: carriedHere,
+      ...(BICAM_FINAL ? { changed: decidedHere, unchanged: carriedHere } : { decided: decidedHere, carried_over: carriedHere }),
       posting_delayed: !!delayedOf(values, id),
       posting_delayed_note: delayedOf(values, id) ? DELAYED_TEXT : null,
       items: { total: rows.length, returned: page.length, offset },
@@ -312,9 +325,11 @@ function itemRow(x: BItem, c: {
       id: x.id, kind: "project", parent_id: c.parent, agency: c.agency, headings: c.headings,
       title: x.t, house_title: x.ht ?? null, region: x.r ?? null, office: x.of ?? null,
       senate_status: x.st ?? null, senate_status_label: x.st ? STATUS_LABEL[x.st] ?? x.st : null,
+      // What the bicam did with it, against the House bill and the Senate (a project the Senate removed may be back).
+      ...(BICAM_FINAL ? (() => { const m = bicamMove(x, c.bicam); return { bicam_move: m, bicam_move_label: m ? MOVE_LABEL[m] : null }; })() : {}),
       senate_documents_pending: x.u === 1, only_in: x.o ?? null,
       nep_php: x.n, house_php: x.h, senate_php: x.s, bicam_php: c.bicam,
-      status: c.status, approved: c.decided, approved_at: c.decidedAt, pdf_pages: pages,
+      status: c.status, ...approval(c), pdf_pages: pages,
     };
   }
   if (x.q) pages.nep = pdf(x.q[0], x.q[1]);
@@ -323,11 +338,16 @@ function itemRow(x: BItem, c: {
   return {
     id: x.id, kind: "line", parent_id: c.parent, agency: c.agency, headings: c.headings,
     expense_class: CLASS_LABEL[x.e] || null,
-    only_in: x.o ?? null, set_by_projects: !!x.pj?.length, projects: x.pj?.length ?? 0, projects_decided: c.projectsDecided,
+    only_in: x.o ?? null, set_by_projects: !!x.pj?.length, projects: x.pj?.length ?? 0,
+    ...(BICAM_FINAL ? { projects_changed: c.projectsDecided } : { projects_decided: c.projectsDecided }),
     nep_php: x.n, house_php: x.h, senate_php: x.s, bicam_php: c.bicam,
-    status: c.status, approved: c.decided, approved_at: c.decidedAt, pdf_pages: pages,
+    status: c.status, ...approval(c), pdf_pages: pages,
   };
 }
+
+/** Live, whether and when the encoders approved it; final, nothing (every amount is the report's). */
+const approval = (c: { decided: boolean; decidedAt: string | null }) =>
+  BICAM_FINAL ? {} : { approved: c.decided, approved_at: c.decidedAt };
 
 // ---------------------------------------------------------------------------
 // GET /api/v1/bicam/2027/changes

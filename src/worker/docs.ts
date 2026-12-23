@@ -773,9 +773,9 @@ report's, fixed like the other versions' (<code>meta.final: true</code>).</p>
 <div class="note"><b>Rules.</b>
 (1)&nbsp;Amounts are integer pesos.
 (2)&nbsp;<code>bicam_php</code> is the amount in the bicameral conference committee report: <code>status</code>
-<code>decided</code> where it differs from the House bill's amount, <code>carried_over</code> where it's the same.
-While the conference sat, BetterGov's encoders entered its decisions one by one (a line was <code>pending</code> until
-approved); <a href="#bicam-changes">/changes</a> keeps that history.
+<code>changed</code> where the report changed the House bill's amount, <code>unchanged</code> where it's the same.
+While the conference sat, BetterGov's encoders entered its decisions one by one (<code>decided</code>,
+<code>carried_over</code>, or <code>pending</code> until approved); <a href="#bicam-changes">/changes</a> keeps that history.
 (3)&nbsp;A total adds up its lines and projects; every department equals the report's General Summary.
 (4)&nbsp;Encoders' drafts, names and notes were never public.
 (5)&nbsp;The conference's committee report is out (2026-12-23) and every amount is its, the General Appropriations
@@ -787,33 +787,41 @@ veto items. Every response's <code>meta.notice</code> says so; keep it with any 
 <div class="ep" id="bicam-overview"><span class="method">GET</span><code>/api/v1/bicam/2027</code></div>
 <p>Start here. Programmed and unprogrammed totals per version, the bicam's programmed total against the NEP's
 (<code>ceiling.status</code>: <code>under</code>, <code>at</code> or <code>over</code>; Congress can't appropriate
-more), how many lines are decided and when last, every department's totals with its <code>id</code>, and the project
-annexes.</p>
+more), how many lines the bicam report changed from the House bill, every department's totals with its
+<code>id</code>, and the project annexes.</p>
 <pre><code>curl ${O}/api/v1/bicam/2027</code></pre>
 <pre><code>{
   "meta": { "dataset": "bicam", "fiscal_year": 2027, "starting_version": "house_bill",
             "senate_version": { "key": "r3", "label": "Third reading", "date": "2026-12-10" },
-            "last_decision_at": "…", "notice": "The bicameral conference committee report is out, and every bicam amount follows it …" },
+            "final": true, "source": "BICAM Report (H.B. No. 10858), …", "notice": "The bicam is final: …" },
   "data": {
     "totals": { "programmed": { "nep_php": 4494082001000, "house_php": 4494082001000,
                                 "senate_php": 4494082001000, "bicam_php": … },
-                "ceiling": { "nep_programmed_php": 4494082001000, "under_ceiling_php": …, "status": "under" } },
-    "decided": { "lines": …, "last_decision_at": "…" },
+                "ceiling": { "nep_programmed_php": 4494082001000, "under_ceiling_php": 0, "status": "at" } },
+    "changed": { "lines": 4556, "unchanged_lines": 66823, "set_on": "2026-12-23" },
     "departments": [ { "id": "department-of-health", "roman": "XIV", "house_php": 276260493000,
-                       "senate_php": 281191056000, "bicam_php": …, "decided": …, "api_url": "…" }, … ]
+                       "senate_php": 281191056000, "bicam_php": …, "changed": …, "unchanged": …, "api_url": "…" }, … ]
   }
 }</code></pre>
 
 <div class="ep" id="bicam-department"><span class="method">GET</span><code>/api/v1/bicam/2027/departments/{id}</code></div>
 <p>One department's lines (an expense class at the deepest level the bill prints) and projects (DPWH's one by one;
 farm-to-market roads, NIA and HFEP under the line they make up, <code>parent_id</code>), each with its headings, the
-four amounts, <code>status</code> (<code>decided</code>, <code>carried_over</code>, <code>pending</code>) / <code>approved_at</code> and PDF pages (<code>pdf_pages.nep</code>,
-<code>.house</code>, <code>.senate</code>). Parameters: <code>decided</code> (<code>true</code>: approved, decided or carried over; <code>false</code>: pending),
+four amounts, <code>status</code> (<code>changed</code> or <code>unchanged</code> from the House bill) and PDF pages (<code>pdf_pages.nep</code>,
+<code>.house</code>, <code>.senate</code>); a line its projects make up has <code>projects_changed</code>. A project also has
+its Senate label (<code>senate_status</code>: <code>cut</code> is removed by the Senate) and what the bicam did with it,
+<code>bicam_move</code>: <code>put_back</code> (removed by the Senate, back in the bicam report), <code>stays_removed</code>,
+<code>removed</code>, <code>kept_insertion</code>, <code>insertion_new_amount</code>, <code>senate_amount</code>,
+<code>house_amount</code>, <code>new_amount</code>, <code>put_back_nep</code> or <code>added</code> (the report only), or
+<code>null</code> (the same in all three). Parameters: <code>senate_status</code> and <code>bicam_move</code> (only projects
+with that label), <code>changed</code>
+(<code>true</code>: only what the bicam report changed from the House bill; <code>false</code>: only what it left unchanged;
+<code>decided</code>, the old name, still works),
 <code>differ</code> (<code>nep-house</code> or <code>house-senate</code>: only lines where those two versions differ),
 <code>q</code> (words in the headings, a project's title, office or region), <code>limit</code> (500, at most 5,000)
 and <code>cursor</code> (<code>next_cursor</code> from the page before).</p>
 <pre><code>curl "${O}/api/v1/bicam/2027/departments/department-of-health?differ=house-senate&amp;limit=50"
-curl "${O}/api/v1/bicam/2027/departments/department-of-public-works-and-highways?decided=true"</code></pre>
+curl "${O}/api/v1/bicam/2027/departments/department-of-public-works-and-highways?changed=true"</code></pre>
 
 <div class="ep" id="bicam-changes"><span class="method">GET</span><code>/api/v1/bicam/2027/changes</code></div>
 <p>History: how BetterGov's encoders entered the conference's decisions, newest first, ending with the committee
@@ -1011,9 +1019,16 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       NEP overview and the API's <code>meta.notice</code> say the report is out.</li>
   <li><b>The Bicam is final.</b> Its amounts are now fixed in the data, like the House bill's and the Senate's: every line
       and project has its bicameral amount beside its NEP, House and Senate amounts (<code>meta.final: true</code>,
-      <code>bicam_php</code> on the annexes too). <code>status</code> is <code>decided</code> where the report's amount differs
-      from the House bill's, <code>carried_over</code> where it's the same; no line is pending. <code>/changes</code> is now
-      the history of how the amounts were encoded.</li>
+      <code>bicam_php</code> on the annexes too). <code>status</code> is <code>changed</code> where the report's amount differs
+      from the House bill's, <code>unchanged</code> where it's the same (it read <code>decided</code> / <code>carried_over</code>,
+      the encoders' approvals); the counts are <code>changed</code> / <code>unchanged</code>, the filter <code>changed=true</code>
+      (<code>decided</code> still works); <code>approved</code> and <code>approved_at</code> are gone. <code>/changes</code> is now
+      the history of how the amounts were encoded. The Bicam page says “changed” and “unchanged” too.</li>
+  <li><b>What the bicam did with each project.</b> A project the Senate removed may be back in the bicam report: every
+      project now has a second label after the Senate's, such as “Put back in the bicam”, “Stays removed in the bicam”,
+      “Kept in the bicam” (a Senate insertion) or “House amount in the bicam”. The annex pages (DPWH, farm-to-market roads,
+      NIA, HFEP) filter by both labels, and the CSV has them. API: <code>bicam_move</code> on each project, and the
+      <code>senate_status</code> and <code>bicam_move</code> filters.</li>
 </ul>
 
 <h3>15 December 2026</h3>

@@ -340,16 +340,53 @@ now on."
   and the totals; and `final` (source, set_on, log) on the overview. It stops if a department differs from
   final-2027.json or an amount is missing. Idempotent. Programmed ₱4,494,082,001,000 (the ceiling), unprogrammed
   ₱111,984,494,000; DPWH ₱649,056,577,000.
-- **Status:** decided where the report's amount differs from the House bill's (4,556), carried over where it's the same
-  (66,823). Under the log, 126 items an encoder approved at the House amount counted as decided (4,682); static, they
-  are carried over. The executive report's "Our update" keeps the log's counts (it describes the update as applied).
+- **Changed / unchanged** (Jason, 2026-12-23: "we need to replace the "decided" with what actually changed in the
+  bicam report to properly reflect what items where changed"): readers see **changed** where the report's amount
+  differs from the House bill's (4,556) and **unchanged** where it's the same (66,823): the top bar ("Changed in the
+  bicam report", "Unchanged"), the filters, the Summary's column, captions, the list at `/approved` (titled "Changed in
+  the bicam report"), the item panel and the CSV (`changed` yes/no). The API says so too: `status` `changed` /
+  `unchanged`, counts `changed` / `unchanged` (overview: `changed.lines`, `changed.unchanged_lines`), filter
+  `changed=true` (`decided` still accepted), `projects_changed`; `approved` / `approved_at` are gone. "Decided" and
+  "carried over" stay only where they mean the encoders' approvals: the log (`/changes`), the editor and the executive
+  report's "Our update" (Before = encoded, Now = changed / unchanged). A line its projects make up is changed when
+  any of its projects is. Under the log, 126 items an encoder decided at the House amount counted as decided (4,682);
+  now they are unchanged. The words live in `W` (BicamApp.tsx).
 - **The code:** `BICAM_FINAL` (`src/lib/bicam.ts`). The page builds its values from `b` (`staticValues`), never polls
   and never reads the log except for history (`/changes`, an item's panel). The editor shows "The bicam is final"
   (`Final` in `src/pages/BicamEditor.tsx`); the Worker answers 410 `bicam_final` to every write (edit, undo, bulk,
-  settings). The public API and MCP read `b` (`meta.final: true`, `meta.source`); `decided=true` means changed from
-  the House bill; answers are cached like the other versions' (5 min, 1 h at the edge) instead of 15 s.
+  settings). The public API and MCP read `b` (`meta.final: true`, `meta.source`); answers are cached like the other versions' (5 min, 1 h at the edge) instead of 15 s.
 - **Deploy order:** upload `bicam/2027/` to R2 first (the new fields are additive; the old code ignores them), then
   deploy the code. Code without the new data reads every bicam amount as the House bill's.
 - **A correction** (the team is still verifying): change `scripts/bicam/final-2027.json` (the amount by id, and the
   department total), rerun `scripts/bicam/run.sh` (or just `add_final.py --out data/bicam/2027`), upload, and log it on
   the page. Don't write to `bicam_log` again; it stays as it was on 2026-12-23 (93,999 entries).
+
+## Labels: what the Senate and the bicam did with a project (2026-12-23)
+
+Jason: "In FMRs and possible on other projects we have the label "Removed by the Senate" but which eventually made it
+to bicam, we need to add multiple labels for those various transitions. For the annexes I would like to have those
+labels as part of the filters as well."
+
+Every project keeps its Senate label (`st`, `STATUS_LABEL`) and gets a second for what the bicam report did with it,
+`bicamMove()` in `src/lib/bicam.ts` (from the four amounts; `MOVE_LABEL`, `MOVE_TITLE`):
+
+| `bicam_move` | Label | When |
+|---|---|---|
+| `put_back` | Put back in the bicam | the Senate removed it (House > 0, Senate 0), the report has it |
+| `stays_removed` | Stays removed in the bicam | the Senate removed it, the report doesn't have it |
+| `removed` | Removed in the bicam | in the Senate's version, not in the report |
+| `kept_insertion` | Kept in the bicam | in the Senate's version but not the House bill, the report keeps the Senate's amount |
+| `insertion_new_amount` | Kept in the bicam, new amount | the same, at another amount |
+| `senate_amount` / `house_amount` | Senate / House amount in the bicam | House and Senate differ, the report takes one |
+| `new_amount` | New amount in the bicam | neither the House bill's nor the Senate's |
+| `put_back_nep` | Put back in the bicam (NEP) | NEP only, the report has it |
+| `added` | Bicam report only | in no version, in the report (replaces the old `o: gaa` chip on projects) |
+| none | | the same in all three, or NEP only and not in the report |
+
+Counts (Senate removed → put back / stays removed): DPWH 3,325 / 215, farm-to-market roads 198 / 204, NIA 84 / 65,
+HFEP 2 / 1. The chips are amber with a left rule (green for put back and kept, red for removals), after the Senate's.
+**Annex filters:** two selects beside the filter chips, Senate and Bicam (URL `st`, `mv`), each counting what the other
+leaves; with labels picked a line shows only through its projects, and the note counts projects. The CSV has
+`senate_label` and `bicam_label`. API: `bicam_move` + `bicam_move_label` on project rows; `senate_status` and
+`bicam_move` filters on `/departments/{id}` (and the MCP tool).
+
