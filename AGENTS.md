@@ -392,6 +392,15 @@ on the annex pages (one multiple-choice "Bicam label" dropdown, the reviewer's, 
 totals strip) and in the API (`bicam_move`); docs: `docs/bicam-2027.md`, "Labels". Every line and project matched to the
 report links to its page in the report PDFs (`gp`, R2 `bicam/2027/pdf/`, from `scripts/bicam/report-pages-2027.json`
 via add_pages.py; docs: "The bicam report's pages"). Corrections go in final-2027.json. Upload the data before deploying code. Docs: `docs/bicam-2027.md`, "Static since 2026-12-23".
+**Section menu** (2026-12-23, Jason: "Under bicam we now need a subnav to have our pages similar to the Senate"):
+`BicamHeader` (`src/components/BicamBits.tsx`, the Senate's `SenateHeader` shape) on every bicam page: Overview
+(`/bicam/2027/overview`, `src/pages/BicamOverview.tsx`), Browser (BicamApp at `/bicam/2027`, `/d/*`, `/approved`, `/changes`),
+DPWH / Farm to Market / Health / Irrigation (the annex pages), Foreign-assisted (`/bicam/2027/foreign-assisted`,
+`BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
+in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
+line). The Bicam tab and the Bicameral stage open the Overview. Red Flags, Double Entries, Leaderboards, Districts and
+Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
+yet). Docs: `docs/bicam-2027.md`, "Section menu".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 

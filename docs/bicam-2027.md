@@ -443,3 +443,36 @@ BicamApp.tsx; API `pdf_pages.bicam`). The PDFs are on R2 at `bicam/2027/pdf/` (`
 - Checked against the PDFs (pdftotext): sampled annex projects and lines are on their pages; a project the report
   renamed is on its page under the new title.
 
+## Section menu (2026-12-23)
+
+Jason: "Under bicam we now need a subnav to have our pages similar to the Senate: Overview / Browser (replaces the Line
+by Line) / Red Flags / Double Entries / Leaderboards / Districts / DPWH / Farm to Market / Health / Irrigation / Foreign
+Assisted / Provision / About".
+
+`BicamHeader` (`src/components/BicamBits.tsx`) is the Senate's header for the bicam: the site masthead with a sub-nav
+and the same links in the mobile drawer. BicamApp's shell uses it, so every Browser page has it too. The menu shows only
+pages that exist:
+
+| Menu | Address | Page |
+|---|---|---|
+| Overview | `/bicam/2027/overview` | `src/pages/BicamOverview.tsx`: the lede, six findings (whose amount where the chambers differ, the departments that move most, DPWH, the other three lists, foreign-assisted, put back), the totals, the stage strip, the four project lists as House bill → bicam bars, departments (all 43 with NEP, House, Senate, bicam and whose total the report follows), the documents |
+| Browser | `/bicam/2027` (and `/d/*`, `/approved`, `/changes`) | BicamApp, unchanged |
+| DPWH, Farm to Market, Health, Irrigation | `/bicam/2027/annex/{dpwh,fmr,hfep,nia}` | the annex pages |
+| Foreign-assisted | `/bicam/2027/foreign-assisted` | `src/pages/BicamFap.tsx`: totals, the 12 largest changes on one scale, by department, every line (search, CSV), each linking to its Browser row |
+| About | `/bicam/2027/{sources,methodology,data}` | `src/pages/BicamAbout.tsx`: the report's five PDFs with pages and SHA-256 (the files on R2 are byte for byte the ones received); how the report is read and matched, the labels; the API, static files, CSVs |
+
+The Overview and Foreign-assisted read `bicam/2027/report.json` (`loadBicamFigures`, the executive report's cache key).
+`build_report.py` now writes `foreign_assisted.projects`, all 109 lines, largest first; older files have only `largest`
+(the page falls back to it). The figures leave out the NEP's unprogrammed appropriations (our NEP data has none): the
+Overview's tables show "—" for its NEP.
+
+The Bicam tab, the drawer, `/bicam` and the Bicameral stage (`budget-stage.ts`) open the Overview; Ratification's note
+says the report is out. The new pages are in the sitemap and have their own titles (`seo.ts`). The executive report
+(`/bicam/2027/report/*`) stays unlinked.
+
+**Not yet** (they need data the bicam doesn't have yet): Red Flags and Double Entries (a `bicam` key in the Senate
+build's `compare/redflags.json` and `compare/double-appropriations.json`), Leaderboards and Districts (the bicam as a
+Senate-like version directory, so `build_leaderboard.py` and `build_districts.py` run as they are behind
+`LeaderboardSiteContext` / `DistrictSiteContext`), Provisions (no parse of the enrolled GAA's provisions yet; the
+conference's provisions matrix is in `/data/bicam-report-2027/src/`).
+

@@ -1011,6 +1011,12 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>The Bicam has a section menu, like the Senate's.</b> <a href="${SITE}/bicam/2027/overview">Overview</a> (what the
+      committee report settled: whose amounts it took, the departments that change most, the four project lists against the
+      House bill), Browser (the line-by-line page at <code>/bicam/2027</code>), DPWH, Farm to Market, Health and Irrigation (the
+      project lists), <a href="${SITE}/bicam/2027/foreign-assisted">Foreign-assisted</a> (every loan- and grant-financed line
+      against the NEP, the House bill and the Senate, with a CSV) and About (<a href="${SITE}/bicam/2027/sources">Sources</a>, with
+      the report's PDFs and their SHA-256; Methodology; Download data). The Bicam tab opens the Overview.</li>
   <li><b>The bicameral conference committee report is out, and the <a href="${SITE}/bicam/2027">Bicam</a> follows it.</b>
       Every bicam amount, line by line and project by project (DPWH, farm-to-market roads, HFEP and NIA included), is now
       the report's: the General Appropriations Act as enrolled. Lines and projects the report itemizes that neither the
