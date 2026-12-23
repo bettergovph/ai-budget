@@ -295,3 +295,27 @@ six hex digits of its place; and the lines, projects and agencies the report ite
 `scripts/bicam/gaa-2027.json`, with `o: "gaa"` and `gp` (the report's page). The page and the API mark them "Bicam
 report only" (`only_in: "gaa"`). The notices (landing, NEP overview, Bicam page, API, MCP, /docs) say the report is out;
 the stages still mark Ratification current until both chambers have ratified it.
+
+## Executive report (unlinked, 2026-12-23)
+
+Jason: "can you make me the bicam report page similar to our other report pages". `/bicam/2027/report/*`
+(`src/pages/BicamReport.tsx`, `src/bicam-report.css`) in the Senate report's shell (`hgab-review-report.css`,
+`senate.css`): a bar, pages on the left, cards, findings and tables. Not in any menu or the sitemap, noindex (`seo.ts`,
+X-Robots-Tag), "Under citizen review … please don't share it". Ten pages: Overview, The whole bill, House or Senate?,
+Largest changes, Infrastructure programs, DPWH, Foreign-assisted projects, New and dropped, Our update, About. Item rows
+link to the Bicam page (`/bicam/2027/d/<dept>?item=<id>`). Nothing about encoders: no names, no drafts.
+
+Figures: `bicam/2027/report.json` from `scripts/bicam/report-2027/build_report.py` (reads `/data/bicam-report-2027/`:
+the General Summary, the change report's item CSV, the patched rows, the plans, and the public API before and after
+the update; writes `data/bicam/2027/report.json`, uploaded with `upload:bicam`). Rules worth knowing:
+- **Activities, not lines**, for "whose amount" and the largest changes: a program, activity or project with its
+  expense class and fund source, its lines summed across regions and offices. Line by line, one decision reads as many
+  (the Senate moved DepEd's ₱31.2B for new school positions from the Central Office line to the regions' lines; as
+  lines, "₱31.2B cut" plus seventeen raises). Both counts are on the page.
+- The Senate's 54 lettered unprogrammed purposes ("A. DAR — …" to "AU. DOTR — …", ₱102.9B) count as the one
+  purpose the House bill and the report have, "Support to Foreign-Assisted Projects".
+- A line's name comes from its full path (the most specific heading, with fund source and expense class); the change
+  report's label is only the path's last three parts.
+- A 0 can mean moved: DA's Animal Industry Development and Competitiveness Program (₱20.0B) is 0 in the Senate's
+  version and the report, and DA ends only ₱1.65B below the House; the page says so.
+- Statuses are the public page's (its API): 126 items an encoder decided at the House amount stay decided.

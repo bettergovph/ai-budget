@@ -376,6 +376,9 @@ report has come from `scripts/bicam/gaa-2027.json` via `scripts/bicam/add_gaa.py
 which also gives DepEd's shared school-list ids their own. How the report was read and matched, the corrections and the
 change report: `docs/bicam-2027.md`, "The committee report"; the matching scripts are in `scripts/bicam/report-2027/`
 (they read `/data/bicam-report-2027/`). Ratification stays current until the R.A. number is out.
+**Executive report** `/bicam/2027/report/*` (2026-12-23, unlinked, noindex, "please don't share it"), in the Senate report's
+shell: `src/pages/BicamReport.tsx`, figures from `bicam/2027/report.json` (`scripts/bicam/report-2027/build_report.py`;
+activities rather than lines for "whose amount" and the largest changes). Docs: `docs/bicam-2027.md`, "Executive report".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 
