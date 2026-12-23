@@ -128,7 +128,8 @@ function meta(o: BOverview, last: string | null, values: Values) {
   };
 }
 
-const pdf = (doc: string, page: number) => `${ASSETS}/${doc.startsWith("senate-") ? "senate/2027/pdf" : "hgab/2027/pdf"}/${doc}.pdf#page=${page}`;
+const pdfFolder = (doc: string) => doc.startsWith("senate-") ? "senate/2027/pdf" : doc.startsWith("gaa2027-") ? "bicam/2027/pdf" : "hgab/2027/pdf";
+const pdf = (doc: string, page: number) => `${ASSETS}/${pdfFolder(doc)}/${doc}.pdf#page=${page}`;
 const startingName = (b: "house" | "senate") => (b === "house" ? "house_bill" : "senate");
 
 // ---------------------------------------------------------------------------
@@ -321,6 +322,7 @@ function itemRow(x: BItem, c: {
     if (x.np) pages.nep = pdf(x.np[0], x.np[1]);
     if (x.hp) pages.house = pdf(x.hp[0], x.hp[1]);
     if (x.sp) pages.senate = pdf(x.sp[0], x.sp[1]);
+    if (x.gp) pages.bicam = pdf(x.gp[0], x.gp[1]);
     return {
       id: x.id, kind: "project", parent_id: c.parent, agency: c.agency, headings: c.headings,
       title: x.t, house_title: x.ht ?? null, region: x.r ?? null, office: x.of ?? null,
@@ -335,6 +337,7 @@ function itemRow(x: BItem, c: {
   if (x.q) pages.nep = pdf(x.q[0], x.q[1]);
   if (x.p) pages.house = pdf(x.p[0], x.p[1]);
   if (x.sp && c.annexA) pages.senate = pdf(c.annexA, x.sp);
+  if (x.gp) pages.bicam = pdf(x.gp[0], x.gp[1]);
   return {
     id: x.id, kind: "line", parent_id: c.parent, agency: c.agency, headings: c.headings,
     expense_class: CLASS_LABEL[x.e] || null,

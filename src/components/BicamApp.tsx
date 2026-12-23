@@ -1356,6 +1356,14 @@ function AnnexView({ annexKey }: { annexKey: string }) {
 // --------------------------------------------------------------------------------------------------------------------
 // One line or project
 
+/** The committee report (the GAA as enrolled) by volume, on R2 at bicam/2027/pdf/. */
+const GAA_DOC: Record<string, string> = {
+  'gaa2027-vol-ia': 'Bicam report (GAA as enrolled), Volume I-A',
+  'gaa2027-vol-ib': 'Bicam report (GAA as enrolled), Volume I-B',
+  'gaa2027-vol-ic': 'Bicam report (GAA as enrolled), Volume I-C',
+  'gaa2027-vol-ii': 'Bicam report (GAA as enrolled), Volume II',
+};
+
 function Pages({ x }: { x: BItem }) {
   const { overview } = useLive();
   const links: ReactNode[] = [];
@@ -1369,6 +1377,7 @@ function Pages({ x }: { x: BItem }) {
     const annexA = overview ? overview.senate.documents.find((d) => d.role === 'annex_a')?.key : null;
     if (x.sp && annexA) links.push(<a key="s" href={pdfHref(annexA, x.sp)} target="_blank" rel="noopener noreferrer">Senate Annex A p.{x.sp}</a>);
   }
+  if (x.gp) links.push(<a key="b" href={pdfHref(x.gp[0], x.gp[1])} target="_blank" rel="noopener noreferrer" title={`${GAA_DOC[x.gp[0]] ?? 'The bicameral conference committee report'}, PDF page ${x.gp[1]}`}>Bicam report p.{x.gp[1]}</a>);
   if (!links.length) return null;
   return <span className="bc-pages">{links.map((l, i) => <Fragment key={i}>{i > 0 && ' · '}{l}</Fragment>)}</span>;
 }

@@ -20,3 +20,5 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
 # Since 2026-12-23 the bicam is final: every amount is the committee report's, static like the House bill's and the
 # Senate's (`b`, from scripts/bicam/final-2027.json, frozen from the edit log by freeze_final.py).
 "$PY" scripts/bicam/add_final.py --out data/bicam/2027
+# The committee report's PDF page on every line and project matched to it (`gp`, scripts/bicam/report-pages-2027.json).
+"$PY" scripts/bicam/add_pages.py --out data/bicam/2027

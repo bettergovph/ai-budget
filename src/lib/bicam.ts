@@ -64,7 +64,7 @@ export interface BLine {
    *  `gaa`: a line the bicameral conference committee report (the GAA as enrolled) itemizes and no version here has
    *  (scripts/bicam/gaa-2027.json, 2026-12-23). */
   o?: 'nep' | 'house' | 'senate' | 'rest' | 'projects' | 'bicam' | 'gaa';
-  /** The committee report's page: [document, PDF page]. */
+  /** The committee report's page: [GAA document, PDF page] (scripts/bicam/add_pages.py; add_gaa.py for `gaa` lines). */
   gp?: [string, number];
   /** A `bicam` line's matrix row, as printed. */
   m?: string;
@@ -93,6 +93,7 @@ export interface BProject {
   u?: 1;
   /** `gaa`: in the bicameral conference committee report only (2026-12-23). */
   o?: 'gaa';
+  /** The committee report's page: [GAA document, PDF page]. */
   gp?: [string, number];
 }
 
@@ -527,7 +528,7 @@ export const MOVE_TITLE: Record<BicamMove, string> = {
 };
 
 export const pdfHref = (doc: string, page: number) => {
-  const folder = doc.startsWith('senate-') ? 'senate/2027/pdf' : 'hgab/2027/pdf';
+  const folder = doc.startsWith('senate-') ? 'senate/2027/pdf' : doc.startsWith('gaa2027-') ? 'bicam/2027/pdf' : 'hgab/2027/pdf';
   return `${dataUrl(`${folder}/${doc}.pdf`)}#page=${page}`;
 };
 export const senateDocKey = (o: BOverview, role: string) => o.senate.documents.find((d) => d.role === role)?.key ?? null;
