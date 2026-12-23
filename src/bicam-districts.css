@@ -10,3 +10,51 @@
 .bdx-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 28px; margin-top: 8px; }
 .bdx-tops h3 { margin: 0 0 6px; font-family: var(--font-body); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-2); }
 .bdx-tops h3 small { margin-left: 6px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink-3, #6b7385); }
+
+/* A card's statuses as one compact table (BicamDistrictBits StatusTable): a colour mark, projects, House bill, bicam. */
+.bdx-st { width: 100%; margin: 8px 0 0; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bdx-st thead th { padding: 0 0 3px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3, #6b7385); border-bottom: 1px solid var(--rule); }
+.bdx-st tbody th, .bdx-st tbody td { padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); }
+.bdx-st tbody tr:last-child th, .bdx-st tbody tr:last-child td { border-bottom: 0; }
+.bdx-st th[scope='row'] { font-weight: 500; text-align: left; white-space: nowrap; }
+.bdx-st th[scope='row'] i { display: inline-block; width: 3px; height: 11px; margin-right: 6px; vertical-align: -1px; background: var(--hgab-group); }
+.bdx-st tr.is-nep_only th[scope='row'] i, .bdx-st tr.is-decreased th[scope='row'] i {
+  background: repeating-linear-gradient(180deg, var(--hgab-group) 0 2px, transparent 2px 3px);
+}
+.bdx-st .num { text-align: right; padding-left: 10px; white-space: nowrap; }
+.bdx-st tr.is-nep_only td:last-child { color: var(--neg, #b42318); }
+.bdx-st-foot { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); }
+.bdx-st-foot strong { font-weight: 600; color: var(--ink); }
+
+/* "Show as: Cards · Table" above both lists. */
+.bdx-layoutbar { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.bdx-layoutbar .hgab-dsb-by-label { margin: 0; }
+.bdx-layoutbar .hgab-dsb-by-seg { flex: 0 0 auto; }
+.bdx-layoutbar .hgab-dsb-by-seg button { min-width: 76px; }
+
+/* The lists' own controls and tables (BicamDistrictLists.tsx). */
+.bdx-controls { margin-bottom: 10px; }
+.bdx-count { margin: 0 0 10px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3, #6b7385); }
+.bdx-count strong { color: var(--ink); }
+.bdx-dt { font-size: 13px; }
+.bdx-dt thead th { position: sticky; top: 0; z-index: 1; background: var(--paper); vertical-align: bottom; }
+.bdx-dt thead th button { all: unset; cursor: pointer; display: inline-flex; gap: 3px; align-items: baseline; }
+.bdx-dt thead th button:hover { color: var(--ink); text-decoration: underline; }
+.bdx-dt thead th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bdx-dt thead th[aria-sort='ascending'] button::after { content: '↑'; }
+.bdx-dt thead th[aria-sort='descending'] button::after { content: '↓'; }
+.bdx-dt tr.bdx-dt-region th { padding-top: 16px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); background: transparent; }
+.bdx-dt tr.bdx-dt-region th small { display: inline; margin-left: 6px; letter-spacing: 0; text-transform: none; }
+.bdx-dt tr:target th, .bdx-dt tr:target td, .bdx-dt tr.is-flash th, .bdx-dt tr.is-flash td { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.bdx-dt .bdx-dt-districts { margin: 0; padding: 0; list-style: none; }
+.bdx-dt .bdx-dt-districts li + li { margin-top: 2px; }
+/* A row's districts one per line, each with its representative beside it (not under it), so a shared office stays short. */
+.bdx-dt th[scope='row'] .bdx-dt-districts small { display: inline; margin-left: 6px; font-size: 11.5px; }
+.bdx-dt .bdx-dt-districts li { line-height: 1.35; }
+.bdx-dt .bdx-dt-office { min-width: 130px; max-width: 190px; font-size: 12px; color: var(--ink-2); }
+.bdx-dt .bdx-dt-office small { display: block; }
+.bdx-dt thead th { white-space: normal; }
+.bdx-dt .hgab-dt-none, .bdx-dt .bdx-none { color: var(--ink-3, #6b7385); }
+.bdx-card-count { margin: 0 0 2px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3, #6b7385); }
+.bdx-region-head { margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.bdx-region-head small { margin-left: 8px; letter-spacing: 0; text-transform: none; color: var(--ink-3, #6b7385); }

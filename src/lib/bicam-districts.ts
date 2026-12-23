@@ -61,6 +61,25 @@ export const BICAM_STATUS_WORDS: Record<BicamOfficeStatus, { label: string; plai
 };
 
 export interface BicamTally { rows: number; house_php: number; senate_php: number; bicam_php: number }
+
+/**
+ * Each status's colour on cards and bars, in the House panel's colours (hgab.css `.is-…`): left out reads as a deletion,
+ * a reduction as a decrease; put back in the Senate pages' "restored" teal; the Senate's insertions kept in its blue
+ * (senate-districts.css); the bicam's own projects and NEP projects it puts back in violet (bicam-districts.css).
+ */
+export const BICAM_STATUS_GROUP: Record<BicamOfficeStatus, string> = {
+  put_back: 'senate_restored', left_out: 'nep_only', reduced: 'decreased', raised: 'increased', senate_kept: 'senate_added',
+  report_only: 'bicam_new', nep_put_back: 'bicam_new', unchanged: 'unchanged', senate_dropped: 'nep_only',
+};
+/** The order statuses show on a card: what moved first, unchanged last (the Senate's dropped insertions are in neither). */
+export const CARD_STATUSES: readonly BicamOfficeStatus[] = ['put_back', 'left_out', 'reduced', 'raised', 'senate_kept', 'report_only', 'nep_put_back', 'unchanged'];
+/** A card table's row (BicamDistrictBits StatusTable). */
+export interface StatusRow { key: BicamOfficeStatus; group: string; label: string; sub: string; t: BicamTally }
+export const statusRows = (get: (s: BicamOfficeStatus) => BicamTally | undefined, statuses: readonly BicamOfficeStatus[] = CARD_STATUSES): StatusRow[] =>
+  statuses.map((s) => ({
+    key: s, group: BICAM_STATUS_GROUP[s], label: BICAM_STATUS_WORDS[s].label, sub: BICAM_STATUS_WORDS[s].plain,
+    t: get(s) ?? { rows: 0, house_php: 0, senate_php: 0, bicam_php: 0 },
+  }));
 /** [bicam item id (`dpwh:…`), title, amount]: the bicam amount, or the House bill's for a project left out. */
 export type BicamTop = [string, string, number];
 export interface BicamOffice extends BicamTally {
@@ -73,7 +92,14 @@ export interface BicamOffice extends BicamTally {
   /** The office's largest projects the House bill doesn't have, in the report (Senate-added kept, new, NEP put back). */
   top_new: BicamTop[];
 }
-export interface BicamPlaced extends BicamTally { put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number }
+/** The House bill's own projects' statuses: the only ones placed in a legislative district. */
+export const HOUSE_STATUSES = ['put_back', 'left_out', 'reduced', 'raised', 'unchanged'] as const;
+export type HouseStatus = (typeof HOUSE_STATUSES)[number];
+export interface BicamPlaced extends BicamTally {
+  put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number;
+  /** One tally per status (files built before 2026-12-23 evening have none). */
+  status?: Record<HouseStatus, BicamTally>;
+}
 
 export interface BicamDistrictsFile {
   schema: 1;
@@ -156,6 +182,71 @@ export function sumOfficeIds(d: BicamDistrictsFile, ids: readonly string[]): Bic
   const offices = [...new Set(ids)].map((id) => d.offices[id]).filter(Boolean);
   if (!offices.length) return null;
   return offices.reduce<BicamTally>((a, o) => plus(a, o), NO_TALLY);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The two lists' layouts and order (Jason, 2026-12-23: "Both district views should have the table and card view")
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** How a list draws: cards (the default) or one table (`layout=table`). */
+export type BicamLayout = 'cards' | 'table';
+export const layoutOf = (params: URLSearchParams): BicamLayout => (params.get('layout') === 'table' ? 'table' : 'cards');
+
+/** What a list is ordered by: region (then name), name, or a figure. `tsort`/`tdir` in the address, apart from the
+ * District Engineering Offices cards' own `sort`. */
+export type ListSortKey = 'region' | 'name' | 'rows' | 'house' | 'senate' | 'bicam' | 'change' | 'put_back' | 'left_out' | 'added';
+export type ListDir = 'asc' | 'desc';
+export interface ListSort { key: ListSortKey; dir: ListDir }
+const SORT_KEYS: readonly ListSortKey[] = ['region', 'name', 'rows', 'house', 'senate', 'bicam', 'change', 'put_back', 'left_out', 'added'];
+export const DEFAULT_LIST_SORT: ListSort = { key: 'region', dir: 'asc' };
+/** A column's first click: names A to Z, figures largest first. */
+export const firstDir = (key: ListSortKey): ListDir => (key === 'region' || key === 'name' ? 'asc' : 'desc');
+export function listSortOf(params: URLSearchParams): ListSort {
+  const key = SORT_KEYS.find((k) => k === params.get('tsort')) ?? DEFAULT_LIST_SORT.key;
+  const dir = params.get('tdir') === 'asc' || params.get('tdir') === 'desc' ? (params.get('tdir') as ListDir) : firstDir(key);
+  return { key, dir };
+}
+/** The sort menu: the orders a reader asks for most. A column header can set any other. */
+export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; offices?: boolean }> = [
+  { key: 'region', dir: 'asc', label: 'Region' },
+  { key: 'bicam', dir: 'desc', label: 'Largest bicam amount' },
+  { key: 'change', dir: 'desc', label: 'Biggest increase from the House bill' },
+  { key: 'change', dir: 'asc', label: 'Biggest cut from the House bill' },
+  { key: 'put_back', dir: 'desc', label: 'Most budget put back' },
+  { key: 'left_out', dir: 'desc', label: 'Most budget left out' },
+  { key: 'added', dir: 'desc', label: 'Most budget not in the House bill', offices: true },
+  { key: 'name', dir: 'asc', label: 'Name' },
+];
+export const LIST_SORT_COLUMNS: Record<ListSortKey, string> = {
+  region: 'Region', name: 'Name', rows: 'Projects', house: 'House bill', senate: 'Senate', bicam: 'Bicam', change: 'Change',
+  put_back: 'Put back', left_out: 'Left out', added: 'Not in the House bill',
+};
+
+/** A list row's figures: a district's placed projects, or an office group's projects. */
+export interface ListFigures extends BicamTally { put_back_php: number; left_out_php: number; added_php?: number }
+export function listMetric(f: ListFigures | null, key: ListSortKey): number | null {
+  if (!f) return null;
+  switch (key) {
+    case 'rows': return f.rows;
+    case 'house': return f.house_php;
+    case 'senate': return f.senate_php;
+    case 'bicam': return f.bicam_php;
+    case 'change': return f.bicam_php - f.house_php;
+    case 'put_back': return f.put_back_php;
+    case 'left_out': return f.left_out_php;
+    case 'added': return f.added_php ?? null;
+    default: return null;
+  }
+}
+/** Orders a list by a figure; rows with none go last, ties by name. */
+export function sortByFigure<T>(items: readonly T[], figures: (t: T) => ListFigures | null, name: (t: T) => string, s: ListSort): T[] {
+  const sign = s.dir === 'asc' ? 1 : -1;
+  return [...items].sort((a, b) => {
+    const x = listMetric(figures(a), s.key);
+    const y = listMetric(figures(b), s.key);
+    if (x == null || y == null) return x == null && y == null ? name(a).localeCompare(name(b), 'en', { numeric: true }) : x == null ? 1 : -1;
+    return sign * (x - y) || name(a).localeCompare(name(b), 'en', { numeric: true });
+  });
 }
 
 /** The data for the House district cards drawn on the bicam pages (src/components/BicamDistrictBits.tsx). */

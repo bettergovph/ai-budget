@@ -15,18 +15,20 @@ import { KpiStrip } from '../components/Nep2027Bits';
 import { SignedPhp } from '../components/HgabBits';
 import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice } from '../components/BicamBits';
 import { BicamDistrictsProvider } from '../components/BicamDistrictBits';
+import { OfficeTablePage, PlacedView } from '../components/BicamDistrictLists';
 import { DistrictsCardsList } from './HgabDistricts';
 import * as fmt from '../lib/format';
 import { pageMeta } from '../lib/seo';
-import { REGION_ORDER, formatPct, pctChange, regionKeyOf, type RegionKey } from '../lib/hgab';
-import { districtAnchor, regionNames } from '../lib/hgab-districts';
+import { REGION_ORDER, formatPct, pctChange, regionKeyOf } from '../lib/hgab';
+import { regionNames } from '../lib/hgab-districts';
 import { DEO_MEANING } from '../lib/hgab-leaderboard';
 import {
-  BICAM_DISTRICTS_ROOT, BICAM_DISTRICT_VIEWS, addsOnCards, bicamDistrictPath, bicamDistrictSources, bicamDistrictsHref, loadBicamDistricts,
+  BICAM_DISTRICTS_ROOT, BICAM_DISTRICT_VIEWS, addsOnCards, bicamDistrictSources, bicamDistrictsHref, layoutOf, loadBicamDistricts,
   statusOnCards, type BicamDistrictView, type BicamDistrictsData, type BicamTally,
 } from '../lib/bicam-districts';
 import '../nep2027.css';
 import '../hgab-dataset.css';
+import '../hgab-districts.css';
 import '../senate-districts.css';
 import '../bicam-districts.css';
 
@@ -48,8 +50,14 @@ export default function BicamDistricts() {
   useEffect(() => { document.title = pageMeta(pathname).title; }, [pathname]);
   if (err) return <BicamError message={err} />;
   if (!data) return <BicamLoading what="the bicam report by district" />;
-  // The cards: the House bill's list, with the bicam's figures.
-  if (view === 'list') return <BicamDistrictsProvider data={data}><DistrictsCardsList index={data.house} /></BicamDistrictsProvider>;
+  // The District Engineering Offices: the House bill's cards with the bicam's figures, or one table (`layout=table`).
+  if (view === 'list') {
+    return (
+      <BicamDistrictsProvider data={data}>
+        {layoutOf(params) === 'table' ? <OfficeTablePage data={data} /> : <DistrictsCardsList index={data.house} />}
+      </BicamDistrictsProvider>
+    );
+  }
   const label = BICAM_DISTRICT_VIEWS.find((v) => v.key === view)!.label;
   return (
     <>
@@ -64,7 +72,7 @@ export default function BicamDistricts() {
       />
       <main className="nep-main sdx-main">
         {view === 'overview' && <Overview data={data} />}
-        {view === 'list-legislative' && <PlacedList data={data} />}
+        {view === 'list-legislative' && <PlacedView data={data} />}
         <p className="sdx-note">
           Amounts belong to DPWH offices, not to people. The representative shown holds the district’s seat in the 20th Congress.
           The bicam report changes amounts and adds projects; it does not say why, or who asked. The House bill, the Senate’s
@@ -214,45 +222,5 @@ function RegionTable({ data }: { data: BicamDistrictsData }) {
         </tfoot>
       </table>
     </div>
-  );
-}
-
-/** Projects placed in each legislative district (where their titles or their one-district office put them). */
-function PlacedList({ data }: { data: BicamDistrictsData }) {
-  const rows = data.house.districts
-    .map((d) => ({ d, key: regionKeyOf(d.region) as RegionKey | null, p: data.bicam.placed[d.id] ?? null }))
-    .sort((a, b) => ((a.key ? REGION_ORDER.indexOf(a.key) : 99) - (b.key ? REGION_ORDER.indexOf(b.key) : 99)) || a.d.label.localeCompare(b.d.label));
-  const t = Object.values(data.bicam.placed).reduce((a, p) => ({
-    rows: a.rows + p.rows, house_php: a.house_php + p.house_php, senate_php: a.senate_php + p.senate_php, bicam_php: a.bicam_php + p.bicam_php,
-    put_back_rows: a.put_back_rows + p.put_back_rows, put_back_php: a.put_back_php + p.put_back_php,
-    left_out_rows: a.left_out_rows + p.left_out_rows, left_out_php: a.left_out_php + p.left_out_php,
-  }), { rows: 0, house_php: 0, senate_php: 0, bicam_php: 0, put_back_rows: 0, put_back_php: 0, left_out_rows: 0, left_out_php: 0 });
-  return (
-    <section className="nep-section" aria-labelledby="bdx-placed">
-      <SectionHead
-        eyebrow="Projects placed in each district"
-        headline={<span id="bdx-placed">{n(t.rows)} projects placed in a legislative district</span>}
-        dek="A project is placed by the place its title names, or by its office when that office serves one district. A placement is where the work is, not who asked for it. Only House bill projects are placed; the projects the bicam report adds are not."
-      />
-      <div className="nep-table-wrap">
-        <table className="nep-table sdx-table">
-          <thead>
-            <tr><th scope="col">District</th><th scope="col" className="num">Projects</th>{STAGE_HEADS}<th scope="col" className="num">Put back</th><th scope="col" className="num">Left out</th></tr>
-          </thead>
-          <tbody>
-            {rows.map(({ d, p }) => (
-              <tr key={d.id} id={districtAnchor(d.id)}>
-                <th scope="row"><Link to={bicamDistrictPath(d.id)}>{d.label}</Link><small>{[d.representative?.name, d.region].filter(Boolean).join(' · ')}</small></th>
-                {p ? <><td className="num">{n(p.rows)}</td><Stages t={p} /><Count rows={p.put_back_rows} php={p.put_back_php} /><Count rows={p.left_out_rows} php={p.left_out_php} /></>
-                  : <td colSpan={7} className="hgab-ds-null">No project placed here</td>}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr><th scope="row">Placed in a district</th><td className="num">{n(t.rows)}</td><Stages t={t} /><Count rows={t.put_back_rows} php={t.put_back_php} /><Count rows={t.left_out_rows} php={t.left_out_php} /></tr>
-          </tfoot>
-        </table>
-      </div>
-    </section>
   );
 }

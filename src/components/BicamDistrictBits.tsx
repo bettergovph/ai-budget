@@ -14,7 +14,7 @@
  * districts is shown whole, never split; lines that changed office or have none are held out.
  */
 import { useMemo, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DisclaimerNotice, SignedPhp } from './HgabBits';
 import { Fy27Headline } from './HgabDistrictBits';
 import { BicamHeader, BicamHero } from './BicamBits';
@@ -25,35 +25,67 @@ import type { DistrictCard, HgabDistrictIndex, OfficeHistory } from '../lib/hgab
 import { DISTRICT_SORT_LABELS, TIER_MEANING, cardOffices, dpwhOfficeName, type DistrictSortKey, type OfficeGroup } from '../lib/hgab-districts';
 import { DEO_MEANING } from '../lib/hgab-leaderboard';
 import {
-  BICAM_DISTRICTS_ROOT, BICAM_DPWH_SOURCE, BicamDistrictsContext, addsOnCards, bicamAdds, bicamDistrictPath, bicamDistrictSources, bicamPlacedHref,
-  officeProjectsHref, officeStatus, sumOfficeIds, useBicamDistricts, type BicamDistrictsData, type BicamDistrictsFile, type BicamOfficeStatus,
+  BICAM_DISTRICTS_ROOT, BICAM_DPWH_SOURCE, BICAM_ONLY_STATUSES, BicamDistrictsContext, addsOnCards, bicamAdds, bicamDistrictPath, bicamDistrictSources,
+  bicamPlacedHref, layoutOf, officeProjectsHref, officeStatus, statusRows, sumOfficeIds, useBicamDistricts, type BicamDistrictsData,
+  type BicamDistrictsFile, type BicamLayout, type StatusRow,
 } from '../lib/bicam-districts';
 
-/**
- * The panel's cells, in the House panel's colours: left out reads as a deletion, a reduction as a decrease; put back in
- * the Senate pages' "restored" teal; the projects the House bill doesn't have in the Senate's blue (its insertions kept)
- * and the bicam's violet (its own, and NEP projects put back), shown only when the office has any.
- */
-const PANEL_ROWS: ReadonlyArray<{ status: BicamOfficeStatus; group: string; label: string; sub: string; ifAny?: boolean }> = [
-  { status: 'put_back', group: 'senate_restored', label: 'Put back', sub: 'the Senate removed it' },
-  { status: 'left_out', group: 'nep_only', label: 'Left out', sub: 'not in the bicam report' },
-  { status: 'reduced', group: 'decreased', label: 'Reduced', sub: 'less than in the House bill' },
-  { status: 'raised', group: 'increased', label: 'Raised', sub: 'more than in the House bill' },
-  { status: 'senate_kept', group: 'senate_added', label: 'Senate-added, kept', sub: 'not in the House bill', ifAny: true },
-  { status: 'report_only', group: 'bicam_new', label: 'New in the bicam', sub: 'in neither version', ifAny: true },
-  { status: 'nep_put_back', group: 'bicam_new', label: 'NEP project put back', sub: 'not in the House bill', ifAny: true },
-  { status: 'unchanged', group: 'unchanged', label: 'Unchanged', sub: 'as in the House bill' },
-];
+/** "₱3.79B"; "—" for none (a project the House bill doesn't have). */
+const cellPhp = (v: number, none: boolean) => (none ? '—' : fmt.php(v));
 
-/** "−₱1.2B", "+₱30.0M", "₱688.8M"; "—" when the group is empty. */
-function amount(sign: '+' | '−' | '', rows: number, php: number): string {
-  if (!rows && !php) return '—';
-  return `${php ? sign : ''}${fmt.php(Math.abs(php))}`;
+/**
+ * A card's projects by what the bicam report does with them, as one compact table (Jason, 2026-12-23: "the inside cards
+ * (Put back, left out, reduce, raised) should be just a table and more compact"): the House bill and bicam amounts of
+ * each status with projects, the meaning on hover. Above it, a bar of the budget the report moves against the House bill.
+ */
+export function StatusTable({ rows, caption, foot }: { rows: readonly StatusRow[]; caption: string; foot?: ReactNode }) {
+  const shown = rows.filter((r) => r.t.rows > 0);
+  const moving = shown
+    .map((r) => ({ ...r, moved: r.key === 'unchanged' ? 0 : Math.abs(r.t.bicam_php - r.t.house_php) }))
+    .filter((r) => r.moved > 0);
+  const total = moving.reduce((a, r) => a + r.moved, 0);
+  return (
+    <>
+      {total > 0 && (
+        <span
+          className="hgab-dc-br-bar"
+          role="img"
+          aria-label={`What the bicam report changes from the House bill: ${moving.map((r) => `${r.label} ${fmt.php(r.t.bicam_php - r.t.house_php)}`).join(', ')}`}
+        >
+          {moving.map((r) => <span key={r.key} className={`is-${r.group}`} style={{ width: `${(r.moved / total) * 100}%` }} />)}
+        </span>
+      )}
+      <table className="bdx-st">
+        <caption className="visually-hidden">{caption}</caption>
+        <thead>
+          <tr><th scope="col"><span className="visually-hidden">What the bicam report does</span></th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Bicam</th></tr>
+        </thead>
+        <tbody>
+          {shown.map((r) => {
+            const notInHouse = BICAM_ONLY_STATUSES.includes(r.key);
+            return (
+              <tr
+                key={r.key}
+                className={`is-${r.group}`}
+                title={`${r.label}: ${r.sub}. ${r.t.rows.toLocaleString()} ${r.t.rows === 1 ? 'project' : 'projects'}, House bill ${fmt.php(r.t.house_php, { unit: 'full' })} → Senate ${fmt.php(r.t.senate_php, { unit: 'full' })} → Bicam ${fmt.php(r.t.bicam_php, { unit: 'full' })}`}
+              >
+                <th scope="row"><i aria-hidden="true" />{r.label}</th>
+                <td className="num">{r.t.rows.toLocaleString()}</td>
+                <td className="num">{cellPhp(r.t.house_php, notInHouse)}</td>
+                <td className="num">{cellPhp(r.t.bicam_php, r.key === 'left_out')}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {foot}
+    </>
+  );
 }
 
 /**
- * One office in the bicam report, in the House card's 2027 panel: House bill → bicam and the net change, a bar of the
- * budget the report moves against the House bill (left out hatched), then each status with its projects and pesos.
+ * One office in the bicam report, in the House card's 2027 panel: House bill → bicam and the net change, then its
+ * projects by status in one compact table.
  */
 export function BicamOfficePanel({ office, withName = false }: { office: OfficeHistory; withName?: boolean }) {
   const d = useBicamDistricts();
@@ -68,19 +100,6 @@ export function BicamOfficePanel({ office, withName = false }: { office: OfficeH
     );
   }
   const added = bicamAdds(s);
-  const cells = PANEL_ROWS.filter((r) => !r.ifAny || officeStatus(s, r.status).rows).map((r) => {
-    const t = officeStatus(s, r.status);
-    const moved = r.status === 'unchanged' ? null : r.status === 'left_out' ? -t.house_php : t.bicam_php - t.house_php;
-    return {
-      ...r, rows: t.rows,
-      // Left out, reduced, raised and the new ones show what the report moves; put back and unchanged, what it gives.
-      text: r.status === 'put_back' || r.status === 'unchanged' ? amount('', t.rows, t.bicam_php) : amount(moved! < 0 ? '−' : '+', t.rows, moved!),
-      title: `${r.label}: ${t.rows.toLocaleString()} ${t.rows === 1 ? 'project' : 'projects'}, House bill ${fmt.php(t.house_php, { unit: 'full' })} → Senate ${fmt.php(t.senate_php, { unit: 'full' })} → Bicam ${fmt.php(t.bicam_php, { unit: 'full' })}`,
-      moved: moved == null ? 0 : Math.abs(moved),
-    };
-  });
-  const moving = cells.filter((c) => c.moved > 0);
-  const total = moving.reduce((a, c) => a + c.moved, 0);
   const ins = s.inserted;
   return (
     <div className="hgab-dc-br">
@@ -93,33 +112,40 @@ export function BicamOfficePanel({ office, withName = false }: { office: OfficeH
         to="Bicam"
         scope={`The office’s House bill projects${added.rows ? ' and the projects the bicam report adds' : ''}, in the House bill and the bicam report`}
       />
-      {total > 0 && (
-        <span className="hgab-dc-br-bar" role="img" aria-label={`What the bicam report changes from the House bill: ${moving.map((c) => `${c.label} ${c.text}`).join(', ')}`}>
-          {moving.map((c) => <span key={c.status} className={`is-${c.group}`} style={{ width: `${(c.moved / total) * 100}%` }} />)}
-        </span>
-      )}
-      <dl className="hgab-dc-br-grid">
-        {cells.map((c) => (
-          <div key={c.status} className={`hgab-dc-br-cell is-${c.group} ${c.rows ? '' : 'is-zero'}`.trim()} title={c.title}>
-            <dt>{c.label}<small>{c.sub}</small></dt>
-            <dd>
-              <strong>{c.text}</strong>
-              <span>{c.rows.toLocaleString()} {c.rows === 1 ? 'project' : 'projects'}</span>
-            </dd>
-          </div>
-        ))}
-        <div
-          className={`hgab-dc-br-cell is-house_only ${ins.rows ? '' : 'is-zero'}`.trim()}
-          title={`House insertions (no matching NEP line): ${ins.rows.toLocaleString()}, ${fmt.php(ins.house_php, { unit: 'full' })} in the House bill. The bicam report leaves out ${ins.left_rows.toLocaleString()} (${fmt.php(ins.left_php, { unit: 'full' })}) and keeps ${ins.kept_rows.toLocaleString()} (${fmt.php(ins.kept_php, { unit: 'full' })}). Also counted in the cells beside.`}
-        >
-          <dt>House insertions kept<small>not in the NEP; also counted beside</small></dt>
-          <dd>
-            <strong>{amount('', ins.kept_rows, ins.kept_php)}</strong>
-            <span>{ins.kept_rows.toLocaleString()} of {ins.rows.toLocaleString()} {ins.rows === 1 ? 'project' : 'projects'}</span>
-          </dd>
-        </div>
-      </dl>
-      <p className="hgab-dc-br-note">The bicam report changes amounts and adds projects; it does not say why, or who asked.</p>
+      <StatusTable
+        caption={`${dpwhOfficeName(office.name)}: its projects by what the bicam report does with them`}
+        rows={statusRows((st) => officeStatus(s, st))}
+        foot={ins.rows > 0 && (
+          <p
+            className="bdx-st-foot"
+            title={`House insertions (no matching NEP line): ${ins.rows.toLocaleString()}, ${fmt.php(ins.house_php, { unit: 'full' })} in the House bill. The bicam report leaves out ${ins.left_rows.toLocaleString()} (${fmt.php(ins.left_php, { unit: 'full' })}) and keeps ${ins.kept_rows.toLocaleString()} (${fmt.php(ins.kept_php, { unit: 'full' })}). Also counted above.`}
+          >
+            House insertions kept: <strong>{ins.kept_rows.toLocaleString()} of {ins.rows.toLocaleString()}</strong> ({fmt.php(ins.kept_php)}), not in the NEP
+          </p>
+        )}
+      />
+      <p className="hgab-dc-br-note">The bicam report does not say why it changes a project, or who asked.</p>
+    </div>
+  );
+}
+
+/** "Show as: Cards · Table", above both lists; keeps the rest of the address. */
+export function LayoutToggle() {
+  const [params, setParams] = useSearchParams();
+  const layout = layoutOf(params);
+  const set = (next: BicamLayout) => {
+    const p = new URLSearchParams(window.location.search);
+    if (next === 'table') p.set('layout', 'table');
+    else p.delete('layout');
+    setParams(p, { replace: true });
+  };
+  return (
+    <div className="bdx-layoutbar" role="group" aria-label="Show as">
+      <span className="hgab-dsb-by-label" aria-hidden="true">Show as</span>
+      <span className="hgab-dsb-by-seg">
+        <button type="button" aria-pressed={layout === 'cards'} onClick={() => set('cards')} title="One card each">Cards</button>
+        <button type="button" aria-pressed={layout === 'table'} onClick={() => set('table')} title="One table, every row at once">Table</button>
+      </span>
     </div>
   );
 }
@@ -191,6 +217,7 @@ function bicamSite(data: BicamDistrictsData): DistrictSite {
           why, or who asked. {DEO_MEANING}
         </>
       ),
+      banner: <LayoutToggle />,
       offCard: (
         <p className="hgab-dx-offcard">
           <strong>{fmt.pct(offCard / bicam.total.bicam_php, 1)}</strong> of the DPWH budget in the bicam report ({fmt.php(offCard)})

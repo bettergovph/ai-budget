@@ -598,7 +598,8 @@ bill; no office) are held out here too, so each office's House figure equals the
 - `top_put_back`, `top_left_out`, `top_new`: the 8 largest, `[bicam item id, title, amount]`.
 
 Also `deo`, `residual` (Central Office, regional offices, unmatched, office change, no office), `total`, `regions` and
-`placed` (projects placed in each legislative district by `locations.json`, House bill rows only). Checks: each office's
+`placed` (projects placed in each legislative district by `locations.json`, House bill rows only, with a `status` tally
+per House bill status, checked to add up to the district's totals). Checks: each office's
 House bill figure = the index's `fy2027.hgab3_php`; each residual = the index's; offices + residual = the program =
 `report.json` (House and bicam). Totals: on cards House ₱174.83B → Senate ₱151.67B → bicam ₱192.15B; 2,741 put back
 (₱35.40B), 340 left out (₱5.43B), 1,233 not in the House bill (₱22.37B).
@@ -611,3 +612,19 @@ three amounts, the largest put back / left out / new linking their Browser rows,
 same district's House bill and Senate pages). Colours: put back teal, Senate-added blue (the Senate pages'), new in the
 bicam and NEP put back violet (`.is-bicam_new`, `src/bicam-districts.css`). Titles: "DPWH budget by office and
 district", "Projects placed in each district".
+
+**Cards and tables** (Jason, the same day: "The districts districts?view=list-legislative should have the card and table
+view"; "For the card view the inside cards (Put back, left out, reduce, raised) should be just a table and more compact";
+"Both district views should have the table and card view"). "Show as: Cards · Table" (`LayoutToggle`, `layout=table`)
+heads both lists (`src/components/BicamDistrictLists.tsx`):
+
+- A card's statuses are one compact table (`StatusTable` in `BicamDistrictBits.tsx`): a colour mark, projects, House bill
+  and bicam amounts, only the statuses with projects, the meaning on hover; House insertions kept as a line under it.
+- District Engineering Offices as a table: a row per card (`listUnits`: a lone district, or a shared office with each
+  district and representative), the office's projects, House bill, Senate, Bicam, change, put back, left out, not in the
+  House bill, figures once, not split. The cards stay the House bill's (`DistrictsCardsList`), with the toggle in the
+  site's `list.banner`.
+- Legislative Districts as cards (the default; a card per district: House → Bicam and the status table of its placed
+  projects, 60 at a time) or a table. Both lists: search, region and order in the address (`q`, `region`, `tsort`/`tdir`,
+  apart from the cards' own `sort`); a column header sorts; by region, region headings; `#d-<district>` lands on a
+  card or a row (a link to one district draws every card).
