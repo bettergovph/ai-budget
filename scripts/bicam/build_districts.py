@@ -18,8 +18,9 @@ office:
 - `residual`: the budget on no district card, as the House index splits it (Central Office, regional offices, offices we
   could not place, office change, no office); it ties out to the program and the program to report.json.
 - `regions`: each region's offices counted once. `placed`: House bill projects placed in a legislative district
-  (data/hgab/2027/locations.json), each district's split by who carries them out (`by_office`: its district office or
-  the Central Office; the two add up to the district's figures).
+  (data/hgab/2027/locations.json), each district's split as the House bill's cards split it: by the office that lists
+  the project in the House bill (`by_office`: own, other_deo, central, regional) and by how it was placed (`by_basis`:
+  title_psgc, deo_to_leg); each adds up to the district's figures and matches the House split's House bill amounts.
 
 Integer pesos; the build stops on any check that fails.
 
@@ -97,6 +98,51 @@ def top(rows, key):
     return [[r["id"], r["title"], int(r[key])] for r in sorted(rows, key=lambda r: (-r[key], r["id"]))[:TOP]]
 
 
+# A placed project's office, as the House bill's Legislative Districts cards split them (scripts/build-hgab-locations.ts):
+# the district's own office (its office group), another district office, the Central Office, a regional office.
+PLACED_OFFICES = ("own", "other_deo", "central", "regional")
+# How it was placed: the place its title names, or an office that serves only that district.
+PLACED_BASES = ("title_psgc", "deo_to_leg")
+
+
+def office_components(D):
+    """Offices and districts joined by who serves whom (the House build's office groups): one id per group."""
+    ledger = [o for o in D["offices"].values() if o.get("kind") != "regional_group"]
+    cards = {d["id"] for d in D["districts"]}
+    parent = {}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+    for o in ledger:
+        parent["o:" + o["id"]] = "o:" + o["id"]
+    for d in D["districts"]:
+        parent["d:" + d["id"]] = "d:" + d["id"]
+    for o in ledger:
+        for i in o.get("district_ids") or []:
+            if i in cards:
+                union("o:" + o["id"], "d:" + i)
+    for d in D["districts"]:
+        for i in d.get("office_ids") or []:
+            if "o:" + i in parent:
+                union("d:" + d["id"], "o:" + i)
+    of_label = {}
+    for o in ledger:
+        if not o.get("fy2027"):
+            continue
+        lab = next((y.get("matched_label") for y in o.get("years", []) if y.get("fy") == 2027 and y.get("stage") == "hgab3" and y.get("matched_label")), None)
+        if lab:
+            of_label[lab] = find("o:" + o["id"])
+    return of_label, {d: find("d:" + d) for d in cards}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/bicam/2027")
@@ -121,7 +167,7 @@ def main():
         SELECT b.id, b.move, b.office, coalesce(b.hb_title, b.title) title,
                b.house_php IS NOT NULL has_house, b.bicam_php IS NOT NULL has_bicam,
                coalesce(b.house_php, 0) house_php, coalesce(b.senate_php, 0) senate_php, coalesce(b.bicam_php, 0) bicam_php,
-               s.house_id, h.trace
+               s.house_id, h.trace, h.office house_office, h.office_kind house_office_kind
         FROM '{data}/programs/dpwh/projects.parquet' b
         LEFT JOIN '{args.senate}/{senate_key}/dpwh/projects.parquet' s ON s.id = b.senate_id
         LEFT JOIN '{hgab}/dpwh/projects.parquet' h ON h.id = s.house_id
@@ -195,22 +241,33 @@ def main():
     ensure(sum(v["bicam_php"] for v in regions.values()) == deo["bicam_php"], "regions do not add up to the offices (bicam)")
 
     # House bill projects placed in a legislative district (locations.json), for the Legislative Districts view. A project
-    # is placed by the place its title names, whoever carries it out, so a district's projects split by office: its district
-    # office (any DEO, `deo`) or the Central Office (`central`). No regional office project is placed (checked below).
+    # is placed by the place its title names, whoever carries it out, so each district's projects split as the House bill's
+    # cards split them: by the office that lists them in the House bill (`by_office`, the House build's rule: its own office
+    # group unless the line changed office or has none, else the Central Office, a regional office or another district
+    # office) and by how they were placed (`by_basis`). Both are checked against the House split, to the peso.
     L = json.load(open(f"{hgab}/locations.json"))
-    dist_of = {x["id"]: x["district"] for x in L["lines"] if x.get("district")}
+    line_of = {x["id"]: x for x in L["lines"] if x.get("district")}
+    group_of_label, group_of_district = office_components(D)
+    out_of_groups = held["office_change"] | held["no_office"]
     placed = {}
     for r in rows.to_dict("records"):
-        d = dist_of.get(r["house_id"]) if r["house_id"] else None
-        if not d:
+        x = line_of.get(r["house_id"]) if r["house_id"] else None
+        if not x:
             continue
+        d = x["district"]
         p = placed.setdefault(d, {"rows": 0, "house_php": 0, "senate_php": 0, "bicam_php": 0, "put_back_rows": 0, "put_back_php": 0,
                                   "left_out_rows": 0, "left_out_php": 0, "status": {s: tally() for s in HOUSE_STATUSES},
-                                  "by_office": {"deo": tally(), "central": tally()}})
-        ensure(not (r["office"] and "Regional Office" in r["office"]), f"a regional office project is placed in {d}: give it its own column")
+                                  "by_office": {k: tally() for k in PLACED_OFFICES}, "by_basis": {k: tally() for k in PLACED_BASES}})
+        ho = r["house_office"]
+        group = None if (r["house_id"] in out_of_groups or not ho) else group_of_label.get(ho)
+        slot = ("own" if group is not None and group == group_of_district[d]
+                else "central" if r["house_office_kind"] == "Central Office"
+                else "regional" if r["house_office_kind"] == "Regional offices" else "other_deo")
+        ensure(x["basis"] in PLACED_BASES, f"{r['house_id']}: placed by {x['basis']}")
         add(p, r)
         add(p["status"][r["st"]], r)
-        add(p["by_office"]["central" if r["office"] == "Central Office" else "deo"], r)
+        add(p["by_office"][slot], r)
+        add(p["by_basis"][x["basis"]], r)
         if r["st"] == "put_back":
             p["put_back_rows"] += 1
             p["put_back_php"] += int(r["bicam_php"])
@@ -222,7 +279,17 @@ def main():
     for d, p in placed.items():
         for k in ("rows", "house_php", "senate_php", "bicam_php"):
             ensure(sum(t[k] for t in p["status"].values()) == p[k], f"{d}: placed statuses do not add up ({k})")
-            ensure(sum(t[k] for t in p["by_office"].values()) == p[k], f"{d}: placed district office + Central Office do not add up ({k})")
+            ensure(sum(t[k] for t in p["by_office"].values()) == p[k], f"{d}: placed offices do not add up ({k})")
+            ensure(sum(t[k] for t in p["by_basis"].values()) == p[k], f"{d}: placed bases do not add up ({k})")
+    # The House bill amounts split exactly as the House bill's cards split them (its rows also count NEP-only lines).
+    house_split = {x["district"]: x for x in L["districts"]}
+    for d, p in placed.items():
+        h = house_split.get(d)
+        ensure(h is not None, f"{d}: placed here but not in the House split")
+        for k in PLACED_OFFICES:
+            ensure(p["by_office"][k]["house_php"] == h["by_office"][k]["house_php"], f"{d}: {k} House {p['by_office'][k]['house_php']:,} != the House split {h['by_office'][k]['house_php']:,}")
+        for k in PLACED_BASES:
+            ensure(p["by_basis"][k]["house_php"] == h["by_basis"][k]["house_php"], f"{d}: placed by {k} House {p['by_basis'][k]['house_php']:,} != the House split {h['by_basis'][k]['house_php']:,}")
 
     try:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -255,7 +322,7 @@ def main():
           f"on no card House {b(total['house_php'] - deo['house_php'])} → bicam {b(total['bicam_php'] - deo['bicam_php'])}; "
           f"{len(placed)} districts with placed projects ("
           + ", ".join(f"{k} {sum(p['by_office'][k]['rows'] for p in placed.values()):,} projects ₱{sum(p['by_office'][k]['bicam_php'] for p in placed.values()) / 1e9:.1f}B bicam"
-                      for k in ("deo", "central")) + ")", file=sys.stderr)
+                      for k in PLACED_OFFICES) + ")", file=sys.stderr)
 
 
 if __name__ == "__main__":
