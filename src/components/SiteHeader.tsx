@@ -203,13 +203,13 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
               Overview
             </Link>
             {/* Jason, 2026-12-11: "a "Live Bicam" just after Overview", "with a green flashing dot": the bicameral conference,
-                line by line, live. */}
+                line by line, live. 2026-12-15, the conference done: "Bicam", no dot, while we wait for its committee report. */}
             <Link
               to="/bicam/2027"
-              title="The 2027 budget in the bicameral conference, line by line, live"
+              title="The 2027 budget in the bicameral conference, line by line, while we wait for its committee report"
               className={`primary-nav-link ${location.pathname.startsWith('/bicam') ? 'active' : ''}`}
             >
-              <span className="live-dot" aria-hidden="true" />Live Bicam
+              Bicam
             </Link>
             <Link
               to="/senate/2027/overview"
@@ -300,7 +300,7 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             Overview <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/bicam/2027" onClick={() => setMenuOpen(false)}>
-            <span><span className="live-dot" aria-hidden="true" />Live Bicam</span> <span className="drawer-link-arrow">→</span>
+            Bicam <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
             Senate 2027 <span className="drawer-link-arrow">→</span>

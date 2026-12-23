@@ -29,10 +29,12 @@ const SITE = "https://budget.bettergov.ph";
 const ASSETS = "https://budget-assets.bettergov.ph";
 const DEPT_ID_RE = /^[a-z0-9-]{1,100}$/;
 
+// Since 2026-12-15 the conference is done and its committee report pending (it read "still in session" before).
 export const BICAM_NOTICE =
-  "The bicameral conference is still in session, and these changes are in progress. A line's bicam amount is the " +
-  "conference's decision once BetterGov's encoders approve it (decided: true); until then it carries over its starting " +
-  "amount. Any amount may still change until the conference report is signed and both chambers ratify it. Amounts are " +
+  "The bicameral conference is done, and its committee report is not out yet. BetterGov's team is still reconciling " +
+  "the conference's work: a line's bicam amount is the conference's decision once BetterGov's encoders approve it " +
+  "(decided: true); until then it carries over its starting amount. Any amount may still change until the report is " +
+  "out and both chambers ratify it. Amounts are " +
   "integer pesos; the NEP, the House bill, the Senate's version and the bicam are versions of one budget: compare them, " +
   "never add them.";
 
@@ -85,7 +87,7 @@ async function decisions(env: BicamApiEnv): Promise<{ values: Values; last: stri
     return { values: applyEntries(new Map(), (items.results ?? []) as unknown as BValue[]), last: t.last ?? null, seq: Number(t.seq ?? 0) };
   } catch (e) {
     if (/no such (table|column)/i.test((e as Error).message ?? "")) {
-      throw new ApiError(503, "bicam_closed", "Live Bicam isn't set up on this database yet.");
+      throw new ApiError(503, "bicam_closed", "Bicam isn't set up on this database yet.");
     }
     throw e;
   }
@@ -326,7 +328,7 @@ export async function bicamChanges(env: BicamApiEnv, opts: BicamChangesOpts) {
        WHERE ${where.join(" AND ")} ORDER BY seq DESC LIMIT ${opts.limit + 1}`,
     ).bind(...args).all()).results ?? []) as Record<string, unknown>[];
   } catch (e) {
-    if (/no such (table|column)/i.test((e as Error).message ?? "")) throw new ApiError(503, "bicam_closed", "Live Bicam isn't set up on this database yet.");
+    if (/no such (table|column)/i.test((e as Error).message ?? "")) throw new ApiError(503, "bicam_closed", "Bicam isn't set up on this database yet.");
     throw e;
   }
   const more = results.length > opts.limit;

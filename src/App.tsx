@@ -245,8 +245,8 @@ export default function App() {
           <Route path={REVIEW_ROOT} element={<HgabReview />} />
           {/* The team's report, one page each: hidden (no menu, not in the sitemap, noindex). */}
           <Route path={`${REPORT_ROOT}/*`} element={<HgabReviewReport />} />
-          {/* Live Bicam: the public view ("Live Bicam" in the menu), and the encoders' own address (Clerk sign-in, no site
-              header, noindex). */}
+          {/* Bicam: the public view ("Bicam" in the menu; "Live Bicam" until the conference ended), and the encoders' own
+              address (Clerk sign-in, no site header, noindex). */}
           <Route path="/bicam" element={<Navigate to="/bicam/2027" replace />} />
           <Route path="/bicam/2027/editor/*" element={<BicamEditor />} />
           <Route path="/bicam/2027/*" element={<Bicam />} />

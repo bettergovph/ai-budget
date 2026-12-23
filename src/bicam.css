@@ -35,6 +35,7 @@
 .bc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-mute); }
 .bc-live.on .bc-dot { background: #22b14c; animation: live-dot 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .bc-live.on .bc-dot { animation: none; } }
+.bc-live.on.bc-still .bc-dot { animation: none; }
 .bc-live.off { color: var(--negative); }
 .bc-live.off .bc-dot { background: var(--negative); }
 .bc-me { color: var(--ink-2); display: inline-flex; gap: 0.5rem; align-items: center; }
@@ -216,16 +217,17 @@
 .bc-draft { display: block; font-size: 0.64rem; color: #8a4b00; font-weight: 600; margin-top: 0.15rem; }
 .bc-mode-editor .bc-total-drafts { background: #5a3a08; border-color: #a0701c; }
 
-/* The public's notice: the conference is ongoing */
+/* The public's notice: green "Ongoing" while the conference sat; since it ended (2026-12-15), amber: the committee report
+   is pending and the team is still reconciling. */
 .bc-ongoing {
   display: flex; gap: 0.75rem; align-items: flex-start; margin: 0; padding: 0.6rem 1rem;
-  background: #eef8f0; border-bottom: 1px solid #bfe3c8; color: #1d4d2b; font-size: 0.86rem;
+  background: #fff8e1; border-bottom: 1px solid #f0d78c; color: #4a3a0c; font-size: 0.86rem;
 }
 .bc-ongoing p { margin: 0; max-width: 72rem; line-height: 1.45; }
 .bc-ongoing-tag {
   flex: none; display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 0.66rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.06em; color: #1d6b37; background: #fff; border: 1px solid #9fd3ae;
-  border-radius: 999px; padding: 0.15rem 0.55rem; margin-top: 0.05rem;
+  text-transform: uppercase; letter-spacing: 0.06em; color: #7a5a00; background: #fff; border: 1px solid #e6c766;
+  border-radius: 999px; padding: 0.15rem 0.55rem; margin-top: 0.05rem; white-space: nowrap;
 }
 
 /* Carry over, and the three states */
