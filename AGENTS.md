@@ -387,7 +387,10 @@ amount is `b` in the static data (`scripts/bicam/final-2027.json` frozen from th
 Readers (page, API, MCP) see **changed / unchanged** against the House bill (4,556 / 66,823), not decided / carried
 over (those words stay for the encoders' log and the editor). Projects carry a second label after the Senate's, what the bicam
 did (`bicamMove`: "Put back in the bicam" for a project the Senate removed that the report has, and so on), filterable
-on the annex pages (URL `st`, `mv`) and in the API (`bicam_move`); docs: `docs/bicam-2027.md`, "Labels". Corrections go in final-2027.json. Upload the data before deploying code. Docs: `docs/bicam-2027.md`, "Static since 2026-12-23".
+on the annex pages (one multiple-choice "Bicam label" dropdown, the reviewer's, URL `mv=a,b`; filtered results add up in a
+totals strip) and in the API (`bicam_move`); docs: `docs/bicam-2027.md`, "Labels". Every line and project matched to the
+report links to its page in the report PDFs (`gp`, R2 `bicam/2027/pdf/`, from `scripts/bicam/report-pages-2027.json`
+via add_pages.py; docs: "The bicam report's pages"). Corrections go in final-2027.json. Upload the data before deploying code. Docs: `docs/bicam-2027.md`, "Static since 2026-12-23".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 
