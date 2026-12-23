@@ -200,8 +200,9 @@ A(f"- {N(sum(1 for r in D if r['after'] > 0 and not r['new_in_report']))} existi
   "(exact title first, then a close spelling; every close match was re-checked for place names and numbers).")
 A(f"- {N(sum(1 for r in D if r['new_in_report']))} report projects had no match and were added as new lines (\"Bicam report only\"), {P(sum(r['after'] for r in D if r['new_in_report']))}.")
 A(f"- {N(sum(1 for r in D if r['house'] > 0 and r['after'] == 0))} House projects are 0 in the report (House {P(sum(r['house'] for r in D if r['house'] > 0 and r['after'] == 0))}). "
-  f"Counting the Senate's projects too, {N(sum(1 for r in D if r['after'] == 0 and (r['house'] or r['senate'])))} DPWH items are 0 now; {N(rej)} of them were close matches "
-  "the re-check rejected (different place or number), whose report project was added as new instead.")
+  f"In all {N(sum(1 for r in D if r['after'] == 0))} DPWH items are 0: those {N(sum(1 for r in D if r['after'] == 0 and r['house'] > 0))} House projects, "
+  f"{N(sum(1 for r in D if r['after'] == 0 and not r['house'] and r['senate']))} Senate-only and {N(sum(1 for r in D if r['after'] == 0 and not r['house'] and not r['senate']))} NEP-only projects "
+  "(already 0 in the House bill). None has a match in the report that survives the re-check; where a close match was rejected (different place or number), the report's project was added as new instead.")
 A(f"- At House amount: {N(sum(r['after'] == r['house'] and r['house'] > 0 for r in D))}; raised: {N(sum(r['after'] > r['house'] for r in D))}; cut but funded: {N(sum(0 < r['after'] < r['house'] for r in D))}.")
 A('- DPWH program lines that only summarize projects (Operations, "PROJECTS", "In the NEP only") are 0, because the project tree carries them; counting both would add ₱585,261K twice.\n')
 
