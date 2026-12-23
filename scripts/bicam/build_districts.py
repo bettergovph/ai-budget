@@ -35,6 +35,8 @@ import duckdb
 HELD_TRACES = ("house_only_candidate", "fuzzy_candidate", "ambiguous")
 # Against the House bill: its projects (unchanged, put_back, raised, reduced, left_out), then the projects it doesn't have.
 STATUSES = ("unchanged", "put_back", "raised", "reduced", "left_out", "senate_kept", "report_only", "nep_put_back", "senate_dropped")
+# The House bill's own projects: the only ones placed in a legislative district (locations.json lists House bill lines).
+HOUSE_STATUSES = STATUSES[:5]
 TOP = 8
 
 
@@ -199,8 +201,10 @@ def main():
         d = dist_of.get(r["house_id"]) if r["house_id"] else None
         if not d:
             continue
-        p = placed.setdefault(d, {"rows": 0, "house_php": 0, "senate_php": 0, "bicam_php": 0, "put_back_rows": 0, "put_back_php": 0, "left_out_rows": 0, "left_out_php": 0})
+        p = placed.setdefault(d, {"rows": 0, "house_php": 0, "senate_php": 0, "bicam_php": 0, "put_back_rows": 0, "put_back_php": 0,
+                                  "left_out_rows": 0, "left_out_php": 0, "status": {s: tally() for s in HOUSE_STATUSES}})
         add(p, r)
+        add(p["status"][r["st"]], r)
         if r["st"] == "put_back":
             p["put_back_rows"] += 1
             p["put_back_php"] += int(r["bicam_php"])
@@ -209,6 +213,9 @@ def main():
             p["left_out_php"] += int(r["house_php"])
     known = {d["id"] for d in D["districts"]}
     ensure(set(placed) <= known, f"placed districts not in districts.json: {sorted(set(placed) - known)[:3]}")
+    for d, p in placed.items():
+        for k in ("rows", "house_php", "senate_php", "bicam_php"):
+            ensure(sum(t[k] for t in p["status"].values()) == p[k], f"{d}: placed statuses do not add up ({k})")
 
     try:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
