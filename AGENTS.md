@@ -369,6 +369,12 @@ the log (public reads edge-cached 5 s). Static data `npm run build:bicam` → R2
 Bicameral done and Ratification current, and the landing page, the NEP overview and the Bicam page carry a notice that
 we're waiting for the report while the team reconciles the conference's work (`docs/bicam-2027.md`, "The conference is
 done"). When the report is out, rewrite those three notices and move `current` in `src/lib/budget-stage.ts`.
+**Ratified 2026-12-23** (Jason: "it has been ratified just today"): the House and the Senate ratified the committee
+report the day it came out. `budget-stage.ts` marks Ratification done and a new **Signing** stage current (the President
+signs and may veto items; `.hgab-timeline-track` has 8 columns); the landing and NEP notices say "Congress has ratified
+the 2027 budget. It goes to the President to sign."; the Bicam disclaimer, Overview, Browser note, API `meta.notice`,
+MCP and OpenAPI say it was ratified on 23 December. When the President signs it, mark Signing done, make the GAA stage
+current (or done) and rewrite those notices.
 **Since 2026-12-23 every amount follows the committee report** (the GAA as enrolled, "BICAM Report (H.B. No. 10858)"):
 55,917 log entries signed by an admin (backup of the log first, `/data/bicam-report-2027/backup/`), every item approved,
 all 43 departments equal to the report's General Summary (₱4,606,066,495,000). Lines, projects and agencies only the

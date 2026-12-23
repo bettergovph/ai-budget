@@ -752,8 +752,8 @@ const TOOLS: Tool[] = [
       "the House bill, the Senate's version and the bicam; the bicam's programmed total against the NEP's ceiling " +
       "(Congress can't appropriate more); how many lines the bicam report changed from the House bill; and every department's totals with its " +
       "id. The bicam is final: every amount is the committee report's (the General Appropriations Act as enrolled, " +
-      "2026-12-23), changed where it differs from the House bill's, unchanged where it's the same. The report still " +
-      "needs both chambers' ratification and the President's signature (who may veto items): say so when you report a figure. Start here for any bicameral conference question.",
+      "2026-12-23), changed where it differs from the House bill's, unchanged where it's the same. Both chambers " +
+      "ratified the report on 2026-12-23; it still needs the President's signature (who may veto items): say so when you report a figure. Start here for any bicameral conference question.",
     inputSchema: { type: "object", properties: {} },
     handler: (env) => bicamOverview(env),
   },

@@ -124,9 +124,9 @@ export function BicamNotice() {
     <aside className="hgab-disclaimer senate-notice" aria-label="Disclaimer">
       <p className="hgab-disclaimer-eyebrow">Disclaimer</p>
       <p className="hgab-disclaimer-item">
-        <strong>The bicameral conference committee report, not yet law.</strong> The report settles one text from the House
-        bill and the Senate’s version; both chambers ratify it, and the President signs the budget into law and may veto
-        items. The NEP, the House bill, the Senate’s version and the report are versions of the same budget: compare them,
+        <strong>The bicameral conference committee report, ratified, not yet law.</strong> The report settles one text from
+        the House bill and the Senate’s version; both chambers ratified it on 23 December 2026, and the President signs the
+        budget into law and may veto items. The NEP, the House bill, the Senate’s version and the report are versions of the same budget: compare them,
         never add them.
       </p>
       <p className="hgab-disclaimer-item">

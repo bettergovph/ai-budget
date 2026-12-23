@@ -981,7 +981,7 @@ export const OPENAPI_SPEC = {
         "Bicam: the FY2027 budget in the bicameral conference, line by line, with the NEP, the House bill, the " +
         "Senate's version and the bicameral amount as it stands (the conference's decision once approved, else the " +
         "line's starting amount). The conference's committee report is out (2026-12-23) and every amount follows it; " +
-        "both chambers ratify it, then the President signs it into law and may veto items.",
+        "both chambers ratified it on 2026-12-23; the President signs it into law and may veto items.",
     },
     {
       name: "hgab-2027",

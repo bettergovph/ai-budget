@@ -78,8 +78,8 @@ export default function BicamOverview() {
             {' '}DPWH projects come to {B(dpwh.bicam)}, more than in either chamber’s version.
           </p>
           <p className="hgab-ov-scope">
-            The report settles one text from House Bill 10858 and the Senate’s version; both chambers ratify it before the
-            President signs the budget. Every line is in the <Link to={BICAM_ROOT}>Browser</Link>, with the NEP, the House
+            The report settles one text from House Bill 10858 and the Senate’s version; both chambers ratified it on 23
+            December, and the President signs the budget into law and may veto items. Every line is in the <Link to={BICAM_ROOT}>Browser</Link>, with the NEP, the House
             bill and the Senate beside it, and the four project lists further down.
           </p>
         </div>

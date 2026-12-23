@@ -710,7 +710,8 @@ function Summary() {
           <>
             <p className="bc-note">
               The House and the Senate passed different versions of the 2027 budget. Their bicameral conference has
-              settled them into one, in its committee report: the bill both chambers ratify. Every amount here follows the
+              settled them into one, in its committee report, which both chambers ratified on 23 December; the President
+              signs it into law and may veto items. Every amount here follows the
               report, line by line and project by project; highlighted where the report changed the {base}’s amount,
               the rest unchanged. A total is the whole budget. Congress can’t appropriate more than the NEP’s
               programmed total.

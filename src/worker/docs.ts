@@ -780,8 +780,8 @@ While the conference sat, BetterGov's encoders entered its decisions one by one 
 (4)&nbsp;Encoders' drafts, names and notes were never public.
 (5)&nbsp;The conference's committee report is out (2026-12-23) and every amount is its, the General Appropriations
 Act as enrolled. <code>only_in: "gaa"</code> on a line or project: in the report, but in neither the House bill nor the
-Senate's version as BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may
-veto items. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
+Senate's version as BetterGov reads them. Both chambers ratified the report on 23 December 2026; the President signs it
+into law and may veto items. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
 (6)&nbsp;The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.</div>
 
 <div class="ep" id="bicam-overview"><span class="method">GET</span><code>/api/v1/bicam/2027</code></div>
@@ -1011,6 +1011,10 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>Congress has ratified the 2027 budget.</b> The House and the Senate ratified the bicameral conference committee
+      report on 23 December; it goes to the President, who signs it into law and may veto items. The stage timeline marks
+      Ratification done and a new Signing stage current; the landing page, the NEP overview, the Bicam pages and the API's
+      <code>meta.notice</code> say so.</li>
   <li><b>The Bicam has a section menu, like the Senate's.</b> <a href="${SITE}/bicam/2027/overview">Overview</a> (what the
       committee report settled: whose amounts it took, the departments that change most, the four project lists against the
       House bill), Browser (the line-by-line page at <code>/bicam/2027</code>, now without its title row and notice), DPWH, Farm to
