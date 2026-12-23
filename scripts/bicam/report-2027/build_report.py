@@ -247,6 +247,79 @@ update = {
     'delayed_flags_off': sum(1 for d in API0['departments'] if d['posting_delayed']),
     'decided_before_api': API0['decided'],
 }
+# ---- insertions and put backs: the project lists, by what each chamber and the report did (2026-12-23) ----
+# Jason: "make me a new page for the insertions report and put back in the bicam report". The labels are the Bicam
+# page's (bicamMove in src/lib/bicam.ts; the Senate's from the data's `st`).
+def bicam_move(it):
+    n_, h, s_, b = it['nep'], it['house'], it['senate'], it['bicam']
+    if not h and not s_: return ('put_back_nep' if n_ else 'added') if b else None
+    if not b: return 'stays_removed' if h and not s_ else 'removed'
+    if h and not s_: return 'put_back'
+    if not h: return 'kept_insertion' if b == s_ else 'insertion_new_amount'
+    if b == h == s_: return None
+    return 'senate_amount' if b == s_ else 'house_amount' if b == h else 'new_amount'
+ST = {}
+def _walk(nodes):
+    for nd in nodes:
+        for x in nd.get('x') or []:
+            if 't' in x: ST[x['id']] = x.get('st')
+            for pp in x.get('pj') or []: ST[pp['id']] = pp.get('st')
+        _walk(nd.get('c') or [])
+for a in ov['annexes']:
+    for ag in json.load(open(os.path.join(args.data, 'd', a['dept'] + '.json')))['agencies']: _walk(ag['tree'])
+def region_name(r):
+    """One name per region: the annexes print "REGION IVA - CALABARZON", "MIMAROPA Region", "Cordillera Administrative Region"."""
+    if not r: return 'Not given'
+    u = r.upper()
+    if 'MIMAROPA' in u or re.search(r'\bIV-?B\b', u): return 'MIMAROPA'
+    if 'CALABARZON' in u or re.search(r'\bIV-?A\b', u): return 'Region IV-A'
+    if 'CORDILLERA' in u or u == 'CAR': return 'CAR'
+    m = re.match(r'REGION\s+([IVX]+)\b', u)
+    return f'Region {m.group(1)}' if m else r
+KINDS = ('dpwh', 'fmr', 'hfep', 'nia')
+PJ = [it for it in items if it['type'] in KINDS]
+for it in PJ: it['move'] = bicam_move(it); it['st'] = ST.get(it['id'])
+def cell(ys): return {'n': len(ys), **{k: sum(y[k] for y in ys) for k in ('nep', 'house', 'senate', 'bicam')}}
+def by_kind_cell(pred): return {'all': cell([it for it in PJ if pred(it)]), **{t: cell([it for it in PJ if it['type'] == t and pred(it)]) for t in KINDS}}
+def plist(ys, key, k=30): return [short(it, ('type', 'region', 'office', 'st', 'move')) for it in sorted(ys, key=key)[:k]]
+put = [it for it in PJ if it['move'] == 'put_back']
+reg = collections.defaultdict(list)
+for it in put: reg[region_name(it['region'])].append(it)
+insertions = {
+    'put_back': {
+        'by_kind': by_kind_cell(lambda it: it['move'] == 'put_back'),
+        'stays_removed': by_kind_cell(lambda it: it['move'] == 'stays_removed'),
+        'at_house': by_kind_cell(lambda it: it['move'] == 'put_back' and it['bicam'] == it['house']),
+        'house_inserted': by_kind_cell(lambda it: it['move'] == 'put_back' and it['nep'] == 0),
+        'regions': sorted(({'name': k, **cell(v)} for k, v in reg.items()), key=lambda g: -g['bicam']),
+        'largest': plist(put, lambda it: -it['bicam']),
+    },
+    'senate': {
+        'all': by_kind_cell(lambda it: it['house'] == 0 and it['senate'] > 0),
+        'kept': by_kind_cell(lambda it: it['move'] == 'kept_insertion'),
+        'new_amount': by_kind_cell(lambda it: it['move'] == 'insertion_new_amount'),
+        'removed': by_kind_cell(lambda it: it['house'] == 0 and it['senate'] > 0 and it['bicam'] == 0),
+        'largest_kept': plist([it for it in PJ if it['move'] in ('kept_insertion', 'insertion_new_amount')], lambda it: -it['bicam'], 25),
+        'largest_removed': plist([it for it in PJ if it['house'] == 0 and it['senate'] > 0 and it['bicam'] == 0], lambda it: -it['senate'], 25),
+    },
+    'house': {
+        'all': by_kind_cell(lambda it: it['nep'] == 0 and it['house'] > 0),
+        'kept': by_kind_cell(lambda it: it['nep'] == 0 and it['house'] > 0 and it['bicam'] == it['house']),
+        'changed': by_kind_cell(lambda it: it['nep'] == 0 and it['house'] > 0 and it['bicam'] > 0 and it['bicam'] != it['house']),
+        'removed': by_kind_cell(lambda it: it['nep'] == 0 and it['house'] > 0 and it['bicam'] == 0),
+        'senate_removed': by_kind_cell(lambda it: it['nep'] == 0 and it['house'] > 0 and it['senate'] == 0),
+        'largest_removed': plist([it for it in PJ if it['nep'] == 0 and it['house'] > 0 and it['bicam'] == 0], lambda it: -it['house'], 25),
+    },
+    'bicam_only': {
+        'by_kind': by_kind_cell(lambda it: it['move'] in ('added', 'put_back_nep')),
+        'nep_put_back': by_kind_cell(lambda it: it['move'] == 'put_back_nep'),
+        'largest': plist([it for it in PJ if it['move'] in ('added', 'put_back_nep')], lambda it: -it['bicam'], 25),
+    },
+}
+print('put back in the bicam:', {t: insertions['put_back']['by_kind'][t]['n'] for t in KINDS}, 'stays removed:', {t: insertions['put_back']['stays_removed'][t]['n'] for t in KINDS})
+print('senate insertions kept:', insertions['senate']['kept']['all']['n'] + insertions['senate']['new_amount']['all']['n'], 'removed:', insertions['senate']['removed']['all']['n'],
+      '| house insertions:', insertions['house']['all']['all']['n'], 'removed:', insertions['house']['removed']['all']['n'])
+
 annex = json.load(open(W + 'work/annex/summary.json')); dsum = json.load(open(W + 'work/dpwh/summary.json'))
 out = {
     'built_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -254,7 +327,7 @@ out = {
     'ceiling': ov['totals']['programmed']['nep'],
     'totals': totals, 'departments': depts, 'dept_followed': dept_whose,
     'followed': by_kind, 'big_vs_house': [short(it, ('n',)) for it in big_house], 'big_vs_senate': [short(it, ('n',)) for it in big_senate],
-    'programs': programs, 'dpwh': dpwh, 'foreign_assisted': foreign_assisted, 'new_items': new_items, 'dropped': dropped, 'update': update,
+    'programs': programs, 'dpwh': dpwh, 'foreign_assisted': foreign_assisted, 'new_items': new_items, 'dropped': dropped, 'insertions': insertions, 'update': update,
     'source': {'dpwh_projects': dsum['enrolled_projects'], 'dpwh_total': dsum['enrolled_total'],
                'fmr_total': annex['fmr']['enrolled_list_total'], 'agencies': [{'name': a['name'], 'no': a['no']} for a in json.load(open(W + 'work/map/gaa-2027.json'))['agencies']]},
     'checks': {'departments': len(depts), 'departments_match': sum(1 for d in depts if d['bicam'] is not None) if not bad else len(depts) - len(bad),
