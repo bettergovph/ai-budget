@@ -1,0 +1,37 @@
+/* The Bicam section's pages beside the Browser (/bicam/2027/overview, /foreign-assisted, /sources, /methodology,
+   /data): the Senate section's styles (senate.css, hgab-fap.css) plus the bicam's own colours. The bicam is amber
+   (bicam.css's column), the Senate purple (its chip). */
+:root {
+  --bco-senate: #6a4fc0;
+  --bco-bicam: #c98a12;
+  --bco-own: #8a5a00;
+}
+
+/* Overview: the program cards' "only in the report" part, and the department table's "Follows" column. */
+.senate-pc-bar i.bco-is-own, .senate-pc-parts i.bco-is-own { background: var(--bco-own); }
+.bco-follows { font-size: 0.82rem; color: var(--ink-3); white-space: nowrap; }
+
+/* The documents, one per line with what each holds. */
+.bco-docs { list-style: none; padding: 0; margin: 0 0 12px; }
+.bco-docs li { padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.bco-docs li span { color: var(--ink-3); font-size: 0.88rem; }
+
+/* Foreign-assisted: a colour for the Senate and the report on the shared tracks, five tiles in a row. */
+.hgab-fa-key i.is-senate, .hgab-fa-seg.is-senate { background: var(--bco-senate); }
+.hgab-fa-key i.is-bicam, .hgab-fa-seg.is-bicam { background: var(--bco-bicam); }
+.bco-fa-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.bco-fa-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.bco-search {
+  flex: 1 1 260px; max-width: 420px; font: inherit; font-size: 0.9rem; padding: 6px 10px;
+  border: 1px solid var(--rule); border-radius: 6px; background: var(--paper, #fff); color: var(--ink);
+}
+.bco-btn {
+  font: inherit; font-size: 0.85rem; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper, #fff); color: var(--ink); cursor: pointer;
+}
+.bco-btn:hover { border-color: var(--ink-3); }
+.bco-match {
+  margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--rule); border-left: 3px solid var(--ink); border-radius: 6px;
+  background: var(--paper-2, #f7f7f5); font-size: 0.86rem; font-variant-numeric: tabular-nums;
+}
+.bco-sub { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--ink-3); }

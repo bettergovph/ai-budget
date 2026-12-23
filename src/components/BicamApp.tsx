@@ -17,7 +17,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent, type ReactNode,
 } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import SiteHeader from './SiteHeader';
+import { BicamHeader } from './BicamBits';
 import SiteFooter from './SiteFooter';
 import { Check, Dropdown, PanelFoot } from './FilterDropdown';
 import { useMember } from '../lib/hgab-review-member';
@@ -657,7 +657,7 @@ function Shell({ mode }: { mode: BicamMode }) {
   return (
     <LiveContext.Provider value={live}>
       <div className={`bc-page bc-mode-${mode}`} ref={page}>
-        {!editorView && <SiteHeader crumb={BICAM_TITLE} compiledMeta="The bicameral conference, line by line" />}
+        {!editorView && <BicamHeader crumb={BICAM_TITLE} />}
         <div className="bc-head" ref={head}>
           <div className="bc-head-title">
             <button type="button" className="bc-menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>Files</button>

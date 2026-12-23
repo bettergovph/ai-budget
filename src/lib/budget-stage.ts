@@ -28,8 +28,9 @@ export const BUDGET_2027_STAGES: readonly BudgetStage[] = [
   { name: 'House hearings', short: 'Hearings', when: 'Aug–Sep 2026', meta: 'Agencies answer questions on their budgets', to: '/hearings', state: 'done' },
   { name: 'House bill', short: 'House bill', when: 'Approved', meta: 'HB 10858, approved on 3rd reading', to: '/hgab/2027/overview', state: 'done' },
   { name: 'Senate', short: 'Senate', when: 'Approved', meta: 'Committee report (Nov 2026), second reading, approved on 3rd reading (Dec 2026)', to: '/senate/2027/overview', state: 'done' },
-  { name: 'Bicameral', short: 'Bicameral', when: 'Done', meta: 'Both chambers settled one text from the House bill and the Senate’s (Dec 2026)', to: '/bicam/2027', state: 'done' },
-  // Jason, 2026-12-15: the bicam is done; we wait for its committee report, which both chambers then ratify.
-  { name: 'Ratification', short: 'Ratification', when: 'Waiting', meta: 'Waiting for the bicameral conference committee report, which both chambers then ratify', state: 'current' },
+  { name: 'Bicameral', short: 'Bicameral', when: 'Done', meta: 'Both chambers settled one text from the House bill and the Senate’s (Dec 2026)', to: '/bicam/2027/overview', state: 'done' },
+  // Jason, 2026-12-15: the bicam is done; we wait for its committee report, which both chambers then ratify. The report
+  // came out 2026-12-23; Ratification stays current until both chambers have ratified it.
+  { name: 'Ratification', short: 'Ratification', when: 'Waiting', meta: 'The bicameral conference committee report is out (Dec 2026); both chambers ratify it', state: 'current' },
   { name: 'Enacted budget (GAA)', short: 'GAA', when: 'Last', meta: 'Signed into law; FY2020–2026 so far', to: '/gaa', state: 'future' },
 ];

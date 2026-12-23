@@ -168,6 +168,30 @@ export function pageMeta(pathname: string): PageMeta {
       noindex: true,
     };
   }
+  // The section's pages beside the Browser (BicamBits.tsx's sub-nav, 2026-12-23).
+  if (p === "/bicam/2027/overview") {
+    return {
+      title: `Bicam 2027: what the bicameral conference committee report settled · ${SITE}`,
+      description:
+        "The FY 2027 bicameral conference committee report against the House bill and the Senate's version: whose amounts it took, " +
+        "the departments that change most, DPWH, farm-to-market roads, health facilities and irrigation project by project, and the report's documents.",
+    };
+  }
+  if (p === "/bicam/2027/foreign-assisted") {
+    return {
+      title: `Foreign-assisted projects in the 2027 bicam report · ${SITE}`,
+      description:
+        "The loan- and grant-financed lines of the FY 2027 budget in the bicameral conference committee report beside the NEP, the House " +
+        "bill and the Senate's version, by department and line, and the unprogrammed support for them.",
+    };
+  }
+  if (p === "/bicam/2027/sources" || p === "/bicam/2027/methodology" || p === "/bicam/2027/data") {
+    const what = p.endsWith("sources") ? "sources" : p.endsWith("methodology") ? "methodology" : "download data";
+    return {
+      title: `Bicam 2027 — ${what} · ${SITE}`,
+      description: "The FY 2027 bicameral conference committee report's documents, how this site reads them and matches them to the House bill and the Senate's version, and the data to download.",
+    };
+  }
   if (p === "/bicam" || p.startsWith("/bicam/")) {
     return {
       title: `Bicam: the 2027 Budget in the Bicameral Conference, Line by Line · ${SITE}`,

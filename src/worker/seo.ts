@@ -159,6 +159,11 @@ export function robotsTxt(): Response {
 const STATIC_SITEMAP_PATHS = [
   "/",
   "/bicam/2027",
+  "/bicam/2027/overview",
+  "/bicam/2027/foreign-assisted",
+  "/bicam/2027/sources",
+  "/bicam/2027/methodology",
+  "/bicam/2027/data",
   "/2027/overview",
   "/2027/browse",
   "/2027/search",
