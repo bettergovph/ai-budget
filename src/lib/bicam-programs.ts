@@ -17,9 +17,12 @@ export type BicamProgramView = (typeof BICAM_PROGRAM_VIEWS)[number]['key'];
 export function bicamProgramPath(key: BicamProgramKey, view?: string): string {
   return view && view !== 'overview' ? `${BICAM_ROOT}/${key}?view=${view}` : `${BICAM_ROOT}/${key}`;
 }
-/** The project list filtered: `region`, `program`, `pap`, `office`, `mv` (a label), `st` (the Senate's status). */
+/** Labels whose projects have no budget in the bicam report: the list shows them only with "Bicam only" off (`all=1`). */
+export const NOT_IN_BICAM: ReadonlySet<string> = new Set(['stays_removed', 'removed', 'nep_only']);
+/** The project list filtered: `region`, `program`, `pap`, `office`, `mv` (a label; one the report leaves out turns "Bicam only" off). */
 export function bicamProgramList(key: BicamProgramKey, param: string, value: string): string {
-  return `${bicamProgramPath(key, 'projects')}&${param}=${encodeURIComponent(value)}`;
+  const all = param === 'mv' && NOT_IN_BICAM.has(value) ? '&all=1' : '';
+  return `${bicamProgramPath(key, 'projects')}&${param}=${encodeURIComponent(value)}${all}`;
 }
 export const bicamProgramUrl = (key: BicamProgramKey, file: string) => dataUrl(`bicam/2027/programs/${key}/${file}`);
 /** Absolute URL of a program's project parquet, for DuckDB-Wasm (it reads a bare `/data/...` path as a local file and hangs). */
@@ -47,6 +50,13 @@ export const PROGRAM_MOVE_TITLE: Record<ProgramMove, string> = {
   nep_only: 'In the NEP only: neither the House bill, the Senate nor the bicam report has it.',
 };
 /** The filter's and the overview table's groups: the Browser's, then the projects nothing happened to. */
+/** The label as one or two words, under the bicam amount in the project list (the full label is its tooltip); the
+ * amounts' gaps say the rest (Jason, 2026-12-23: "new amount in the bicam" can be just "New"). None for "same" / "NEP only". */
+export const PROGRAM_MOVE_SHORT: Partial<Record<ProgramMove, string>> = {
+  put_back: 'Put back', put_back_nep: 'Put back', stays_removed: 'Stays removed', removed: 'Removed',
+  kept_insertion: 'Kept', insertion_new_amount: 'New', new_amount: 'New',
+  senate_amount: 'Senate’s', house_amount: 'House’s', added: 'Report only',
+};
 export const PROGRAM_MOVE_GROUPS: ReadonlyArray<{ title: string; keys: ProgramMove[] }> = [
   ...MOVE_GROUPS,
   { title: 'Nothing to settle', keys: ['same', 'nep_only'] },

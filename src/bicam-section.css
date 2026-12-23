@@ -51,5 +51,5 @@
 .bco-dbar i.is-pos { left: 50%; background: var(--positive); }
 .bco-col-bicam { background: #fffbea; }
 th.bco-col-bicam { background: #fff3c4; }
-.bco-labels { white-space: normal; }
-.bco-labels .hgab-chip, .bco-labels .bc-chip { margin: 0 4px 4px 0; display: inline-block; }
+/* The bicam label in a word, after the project's title. */
+.hgab-ex-name .bco-tag { margin-left: 6px; white-space: nowrap; vertical-align: 2px; }

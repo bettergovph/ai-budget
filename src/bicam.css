@@ -361,9 +361,9 @@
 
 /* What the bicam did with a project, after the Senate's label (2026-12-23): the bicam's amber, a left rule to tell it
    from the Senate's chips; removals in red. */
-.bc-mv { background: #fff1d6; color: #7a4a00; box-shadow: inset 2px 0 0 #d99a00; }
-.bc-mv-removed, .bc-mv-stays_removed { background: #fdecea; color: var(--negative); box-shadow: inset 2px 0 0 var(--negative); }
-.bc-mv-put_back, .bc-mv-put_back_nep, .bc-mv-kept_insertion { background: #e6f4ea; color: var(--positive); box-shadow: inset 2px 0 0 var(--positive); }
+.bc-mv { background: #fff1d6; color: #7a4a00; }
+.bc-mv-removed, .bc-mv-stays_removed { background: #fdecea; color: var(--negative); }
+.bc-mv-put_back, .bc-mv-put_back_nep, .bc-mv-kept_insertion { background: #e6f4ea; color: var(--positive); }
 /* An annex's bicam labels: the reviewer's checkbox dropdown (FilterDropdown.tsx, hgab-review.css), its accent here. */
 .bc-rv { --rv-flag: var(--negative); display: inline-flex; }
 .bc-rv .rv-dd-btn { height: 28px; font-size: 0.8rem; }
