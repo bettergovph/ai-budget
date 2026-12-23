@@ -597,8 +597,8 @@ The Bicam tab, the drawer, `/bicam` and the Bicameral stage (`budget-stage.ts`) 
 says the report is out. The new pages are in the sitemap and have their own titles (`seo.ts`). The executive report
 (`/bicam/2027/report/*`) stays unlinked.
 
-**Not yet** (they need data the bicam doesn't have yet): Red Flags and Double Entries (a `bicam` key in the Senate
-build's `compare/redflags.json` and `compare/double-appropriations.json`), Provisions (no parse of the enrolled GAA's provisions yet; the
+Double Entries is built (below, "Double Entries"). **Not yet**: Red Flags (a `bicam` key in the Senate build's
+`compare/redflags.json`), Provisions (no parse of the enrolled GAA's provisions yet; the
 conference's provisions matrix is in `/data/bicam-report-2027/src/`).
 
 ## Leaderboards (2026-12-23)
@@ -764,3 +764,46 @@ initials when there is no portrait).
   `LIST_SORT_COLUMNS.own` in `src/lib/bicam-districts.ts`). The card's "Listed under" list and the explanations keep
   "its own DPWH office": what the column holds is the projects listed under the district's own district engineering
   office.
+
+## Double Entries (2026-12-23)
+
+Jason: "Let's add the duplicates page like the one we have in the senate but make one for the bicam".
+`/bicam/2027/double-appropriations` (menu: Double Entries, after the Browser) follows the Senate page's pairs into the bicam
+report and adds the ones that became double in it.
+
+- **Build**: `scripts/bicam/build_double.py --out data/bicam/2027 --senate data/senate/2027` (the last step of `run.sh`)
+  writes `double-appropriations.json` and `.csv`. Inputs: the Senate page's file (116 pairs: the CNB's 50 and our 66),
+  the bicam DPWH parquet (`programs/dpwh/projects.parquet`), `scripts/bicam/double-2027.json` and the report's DPWH
+  volume (Volume I-C, `gaa-vol-1c.pdf`, read with `pdftotext -layout`; `--report-pdf`, `BICAM_REPORT_PDF`, the local copy
+  in `/data/bicam-report-2027/src/`, else the site's copy on R2, downloaded to /tmp; `--report-text` for a text dump).
+- **Lines**: a Senate line maps to its bicam row by id (a Senate insertion is `senate-r3-dpwh-N` on the Senate page and
+  `senate-r2-dpwh-N` in the bicam). The three pairs our House list merges into one row (30 Taysan, 42 Guagua, 43 Banga
+  Pantar) are split by hand in `merged`: each line's bicam row and amount, read from the report.
+- **Every funded line is found in the report**: its amount on its page or one off (report-only rows' pages can be one too
+  high), on a printed line carrying three in four of its distinctive words (place names and numbers, not "construction"
+  or "multi-purpose building"), or with coordinates within 2 m. A printed line goes to one project only. That gives the
+  page the site links (`bicam_page`, PDF) and the report's wording (`bicam_title`; shown as "Bicam wording" when it
+  differs, `bicam_reworded`). Some pages print an amount on its own line above or below the wording (p. 841); the reader
+  handles both. The report prints its DPWH pages 6 lower than the PDF on every numbered page (checked).
+- **New pairs** (`pairs`, numbered 117 on): `scripts/bicam/find_double.py` is the Senate finder's strict tier on the
+  bicam's rows (same normalized name, same road and chainage, same barangay within 5 m) where no earlier version funded
+  both. Its 9 candidates, each checked against the printed page: Tuyo (Balanga), Paudpod (Botolan), San Francisco
+  (Macabebe), Poblacion (San Gabriel) are double; Alfonso (Concepcion), Pajo (Meycauayan), Kinudalan (Lebak), Barangay 1
+  (Laoag) and Sinangguyan (Don Carlos) match in the House and Senate wording, but the report words one line as another
+  work (a building type in brackets, "completion" against "construction"), so they are `named_apart` with the reason.
+- **Status** (where the pair ends in the bicam): still (double in the Senate version and the bicam), redoubled (the Senate
+  or House had fixed it), bicam_new, named_apart (set by hand, or the Senate page's), bicam_cut_one, bicam_merged (one
+  line left, at more than the Senate gave it), bicam_cut_all; a pair fixed before keeps the Senate page's result.
+- **Figures** (2026-12-23): 125 pairs; 55 double in the bicam (21 still, 30 double again, 4 new), ₱2.86B on their lines,
+  ₱984.5M on the smaller line; the Senate version had 33. The 30 double again: the Senate cut 29 to one line or none and
+  merged one; the bicam put 45 cut lines back, each at its House amount (₱1.35B on those pairs' lines). 12 the Senate
+  left double, the bicam fixed (5 one line cut, 7 one line left at a higher amount). 6 worded apart.
+- **Found while building it** (not fixed; the live data has them):
+  - About 216 of the 476 report-only DPWH rows (`gaa:`) and some others carry a `bicam_page` one too high (e.g.
+    `gaa:589f7991fc`, printed on PDF p. 195, linked to p. 196). This page reads the right page from the report.
+  - Banga Pantar's second line (`gaa:3e0825a21d`, ₱75M) is counted among the projects neither chamber had; it is the
+    second of the two House/Senate lines our House list merges (`house-reading:15005`).
+  - `stage:17422` (Taysan, ₱10M) is labelled a NEP line put back; it is the second line of the merged House row
+    `house-reading:12949`, in the House bill and the Senate version at ₱10M. The Senate page shows no NEP amount for it
+    (the NEP has it, ₱10M, PDF p. 612); this page does.
+

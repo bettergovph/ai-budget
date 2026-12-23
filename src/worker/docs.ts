@@ -1011,6 +1011,12 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>Double appropriations in the bicam</b>: <a href="${SITE}/bicam/2027/double-appropriations">a page</a> that follows
+      the Senate page's 116 pairs of DPWH lines funded twice into the bicameral conference committee report, and adds 9
+      pairs that became double in the report. 55 of the 125 pairs are double in the bicam (₱2.86B on their lines; the
+      Senate's version had 33). 30 of them are pairs the Senate had fixed: the bicam put the cut lines back at their House
+      amounts. Every funded line links its printed page in the report, with the report's wording. Data:
+      <code>bicam/2027/double-appropriations.json</code> and <code>.csv</code>. The API did not change.</li>
   <li><b>The landing page is the People's Budget Portal, built on the version Congress ratified</b>. It opens with
       the whole 2027 budget, ₱7.20 trillion: the ₱4.49 trillion of new appropriations in the bicam report and ₱2.71
       trillion of automatic appropriations, which standing laws set (the NEP's amounts), with the largest departments.
