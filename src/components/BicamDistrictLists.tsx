@@ -317,7 +317,7 @@ function placedTotals(placed: Record<string, BicamPlaced>) {
   for (const p of Object.values(placed)) {
     for (const k of ['rows', 'house_php', 'senate_php', 'bicam_php'] as const) {
       t[k] += p[k];
-      for (const o of PLACED_OFFICES) t.by_office[o][k] += p.by_office?.[o][k] ?? 0;
+      for (const o of PLACED_OFFICES) t.by_office[o][k] += p.by_office?.[o]?.[k] ?? 0;
     }
     t.put_back_rows += p.put_back_rows; t.put_back_php += p.put_back_php;
     t.left_out_rows += p.left_out_rows; t.left_out_php += p.left_out_php;
@@ -836,7 +836,7 @@ const PlacedCard = memo(function PlacedCard({ card, p }: { card: DistrictCard; p
               : statusRows((s) => (s === 'put_back' ? { rows: p.put_back_rows, house_php: 0, senate_php: 0, bicam_php: p.put_back_php }
                 : s === 'left_out' ? { rows: p.left_out_rows, house_php: p.left_out_php, senate_php: 0, bicam_php: 0 } : undefined), ['put_back', 'left_out'])}
           />
-          {p.by_office && p.by_basis && <PlacedHow byOffice={p.by_office} byBasis={p.by_basis} />}
+          {p.by_office?.own && p.by_basis && <PlacedHow byOffice={p.by_office} byBasis={p.by_basis} />}
         </div>
       ) : (
         <p className="hgab-dc-br-empty hgab-dp-none">No House bill project is placed in this district. Its office’s projects name other places, or none.</p>

@@ -262,7 +262,7 @@ export function listMetric(f: ListFigures | null, key: ListSortKey): number | nu
     case 'put_back': return f.put_back_php;
     case 'left_out': return f.left_out_php;
     case 'added': return f.added_php ?? null;
-    case 'own': case 'other_deo': case 'central': case 'regional': return f.by_office?.[key].bicam_php ?? null;
+    case 'own': case 'other_deo': case 'central': case 'regional': return f.by_office?.[key]?.bicam_php ?? null;
     default: return null;
   }
 }
