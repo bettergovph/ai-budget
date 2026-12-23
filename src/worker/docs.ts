@@ -1011,6 +1011,8 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>The Bicam's Browser has its own menu</b>: the General Summary, Volume I-A and Volume I-B (the summary's two
+      volumes), the four annexes (A-1 farm-to-market roads, A-3 HFEP, A-4 NIA, A-5 DPWH) and Changed in the bicam report.</li>
   <li><b>Congress has ratified the 2027 budget.</b> The House and the Senate ratified the bicameral conference committee
       report on 23 December; it goes to the President, who signs it into law and may veto items. The stage timeline marks
       Ratification done and a new Signing stage current; the landing page, the NEP overview, the Bicam pages and the API's

@@ -401,7 +401,8 @@ via add_pages.py; docs: "The bicam report's pages"). Corrections go in final-202
 **Section menu** (2026-12-23, Jason: "Under bicam we now need a subnav to have our pages similar to the Senate"):
 `BicamHeader` (`src/components/BicamBits.tsx`, the Senate's `SenateHeader` shape) on every bicam page: Overview
 (`/bicam/2027/overview`, `src/pages/BicamOverview.tsx`), Browser (BicamApp at `/bicam/2027`, `/d/*`, `/approved`, `/changes`),
-DPWH / Farm to Market / Health / Irrigation (`/bicam/2027/{dpwh,fmr,hfep,nia}`, `BicamProgram.tsx`, the Senate program
+the Browser is a dropdown (`BICAM_BROWSER`: General Summary, Volume I-A / I-B = `/bicam/2027#vol-ia` / `#vol-ib`, the four
+annex pages, `/approved`; links only, no pages of their own), DPWH / Farm to Market / Health / Irrigation (`/bicam/2027/{dpwh,fmr,hfep,nia}`, `BicamProgram.tsx`, the Senate program
 pages' shape: an Overview of totals, labels, regions, program lines and offices, and a DuckDB project list over
 `programs/<program>/projects.parquet` from `scripts/bicam/build_programs.py`, the last step of `run.sh`), Foreign-assisted (`/bicam/2027/foreign-assisted`,
 `BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
