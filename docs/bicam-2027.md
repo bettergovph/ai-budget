@@ -478,11 +478,19 @@ report as the newest column:
   (`PROGRAM_MOVE_GROUPS`: the Browser's labels plus "Same in all three" and "NEP only"), each linking to the list
   filtered to it; by region, by program line (HFEP: kind of budget) and by office (DPWH, NIA), with a diverging bar of
   the change and "projects changed".
-- **Projects**: DuckDB-Wasm over the program's parquet. Filters Region (`region=`), Bicam label (`mv=`, grouped like the
-  Browser's), Senate label (`st=`, the Senate's status; `none` = not in the Senate's list), program / kind of budget /
-  office chips from the Overview's tables, search (`q=`); sortable columns, pages of 50, a CSV of the filtered list.
-  Each title opens the project's row in the Browser; the Senate's status chip reads "Senate raised" etc. so it isn't
-  taken for what the bicam did; page links go to the NEP, House bill, Senate and bicam report PDFs.
+- **Projects**: DuckDB-Wasm over the program's parquet. **Bicam only** is on by default (Jason: "a "Bicam only"
+  filter for the projects that were in the budget to prevent confusion and it should be toggled by default"): only
+  projects with a budget in the report, the totals line reading "N projects in the bicam report · Bicam ₱X · the same
+  projects: NEP / House bill / Senate"; the button says how many it hides. Off (`all=1`) adds the projects the report
+  leaves out (stays removed, removed in the bicam, NEP only; `NOT_IN_BICAM`) and the totals against the House bill and
+  the Senate. Links to those labels (`bicamProgramList`) turn it off. Other filters: Region (`region=`), Bicam label
+  (`mv=`, grouped like the Browser's; the left-out labels only with Bicam only off), program / kind of budget / office
+  chips from the Overview's tables, search (`q=`); sortable columns, pages of 50, a CSV of the filtered list. No Senate
+  label: the bicam label's groups already say what the Senate did (its "removed" is always put back or stays removed;
+  added / restored → kept or removed in the bicam; raised / reduced → the Senate's, the House bill's or a new amount),
+  and the amounts' gaps show the rest. Each title opens the project's row in the Browser and carries the label in a
+  word (`PROGRAM_MOVE_SHORT`: Put back, Kept, New, Senate's, House's, Report only, Removed, Stays removed; the full label
+  as its tooltip; none for the same in all three). Page links go to the NEP, House bill, Senate and bicam report PDFs.
 
 Data: `scripts/bicam/build_programs.py` (last step of `run.sh`) writes `bicam/2027/programs/<program>/projects.parquet`
 and `summary.json`. It walks the bicam's `d/<dept>.json` for the annex's projects and joins the Senate build's
@@ -498,7 +506,8 @@ NIA 1,193 (₱18.8B; 30 without a region, the report's own). DuckDB-Wasm needs a
 
 Jason: "You can now remove the bicam browser header and "report out" notice to save space." The public Browser's
 title row (the h1, now for screen readers only) and the "Report out" notice (`Ongoing`) are gone: the sub-nav names the
-page, the totals bar follows it. The Files button stays on phones; the editor's header is unchanged.
+page, the totals bar follows it. The Files button stays on phones; the editor's header is unchanged. The label chips
+(`.bc-mv`) lost their left border (Jason: "The left border on the labels does not make sense").
 
 The Bicam tab, the drawer, `/bicam` and the Bicameral stage (`budget-stage.ts`) open the Overview; Ratification's note
 says the report is out. The new pages are in the sitemap and have their own titles (`seo.ts`). The executive report

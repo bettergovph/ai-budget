@@ -1015,7 +1015,7 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       committee report settled: whose amounts it took, the departments that change most, the four project lists against the
       House bill), Browser (the line-by-line page at <code>/bicam/2027</code>, now without its title row and notice), DPWH, Farm to
       Market, Health and Irrigation (each with an overview, by label, region, program line and office, and every project in a
-      filterable list with a CSV: <a href="${SITE}/bicam/2027/dpwh">DPWH</a>, <a href="${SITE}/bicam/2027/fmr">farm-to-market
+      filterable list with a CSV, the projects in the report by default: <a href="${SITE}/bicam/2027/dpwh">DPWH</a>, <a href="${SITE}/bicam/2027/fmr">farm-to-market
       roads</a>, <a href="${SITE}/bicam/2027/hfep">HFEP</a>, <a href="${SITE}/bicam/2027/nia">NIA</a>; the files are in
       <code>bicam/2027/programs/</code>), <a href="${SITE}/bicam/2027/foreign-assisted">Foreign-assisted</a> (every loan- and grant-financed line
       against the NEP, the House bill and the Senate, with a CSV) and About (<a href="${SITE}/bicam/2027/sources">Sources</a>, with
