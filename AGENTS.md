@@ -159,7 +159,13 @@ where to follow it. No data of its own: it reads the NEP index and hearings inde
 `versions.json`, current `overview.json` and `departments.json`, `compare/fap.json` and `compare/redflags.json`; each
 chapter renders when its files are in. Top nav (SiteHeader.tsx, and the drawer): Overview, Senate 2027, House Bill 2027,
 NEP 2027, then the rest; ten tabs keep one row down to 1,100px. When the bicameral conference reports, add it as a
-chapter and move the stage strip (budget-stage.ts).
+chapter and move the stage strip (budget-stage.ts). Since the committee report (2026-12-23, Jason: "The overview needs
+updating as well to include the bicam"), chapter 5 reads `bicam/2027/report.json`: "The conference settles one budget,
+and keeps the President's total" (the NEP's new appropriations to the peso; the lede says most of the rest of the NEP's
+₱7.20T is automatic appropriations, outside the bill), whose amount the report took where the chambers differ, the
+departments changed from the NEP, DPWH in all four versions, and the twelve departments furthest from the NEP with the
+House bill and Senate columns beside them. The NEP's unprogrammed is `NEP_UNPROGRAMMED` (₱111,984,494,000, the NEP's
+printed amount; our NEP data has none).
 
 ### FY2027 NEP microsite (`/2027`)
 

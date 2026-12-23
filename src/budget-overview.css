@@ -114,3 +114,5 @@
 @media (max-width: 560px) {
   .bo-figures li { border-left: 0; padding-left: 0; }
 }
+/* Chapter 5's first row: the whole budget, above the departments. */
+.bo-table tr.bo-table-total td { font-weight: 600; border-bottom: 2px solid var(--rule-strong, var(--ink-3)); }

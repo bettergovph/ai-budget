@@ -1011,6 +1011,14 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>The landing page and the Bicam overview follow the budget from the NEP to the bicam report</b>. The landing
+      page's fifth chapter now has what the bicameral conference settled: the report keeps the NEP's new appropriations to
+      the peso, takes the Senate's amount on 1,256 lines where the chambers differ and the House bill's on 258, and ends 37
+      of 43 departments and funds with another total than the NEP's, with the House bill and the Senate beside each. The
+      <a href="${SITE}/bicam/2027/overview">Bicam overview</a> is a summary of the budget as the report has it, with the NEP,
+      the House bill and the Senate beside every figure, a new "From the NEP to the bicam report" table, and a "Compare
+      with" switch (NEP, House bill, Senate) for the departments. The NEP's unprogrammed appropriations are its printed
+      ₱111,984,494,000, the same as the House bill's and the report's.</li>
   <li><b>Correction: bicam projects the report rewords or splits</b>. 51 DPWH lines in the bicam report (₱2.86B) were
       counted as projects only the report has, and the project they reprint showed as removed. Each is a NEP, House bill
       or Senate project the report prints in other words, other km posts, or as several lines (checked against the

@@ -4,10 +4,11 @@
  * storytelling page to go through the highlights and progress of the budget ... Make it very thorough").
  *
  * Six chapters, in the order the budget went: the President's proposal (NEP), the House hearings, the House bill, the
- * Senate's versions, what the bicameral conference has to settle, and how to follow it. Every figure is computed from
- * files the stage sections already publish (no data of its own): the NEP index and the hearings index (Worker API),
- * the House bill's line-by-line summary, PBC's red-flag basket (hgab-redflags.ts), and the Senate's versions, overview,
- * departments and red-flag files. No finding cards (Jason, 2026-12-11: "we can't do that otherwise we will be selective and
+ * Senate's versions, what the bicameral conference settled (since its committee report, 2026-12-23: the report's
+ * totals against the NEP, the House bill and the Senate; Jason: "The overview needs updating as well to include the
+ * bicam"), and how to follow it. Every figure is computed from files the stage sections already publish (no data of its
+ * own): the NEP index and the hearings index (Worker API), the House bill's line-by-line summary, PBC's red-flag basket
+ * (hgab-redflags.ts), the Senate's versions, overview and red-flag files, and the bicam report's figures (report.json). No finding cards (Jason, 2026-12-11: "we can't do that otherwise we will be selective and
  * biased, let's remove all cards for now"): the chapters show figures, rankings and tables only. A chapter whose data doesn't
  * load says so and the rest still read. Versions are compared, never added.
  */
@@ -18,16 +19,16 @@ import SiteFooter from '../components/SiteFooter';
 import { HgabStageStrip } from '../components/HgabBits';
 import { BUDGET_2027_STAGES } from '../lib/budget-stage';
 import { BICAM_ROOT } from '../lib/bicam';
+import { BICAM_OVERVIEW, bicamDeptPath, deptNep, loadBicamFigures, nepTotals, type BicamFigures } from '../lib/bicam-section';
 import { fetchHearings, type Hearing } from '../lib/hearings';
 import { loadNepIndex, type NepNationalIndex } from '../lib/nep2027';
 import { loadExplorerSummary, titleCase, type ExSummary } from '../lib/hgab-explorer';
 import { RED_FLAGS_ROOT, RED_FLAG_TOTALS } from '../lib/hgab-redflags';
 import {
-  SENATE_EXPLORER_ROOT, loadSenateDepartments, loadSenateOverview, loadSenateVersions, senateProgramPath,
-  type SenateDepartments, type SenateOverview, type SenateVersionsFile,
+  SENATE_EXPLORER_ROOT, loadSenateOverview, loadSenateVersions, senateProgramPath, type SenateOverview, type SenateVersionsFile,
 } from '../lib/senate';
 import { SENATE_CURRENT, SENATE_VERSIONS, senateVersionPath, versionDate } from '../lib/senate-versions';
-import { SENATE_RED_FLAGS_ROOT, loadSenateRedFlags, type SenateRedFlagsData } from '../lib/senate-redflags';
+import { loadSenateRedFlags, type SenateRedFlagsData } from '../lib/senate-redflags';
 import { pageMeta } from '../lib/seo';
 import '../nep2027.css';
 import '../hgab.css';
@@ -143,7 +144,7 @@ export default function BudgetOverview() {
   const hs = useLoad<ExSummary>(loadExplorerSummary);
   const sv = useLoad<SenateVersionsFile>(loadSenateVersions);
   const so = useLoad<SenateOverview>(() => loadSenateOverview());
-  const sd = useLoad<SenateDepartments>(() => loadSenateDepartments());
+  const bf = useLoad<BicamFigures>(loadBicamFigures);
   const srf = useLoad<SenateRedFlagsData>(loadSenateRedFlags);
 
   const cur = SENATE_CURRENT;
@@ -244,21 +245,25 @@ export default function BudgetOverview() {
         {/* ---------------------------------------------- chapter 5: bicameral */}
         <Chapter
           id="bo-bicam" no={5} when={`${bicam?.when ?? 'Done'}: the bicameral conference · its committee report ratified 23 December`}
-          title="What the bicameral conference had to settle"
+          title={bf.data && bf.data.totals.programmed.bicam === bf.data.totals.programmed.nep
+            ? 'The conference settles one budget, and keeps the President’s total'
+            : 'The bicameral conference settles one budget'}
           lede={<>
-            The conference committee, members of both chambers, has reconciled the House bill and the Senate’s version into one text, and
-            both chambers ratified its committee report on 23 December; the President signs it into law and may veto items. Neither
-            version could go above what the President recommended, so the conference was about where the budget goes, line by line and project
-            by project, red-flag lines included. Below, the two versions it started from; the Bicam page has what it changed.
+            The conference committee, members of both chambers, reconciled the House bill and the Senate’s version into one text, and
+            both chambers ratified its committee report on 23 December; the President signs it into law and may veto items.
+            {bf.data ? <>
+              {' '}The report keeps the NEP’s new appropriations{bf.data.totals.programmed.bicam === bf.data.totals.programmed.nep ? ' to the peso' : ''}:{' '}
+              {words(bf.data.totals.programmed.bicam)} programmed and {words(bf.data.totals.unprogrammed.bicam)} unprogrammed
+              {nep.data ? <> (most of the rest of the {words(nep.data.national.amount)} is automatic appropriations, such as interest on the debt, which the
+              law sets and the bill doesn’t carry)</> : null}. What it decides is where the budget goes, line by line and project by project.
+            </> : null}
           </>}
           more={[
-            { to: BICAM_ROOT, label: 'The Bicam, line by line' },
-            { to: '/senate/2027/explorer', label: 'Every department, House bill against Senate' }, { to: SENATE_RED_FLAGS_ROOT, label: 'Red flags in both versions' },
+            { to: BICAM_OVERVIEW, label: 'The bicam report, in all four versions' }, { to: BICAM_ROOT, label: 'Every line in the Browser' },
+            { to: '/bicam/2027/leaderboard', label: 'The bicam leaderboards' },
           ]}
         >
-          {sd.data && so.data ? (
-            <BicamChapter deps={sd.data} o={so.data} rf={srf.data} />
-          ) : <Waiting failed={sd.failed || so.failed} what="the two versions" />}
+          {bf.data ? <BicamChapter r={bf.data} /> : <Waiting failed={bf.failed} what="the bicam report" />}
         </Chapter>
 
         {/* -------------------------------------------------- chapter 6: follow */}
@@ -287,6 +292,7 @@ export default function BudgetOverview() {
             <li>The hearings: the House Committee on Appropriations’ published recordings, transcribed. <Link to="/hearings">The hearings</Link></li>
             <li>The House bill: House Bill 10858 as approved on third reading, read line by line and matched to the NEP. <Link to="/hgab/2027/sources">Sources</Link></li>
             <li>The Senate: the Senate Committee on Finance’s documents for each version, read and matched to the House bill. <Link to="/senate/2027/sources">Sources</Link></li>
+            <li>The bicam report: the bicameral conference committee report on House Bill 10858, read line by line and project by project and matched to the House bill and the Senate’s version. <Link to="/bicam/2027/methodology">How we read it</Link></li>
             <li>Red flags: the People’s Budget Coalition’s red-flag basket, followed through each stage in our data. <Link to={RED_FLAGS_ROOT}>The basket</Link></li>
           </ul>
           <p>
@@ -296,7 +302,7 @@ export default function BudgetOverview() {
           </p>
         </section>
       </main>
-      <SiteFooter source="SOURCES: NEP 2027 (DBM) · HOUSE BILL 10858 · THE SENATE'S VERSIONS OF HB 10858" />
+      <SiteFooter source="SOURCES: NEP 2027 (DBM) · HOUSE BILL 10858 · THE SENATE'S VERSIONS OF HB 10858 · THE BICAMERAL CONFERENCE COMMITTEE REPORT" />
     </>
   );
 }
@@ -444,36 +450,47 @@ function SenateChapter({ o, vs }: { o: SenateOverview; vs: SenateVersionsFile | 
 // Chapter 5: the bicameral conference
 // ---------------------------------------------------------------------------
 
-function BicamChapter({ deps, o, rf }: { deps: SenateDepartments; o: SenateOverview; rf: SenateRedFlagsData | null }) {
-  const cur = SENATE_CURRENT;
-  const rows = deps.departments.filter((d) => d.roman && d.house != null && d.senate != null);
-  const differ = rows.filter((d) => (d.senate ?? 0) !== (d.house ?? 0));
-  const gap = differ.reduce((a, d) => a + Math.abs((d.senate ?? 0) - (d.house ?? 0)), 0);
-  const top = [...differ].sort((a, b) => Math.abs((b.senate ?? 0) - (b.house ?? 0)) - Math.abs((a.senate ?? 0) - (a.house ?? 0))).slice(0, 12);
-  const rfDiffer = rf ? rf.lines.filter((l) => l.by && l.by[cur.key] !== l.house).length : 0;
+/** The bicam report against the NEP, with both chambers' versions beside it: whose amount it took where they differed,
+ *  and the departments that end furthest from the NEP, through each version. */
+function BicamChapter({ r }: { r: BicamFigures }) {
+  const L = r.followed.lines;
+  const N = nepTotals(r.totals);
+  const P = r.programs.dpwh;
+  const nepChanged = r.departments.filter((d) => d.bicam !== deptNep(d)).length;
+  const top = [...r.departments].filter((d) => d.bicam !== deptNep(d))
+    .sort((a, b) => Math.abs(b.bicam - deptNep(b)) - Math.abs(a.bicam - deptNep(a))).slice(0, 12);
   return (
     <>
       <ul className="bo-figures">
-        {rf && <li><b>{n(rfDiffer)}</b><span>of PBC’s {n(rf.lines.filter((l) => l.by).length)} red-flag lines differ</span></li>}
-        <li><b>{n(differ.length)}</b><span>of {n(rows.length)} departments and funds differ</span></li>
-        <li><b>{short(gap / 2)}</b><span>moved between departments and funds, House bill to Senate</span></li>
-        <li><b>{n(o.provisions)}</b><span>Senate amendments to the provisions</span></li>
+        <li><b>{n(L.senate.n)}</b><span>lines where the chambers differ take the Senate’s amount</span></li>
+        <li><b>{n(L.house.n)}</b><span>take the House bill’s; {n(L.between.n + L.neither.n)} another</span></li>
+        <li><b>{n(nepChanged)}</b><span>of {n(r.departments.length)} departments and funds end with another total than the NEP’s</span></li>
+        <li><b>{short(P.bicam)}</b><span>for DPWH projects: NEP {short(P.nep)}, House bill {short(P.house)}, Senate {short(P.senate)}</span></li>
       </ul>
-      <h3 className="bo-h3">The largest differences, department by department</h3>
+      <h3 className="bo-h3">From the NEP to the bicam report, department by department</h3>
       <div className="nep-table-wrap">
         <table className="nep-table bo-table">
           <thead>
-            <tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate, {cur.short}</th><th className="num">Senate vs House</th></tr>
+            <tr><th>Department or fund</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th><th className="num">Bicam report</th><th className="num">Bicam vs NEP</th></tr>
           </thead>
           <tbody>
+            <tr className="bo-table-total">
+              <td className="nep-td-name">The whole budget</td>
+              <td className="num nep-td-base">{short(N.total)}</td>
+              <td className="num">{short(r.totals.total.house)}</td>
+              <td className="num">{short(r.totals.total.senate)}</td>
+              <td className="num"><b>{short(r.totals.total.bicam)}</b></td>
+              <td className="num">{r.totals.total.bicam === N.total ? 'the same' : signed(r.totals.total.bicam - N.total)}</td>
+            </tr>
             {top.map((d) => {
-              const g = (d.senate ?? 0) - (d.house ?? 0);
+              const g = d.bicam - deptNep(d);
               return (
-                <tr key={d.name}>
-                  <td className="nep-td-name">{d.id ? <Link to={`/senate/2027/explorer/${d.id}`}>{deptName(d.name)}</Link> : deptName(d.name)}</td>
-                  <td className="num nep-td-base">{d.nep != null ? short(d.nep) : '—'}</td>
+                <tr key={d.id}>
+                  <td className="nep-td-name"><Link to={bicamDeptPath(d.id)}>{deptName(d.name)}</Link></td>
+                  <td className="num nep-td-base">{short(deptNep(d))}</td>
                   <td className="num">{short(d.house)}</td>
                   <td className="num">{short(d.senate)}</td>
+                  <td className="num"><b>{short(d.bicam)}</b></td>
                   <td className={`num ${g < 0 ? 'bo-down' : 'bo-up'}`}>{signed(g)}</td>
                 </tr>
               );
@@ -481,6 +498,10 @@ function BicamChapter({ deps, o, rf }: { deps: SenateDepartments; o: SenateOverv
           </tbody>
         </table>
       </div>
+      <p className="bo-text">
+        The twelve departments and funds whose bicam total ends furthest from the NEP’s. The NEP’s whole budget here is its
+        new appropriations, unprogrammed included ({short(N.unprogrammed)}, the same in the House bill and the report).
+      </p>
     </>
   );
 }
