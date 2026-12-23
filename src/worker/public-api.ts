@@ -1242,6 +1242,8 @@ export async function handlePublicApi(request: Request, env: Env, url: URL): Pro
       return okLive(await bicamDepartment(env, pathSegment(m[1]), {
         changed: decided === "true" ? true : decided === "false" ? false : undefined,
         differ: (differ ?? undefined) as "nep-house" | "house-senate" | undefined,
+        senateStatus: sp.get("senate_status") || undefined,
+        bicamMove: sp.get("bicam_move") || undefined,
         query: sp.get("q") ?? undefined,
         limit: intParam(sp.get("limit"), 500, 1, 5000),
         cursor: sp.get("cursor"),

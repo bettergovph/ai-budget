@@ -911,6 +911,8 @@ const BICAM_PATHS = {
         { name: "id", in: "path", required: true, schema: { type: "string" }, description: "Department id, e.g. department-of-health" },
         { name: "changed", in: "query", schema: { type: "boolean" }, description: "Only lines the bicam report changed from the House bill (true) or left unchanged (false); `decided` is the old name and still works" },
         { name: "differ", in: "query", schema: { type: "string", enum: ["nep-house", "house-senate"] }, description: "Only lines where these two versions differ" },
+        { name: "senate_status", in: "query", schema: { type: "string", enum: ["unchanged", "renamed", "raised", "reduced", "cut", "added", "restored", "nep_only"] }, description: "Only projects with this Senate label (cut = removed by the Senate)" },
+        { name: "bicam_move", in: "query", schema: { type: "string", enum: ["put_back", "stays_removed", "removed", "kept_insertion", "insertion_new_amount", "senate_amount", "house_amount", "new_amount", "put_back_nep", "added"] }, description: "Only projects the bicam treated so: put_back (removed by the Senate, back in the bicam report), stays_removed, removed, kept_insertion, insertion_new_amount, senate_amount, house_amount, new_amount, put_back_nep, added" },
         { name: "q", in: "query", schema: { type: "string" }, description: "Words in the headings, a project's title, office or region" },
         { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 5000, default: 500 } },
         bicamCursor,

@@ -480,6 +480,52 @@ export const STATUS_LABEL: Record<string, string> = {
   cut: 'Removed by the Senate', added: 'Inserted by the Senate', restored: 'Put back by the Senate (NEP)', nep_only: 'NEP only',
 };
 
+/**
+ * What the bicameral conference did with a project, against the House bill and the Senate's version (Jason, 2026-12-23:
+ * "we have the label "Removed by the Senate" but which eventually made it to bicam, we need to add multiple labels for
+ * those various transitions"). From the four amounts; null where there's nothing to say (the same in all three, or in
+ * the NEP only and not in the report). The Senate's own step keeps its label (`st`, STATUS_LABEL).
+ */
+export type BicamMove =
+  | 'put_back' | 'put_back_nep' | 'stays_removed' | 'removed' | 'kept_insertion' | 'insertion_new_amount' | 'added'
+  | 'senate_amount' | 'house_amount' | 'new_amount';
+export function bicamMove(x: { n: number; h: number; s: number; b: number }, b = x.b): BicamMove | null {
+  const { n, h, s } = x;
+  if (!h && !s) return b ? (n ? 'put_back_nep' : 'added') : null;
+  if (!b) return h && !s ? 'stays_removed' : 'removed';
+  if (h && !s) return 'put_back';
+  if (!h) return b === s ? 'kept_insertion' : 'insertion_new_amount';
+  if (b === h && b === s) return null;
+  if (b === s) return 'senate_amount';
+  if (b === h) return 'house_amount';
+  return 'new_amount';
+}
+/** In the order the filter lists them. */
+export const MOVE_LABEL: Record<BicamMove, string> = {
+  put_back: 'Put back in the bicam',
+  stays_removed: 'Stays removed in the bicam',
+  removed: 'Removed in the bicam',
+  kept_insertion: 'Kept in the bicam',
+  insertion_new_amount: 'Kept in the bicam, new amount',
+  senate_amount: 'Senate amount in the bicam',
+  house_amount: 'House amount in the bicam',
+  new_amount: 'New amount in the bicam',
+  put_back_nep: 'Put back in the bicam (NEP)',
+  added: 'Bicam report only',
+};
+export const MOVE_TITLE: Record<BicamMove, string> = {
+  put_back: 'The Senate removed it; the bicam report has it.',
+  stays_removed: 'The Senate removed it, and the bicam report doesn’t have it either.',
+  removed: 'In the Senate’s version, but not in the bicam report.',
+  kept_insertion: 'In the Senate’s version but not the House bill (inserted or put back by the Senate); the bicam report keeps it at the Senate’s amount.',
+  insertion_new_amount: 'In the Senate’s version but not the House bill (inserted or put back by the Senate); the bicam report keeps it at another amount.',
+  senate_amount: 'The House bill and the Senate differ; the bicam report takes the Senate’s amount.',
+  house_amount: 'The House bill and the Senate differ; the bicam report takes the House bill’s amount.',
+  new_amount: 'The bicam report’s amount is neither the House bill’s nor the Senate’s.',
+  put_back_nep: 'In the NEP only (neither the House bill nor the Senate had it); the bicam report has it.',
+  added: 'In the bicameral conference committee report (the GAA as enrolled), but not a project in the NEP, the House bill or the Senate’s version as we read them: the conference added it, or renamed or moved one of theirs.',
+};
+
 export const pdfHref = (doc: string, page: number) => {
   const folder = doc.startsWith('senate-') ? 'senate/2027/pdf' : 'hgab/2027/pdf';
   return `${dataUrl(`${folder}/${doc}.pdf`)}#page=${page}`;

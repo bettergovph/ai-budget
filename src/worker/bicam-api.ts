@@ -22,7 +22,7 @@
  */
 import { ApiError } from "./public-api";
 import {
-  BICAM_FINAL, CLASS_LABEL, DELAYED_TEXT, STATUS_LABEL, UNPROGRAMMED, applyEntries, delayedOf, approvalCounts, baseFor, deptTotal, finalAt,
+  BICAM_FINAL, CLASS_LABEL, DELAYED_TEXT, MOVE_LABEL, STATUS_LABEL, UNPROGRAMMED, bicamMove, applyEntries, delayedOf, approvalCounts, baseFor, deptTotal, finalAt,
   isProject, itemDecided, publicValue, staticValues, walkItems,
   type BDept, type BItem, type BOverview, type BValue, type Values,
 } from "../lib/bicam";
@@ -222,6 +222,9 @@ export async function bicamOverview(env: BicamApiEnv) {
 export interface BicamDeptOpts {
   /** Final: changed from the House bill (true) or unchanged (false); live: approved or not. */
   changed?: boolean;
+  /** Only projects with this Senate label (`senate_status`) or this bicam label (`bicam_move`). */
+  senateStatus?: string;
+  bicamMove?: string;
   differ?: "nep-house" | "house-senate";
   query?: string;
   limit: number;
@@ -265,6 +268,8 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       if (!setByProjects) { decidedHere += d.k; carriedHere += d.c; }
       // Final: changed from the House bill (every line is settled); live, approved.
       if (opts.changed != null && (BICAM_FINAL ? status === "changed" : decided) !== opts.changed) continue;
+      if (opts.senateStatus && (!isProj || x.st !== opts.senateStatus)) continue;
+      if (opts.bicamMove && (!isProj || bicamMove(x, publicValue(x, values, base)) !== opts.bicamMove)) continue;
       if (opts.differ === "nep-house" && x.n === x.h) continue;
       if (opts.differ === "house-senate" && x.h === x.s) continue;
       const headings = path.map((n) => n.l);
@@ -320,6 +325,8 @@ function itemRow(x: BItem, c: {
       id: x.id, kind: "project", parent_id: c.parent, agency: c.agency, headings: c.headings,
       title: x.t, house_title: x.ht ?? null, region: x.r ?? null, office: x.of ?? null,
       senate_status: x.st ?? null, senate_status_label: x.st ? STATUS_LABEL[x.st] ?? x.st : null,
+      // What the bicam did with it, against the House bill and the Senate (a project the Senate removed may be back).
+      ...(BICAM_FINAL ? (() => { const m = bicamMove(x, c.bicam); return { bicam_move: m, bicam_move_label: m ? MOVE_LABEL[m] : null }; })() : {}),
       senate_documents_pending: x.u === 1, only_in: x.o ?? null,
       nep_php: x.n, house_php: x.h, senate_php: x.s, bicam_php: c.bicam,
       status: c.status, ...approval(c), pdf_pages: pages,

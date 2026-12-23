@@ -808,7 +808,13 @@ more), how many lines the bicam report changed from the House bill, every depart
 <p>One department's lines (an expense class at the deepest level the bill prints) and projects (DPWH's one by one;
 farm-to-market roads, NIA and HFEP under the line they make up, <code>parent_id</code>), each with its headings, the
 four amounts, <code>status</code> (<code>changed</code> or <code>unchanged</code> from the House bill) and PDF pages (<code>pdf_pages.nep</code>,
-<code>.house</code>, <code>.senate</code>); a line its projects make up has <code>projects_changed</code>. Parameters: <code>changed</code>
+<code>.house</code>, <code>.senate</code>); a line its projects make up has <code>projects_changed</code>. A project also has
+its Senate label (<code>senate_status</code>: <code>cut</code> is removed by the Senate) and what the bicam did with it,
+<code>bicam_move</code>: <code>put_back</code> (removed by the Senate, back in the bicam report), <code>stays_removed</code>,
+<code>removed</code>, <code>kept_insertion</code>, <code>insertion_new_amount</code>, <code>senate_amount</code>,
+<code>house_amount</code>, <code>new_amount</code>, <code>put_back_nep</code> or <code>added</code> (the report only), or
+<code>null</code> (the same in all three). Parameters: <code>senate_status</code> and <code>bicam_move</code> (only projects
+with that label), <code>changed</code>
 (<code>true</code>: only what the bicam report changed from the House bill; <code>false</code>: only what it left unchanged;
 <code>decided</code>, the old name, still works),
 <code>differ</code> (<code>nep-house</code> or <code>house-senate</code>: only lines where those two versions differ),
@@ -1018,6 +1024,11 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       the encoders' approvals); the counts are <code>changed</code> / <code>unchanged</code>, the filter <code>changed=true</code>
       (<code>decided</code> still works); <code>approved</code> and <code>approved_at</code> are gone. <code>/changes</code> is now
       the history of how the amounts were encoded. The Bicam page says “changed” and “unchanged” too.</li>
+  <li><b>What the bicam did with each project.</b> A project the Senate removed may be back in the bicam report: every
+      project now has a second label after the Senate's, such as “Put back in the bicam”, “Stays removed in the bicam”,
+      “Kept in the bicam” (a Senate insertion) or “House amount in the bicam”. The annex pages (DPWH, farm-to-market roads,
+      NIA, HFEP) filter by both labels, and the CSV has them. API: <code>bicam_move</code> on each project, and the
+      <code>senate_status</code> and <code>bicam_move</code> filters.</li>
 </ul>
 
 <h3>15 December 2026</h3>

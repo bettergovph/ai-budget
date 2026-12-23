@@ -22,6 +22,7 @@ import SiteFooter from './SiteFooter';
 import { useMember } from '../lib/hgab-review-member';
 import {
   BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_FINAL, BICAM_ROOT, BICAM_TITLE, BicamApiError, finalAt, staticValues, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
+  bicamMove, MOVE_LABEL, MOVE_TITLE, type BicamMove,
   applyEntries, baseFor, deptDecided, deptTotal, editedCount, itemDecided, nodeDecided, sumDecided, fetchLog, fetchLogSince, fetchMe, fetchState, globalBase, isEditable,
   isApproved, isCarried, isDecided, isEdited, isProject, itemLabel, approvalCounts, postBulk, nodePublic, publicValue, itemValue, loadDept, loadOverview, nodeSums, parseAmount, pdfHref, peso, postEdit,
   postSetting, postUndo, short, signedShort, startOf, walkItems,
@@ -853,18 +854,34 @@ function itemMatches(x: BItem, f: Filter, values: Values): boolean {
   }
 }
 
-interface ViewOpts { filter: Filter; q: string; focus: ((n: BNode, x?: BItem) => boolean) | null }
+/**
+ * An annex's label filters (Jason, 2026-12-23: "For the annexes I would like to have those labels as part of the filters
+ * as well"): a project's Senate label (`st`) and what the bicam did with it (bicamMove). URL `st` and `mv`.
+ */
+interface Tags { st: string | null; mv: string | null }
+const tagsOn = (t?: Tags): t is Tags => !!t && !!(t.st || t.mv);
+function tagOk(x: BItem, t: Tags): boolean {
+  if (!isProject(x)) return false;
+  if (t.st && (x.st ?? '') !== t.st) return false;
+  if (t.mv && (bicamMove(x) ?? '') !== t.mv) return false;
+  return true;
+}
+/** The Senate's labels, in the filter's order. */
+const ST_ORDER = ['cut', 'added', 'restored', 'raised', 'reduced', 'renamed', 'unchanged', 'nep_only'];
+
+interface ViewOpts { filter: Filter; q: string; focus: ((n: BNode, x?: BItem) => boolean) | null; tags?: Tags }
 
 /** Which nodes and items show under a filter, a search or an annex's focus: a node shows when anything under it does. */
 function visibility(d: BDept, o: ViewOpts, values: Values) {
   const show = new WeakSet<object>();
   const q = o.q.trim().toLowerCase();
-  const active = o.filter !== 'all' || !!q || !!o.focus;
+  const tags = tagsOn(o.tags) ? o.tags : null;
+  const active = o.filter !== 'all' || !!q || !!o.focus || !!tags;
+  // With labels picked, a line shows only through its projects (lines have no labels).
+  const ok = (x: BItem) => itemMatches(x, o.filter, values) && (!tags || tagOk(x, tags));
   const match = (x: BItem, path: BNode[]) => {
     if (o.focus && !o.focus(path[path.length - 1], x)) return false;
-    if (!itemMatches(x, o.filter, values)) {
-      if (isProject(x) || !x.pj?.some((p) => itemMatches(p, o.filter, values))) return false;
-    }
+    if (!ok(x) && (isProject(x) || !x.pj?.some(ok))) return false;
     if (!q) return true;
     const text = isProject(x) ? `${x.t} ${x.ht ?? ''} ${x.of ?? ''} ${x.r ?? ''}` : '';
     return text.toLowerCase().includes(q) || path.some((n) => n.l.toLowerCase().includes(q))
@@ -886,7 +903,7 @@ function visibility(d: BDept, o: ViewOpts, values: Values) {
     if (walk(a.tree, [{ k: 'agency', l: a.name, n: 0, h: 0, s: 0, b: 0 }])) show.add(a);
   }
   // Opening everything that matches: a filter or a search, when that's few enough rows to draw.
-  return { show, active, count, auto: (o.filter !== 'all' || !!q) && count <= 1500 };
+  return { show, active, count, auto: (o.filter !== 'all' || !!q || !!tags) && count <= 1500 };
 }
 
 function nodeKeys(d: BDept): WeakMap<object, string> {
@@ -910,6 +927,9 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
   const [loaded, setLoaded] = useState<{ id: string; dept?: BDept; err?: string } | null>(null);
   const [params, setParams] = useSearchParams();
   const filter = fixedFilter ?? asFilter(params.get('f'));
+  const tagSt = annex ? params.get('st') : null;
+  const tagMv = annex ? params.get('mv') : null;
+  const tags = useMemo<Tags | undefined>(() => (tagSt || tagMv ? { st: tagSt, mv: tagMv } : undefined), [tagSt, tagMv]);
   const [q, setQ] = useState(params.get('q') ?? '');
   const [more, setMore] = useState<Set<string>>(new Set());
   const [panel, setPanel] = useState<{ x: BItem; label: string } | null>(null);
@@ -967,9 +987,18 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
   const cache = useMemo(() => new WeakMap<object, Sums>(), [values, base]); // eslint-disable-line react-hooks/exhaustive-deps
   const dcache = useMemo(() => new WeakMap<object, Decided>(), [values]); // eslint-disable-line react-hooks/exhaustive-deps
   const pcache = useMemo(() => new WeakMap<object, PublicSums>(), [values, base]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vis = useMemo(() => (dept ? visibility(dept, { filter, q, focus: focus ?? null }, values) : null),
+  const vis = useMemo(() => (dept ? visibility(dept, { filter, q, focus: focus ?? null, tags }, values) : null),
     // The changed filter follows the values; the rest don't.
-    [dept, filter, q, focus, ['approved', 'unapproved', 'decided', 'carried'].includes(filter) ? values : null]); // eslint-disable-line react-hooks/exhaustive-deps
+    [dept, filter, q, focus, tags, ['approved', 'unapproved', 'decided', 'carried'].includes(filter) ? values : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The annex's projects (DPWH's are items; the others' sit under the line they make up), for the label filters' counts.
+  const annexProjects = useMemo(() => {
+    const out: BProject[] = [];
+    if (!dept || !annex || !focus) return out;
+    for (const a of dept.agencies) {
+      for (const { x, path, parent } of walkItems(a.tree)) if (isProject(x) && focus(path[path.length - 1], parent ?? x)) out.push(x);
+    }
+    return out;
+  }, [dept, annex, focus]);
 
   if (err) return <p className="bc-error">{err}</p>;
   if (!dept || !row || !vis) return <p className="bc-empty">Loading {row ? titleCase(row.name) : 'the department'}…</p>;
@@ -978,6 +1007,7 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
   const isOpen = (k: string) => (vis.auto ? !expanded.has(`closed:${k}`) : expanded.has(k));
   const toggleOpen = (k: string) => (vis.auto ? toggle(`closed:${k}`) : toggle(k));
   const setFilter = (f: Filter) => { const p = new URLSearchParams(params); if (f === 'all') p.delete('f'); else p.set('f', f); p.delete('item'); setParams(p, { replace: true }); };
+  const setTag = (key: 'st' | 'mv', v: string) => { const p = new URLSearchParams(params); if (v) p.set(key, v); else p.delete(key); p.delete('item'); setParams(p, { replace: true }); };
   const deptBicam = dept.agencies.reduce((a, ag) => a + ag.tree.reduce((b, n) => b + nodeSums(n, values, base, cache).b, 0), 0);
   const totals = focus ? annexTotals(dept, focus, values, base) : { n: dept.nep, h: dept.house, s: dept.senate, b: deptBicam };
 
@@ -1022,7 +1052,7 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
       onPanel={() => setPanel({ x, label })} pjOpen={!isProject(x) && !!x.pj?.length ? isOpen(`pj:${x.id}`) : undefined}
       onPj={() => toggleOpen(`pj:${x.id}`)} />);
     if (!isProject(x) && x.pj?.length && isOpen(`pj:${x.id}`)) {
-      const ps = x.pj.filter((p) => !vis.active || itemMatches(p, filter, values) || !!q);
+      const ps = x.pj.filter((p) => !vis.active || ((itemMatches(p, filter, values) || !!q) && (!tags || tagOk(p, tags))));
       const k = `pj:${x.id}`;
       const lim = more.has(k) ? ps.length : ITEM_LIMIT;
       for (const p of ps.slice(0, lim)) {
@@ -1097,13 +1127,17 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
               <button key={f.key} type="button" title={f.title} className={`bc-filter ${filter === f.key ? 'on' : ''}`} onClick={() => setFilter(f.key)}>{f.label}</button>
             ))}
           </div>
+          {annex && annexProjects.length > 0 && <LabelFilters projects={annexProjects} st={tagSt} mv={tagMv} onPick={setTag} />}
           <input className="bc-search" type="search" placeholder={annex ? 'Find a project, a place, an office' : 'Find a line or heading'}
             value={q} onChange={(e) => setQ(e.target.value)} />
           <DeptBase deptId={deptId} />
           {canEdit && <DelayedToggle deptId={deptId} />}
           <button type="button" className="bc-btn" onClick={() => download(`bettergov-bicam-2027-${deptId}${annex ? `-${annex.key}` : ''}.csv`, [csvHead(editorView), ...deptCsvRows(dept, values, editorView, focus ?? undefined)])}>CSV</button>
         </div>
-        {(filter !== 'all' || q.trim()) && (
+        {tags && !q.trim() ? (() => {
+          const m = annexProjects.filter((p) => tagOk(p, tags) && itemMatches(p, filter, values)).length;
+          return <p className="bc-note">{m.toLocaleString()} {m === 1 ? 'project matches' : 'projects match'}{vis.auto ? '.' : ': open the headings to see them.'}</p>;
+        })() : (filter !== 'all' || q.trim() || tags) && (
           <p className="bc-note">{vis.count.toLocaleString()} {vis.count === 1 ? 'line or project matches' : 'lines and projects match'}{vis.auto ? '.' : ': open the headings to see them.'}</p>
         )}
         {canEdit ? (
@@ -1246,6 +1280,49 @@ function DelayedToggle({ deptId }: { deptId: string }) {
   );
 }
 
+/** An annex's two label filters, each counting what the other leaves. */
+function LabelFilters({ projects, st, mv, onPick }: {
+  projects: BProject[]; st: string | null; mv: string | null; onPick: (key: 'st' | 'mv', v: string) => void;
+}) {
+  const { stCounts, stAll, mvCounts, mvAll } = useMemo(() => {
+    const stCounts = new Map<string, number>();
+    const mvCounts = new Map<string, number>();
+    let stAll = 0;
+    let mvAll = 0;
+    for (const p of projects) {
+      const m = bicamMove(p);
+      if (!mv || m === mv) { stAll++; if (p.st) stCounts.set(p.st, (stCounts.get(p.st) ?? 0) + 1); }
+      if (!st || p.st === st) { mvAll++; if (m) mvCounts.set(m, (mvCounts.get(m) ?? 0) + 1); }
+    }
+    return { stCounts, stAll, mvCounts, mvAll };
+  }, [projects, st, mv]);
+  const n = (v = 0) => v.toLocaleString();
+  return (
+    <span className="bc-labels" role="group" aria-label="Labels">
+      <label className="bc-base" title="What the Senate did with the project, against the House bill">
+        <span>Senate</span>
+        <select value={st ?? ''} onChange={(e) => onPick('st', e.target.value)}>
+          <option value="">Any label ({n(stAll)})</option>
+          {ST_ORDER.filter((k) => stCounts.get(k) || st === k).map((k) => (
+            <option key={k} value={k}>{STATUS_LABEL[k]} ({n(stCounts.get(k))})</option>
+          ))}
+        </select>
+      </label>
+      {BICAM_FINAL && (
+        <label className="bc-base" title="What the bicam report did with the project, against the House bill and the Senate’s version">
+          <span>Bicam</span>
+          <select value={mv ?? ''} onChange={(e) => onPick('mv', e.target.value)}>
+            <option value="">Any label ({n(mvAll)})</option>
+            {(Object.keys(MOVE_LABEL) as BicamMove[]).filter((k) => mvCounts.get(k) || mv === k).map((k) => (
+              <option key={k} value={k} title={MOVE_TITLE[k]}>{MOVE_LABEL[k]} ({n(mvCounts.get(k))})</option>
+            ))}
+          </select>
+        </label>
+      )}
+    </span>
+  );
+}
+
 function DeptBase({ deptId }: { deptId: string }) {
   const { values, me, setBase, editorView } = useLive();
   const own = values.get(`set:base:${deptId}`)?.text as Base | null | undefined;
@@ -1303,7 +1380,10 @@ function ItemTags({ x }: { x: BItem }) {
   if (isProject(x)) {
     if (x.st && x.st !== 'unchanged' && x.st !== 'renamed') tags.push(<span key="st" className={`bc-chip bc-st-${x.st}`}>{STATUS_LABEL[x.st] ?? x.st}</span>);
     if (x.u) tags.push(<span key="u" className="bc-chip" title="The Senate’s documents for this project are pending submission to its official portals.">Pending documents</span>);
-    if (x.o === 'gaa') tags.push(<span key="o" className="bc-chip bc-chip-bicam" title={GAA_ONLY}>Bicam report only</span>);
+    // What the bicam did with it, after the Senate's label (a project the Senate removed may be back in the report).
+    const mv = BICAM_FINAL ? bicamMove(x) : null;
+    if (mv) tags.push(<span key="mv" className={`bc-chip bc-mv bc-mv-${mv}`} title={MOVE_TITLE[mv]}>{MOVE_LABEL[mv]}</span>);
+    if (x.o === 'gaa' && mv !== 'added') tags.push(<span key="o" className="bc-chip bc-chip-bicam" title={GAA_ONLY}>Bicam report only</span>);
   } else {
     if (x.o === 'senate') tags.push(<span key="o" className="bc-chip bc-chip-senate">Senate insertion</span>);
     if (x.o === 'nep') tags.push(<span key="o" className="bc-chip bc-st-nep_only">NEP only</span>);
@@ -1472,7 +1552,7 @@ function ItemPanel({ x, label, dept, base, onClose }: { x: BItem; label: string;
       <aside className="bc-panel" role="dialog" aria-label="History" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="bc-panel-x" onClick={onClose} aria-label="Close">×</button>
         <h3>{isProject(x) ? x.t : label}</h3>
-        {isProject(x) && <p className="bc-muted">{[x.of, x.r].filter(Boolean).join(', ')}{x.st ? ` · ${STATUS_LABEL[x.st] ?? x.st}` : ''}</p>}
+        {isProject(x) && <p className="bc-muted">{[x.of, x.r].filter(Boolean).join(', ')}{x.st ? ` · ${STATUS_LABEL[x.st] ?? x.st}` : ''}{BICAM_FINAL && bicamMove(x) ? ` · ${MOVE_LABEL[bicamMove(x)!]}` : ''}</p>}
         {!isProject(x) && <p className="bc-muted">{label}</p>}
         <p><Pages x={x} /></p>
         <dl className="bc-panel-amounts">
@@ -1629,7 +1709,8 @@ function LogView() {
 // The public's bicam column is the amount as it stands (a line not decided carries over its starting amount).
 // Final: `changed` (yes where the bicam report's amount differs from the House bill's) instead of when and whether approved.
 const csvHead = (full: boolean) => ['department', 'agency', 'headings', 'item_id', 'kind', 'class', 'title', 'nep', 'house', 'senate', 'bicam',
-  ...(BICAM_FINAL ? ['changed'] : ['changed_at', full ? 'approved' : 'decided']), ...(full ? ['edited_by', 'note'] : [])];
+  ...(BICAM_FINAL ? ['changed'] : ['changed_at', full ? 'approved' : 'decided']), 'senate_label', ...(BICAM_FINAL ? ['bicam_label'] : []),
+  ...(full ? ['edited_by', 'note'] : [])];
 function deptCsvRows(d: BDept, values: Values, full: boolean, focus?: ViewOpts['focus']): string[][] {
   const base = baseFor(values, d.id);
   const out: string[][] = [];
@@ -1643,7 +1724,9 @@ function deptCsvRows(d: BDept, values: Values, full: boolean, focus?: ViewOpts['
         isProject(x) ? '' : CLASS_LABEL[(x as BLine).e], isProject(x) ? (x as BProject).t : '',
         String(x.n), String(x.h), String(x.s),
         full ? String(itemValue(x, values, base)) : String(publicValue(x, values, base)),
-        ...(BICAM_FINAL ? [publicValue(x, values, base) !== x.h ? 'yes' : 'no'] : [set ? e!.at : '', isApproved(x, values) ? 'yes' : 'no']), ...(full ? [set ? e!.name ?? '' : '', set ? e!.note ?? '' : ''] : []),
+        ...(BICAM_FINAL ? [publicValue(x, values, base) !== x.h ? 'yes' : 'no'] : [set ? e!.at : '', isApproved(x, values) ? 'yes' : 'no']),
+        isProject(x) && x.st ? STATUS_LABEL[x.st] ?? x.st : '',
+        ...(BICAM_FINAL ? [isProject(x) ? (() => { const m = bicamMove(x); return m ? MOVE_LABEL[m] : ''; })() : ''] : []), ...(full ? [set ? e!.name ?? '' : '', set ? e!.note ?? '' : ''] : []),
       ]);
     }
   }
