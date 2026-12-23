@@ -1011,6 +1011,13 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>Bicam Legislative Districts, the bicam's own projects</b>: <a href="${SITE}/bicam/2027/districts?view=list-legislative">each
+      district</a> now holds the bicam report's projects, not only the House bill's. The 964 projects the House bill
+      doesn't have (₱17.07B: Senate-added and kept, new in the report, NEP put back) are placed by their DPWH office when it
+      serves only one district, so a district's own-office figure matches its office's on the bicam leaderboards
+      (Ilocos Norte 1st: ₱4.89B, was ₱4.68B). Those under a shared office or the Central Office are not placed. The table
+      adds a "Not in House bill" column. Data: <code>bicam/2027/districts.json</code> (<code>placed[*].added_php</code>,
+      <code>not_placed</code>).</li>
   <li><b>Bicam districts</b>: <a href="${SITE}/bicam/2027/districts">the bicam report by DPWH office and legislative
       district</a>, in the House bill's district pages' design: every district's card with House bill → Bicam, the
       projects the bicam puts back, leaves out and adds, a page per district, and the projects placed in each district.

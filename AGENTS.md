@@ -433,9 +433,12 @@ back, raised, reduced, left out; Senate-added kept, new in the bicam, NEP put ba
 insertions kept, its 8 largest put back / left out / new (linking Browser rows). District pages link the House bill's
 and the Senate's page for the same district. Both lists have the House list's layout (sidebar, controls, then "Show as:
 Cards · Table", `layout=table`, `src/components/BicamDistrictLists.tsx`); table rows show each representative's face; a
-card's statuses are one compact table (`StatusTable`). The Legislative list splits each district's placed projects as the House
-bill's cards do (own office, another district office, Central Office; how placed), checked against the House split
-(`placed[*].by_office`, `by_basis`).
+card's statuses are one compact table (`StatusTable`). The Legislative list holds the bicam report's projects: House bill
+projects where the House bill's cards place them, the projects the House bill doesn't have by their office when it serves
+only one district (shared and Central Office ones are `not_placed`); it splits each district as the House bill's cards
+do (own office, another district office, Central Office; how placed), checked against the House split
+(`placed[*].by_office`, `by_basis`), and a lone office's district matches the office's bicam amount less what the House
+places elsewhere.
 Docs: `docs/bicam-2027.md`, "Leaderboards".
 
 ### Citizen Reports (`/citizen-reports`, #53)

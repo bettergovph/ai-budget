@@ -598,15 +598,24 @@ bill; no office) are held out here too, so each office's House figure equals the
 - `top_put_back`, `top_left_out`, `top_new`: the 8 largest, `[bicam item id, title, amount]`.
 
 Also `deo`, `residual` (Central Office, regional offices, unmatched, office change, no office), `total`, `regions` and
-`placed` (projects placed in each legislative district by `locations.json`, House bill rows only, with a `status` tally
-per House bill status, a `by_office` tally and a `by_basis` tally, split as the House bill's Legislative Districts cards
-split them (`scripts/build-hgab-locations.ts`): `by_office` by the office that lists the line in the House bill, `own`
-(the district's office group, unless the line changed office or has none), `other_deo`, `central`, `regional`;
-`by_basis` by how it was placed, `title_psgc` or `deo_to_leg`. Each adds up to the district's totals, and each House
-bill amount equals the House split's in `locations.json`, to the peso (its rows also count NEP-only lines). A project is
-placed by the place its title names, whoever carries it out, so Central Office projects are placed too: of the 15,122
-placed, 12,196 own office (₱160.5B in the bicam report), 39 another district office (₱1.12B), 2,887 Central Office
-(₱287.2B), none regional. Checks: each office's
+`placed` (the bicam report's projects placed in each legislative district, with a `status` tally per status,
+`added_rows` / `added_php` for the projects the House bill doesn't have, a `by_office` tally and a `by_basis` tally).
+A House bill project sits where the House bill's cards place it (`locations.json`; the lines the House holds back for a
+review stay off). A project the House bill doesn't have (Senate-added, new in the report, NEP put back, and the
+Senate's dropped insertions) is placed by its office when that office serves only one district (its office group has
+one district), `own` and `deo_to_leg`; one under a shared office, a regional office or the Central Office is not placed
+(we don't read its title). Districts split as the House bill's Legislative Districts cards split them
+(`scripts/build-hgab-locations.ts`): `by_office` by the office that lists the line, `own` (the district's office group,
+unless the line changed office or has none), `other_deo`, `central`, `regional`; `by_basis` by how it was placed,
+`title_psgc` or `deo_to_leg`. Each adds up to the district's totals, and each House bill amount equals the House split's
+in `locations.json`, to the peso (its rows also count NEP-only lines). `not_placed` holds the rest (`house`,
+`added_shared`, `added_central`, `added_regional`, `added_other`); placed plus not placed is the program. A district
+whose office serves only it has that office's bicam amount under `own`, less the office's House bill projects placed in
+another district or held back (checked for all 151 such offices). A House bill project is placed by the place its title
+names, whoever carries it out, so Central Office projects are placed too: of the 16,090 placed, 13,164 own office
+(₱177.6B in the bicam report), 39 another district office (₱1.12B), 2,887 Central Office (₱287.2B), none regional;
+964 of them not in the House bill (₱17.07B). Not placed: 1,150 House bill projects (₱82.85B in the bicam report),
+275 additions under shared offices (₱5.30B), 410 under the Central Office (₱54.98B). Checks: each office's
 House bill figure = the index's `fy2027.hgab3_php`; each residual = the index's; offices + residual = the program =
 `report.json` (House and bicam). Totals: on cards House ₱174.83B → Senate ₱151.67B → bicam ₱192.15B; 2,741 put back
 (₱35.40B), 340 left out (₱5.43B), 1,233 not in the House bill (₱22.37B).
@@ -650,3 +659,20 @@ initials when there is no portrait).
   if one ever has a project; each sortable, `tsort=own` / `other_deo` / `central`) come before "All offices" (the old
   columns). A card ends with the House card's "Placed by" and "Listed under" lists (`.hgab-dp-how`, bicam amounts); the
   line above the list and the district page's placed section give the split too.
+- The Legislative list holds the bicam report's projects, not only the House bill's (Jason, 2026-12-23: "the 4.68B we
+  don't want the house bill on that table, we need the bicam equivalent"). Until then a district held only the House bill
+  projects placed in it, so Ilocos Norte 1st's own office read ₱4.68B against ₱4.89B for the same office on the
+  leaderboards: the ₱215M gap was 10 projects the House bill doesn't have (3 Senate-added kept ₱150M, 7 new in the bicam
+  ₱65M). Now it reads ₱4.89B (443 projects); 123 of the 150 districts with an office of their own match the office to
+  the peso, and the other 27 differ by ₱1.25B in all (House bill projects the House cards place in another district by
+  their title, or hold back). The table gains "Not in House bill" (sortable, `tsort=added`, and a sort-menu entry on
+  both lists); a card's status table lists every status the bicam has (`CARD_STATUSES`). The House bill column stays
+  for comparison. The Legislative table (twelve columns) has 6px cell padding and a 150px district column so it fits
+  beside the sidebar at 1280px.
+- A team member's ₱4.94B for Ilocos Norte 1st is the office's rows in Volume I-B's DPWH table (provision 24,
+  "Appropriations for Activities or Projects"), added up: ₱4,890,732,000 of projects plus ₱48,997,000 for the office's
+  own General Administration and Support (Personnel Services ₱46,959,000, MOOE ₱2,038,000) = ₱4,939,729,000. Volume I-B
+  files the office's ₱4.2M Rainwater Collector System under the Central Office; Volume I-C lists it under the office, as
+  we do. The office's 11 subtotals in Volume I-C add up to our ₱4,894,932,000 exactly, section by section, so no
+  project is missing. The office's routine maintenance and preliminary engineering shares in Volume I-C (₱78.37M,
+  pages 7–92) and its General Administration share are not projects and are on no district page.

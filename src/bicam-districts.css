@@ -63,6 +63,9 @@
 .bdx-dt thead th button { white-space: normal; text-align: inherit; }
 .bdx-dt thead th.num button { justify-content: flex-end; }
 .bdx-dt thead th:last-child button { max-width: 72px; }
+/* The Legislative table has twelve: tighter still, so it fits beside the sidebar at 1280px. */
+.bdx-dt.bdx-dt-placed.nep-table th, .bdx-dt.bdx-dt-placed.nep-table td { padding-left: 6px; padding-right: 6px; }
+.bdx-dt-placed .bdx-who { min-width: 150px; }
 .bdx-dt .hgab-dt-none, .bdx-dt .bdx-none { color: var(--ink-3, #6b7385); }
 /* The Legislative table's two header rows: "By office, bicam" (own office, another district office, Central Office) and "All offices". */
 .bdx-dt thead tr.bdx-dt-groups th { padding-bottom: 2px; }
