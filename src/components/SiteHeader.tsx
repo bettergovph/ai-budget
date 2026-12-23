@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CHANGES_LIST_ROOT } from '../lib/hgab-changes-list';
 import { CITIZEN_REPORTS_ROOT } from '../lib/citizen-reports';
 import { INFRA_ROOT, INFRA_TITLE, isInfraPath } from '../lib/infrastructure';
 import { INDICATORS_ROOT } from '../lib/indicators';
@@ -109,11 +108,8 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
 
   return (
     <>
-      {/* Campaign strip: every page, above the (sticky) masthead, so it scrolls away.
-          A plain link: the page is a static file the Worker serves. */}
-      <a href={CHANGES_LIST_ROOT} className="campaign-strip">
-        We are not ignorant <span aria-hidden="true">→</span>
-      </a>
+      {/* The "We are not ignorant" campaign strip sat here, above the masthead on every page, until 2026-12-23 (Jason:
+          "We can now also remove the "We are not ignorant" red strip"); the page stays at /hgab/2027/we-are-not-ignorant. */}
       <header className={`masthead ${headerClassName ?? ''}`.trim()}>
         {/* Full-bleed wrapper: carries the masthead's single horizontal rule
             so it runs edge to edge, while the content inside stays within the
@@ -204,13 +200,13 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             </Link>
             {/* Jason, 2026-12-11: "a "Live Bicam" just after Overview", "with a green flashing dot": the bicameral conference,
                 line by line, live. 2026-12-15, the conference done: "Bicam", no dot. 2026-12-23, the section has a sub-nav
-                like the Senate's: the tab opens its Overview. */}
+                like the Senate's: the tab opens its Overview; and "Bicam 2027", as the other stages' tabs. */}
             <Link
               to="/bicam/2027/overview"
-              title="The 2027 budget in the bicameral conference committee report, against the House bill and the Senate's version"
+              title="The 2027 budget as the bicameral conference committee report has it: the version Congress ratified"
               className={`primary-nav-link ${location.pathname.startsWith('/bicam') ? 'active' : ''}`}
             >
-              Bicam
+              Bicam 2027
             </Link>
             <Link
               to="/senate/2027/overview"
@@ -301,7 +297,7 @@ export default function SiteHeader({ headerClassName, subNav, drawerExtras, crum
             Overview <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/bicam/2027/overview" onClick={() => setMenuOpen(false)}>
-            Bicam <span className="drawer-link-arrow">→</span>
+            Bicam 2027 <span className="drawer-link-arrow">→</span>
           </Link>
           <Link className="drawer-link" to="/senate/2027/overview" onClick={() => setMenuOpen(false)}>
             Senate 2027 <span className="drawer-link-arrow">→</span>
