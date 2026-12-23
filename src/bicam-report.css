@@ -29,3 +29,19 @@
 .bcr-lab.is-removed, .bcr-lab.is-stays_removed { border-color: #efb3ab; background: #fdecea; color: #a12b1f; }
 .rr-row-group th { background: var(--paper-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); text-align: left; }
 
+
+/* Insertions and put backs: every project, filtered (2026-12-23). The reviewer's dropdowns (FilterDropdown.tsx,
+   hgab-review.css), their accent here; what matches, added up; sortable amount columns. */
+.bcr-filters { --rv-flag: var(--negative); padding: 0; margin: 10px 0 8px; row-gap: 8px; }
+.bcr-filters .rr-btn { min-height: 32px; }
+.bcr-match {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin: 0 0 10px; padding: 8px 12px;
+  border: 1px solid var(--rule); border-left: 3px solid var(--ink); border-radius: 6px; background: var(--paper-2);
+  font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.bcr-match b { margin-right: 4px; color: var(--ink-3); font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+.bcr-match-n { font-weight: 700; color: var(--ink); }
+.bcr-match-b { padding: 0 6px; border-radius: 4px; background: #fff7db; }
+.bcr-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; white-space: nowrap; }
+.bcr-sort:hover { color: var(--accent); }
+.bcr-lab.is-same { border-color: var(--rule); background: var(--paper-2); color: var(--ink-3); }

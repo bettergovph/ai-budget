@@ -514,6 +514,13 @@ export const MOVE_LABEL: Record<BicamMove, string> = {
   put_back_nep: 'Put back in the bicam (NEP)',
   added: 'Bicam report only',
 };
+/** The labels, grouped as the filters list them (the annexes; the report's Insertions page). */
+export const MOVE_GROUPS: ReadonlyArray<{ title: string; keys: BicamMove[] }> = [
+  { title: 'Removed by the Senate', keys: ['put_back', 'stays_removed'] },
+  { title: 'In the Senate’s version', keys: ['removed', 'kept_insertion', 'insertion_new_amount'] },
+  { title: 'The House bill and the Senate differ', keys: ['senate_amount', 'house_amount', 'new_amount'] },
+  { title: 'Neither the House bill nor the Senate', keys: ['put_back_nep', 'added'] },
+];
 export const MOVE_TITLE: Record<BicamMove, string> = {
   put_back: 'The Senate removed it; the bicam report has it.',
   stays_removed: 'The Senate removed it, and the bicam report doesn’t have it either.',
