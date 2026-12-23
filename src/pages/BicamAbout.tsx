@@ -14,7 +14,8 @@ import { SENATE_ROOT } from '../lib/senate';
 import { dataUrl } from '../lib/data-url';
 import { pageMeta } from '../lib/seo';
 import { BICAM_ROOT, MOVE_GROUPS, MOVE_LABEL, MOVE_TITLE } from '../lib/bicam';
-import { BICAM_ABOUT, BICAM_DOCS, BICAM_FAP_ROOT, bicamAnnexPath, bicamDocUrl, type BicamAboutKey } from '../lib/bicam-section';
+import { BICAM_ABOUT, BICAM_DOCS, BICAM_FAP_ROOT, bicamDocUrl, type BicamAboutKey } from '../lib/bicam-section';
+import { bicamProgramPath } from '../lib/bicam-programs';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 import '../bicam-section.css';
@@ -130,9 +131,9 @@ function Methodology() {
         <p>
           A line or project is <strong>changed</strong> where the report’s amount differs from the House bill’s and
           <strong> unchanged</strong> where it’s the same. Each project in the four lists also gets a label for what the report did
-          with the House bill’s and the Senate’s versions; the project lists (<Link to={bicamAnnexPath('dpwh')}>DPWH</Link>,{' '}
-          <Link to={bicamAnnexPath('fmr')}>farm-to-market roads</Link>, <Link to={bicamAnnexPath('hfep')}>health facilities</Link>,{' '}
-          <Link to={bicamAnnexPath('nia')}>irrigation</Link>) filter by them.
+          with the House bill’s and the Senate’s versions; the project lists (<Link to={bicamProgramPath('dpwh', 'projects')}>DPWH</Link>,{' '}
+          <Link to={bicamProgramPath('fmr', 'projects')}>farm-to-market roads</Link>, <Link to={bicamProgramPath('hfep', 'projects')}>health facilities</Link>,{' '}
+          <Link to={bicamProgramPath('nia', 'projects')}>irrigation</Link>) and the Browser’s annexes filter by them.
         </p>
         <div className="nep-table-wrap">
           <table className="nep-table">
@@ -178,6 +179,8 @@ function Data() {
     { path: 'bicam/2027/overview.json', what: 'Totals per version, the ceiling, every department and agency, the four project lists’ totals.' },
     { path: 'bicam/2027/manifest.json', what: 'The department files and their sizes.' },
     { path: 'bicam/2027/d/<department>.json', what: 'One department’s lines and projects with the NEP, House bill, Senate and bicam amounts, headings and PDF pages (DPWH’s is the largest).' },
+    { path: 'bicam/2027/programs/<dpwh|fmr|hfep|nia>/projects.parquet', what: 'One project list, a row per project: the four amounts, the labels, region, office, program line and every version’s page (Parquet; the program pages query it).' },
+    { path: 'bicam/2027/programs/<dpwh|fmr|hfep|nia>/summary.json', what: 'The same list added up: by label, region, program line and office.' },
   ];
   return (
     <>
@@ -214,6 +217,7 @@ function Data() {
         <SectionHead eyebrow="CSV" headline="Download what you’re looking at" />
         <ul>
           <li>The <Link to={BICAM_ROOT}>Browser</Link>: each department and project list has a CSV of the rows it shows, with every version’s amount, whether the report changed it, and the labels.</li>
+          <li>The four project lists (<Link to={bicamProgramPath('dpwh', 'projects')}>DPWH</Link>, <Link to={bicamProgramPath('fmr', 'projects')}>farm-to-market roads</Link>, <Link to={bicamProgramPath('hfep', 'projects')}>health facilities</Link>, <Link to={bicamProgramPath('nia', 'projects')}>irrigation</Link>): a CSV of the projects a filter shows.</li>
           <li><Link to={BICAM_FAP_ROOT}>Foreign-assisted</Link>: every line, as a CSV.</li>
         </ul>
       </section>

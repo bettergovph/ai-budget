@@ -6,12 +6,10 @@
  */
 import { cached, getJson } from './hgab';
 import { dataUrl } from './data-url';
-import { BICAM_ROOT, type BicamMove } from './bicam';
+import { BICAM_ROOT } from './bicam';
 
 export const BICAM_OVERVIEW = `${BICAM_ROOT}/overview`;
 export const BICAM_FAP_ROOT = `${BICAM_ROOT}/foreign-assisted`;
-/** The four project lists, the browser's annex pages. */
-export const bicamAnnexPath = (key: string) => `${BICAM_ROOT}/annex/${key}`;
 export const bicamDeptPath = (id: string) => `${BICAM_ROOT}/d/${id}`;
 export const BICAM_ABOUT = [
   { key: 'sources', label: 'Sources', to: `${BICAM_ROOT}/sources` },
@@ -83,5 +81,3 @@ export interface BicamFigures {
 // The same cache key as the executive report's loader: one fetch for both.
 export const loadBicamFigures = () => cached('bicam:2027:report', () => getJson<BicamFigures>(dataUrl('bicam/2027/report.json'), 'Could not load the bicam figures'));
 
-/** The annex filtered by bicam labels (the browser's `mv`). */
-export const bicamAnnexLabels = (key: BicamProgramKey, moves: BicamMove[]) => `${bicamAnnexPath(key)}?mv=${moves.join(',')}`;

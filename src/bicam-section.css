@@ -35,3 +35,21 @@
   background: var(--paper-2, #f7f7f5); font-size: 0.86rem; font-variant-numeric: tabular-nums;
 }
 .bco-sub { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--ink-3); }
+
+/* A project list's page (/bicam/2027/<program>, BicamProgram.tsx): the bars in a card, the labels table's groups, a
+   diverging bar for the change against the House bill, the bicam column amber as in the Browser. */
+.bco-bars-card { max-width: 720px; border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; background: var(--paper, #fff); }
+.bco-moves .bco-group th {
+  text-align: left; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3); background: var(--paper-2, #f7f7f5); padding-top: 8px;
+}
+.bco-dbar-th { width: 120px; }
+.bco-dbar { position: relative; display: block; width: 120px; height: 10px; }
+.bco-dbar::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--rule); }
+.bco-dbar i { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+.bco-dbar i.is-neg { right: 50%; background: var(--negative); }
+.bco-dbar i.is-pos { left: 50%; background: var(--positive); }
+.bco-col-bicam { background: #fffbea; }
+th.bco-col-bicam { background: #fff3c4; }
+.bco-labels { white-space: normal; }
+.bco-labels .hgab-chip, .bco-labels .bc-chip { margin: 0 4px 4px 0; display: inline-block; }

@@ -15,15 +15,16 @@ import { SectionHead } from '../components/shared';
 import { KpiStrip } from '../components/Nep2027Bits';
 import { HgabStageStrip } from '../components/HgabBits';
 import { SignedChange } from '../components/SenateBits';
-import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice } from '../components/BicamBits';
+import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice, ProgramBars } from '../components/BicamBits';
 import * as fmt from '../lib/format';
 import { pageMeta } from '../lib/seo';
 import { titleCase } from '../lib/hgab-explorer';
 import { BICAM_ROOT } from '../lib/bicam';
 import {
-  BICAM_DOCS, BICAM_FAP_ROOT, BICAM_OVERVIEW, BICAM_PROGRAM_NAME, BICAM_PROGRAMS, bicamAnnexLabels, bicamAnnexPath,
+  BICAM_DOCS, BICAM_FAP_ROOT, BICAM_OVERVIEW, BICAM_PROGRAM_NAME, BICAM_PROGRAMS,
   bicamDeptPath, bicamDocUrl, loadBicamFigures, type BicamFigures, type BicamProgramKey, type Followed,
 } from '../lib/bicam-section';
+import { bicamProgramList, bicamProgramPath } from '../lib/bicam-programs';
 import '../nep2027.css';
 import '../hgab-explorer.css';
 import '../hgab-overview.css';
@@ -97,7 +98,7 @@ export default function BicamOverview() {
           <SectionHead
             eyebrow="Project by project"
             headline="The four project lists in the bicam report"
-            dek="Every House bill project, with what the report does to it: kept, raised, reduced or removed, and the projects it takes from the Senate’s version or adds on its own. Each list opens in the Browser with the NEP, House bill and Senate beside it."
+            dek="Every House bill project, with what the report does to it: kept, raised, reduced or removed, and the projects it takes from the Senate’s version or adds on its own. Each list has its own pages: the breakdowns by region and program, and every project with the NEP, House bill and Senate beside it."
           />
           <div className="senate-programs">
             {BICAM_PROGRAMS.map((k) => <ProgramCard key={k} k={k} r={r} />)}
@@ -202,12 +203,12 @@ function WhatHappened({ r }: { r: BicamFigures }) {
         chamber had ({B(d.new.bicam)}).
         {ins ? <> Of the House projects the Senate removed, it puts back {n(ins.put_back.by_kind.dpwh.n)} ({B(ins.put_back.by_kind.dpwh.bicam)}).</> : null}
       </>,
-      to: bicamAnnexPath('dpwh'), link: 'Every DPWH project',
+      to: bicamProgramPath('dpwh', 'projects'), link: 'Every DPWH project',
     },
     {
       head: <>{others.map((k, i) => <span key={k}>{i ? '; ' : ''}{SHORT[k]} {B(P[k].house)} → <b>{B(P[k].bicam)}</b></span>)}</>,
       body: <>The other three programs listed project by project, the House bill against the report. {others.filter((k) => P[k].bicam > P[k].house).map((k) => SHORT[k]).join(' and ') || 'None'} rise; {others.filter((k) => P[k].bicam < P[k].house).map((k) => SHORT[k]).join(' and ') || 'none'} fall.</>,
-      to: bicamAnnexPath('hfep'), link: 'Health facilities, project by project',
+      to: bicamProgramPath('hfep'), link: 'Health facilities, project by project',
     },
     {
       head: <>Foreign-assisted projects: {B(fa.house)} in the House bill, <b>{B(fa.bicam)}</b> in the report</>,
@@ -225,7 +226,7 @@ function WhatHappened({ r }: { r: BicamFigures }) {
         Across the four project lists, the report funds {n(putBack.n)} of the {n(putBack.n + stays.n)} House projects the Senate
         took out ({B(putBack.bicam)}); {n(stays.n)} stay removed.
       </>,
-      to: bicamAnnexLabels('dpwh', ['put_back']), link: 'DPWH projects put back',
+      to: bicamProgramList('dpwh', 'mv', 'put_back'), link: 'DPWH projects put back',
     }] : []),
   ];
   return (
@@ -250,34 +251,11 @@ function WhatHappened({ r }: { r: BicamFigures }) {
 
 const SHORT: Record<BicamProgramKey, string> = { dpwh: 'DPWH projects', fmr: 'Farm-to-market roads', hfep: 'Health facilities', nia: 'Irrigation' };
 
-/**
- * One program: the House bill and the report as two bars on one scale, as the Senate overview's cards. What the report
- * keeps is grey on both; what it removes or reduces is red on the House bar; what it adds (raises, the Senate's
- * insertions it keeps, its own new projects, NEP projects it puts back) is coloured on the report's bar.
- */
+/** One program: the House bill → bicam bars (ProgramBars), opening the program's page. */
 function ProgramCard({ k, r }: { k: BicamProgramKey; r: BicamFigures }) {
   const p = r.programs[k];
-  const kept = p.kept.house + p.raised.house + p.cut.bicam;
-  const removed = p.removed.house + (p.cut.house - p.cut.bicam);
-  const raised = p.raised.bicam - p.raised.house;
-  const senate = p.senate_added_kept.bicam;
-  const own = p.new.bicam;
-  // What's left of the report's total: NEP projects neither chamber funded, put back.
-  const nep = p.bicam - (kept + raised + senate + own);
-  const nepN = r.insertions?.bicam_only.nep_put_back[k]?.n ?? 0;
-  const scale = Math.max(p.house, p.bicam) || 1;
-  const w = (v: number) => `${(Math.max(0, v) / scale) * 100}%`;
-  const parts: Array<{ key: string; tone: string; text: string; amount: string; show: boolean }> = [
-    { key: 'removed', tone: 'is-removed', show: removed > 0,
-      text: `${plural(p.removed.n + p.cut.n, 'House project')} removed${p.cut.n ? ` or reduced (${n(p.cut.n)} reduced)` : ''}`, amount: `−${fmt.shortPhp(removed)}` },
-    { key: 'raised', tone: 'is-raised', show: raised > 0, text: `${plural(p.raised.n, 'project')} raised`, amount: `+${fmt.shortPhp(raised)}` },
-    { key: 'senate', tone: 'is-inserted', show: senate > 0, text: `${plural(p.senate_added_kept.n, 'Senate insertion')} kept`, amount: `+${fmt.shortPhp(senate)}` },
-    { key: 'own', tone: 'bco-is-own', show: own > 0, text: `${plural(p.new.n, 'project')} only in the report`, amount: `+${fmt.shortPhp(own)}` },
-    { key: 'nep', tone: 'is-restored', show: nep > 0, text: `${plural(nepN, 'NEP project')} neither chamber funded, put back`, amount: `+${fmt.shortPhp(nep)}` },
-    { key: 'kept', tone: 'is-kept', show: true, text: `${plural(p.kept.n, 'project')} keep the House bill’s amount`, amount: fmt.shortPhp(p.kept.bicam) },
-  ];
   return (
-    <Link to={bicamAnnexPath(k)} className="senate-program-card">
+    <Link to={bicamProgramPath(k)} className="senate-program-card">
       <h3>{BICAM_PROGRAM_NAME[k]}</h3>
       <p className="senate-pc-total">
         <span>House bill <b>{fmt.shortPhp(p.house)}</b></span>
@@ -285,27 +263,7 @@ function ProgramCard({ k, r }: { k: BicamProgramKey; r: BicamFigures }) {
         <span>Bicam <b>{fmt.shortPhp(p.bicam)}</b></span>
         <SignedChange v={p.bicam - p.house} base={p.house} />
       </p>
-      <div className="senate-pc-bars" role="img"
-        aria-label={`House bill ${fmt.shortPhp(p.house)}: ${fmt.shortPhp(kept)} kept, ${fmt.shortPhp(removed)} removed. Bicam report ${fmt.shortPhp(p.bicam)}: ${fmt.shortPhp(kept)} kept, ${fmt.shortPhp(raised + senate + own + nep)} added.`}>
-        <span className="senate-pc-label">House bill</span>
-        <span className="senate-pc-bar">
-          <i className="is-kept" style={{ width: w(kept) }} />
-          <i className="is-removed" style={{ width: w(removed) }} />
-        </span>
-        <span className="senate-pc-label">Bicam</span>
-        <span className="senate-pc-bar">
-          <i className="is-kept" style={{ width: w(kept) }} />
-          <i className="is-raised" style={{ width: w(raised) }} />
-          <i className="is-inserted" style={{ width: w(senate) }} />
-          <i className="bco-is-own" style={{ width: w(own) }} />
-          <i className="is-restored" style={{ width: w(nep) }} />
-        </span>
-      </div>
-      <ul className="senate-pc-parts">
-        {parts.filter((x) => x.show).map((x) => (
-          <li key={x.key}><i className={x.tone} aria-hidden="true" /><span>{x.text}</span><b>{x.amount}</b></li>
-        ))}
-      </ul>
+      <ProgramBars p={p} nepN={r.insertions?.bicam_only.nep_put_back[k]?.n ?? 0} />
       <p className="senate-pc-nep">
         Senate {fmt.shortPhp(p.senate)} · NEP {fmt.shortPhp(p.nep)}
         {p.senate_added_dropped.n ? <> · {plural(p.senate_added_dropped.n, 'Senate insertion')} left out</> : null}

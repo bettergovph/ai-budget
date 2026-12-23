@@ -177,6 +177,15 @@ export function pageMeta(pathname: string): PageMeta {
         "the departments that change most, DPWH, farm-to-market roads, health facilities and irrigation project by project, and the report's documents.",
     };
   }
+  const bp = /^\/bicam\/2027\/(dpwh|fmr|hfep|nia)$/.exec(p);
+  if (bp) {
+    const names: Record<string, string> = { dpwh: "DPWH projects", fmr: "Farm-to-market roads", hfep: "Health facilities", nia: "Irrigation" };
+    const name = names[bp[1]];
+    return {
+      title: `${name} in the 2027 bicam report vs the House bill and the Senate · ${SITE}`,
+      description: `FY 2027 ${name.toLowerCase()} in the bicameral conference committee report, project by project: the NEP, House bill and Senate amounts beside the report's, what it did with each project, by region and program line.`,
+    };
+  }
   if (p === "/bicam/2027/foreign-assisted") {
     return {
       title: `Foreign-assisted projects in the 2027 bicam report · ${SITE}`,
