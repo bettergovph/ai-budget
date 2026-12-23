@@ -248,7 +248,7 @@ export default function BudgetOverview() {
             The conference committee, members of both chambers, has reconciled the House bill and the Senate’s version into one text, and
             its committee report is out: both chambers ratify it, and the President signs it into law and may veto items. Neither
             version could go above what the President recommended, so the conference was about where the budget goes, line by line and project
-            by project, red-flag lines included. Below, the two versions it started from; the Bicam page has what it decided.
+            by project, red-flag lines included. Below, the two versions it started from; the Bicam page has what it changed.
           </>}
           more={[
             { to: BICAM_ROOT, label: 'The Bicam, line by line' },

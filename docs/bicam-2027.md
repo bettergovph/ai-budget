@@ -340,14 +340,21 @@ now on."
   and the totals; and `final` (source, set_on, log) on the overview. It stops if a department differs from
   final-2027.json or an amount is missing. Idempotent. Programmed ₱4,494,082,001,000 (the ceiling), unprogrammed
   ₱111,984,494,000; DPWH ₱649,056,577,000.
-- **Status:** decided where the report's amount differs from the House bill's (4,556), carried over where it's the same
-  (66,823). Under the log, 126 items an encoder approved at the House amount counted as decided (4,682); static, they
-  are carried over. The executive report's "Our update" keeps the log's counts (it describes the update as applied).
+- **Changed / unchanged** (Jason, 2026-12-23: "we need to replace the "decided" with what actually changed in the
+  bicam report to properly reflect what items where changed"): readers see **changed** where the report's amount
+  differs from the House bill's (4,556) and **unchanged** where it's the same (66,823): the top bar ("Changed in the
+  bicam report", "Unchanged"), the filters, the Summary's column, captions, the list at `/approved` (titled "Changed in
+  the bicam report"), the item panel and the CSV (`changed` yes/no). The API says so too: `status` `changed` /
+  `unchanged`, counts `changed` / `unchanged` (overview: `changed.lines`, `changed.unchanged_lines`), filter
+  `changed=true` (`decided` still accepted), `projects_changed`; `approved` / `approved_at` are gone. "Decided" and
+  "carried over" stay only where they mean the encoders' approvals: the log (`/changes`), the editor and the executive
+  report's "Our update" (Before = encoded, Now = changed / unchanged). A line its projects make up is changed when
+  any of its projects is. Under the log, 126 items an encoder decided at the House amount counted as decided (4,682);
+  now they are unchanged. The words live in `W` (BicamApp.tsx).
 - **The code:** `BICAM_FINAL` (`src/lib/bicam.ts`). The page builds its values from `b` (`staticValues`), never polls
   and never reads the log except for history (`/changes`, an item's panel). The editor shows "The bicam is final"
   (`Final` in `src/pages/BicamEditor.tsx`); the Worker answers 410 `bicam_final` to every write (edit, undo, bulk,
-  settings). The public API and MCP read `b` (`meta.final: true`, `meta.source`); `decided=true` means changed from
-  the House bill; answers are cached like the other versions' (5 min, 1 h at the edge) instead of 15 s.
+  settings). The public API and MCP read `b` (`meta.final: true`, `meta.source`); answers are cached like the other versions' (5 min, 1 h at the edge) instead of 15 s.
 - **Deploy order:** upload `bicam/2027/` to R2 first (the new fields are additive; the old code ignores them), then
   deploy the code. Code without the new data reads every bicam amount as the House bill's.
 - **A correction** (the team is still verifying): change `scripts/bicam/final-2027.json` (the amount by id, and the
