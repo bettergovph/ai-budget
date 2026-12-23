@@ -23,7 +23,8 @@ Order:
 10. `build_report.py [--data data/bicam/2027] [--out data/bicam/2027/report.json]`: the executive report's figures
     (`/bicam/2027/report`, unlinked); reads the change report's CSV, the General Summary, the patched rows and the public
     API before and after (`backup/bicam-api-overview-after-20261223.json`), and the bicam data's project labels for the
-    Insertions and put backs page (`insertions`). Upload with `upload:bicam`.
+    Insertions and put backs page (`insertions`; its full project list, for the page's filters, in
+    `report-insertions.json` beside it). Upload with `upload:bicam`.
 11. `pages.py` → `scripts/bicam/report-pages-2027.json`: each matched line's and project's PDF page in the report (from
     the same maps), which `scripts/bicam/add_pages.py` writes as `gp` (run.sh, after add_final.py). The PDFs are on R2
     at `bicam/2027/pdf/gaa2027-*.pdf`.

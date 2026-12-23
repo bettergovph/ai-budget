@@ -23,7 +23,7 @@ import { Check, Dropdown, PanelFoot } from './FilterDropdown';
 import { useMember } from '../lib/hgab-review-member';
 import {
   BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_FINAL, BICAM_ROOT, BICAM_TITLE, BicamApiError, finalAt, staticValues, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
-  bicamMove, MOVE_LABEL, MOVE_TITLE, type BicamMove,
+  bicamMove, MOVE_GROUPS, MOVE_LABEL, MOVE_TITLE, type BicamMove,
   applyEntries, baseFor, deptDecided, deptTotal, editedCount, itemDecided, nodeDecided, sumDecided, fetchLog, fetchLogSince, fetchMe, fetchState, globalBase, isEditable,
   isApproved, isCarried, isDecided, isEdited, isProject, itemLabel, approvalCounts, postBulk, nodePublic, publicValue, itemValue, loadDept, loadOverview, nodeSums, parseAmount, pdfHref, peso, postEdit,
   postSetting, postUndo, short, signedShort, startOf, walkItems,
@@ -1307,14 +1307,6 @@ function DelayedToggle({ deptId }: { deptId: string }) {
   );
 }
 
-/** The bicam labels, grouped as the filter lists them. */
-const MOVE_GROUPS: { title: string; keys: BicamMove[] }[] = [
-  { title: 'Removed by the Senate', keys: ['put_back', 'stays_removed'] },
-  { title: 'In the Senate’s version', keys: ['removed', 'kept_insertion', 'insertion_new_amount'] },
-  { title: 'The House bill and the Senate differ', keys: ['senate_amount', 'house_amount', 'new_amount'] },
-  { title: 'Neither the House bill nor the Senate', keys: ['put_back_nep', 'added'] },
-];
-
 /** An annex's bicam labels, the reviewer's multiple-choice dropdown (ReviewFilterBar.tsx): any checked label. */
 function LabelFilter({ projects, on, onChange }: { projects: BProject[]; on?: Tags; onChange: (mv: string[]) => void }) {
   const counts = useMemo(() => {
@@ -1327,7 +1319,7 @@ function LabelFilter({ projects, on, onChange }: { projects: BProject[]; on?: Ta
   const max = Math.max(1, projects.length);
   return (
     <div className="bc-rv">
-      <Dropdown label="Bicam label" count={checked.length} active={checked.length > 0} wide>
+      <Dropdown label="Bicam label" count={checked.length} active={checked.length > 0} wide={MOVE_GROUPS.filter((g) => g.keys.some((k) => counts.get(k) || on?.has(k))).length > 1}>
         <p className="rv-dd-note">What the bicam report did with each project, against the House bill and the Senate’s version.</p>
         <div className="rv-dd-cols">
           {MOVE_GROUPS.map((g) => {

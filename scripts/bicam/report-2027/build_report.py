@@ -11,6 +11,7 @@ import argparse, collections, csv, datetime, json, os, re
 ap = argparse.ArgumentParser()
 ap.add_argument('--data', default='data/bicam/2027')
 ap.add_argument('--out', default='data/bicam/2027/report.json')
+ap.add_argument('--list-out', default=None, help='the Insertions and put backs page\'s project list (default: report-insertions.json beside --out)')
 ap.add_argument('--work', default='/data/bicam-report-2027/')
 ap.add_argument('--after-api', default='backup/bicam-api-overview-after-20261223.json', help='the public API after the update, under --work')
 args = ap.parse_args()
@@ -316,6 +317,30 @@ insertions = {
         'largest': plist([it for it in PJ if it['move'] in ('added', 'put_back_nep')], lambda it: -it['bicam'], 25),
     },
 }
+# Every project in one of the page's groups, for its filters (Jason, 2026-12-23: "I think this needs the filters now as
+# well instead of largest"): report-insertions.json, its own file so the other report pages don't load it.
+# g, a bitmask: 1 removed by the Senate (House > 0, Senate 0), 2 a House insertion (no NEP amount), 4 a Senate
+# insertion (not in the House bill), 8 in the report only (no version; or NEP only).
+def groups(it):
+    return ((1 if it['house'] > 0 and it['senate'] == 0 else 0) | (2 if it['nep'] == 0 and it['house'] > 0 else 0)
+            | (4 if it['house'] == 0 and it['senate'] > 0 else 0) | (8 if it['move'] in ('added', 'put_back_nep') else 0))
+LIST = [it for it in PJ if groups(it)]
+dept_of = {}
+for it in LIST:
+    if dept_of.setdefault(it['type'], it['dept']) != it['dept']:
+        raise SystemExit(f"build_report: {it['type']} projects in two departments ({dept_of[it['type']]}, {it['dept']})")
+REGIONS = sorted({region_name(it['region']) for it in LIST})
+insertions_list = {
+    '_': 'The bicam report\'s Insertions and put backs page: every project of the four lists (DPWH, farm-to-market roads, HFEP, '
+         'NIA) the Senate removed, a chamber inserted or only the report has. Built by scripts/bicam/report-2027/build_report.py.',
+    'built_at': None,
+    'groups': {'1': 'Removed by the Senate', '2': 'House insertions', '4': 'Senate insertions', '8': 'In the report only'},
+    'dept_of': dept_of, 'regions': REGIONS,
+    'cols': ['id', 'type', 'label', 'region', 'office', 'nep', 'house', 'senate', 'bicam', 'st', 'move', 'g'],
+    'rows': [[it['id'], it['type'], it['label'], REGIONS.index(region_name(it['region'])), it.get('office') or '',
+              it['nep'], it['house'], it['senate'], it['bicam'], it.get('st') or '', it['move'] or '', groups(it)]
+             for it in sorted(LIST, key=lambda it: -max(it['nep'], it['house'], it['senate'], it['bicam']))],
+}
 print('put back in the bicam:', {t: insertions['put_back']['by_kind'][t]['n'] for t in KINDS}, 'stays removed:', {t: insertions['put_back']['stays_removed'][t]['n'] for t in KINDS})
 print('senate insertions kept:', insertions['senate']['kept']['all']['n'] + insertions['senate']['new_amount']['all']['n'], 'removed:', insertions['senate']['removed']['all']['n'],
       '| house insertions:', insertions['house']['all']['all']['n'], 'removed:', insertions['house']['removed']['all']['n'])
@@ -335,6 +360,11 @@ out = {
 }
 json.dump(out, open(args.out, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('wrote', args.out, os.path.getsize(args.out) // 1024, 'KB')
+insertions_list['built_at'] = out['built_at']
+list_out = args.list_out or os.path.join(os.path.dirname(args.out), 'report-insertions.json')
+json.dump(insertions_list, open(list_out, 'w'), ensure_ascii=False, separators=(',', ':'))
+print('wrote', list_out, os.path.getsize(list_out) // 1024, 'KB,', len(insertions_list['rows']), 'projects;',
+      {v: sum(1 for r in insertions_list['rows'] if r[-1] & int(k)) for k, v in insertions_list['groups'].items()})
 print('whose (lines):', {k: v['n'] for k, v in by_kind['lines'].items()})
 print('whose (activities):', {k: v['n'] for k, v in by_kind['activities'].items()})
 print('totals:', {k: v['bicam'] for k, v in totals.items()})

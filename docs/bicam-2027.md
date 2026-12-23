@@ -413,6 +413,16 @@ project lists only (DPWH, FMR, HFEP, NIA); lines are on Largest changes and New 
 - Senate insertions (in the Senate's version, not the House bill): 1,650; kept 1,402, new amount 30, removed 218
   (agree with `senate_added_kept` / `senate_added_dropped`).
 - Report only (no version, or NEP only): 692 (₱24.8B), 40 from the NEP.
+**Every project, filtered** (Jason, the same day: "I think this needs the filters now as well instead of largest"): the
+"largest" lists gave way to one list of all 9,843 projects in those groups (`InsertionsList`), from
+`report-insertions.json` beside report.json (build_report.py, `--list-out`; its own file, ~2.1 MB, ~380 KB gzipped, so
+the other report pages don't load it; columns in `cols`, region an index into `regions`, `g` a bitmask: 1 removed by the
+Senate, 2 House insertion, 4 Senate insertion, 8 report only). The reviewer's dropdowns (FilterDropdown.tsx): Group,
+Bicam label (the annexes' `MOVE_GROUPS`, now in src/lib/bicam.ts, plus "Same in all three" for House insertions every
+version agrees on, 3,261), Project list, Region (north to south), and a search; any checked value within a dropdown,
+all dropdowns at once, each count what that value keeps under the others. URL `g`, `mv`, `k`, `r`, `q`, `sort`
+(`house`, `bicam.asc`…), `page` (100 a page). A totals strip adds up what matches (NEP, House, Senate, report, vs House,
+vs Senate); CSV of what matches. Largest first (in whichever version is largest) until a column is sorted.
 Every count in the table links to the Bicam page's annex filtered by the labels (`?mv=put_back`). The Overview
 has a finding that links here. Rebuilding report.json changed nothing else in it (checked).
 

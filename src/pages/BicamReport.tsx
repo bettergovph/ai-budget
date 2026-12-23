@@ -4,18 +4,21 @@
  * a bar, pages on the left, cards and tables (hgab-review-report.css, senate.css). Jason, 2026-12-23: "make me the
  * bicam report page similar to our other report pages". Not in any menu or the sitemap, and noindex (seo.ts).
  *
- * Every figure comes from bicam/2027/report.json (scripts/bicam/report-2027/build_report.py), built from the reconciled
+ * Every figure comes from bicam/2027/report.json (scripts/bicam/report-2027/build_report.py; the Insertions page's project
+ * list from report-insertions.json, beside it), built from the reconciled
  * report: each line's and project's NEP, House bill, Senate (third reading) and bicam amounts, the departments against
  * the General Summary, and the Bicam page before and after the update of 23 December. Nothing about encoders: no
  * names, no drafts.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import * as fmt from '../lib/format';
 import { cached, getJson } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
-import { BICAM_ROOT, MOVE_LABEL, MOVE_TITLE, STATUS_LABEL, type BicamMove } from '../lib/bicam';
+import { BICAM_ROOT, MOVE_GROUPS, MOVE_LABEL, MOVE_TITLE, STATUS_LABEL, type BicamMove } from '../lib/bicam';
 import { nameCase } from '../lib/senate';
+import { downloadCsv } from '../lib/csv';
+import { Check, Dropdown, PanelFoot } from '../components/FilterDropdown';
 import '../hgab-review-report.css';
 import '../senate.css';
 import '../bicam-report.css';
@@ -728,41 +731,221 @@ const KINDS = ['dpwh', 'fmr', 'hfep', 'nia'] as const;
 /** The Bicam page's annex, filtered by the labels. */
 const annexLink = (k: (typeof KINDS)[number], q: string) => `${BICAM_ROOT}/annex/${k}?${q}`;
 
-/** A project with its labels: what the Senate did, then what the bicam did. */
-function ProjectTable({ rows, show = 'bicam' }: { rows: Item[]; show?: 'bicam' | 'house' | 'senate' }) {
+/**
+ * Every project of the page's groups, filtered (Jason, 2026-12-23: "I think this needs the filters now as well instead of
+ * largest"): report-insertions.json, loaded with this page only. The reviewer's dropdowns (FilterDropdown.tsx), like the
+ * Bicam page's annexes: group, bicam label, project list, region, and a search; any checked value within a dropdown, every
+ * dropdown at once; each count is what that value would keep under the other dropdowns. URL `g`, `mv`, `k`, `r`, `q`,
+ * `sort`; what matches is added up above the table.
+ */
+type ListRow = [string, string, string, number, string, number, number, number, number, string, string, number];
+interface ListFile { built_at: string; dept_of: Record<string, string>; regions: string[]; rows: ListRow[] }
+interface LItem {
+  id: string; type: (typeof KINDS)[number]; label: string; region: string; office: string;
+  nep: number; house: number; senate: number; bicam: number; st: string; move: BicamMove | 'same'; g: number; dept: string; text: string;
+}
+const loadList = () => cached('bicam:2027:report-insertions', () => getJson<ListFile>(dataUrl('bicam/2027/report-insertions.json'), 'Could not load the project list'));
+const LIST_GROUPS = [
+  { bit: 1, key: 'senate_removed', label: 'Removed by the Senate', note: 'The House bill funds it; the Senate’s version doesn’t.' },
+  { bit: 2, key: 'house', label: 'House insertions', note: 'In the House bill, with no NEP amount.' },
+  { bit: 4, key: 'senate', label: 'Senate insertions', note: 'In the Senate’s version, not the House bill (inserted or put back by the Senate).' },
+  { bit: 8, key: 'report_only', label: 'In the report only', note: 'In neither the House bill nor the Senate’s version as we read them (some were in the NEP).' },
+] as const;
+/** The Bicam page's label groups, and one for a project all three versions agree on (a House insertion both kept). */
+const LIST_MOVE_GROUPS: ReadonlyArray<{ title: string; keys: Array<BicamMove | 'same'> }> = [...MOVE_GROUPS, { title: 'All three agree', keys: ['same'] }];
+const SAME_LABEL = 'Same in all three';
+const SAME_TITLE = 'The House bill, the Senate’s version and the bicam report have the same amount.';
+const moveLabel = (m: BicamMove | 'same') => (m === 'same' ? SAME_LABEL : MOVE_LABEL[m]);
+const moveTitle = (m: BicamMove | 'same') => (m === 'same' ? SAME_TITLE : MOVE_TITLE[m]);
+/** North to south, as the reports list them. */
+const REGION_ORDER = ['NCR', 'CAR', 'Region I', 'Region II', 'Region III', 'Region IV-A', 'MIMAROPA', 'Region V', 'Region VI', 'NIR', 'Region VII',
+  'Region VIII', 'Region IX', 'Region X', 'Region XI', 'Region XII', 'Region XIII', 'BARMM', 'Nationwide'];
+const regionRank = (r: string) => { const i = REGION_ORDER.indexOf(r); return i < 0 ? REGION_ORDER.length : i; };
+type SortKey = 'size' | 'nep' | 'house' | 'senate' | 'bicam' | 'change';
+const SORT_VALUE: Record<SortKey, (x: LItem) => number> = {
+  size: (x) => Math.max(x.nep, x.house, x.senate, x.bicam), nep: (x) => x.nep, house: (x) => x.house, senate: (x) => x.senate,
+  bicam: (x) => x.bicam, change: (x) => x.bicam - x.house,
+};
+const PAGE_SIZE = 100;
+type Dim = 'g' | 'mv' | 'k' | 'r';
+const csvCell = (v: string | number) => (typeof v === 'number' ? String(v) : /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+function InsertionsList() {
+  const [file, setFile] = useState<ListFile | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  useEffect(() => { loadList().then(setFile, (e) => setErr(String(e?.message ?? e))); }, []);
+  const items = useMemo<LItem[]>(() => (file ? file.rows.map(([id, type, label, ri, office, nep, house, senate, bicam, st, move, g]) => {
+    const region = file.regions[ri] ?? 'Not given';
+    return {
+      id, type: type as LItem['type'], label, region, office, nep, house, senate, bicam, st, move: (move || 'same') as LItem['move'], g,
+      dept: file.dept_of[type], text: `${label} ${region} ${office} ${id}`.toLowerCase(),
+    };
+  }) : []), [file]);
+  const list = (k: string) => (params.get(k) ?? '').split(',').filter(Boolean);
+  const on: Record<Dim, Set<string>> = { g: new Set(list('g')), mv: new Set(list('mv')), k: new Set(list('k')), r: new Set(list('r')) };
+  const sortParam = params.get('sort') ?? '';
+  const sortKey = (sortParam.replace(/\.asc$/, '') || 'size') as SortKey;
+  const asc = sortParam.endsWith('.asc');
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const set = (patch: Record<string, string | null>) => {
+    const p = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) { if (v) p.set(k, v); else p.delete(k); }
+    if (!('page' in patch)) p.delete('page');
+    setParams(p, { replace: true, preventScrollReset: true });
+  };
+  const toggle = (d: Dim, v: string) => { const c = new Set(on[d]); if (c.has(v)) c.delete(v); else c.add(v); set({ [d]: [...c].join(',') || null }); };
+  // The search goes to the URL a moment after typing stops.
+  useEffect(() => {
+    if ((params.get('q') ?? '') === q) return;
+    const t = window.setTimeout(() => set({ q: q || null }), 250);
+    return () => window.clearTimeout(t);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const needle = (params.get('q') ?? '').trim().toLowerCase();
+  const gMask = LIST_GROUPS.filter((x) => on.g.has(x.key)).reduce((m, x) => m | x.bit, 0);
+  const pass = (x: LItem, skip?: Dim) =>
+    (skip === 'g' || !gMask || (x.g & gMask) !== 0) && (skip === 'mv' || !on.mv.size || on.mv.has(x.move))
+    && (skip === 'k' || !on.k.size || on.k.has(x.type)) && (skip === 'r' || !on.r.size || on.r.has(x.region)) && (!needle || x.text.includes(needle));
+  const facet = (d: Dim, key: (x: LItem) => string[]) => {
+    const c = new Map<string, number>();
+    let base = 0;
+    for (const x of items) if (pass(x, d)) { base++; for (const v of key(x)) c.set(v, (c.get(v) ?? 0) + 1); }
+    return { c, max: Math.max(1, base) };
+  };
+  const fg = facet('g', (x) => LIST_GROUPS.filter((g) => x.g & g.bit).map((g) => g.key));
+  const fmv = facet('mv', (x) => [x.move]);
+  const fk = facet('k', (x) => [x.type]);
+  const fr = facet('r', (x) => [x.region]);
+  const rows = items.filter((x) => pass(x));
+  const val = SORT_VALUE[sortKey];
+  rows.sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a)) || a.label.localeCompare(b.label));
+  const t = rows.reduce((a, x) => ({ nep: a.nep + x.nep, house: a.house + x.house, senate: a.senate + x.senate, bicam: a.bicam + x.bicam }), { nep: 0, house: 0, senate: 0, bicam: 0 });
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const cur = Math.min(page, pages);
+  const shown = rows.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE);
+  const regions = [...fr.c.keys(), ...on.r].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => regionRank(a) - regionRank(b) || a.localeCompare(b));
+  const anyOn = on.g.size + on.mv.size + on.k.size + on.r.size > 0 || !!needle;
+  const moveGroups = LIST_MOVE_GROUPS.map((g) => ({ ...g, keys: g.keys.filter((m) => fmv.c.get(m) || on.mv.has(m)) })).filter((g) => g.keys.length);
+
+  const sortTh = (k: SortKey, label: string) => {
+    const isOn = sortKey === k;
+    return (
+      <th scope="col" className="num" aria-sort={isOn ? (asc ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" className="bcr-sort" onClick={() => set({ sort: isOn && !asc ? `${k}.asc` : k === 'size' ? null : k })}>
+          {label}<span aria-hidden="true">{isOn ? (asc ? ' ▲' : ' ▼') : ''}</span>
+        </button>
+      </th>
+    );
+  };
+  const csv = () => {
+    const head = ['item_id', 'project_list', 'title', 'region', 'office', 'nep', 'house', 'senate', 'bicam', 'bicam_vs_house', 'senate_label', 'bicam_label', 'groups', 'bicam_page'];
+    const body = rows.map((x) => [x.id, PROGRAM_NAME[x.type], x.label, x.region, x.office, x.nep, x.house, x.senate, x.bicam, x.bicam - x.house,
+      x.st ? STATUS_LABEL[x.st] ?? x.st : '', moveLabel(x.move), LIST_GROUPS.filter((g) => x.g & g.bit).map((g) => g.label).join('; '),
+      `https://budget.bettergov.ph${itemPath(x)}`].map(csvCell).join(','));
+    downloadCsv('bettergov-bicam-2027-insertions-and-put-backs.csv', [head.join(','), ...body].join('\n'));
+  };
+
+  if (err) return <p className="rr-note">{err}</p>;
+  if (!file) return <p className="rr-note">Loading the projects…</p>;
   return (
-    <div className="rr-table-wrap">
-      <table className="rr-table">
-        <thead>
-          <tr>
-            <th scope="col">Project</th>
-            <th scope="col" className="num">NEP</th>
-            <th scope="col" className="num">House bill</th>
-            <th scope="col" className="num">Senate</th>
-            <th scope="col" className="num">Report</th>
-            <th scope="col">Labels</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((x) => (
-            <tr key={x.id}>
-              <td>
-                <Link to={itemPath(x)}>{x.label}</Link>
-                <span className="rr-sub">{[x.type ? TYPE_NAME[x.type] : null, x.region ? (x.office ? `${x.region}, ${x.office}` : x.region) : null].filter(Boolean).join(' · ')}</span>
-              </td>
-              <Amt v={x.nep} />
-              {show === 'house' ? <td className="num"><b>{php(x.house)}</b></td> : <Amt v={x.house} />}
-              {show === 'senate' ? <td className="num"><b>{php(x.senate)}</b></td> : <Amt v={x.senate} />}
-              {show === 'bicam' ? <td className="num"><b>{php(x.bicam)}</b></td> : <Amt v={x.bicam} />}
-              <td className="bcr-labs">
-                {x.st && x.st !== 'unchanged' && x.st !== 'renamed' && <span className="bcr-lab is-senate">{STATUS_LABEL[x.st] ?? x.st}</span>}
-                {x.move && <span className={`bcr-lab is-${x.move}`} title={MOVE_TITLE[x.move]}>{MOVE_LABEL[x.move]}</span>}
-              </td>
-            </tr>
+    <>
+      <p className="rr-note">
+        All {n(items.length)} projects of the four lists that the Senate removed, a chamber inserted or only the report has, with the Bicam page’s labels. Filter them
+        by group, label, list and region, or find one; a project links to it on the Bicam page. Largest first (in whichever version is largest) until you sort by a column.
+      </p>
+      <div className="bcr-filters rv-filters" role="toolbar" aria-label="Filters">
+        <Dropdown label="Group" count={on.g.size} active={on.g.size > 0}>
+          {LIST_GROUPS.map((g) => (
+            <Check key={g.key} checked={on.g.has(g.key)} onChange={() => toggle('g', g.key)} label={g.label} note={g.note} k={fg.c.get(g.key) ?? 0} max={fg.max} />
           ))}
-        </tbody>
-      </table>
-    </div>
+          <PanelFoot><span>Projects in any checked group (a House insertion the Senate removed is in both).</span>{on.g.size > 0 && <button type="button" onClick={() => set({ g: null })}>Clear</button>}</PanelFoot>
+        </Dropdown>
+        <Dropdown label="Bicam label" count={on.mv.size} active={on.mv.size > 0} wide={moveGroups.length > 1}>
+          <p className="rv-dd-note">What the bicam report did with each project, against the House bill and the Senate’s version.</p>
+          <div className="rv-dd-cols">
+            {moveGroups.map((g) => (
+              <div key={g.title} className="rv-dd-group">
+                <h3>{g.title}</h3>
+                {g.keys.map((m) => (
+                  <Check key={m} checked={on.mv.has(m)} onChange={() => toggle('mv', m)} label={moveLabel(m)} note={moveTitle(m)} k={fmv.c.get(m) ?? 0} max={fmv.max} />
+                ))}
+              </div>
+            ))}
+          </div>
+          <PanelFoot><span>Projects with any checked label.</span>{on.mv.size > 0 && <button type="button" onClick={() => set({ mv: null })}>Clear</button>}</PanelFoot>
+        </Dropdown>
+        <Dropdown label="Project list" count={on.k.size} active={on.k.size > 0}>
+          {KINDS.map((k) => (
+            <Check key={k} checked={on.k.has(k)} onChange={() => toggle('k', k)} label={PROGRAM_NAME[k]} k={fk.c.get(k) ?? 0} max={fk.max} />
+          ))}
+          {on.k.size > 0 && <PanelFoot><span>Projects in any checked list.</span><button type="button" onClick={() => set({ k: null })}>Clear</button></PanelFoot>}
+        </Dropdown>
+        <Dropdown label="Region" count={on.r.size} active={on.r.size > 0}>
+          {regions.map((r) => (
+            <Check key={r} checked={on.r.has(r)} onChange={() => toggle('r', r)} label={r} k={fr.c.get(r) ?? 0} max={fr.max} />
+          ))}
+          {on.r.size > 0 && <PanelFoot><span>Projects in any checked region.</span><button type="button" onClick={() => set({ r: null })}>Clear</button></PanelFoot>}
+        </Dropdown>
+        <label className="rv-filter-search">
+          <input className="rv-input" type="search" placeholder="Find a project, a place, an office" aria-label="Find a project" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        {anyOn && <button type="button" className="rv-clear" onClick={() => { setQ(''); set({ g: null, mv: null, k: null, r: null, q: null }); }}>Clear all</button>}
+        <button type="button" className="rr-btn" onClick={csv} disabled={!rows.length}>CSV</button>
+      </div>
+      <div className="bcr-match" role="status">
+        <span className="bcr-match-n">{n(rows.length)} {rows.length === 1 ? 'project' : 'projects'}{anyOn ? ` of ${n(items.length)}` : ''}</span>
+        {rows.length > 0 && (<>
+          <span><b>NEP</b> {php(t.nep)}</span><span><b>House bill</b> {php(t.house)}</span><span><b>Senate</b> {php(t.senate)}</span>
+          <span className="bcr-match-b"><b>Report</b> {php(t.bicam)}</span>
+          <span><b>vs House</b> {signed(t.bicam - t.house)}</span><span><b>vs Senate</b> {signed(t.bicam - t.senate)}</span>
+        </>)}
+      </div>
+      {rows.length === 0 ? <p className="rr-note">Nothing matches.</p> : (<>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead>
+              <tr>
+                <th scope="col">Project</th>
+                {sortTh('nep', 'NEP')}{sortTh('house', 'House bill')}{sortTh('senate', 'Senate')}{sortTh('bicam', 'Report')}{sortTh('change', 'vs House')}
+                <th scope="col">Labels</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((x) => (
+                <tr key={x.id}>
+                  <td>
+                    <Link to={itemPath(x)}>{x.label}</Link>
+                    <span className="rr-sub">{[TYPE_NAME[x.type], x.office ? `${x.region}, ${x.office}` : x.region, ...LIST_GROUPS.filter((g) => x.g & g.bit).map((g) => g.label)].join(' · ')}</span>
+                  </td>
+                  <Amt v={x.nep} /><Amt v={x.house} /><Amt v={x.senate} />
+                  <td className="num"><b>{x.bicam ? php(x.bicam) : '0'}</b></td>
+                  <td className="num">{x.bicam !== x.house ? signed(x.bicam - x.house) : <span className="rr-muted">—</span>}</td>
+                  <td className="bcr-labs">
+                    {x.st && x.st !== 'unchanged' && x.st !== 'renamed' && <span className="bcr-lab is-senate">{STATUS_LABEL[x.st] ?? x.st}</span>}
+                    <span className={`bcr-lab is-${x.move}`} title={moveTitle(x.move)}>{moveLabel(x.move)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {pages > 1 && (
+          <nav className="rr-pager" aria-label="Pages">
+            <button type="button" disabled={cur === 1} onClick={() => set({ page: String(cur - 1) })}>‹</button>
+            {[...new Set([1, cur - 2, cur - 1, cur, cur + 1, cur + 2, pages])].filter((p) => p >= 1 && p <= pages).sort((a, b) => a - b).map((p, i, a) => (
+              <span key={p} style={{ display: 'contents' }}>
+                {i > 0 && p - a[i - 1] > 1 && <span>…</span>}
+                <button type="button" className={p === cur ? 'is-on' : ''} onClick={() => set({ page: p === 1 ? null : String(p) })}>{p}</button>
+              </span>
+            ))}
+            <button type="button" disabled={cur === pages} onClick={() => set({ page: String(cur + 1) })}>›</button>
+            <span>{n((cur - 1) * PAGE_SIZE + 1)}–{n(Math.min(cur * PAGE_SIZE, rows.length))} of {n(rows.length)}</span>
+          </nav>
+        )}
+      </>)}
+    </>
   );
 }
 
@@ -866,22 +1049,10 @@ function InsertionsPage({ r }: { r: Report }) {
             </tbody>
           </table>
         </div>
-        <h3 className="rr-h3">Largest put back</h3>
-        <ProjectTable rows={pb.largest} />
       </section>
       <section className="rr-sec">
-        <h3 className="rr-h3 is-first">Senate insertions the report keeps, largest</h3>
-        <ProjectTable rows={i.senate.largest_kept} />
-        <h3 className="rr-h3">Senate insertions the report drops, largest</h3>
-        <ProjectTable rows={i.senate.largest_removed} show="senate" />
-      </section>
-      <section className="rr-sec">
-        <h3 className="rr-h3 is-first">House insertions the report removes, largest</h3>
-        <ProjectTable rows={h.largest_removed} show="house" />
-      </section>
-      <section className="rr-sec">
-        <h3 className="rr-h3 is-first">In the report only, largest</h3>
-        <ProjectTable rows={i.bicam_only.largest} />
+        <h3 className="rr-h3 is-first">Every project</h3>
+        <InsertionsList />
       </section>
     </>
   );
