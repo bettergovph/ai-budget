@@ -32,3 +32,7 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
 # The leaderboards (/bicam/2027/leaderboard): DPWH offices as the House leaderboard groups them, regions, and the whole
 # bill's departments, agencies and budget items (leaderboard.json). Reads report.json for the DPWH totals check.
 "$PY" scripts/bicam/build_leaderboard.py --out data/bicam/2027 --hgab "${HGAB:-data/hgab/2027}"
+# Double appropriations in DPWH (/bicam/2027/double-appropriations): the Senate page's pairs followed into the bicam report,
+# and the pairs that became double in it (scripts/bicam/double-2027.json), every funded line found on its report page
+# (double-appropriations.json and .csv). Reads the report PDF: BICAM_REPORT_PDF, else the local copy, else the site's.
+"$PY" scripts/bicam/build_double.py --out data/bicam/2027 --senate "${SENATE:-data/senate/2027}"

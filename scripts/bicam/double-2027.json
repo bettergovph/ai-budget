@@ -1,0 +1,149 @@
+{
+  "_doc": "Hand input for scripts/bicam/build_double.py (/bicam/2027/double-appropriations). `merged`: the Senate page's pairs whose two lines our House project list shows as one row; each line's bicam row and amount, read from the bicam report (gaa2027-vol-ic); `nep_from_row`: the line's NEP amount and page are its bicam row's (the Senate page shows none for it). `notes`: the bicam page's note for a Senate pair, in place of the Senate page's. `pairs`: pairs the bicam report funds twice where no earlier version did, found by find_double.py and checked line by line against the report (2026-12-23); numbered after the Senate page's 116. `named_apart`: pairs the report funds twice but prints in wording that names different buildings or works, with the reason; shown, not counted as still double.",
+  "merged": {
+    "30": [
+      {
+        "row": "house-reading:12949",
+        "php": 15000000
+      },
+      {
+        "row": "stage:17422",
+        "php": 10000000,
+        "nep_from_row": true
+      }
+    ],
+    "42": [
+      {
+        "row": "house-reading:8092",
+        "php": 24000000
+      },
+      {
+        "row": null,
+        "php": 0
+      }
+    ],
+    "43": [
+      {
+        "row": "house-reading:15005",
+        "php": 75000000
+      },
+      {
+        "row": "gaa:3e0825a21d",
+        "php": 75000000
+      }
+    ]
+  },
+  "notes": {
+    "30": "Our House project list shows the two as one ₱25M row. The bicam prints both: ₱15M as \"Poblacion West\" and ₱10M as \"(Barangay Hall), Barangay Poblacion West\", with coordinates. Our bicam project list shows the ₱10M line as a NEP line put back; it is this pair's second line.",
+    "42": "The Senate raised the first ₱12M line to ₱24M and cut the second. The bicam prints one line, ₱24M, as the Senate left it.",
+    "43": "Same project name, on consecutive House pages. The bicam prints both, ₱75M each, on the same page, both now \"(Socio-Civic Center)\". Our bicam project list counts the second among the projects neither chamber had; it is this pair's second line."
+  },
+  "pairs": [
+    {
+      "name": "Multi-purpose facility, Tuyo, Balanga",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "senate-r2-dpwh-16999",
+        "gaa:4cd831ebca"
+      ],
+      "note": "The report also prints a third line of the same name, ₱50M (p. 806), with coordinates about 250 m away; it is not counted here."
+    },
+    {
+      "name": "Multi-purpose facility and covered court, Paudpod, Botolan",
+      "match": [
+        "same place, coordinates 0 m apart"
+      ],
+      "lines": [
+        "house-reading:12433",
+        "senate-r2-dpwh-16997"
+      ],
+      "note": "Both under the Central Office, at the same coordinates. A third line on the same page, \"Construction (Completion) of Multi-Purpose Building, Barangay Paudpod\" (₱100M), prints coordinates about 36 m away; it is not counted here."
+    },
+    {
+      "name": "MPB, San Francisco, Macabebe",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "house-reading:12547",
+        "gaa:757b5be61c"
+      ],
+      "note": null
+    },
+    {
+      "name": "Rehabilitation of MPB, Poblacion, San Gabriel",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "house-reading:11374",
+        "gaa:6ec080e84d"
+      ],
+      "note": "Printed twice on the same page."
+    },
+    {
+      "name": "MPB, Alfonso, Concepcion",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "house-reading:12406",
+        "gaa:b203f59aee"
+      ],
+      "note": null
+    },
+    {
+      "name": "MPB, Pajo, Meycauayan",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "house-reading:12363",
+        "gaa:104774d9fa"
+      ],
+      "note": null
+    },
+    {
+      "name": "MPB, Kinudalan, Lebak",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "house-reading:15825",
+        "gaa:1faaa03f21"
+      ],
+      "note": null
+    },
+    {
+      "name": "MPB (Emergency Operations Center), Barangay 1, Laoag",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "house-reading:11206",
+        "gaa:cc29787faf"
+      ],
+      "note": null
+    },
+    {
+      "name": "MPB, Sinangguyan, Don Carlos",
+      "match": [
+        "same name"
+      ],
+      "lines": [
+        "senate-r2-dpwh-17256",
+        "gaa:e966e9d957"
+      ],
+      "note": null
+    }
+  ],
+  "named_apart": {
+    "121": "The House and Senate wording match, but the bicam prints the ₱100M Central Office line as \"Multi-Purpose Building (Legislative Building)\" and the ₱50M line as a plain \"Multi Purpose Building\", coordinates about 47 m apart.",
+    "122": "The bicam prints the ₱8M line as \"Multi-Purpose Building (Office Building)\" and the ₱6M line as a plain \"Multi-Purpose Building\", at the same coordinates.",
+    "123": "The bicam prints the ₱11.5M line as \"Multi-Purpose Building (Gymnasium)\" and the ₱5.5M line as a plain \"Multi-Purpose Building\". The ₱5.5M line's printed longitude, 120.0431423, looks like a misprint for 124.04.",
+    "124": "The bicam prints one ₱5M line as \"Construction (Completion)\" of the center and the other as \"Construction\" of it.",
+    "125": "The bicam prints the Senate's ₱5M line as \"Multipurpose Building (Health Center)\" and the other ₱5M line as a plain \"Multi-Purpose Building\", coordinates about 13 m apart."
+  }
+}
