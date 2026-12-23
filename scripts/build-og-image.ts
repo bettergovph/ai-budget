@@ -7,7 +7,7 @@
  * Draws on the landing page (BudgetOverview.tsx) in headless Chromium (playwright-core), so the card keeps the hero's
  * blue band, fonts and colours. The script accepts the terms gate in localStorage, hides the campaign strip, the masthead,
  * the stage notice and the hero's eyebrow, paragraph and chapter links, swaps in TITLE and SUBTITLE, puts the white
- * BetterGov logo and the site URL at the top, and captures the 1200 × 630 band.
+ * BetterGov logo, the People's Budget Coalition's logo and the site URL at the top, and captures the 1200 × 630 band.
  *
  *   npm run build:og                                  # from the live site
  *   OG_URL=http://localhost:5173/ npm run build:og    # from a dev server
@@ -29,15 +29,21 @@ const W = 1200;
 const H = 630;
 const TITLE = "The People’s Budget Portal";
 const SUBTITLE = "The volunteer-powered and citizen-funded budget portal for the 2027 Philippine National Budget";
-const LOGO = `data:image/png;base64,${readFileSync(resolve(ROOT, "public/brand/bettergov-horizontal-white.png")).toString("base64")}`;
+const png = (file: string) => `data:image/png;base64,${readFileSync(resolve(ROOT, "public/brand", file)).toString("base64")}`;
+const LOGO = png("bettergov-horizontal-white.png");
+// PBC's logo beside BetterGov's (Jason, 2026-12-23); the "color-dark" file is the one for dark backgrounds (white lettering).
+const PBC_LOGO = png("pbc-logo-color-dark.png");
 
 const CSS = `
   .campaign-strip, .masthead, .bo-notice, .bo-hero .nep-dept-hero-eyebrow, .bo-dek, .bo-toc { display: none !important; }
   .bo-hero { height: ${H}px; box-sizing: border-box; overflow: hidden; }
   .bo-hero .nep-dept-hero-inner { height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
-    padding-top: 54px !important; padding-bottom: 64px !important; }
+    padding-top: 40px !important; padding-bottom: 64px !important; }
   .og-brand { display: flex; align-items: center; justify-content: space-between; }
-  .og-brand img { height: 36px; width: auto; display: block; }
+  .og-brand .logos { display: flex; align-items: center; gap: 26px; }
+  .og-brand .logos i { width: 1px; height: 56px; background: rgba(255, 255, 255, 0.4); }
+  .og-brand img { height: 40px; width: auto; display: block; }
+  .og-brand img.pbc { height: 84px; }
   .og-brand span { font: 500 18px/1 var(--font-mono); color: rgba(255, 255, 255, 0.8); letter-spacing: 0.01em; }
   .bo-hero .bo-title { margin-top: auto !important; max-width: none !important; font-size: 112px !important; line-height: 0.98 !important; }
   .bo-hero .bo-subtitle { margin-top: 28px !important; max-width: 40ch !important; font-size: 34px !important; line-height: 1.25 !important; }
@@ -54,7 +60,7 @@ try {
   const page = await ctx.newPage();
   await page.goto(URL, { waitUntil: "networkidle" });
   await page.addStyleTag({ content: CSS });
-  await page.evaluate(([logo, host, title, subtitle]) => {
+  await page.evaluate(([logo, pbcLogo, host, title, subtitle]) => {
     const h1 = document.querySelector(".bo-hero .bo-title");
     const sub = document.querySelector(".bo-hero .bo-subtitle");
     if (!h1 || !sub) throw new Error("no hero title or subtitle on the page");
@@ -65,14 +71,16 @@ try {
     if (!inner) throw new Error("no .bo-hero on the page");
     const brand = document.createElement("div");
     brand.className = "og-brand";
-    brand.innerHTML = `<img alt="BetterGov.ph"><span></span>`;
-    (brand.querySelector("img") as HTMLImageElement).src = logo;
+    brand.innerHTML = `<div class="logos"><img alt="BetterGov.ph"><i></i><img class="pbc" alt="People’s Budget Coalition"></div><span></span>`;
+    const [bg, pbc] = brand.querySelectorAll("img");
+    bg.src = logo;
+    pbc.src = pbcLogo;
     (brand.querySelector("span") as HTMLSpanElement).textContent = host;
     inner.prepend(brand);
     window.scrollTo(0, 0);
-  }, [LOGO, new globalThis.URL(URL).hostname === "localhost" ? "budget.bettergov.ph" : new globalThis.URL(URL).hostname, TITLE, SUBTITLE] as const);
+  }, [LOGO, PBC_LOGO, new globalThis.URL(URL).hostname === "localhost" ? "budget.bettergov.ph" : new globalThis.URL(URL).hostname, TITLE, SUBTITLE] as const);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForFunction(() => (document.querySelector(".og-brand img") as HTMLImageElement | null)?.complete === true);
+  await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".og-brand img")].every((img) => img.complete && img.naturalWidth > 0));
 
   const hero = await page.evaluate(() => {
     const r = document.querySelector(".bo-hero")!.getBoundingClientRect();
