@@ -571,12 +571,17 @@ function rankingItems(data: LeaderboardData, board: BoardDef, region: string | n
 }
 
 // ---------------------------------------------------------------------------
-// The amount in each version: "NEP ₱5.10B → House ₱12.31B → Senate ₱2.60B" (the Senate boards)
+// The amount in each version: "NEP ₱5.10B → House ₱12.31B → Senate ₱2.60B" (the Senate boards), "… → Bicam ₱3.00B"
+// (the bicam boards: rows with a bicam stage)
 // ---------------------------------------------------------------------------
 
-const STAGE_PARTS: ReadonlyArray<readonly [keyof StageAmounts, string]> = [['nep', 'NEP'], ['house', 'House'], ['senate', 'Senate']];
+type StagePart = readonly [keyof StageAmounts, string];
+const STAGE_PARTS: ReadonlyArray<StagePart> = [['nep', 'NEP'], ['house', 'House'], ['senate', 'Senate']];
+const STAGE_PARTS_BICAM: ReadonlyArray<StagePart> = [...STAGE_PARTS, ['bicam', 'Bicam']];
+/** The versions a row prints: the bicam's too where it has one. */
+const stageParts = (st: StageAmounts | null | undefined): ReadonlyArray<StagePart> => (st && st.bicam !== undefined ? STAGE_PARTS_BICAM : STAGE_PARTS);
 
-function stageAmount(v: number | null): string {
+function stageAmount(v: number | null | undefined): string {
   return v == null ? '—' : formatValue(v, 'php');
 }
 
@@ -586,8 +591,8 @@ const STAGE_INK_BAND: StageInk = {
   label: 'rgba(255,255,255,0.72)', amount: 'rgba(255,255,255,0.9)', last: '#ffffff', down: '#ffb4a8', up: '#b4ecb0', arrow: 'rgba(255,255,255,0.7)',
 };
 
-/** The Senate amount's ink: red below the House bill's, green above (no House amount counts as zero). */
-function senateInk(st: StageAmounts): 'down' | 'up' | 'last' {
+/** The last amount's ink (the Senate's, or the bicam's): red below the House bill's, green above (no House amount counts as zero). */
+function lastInk(st: StageAmounts): 'down' | 'up' | 'last' {
   const c = stageChange(st);
   return c == null || c === 0 ? 'last' : c < 0 ? 'down' : 'up';
 }
@@ -595,18 +600,19 @@ function senateInk(st: StageAmounts): 'down' | 'up' | 'last' {
 /** A piece of the line: text, or (no text) an arrow drawn `w` wide. */
 interface StagePiece { text: string | null; weight: number; ink: keyof StageInk; w: number; after: number }
 
-/** The pieces of the line at `size`: each label, its amount (the Senate's darkest), an arrow between versions. */
+/** The pieces of the line at `size`: each label, its amount (the last version's darkest), an arrow between versions. */
 function stagePieces(ctx: Ctx, st: StageAmounts, size: number): { pieces: StagePiece[]; w: number } {
   const pieces: StagePiece[] = [];
   const gap = size * 0.3;
   const arrowGap = size * 0.45;
-  STAGE_PARTS.forEach(([key, label], i) => {
-    const last = i === STAGE_PARTS.length - 1;
+  const parts = stageParts(st);
+  parts.forEach(([key, label], i) => {
+    const last = i === parts.length - 1;
     setFont(ctx, 500, size, F.body);
     pieces.push({ text: label, weight: 500, ink: 'label', w: tw(ctx, label), after: gap });
     setFont(ctx, 700, size, F.body);
     const amount = stageAmount(st[key]);
-    pieces.push({ text: amount, weight: 700, ink: last ? senateInk(st) : 'amount', w: tw(ctx, amount), after: last ? 0 : arrowGap });
+    pieces.push({ text: amount, weight: 700, ink: last ? lastInk(st) : 'amount', w: tw(ctx, amount), after: last ? 0 : arrowGap });
     if (!last) pieces.push({ text: null, weight: 500, ink: 'arrow', w: size * 0.85, after: arrowGap });
   });
   return { pieces, w: pieces.reduce((a, p) => a + p.w + p.after, 0) };
@@ -650,11 +656,11 @@ function drawArrow(ctx: Ctx, x: number, y: number, w: number, size: number, colo
   ctx.restore();
 }
 
-/** For alt text: "NEP ₱5.10B, House bill ₱12.31B, Senate ₱2.60B". */
+/** For alt text: "NEP ₱5.10B, House bill ₱12.31B, Senate ₱2.60B" (", bicam ₱3.00B"). */
 function stagesAlt(st: StageAmounts | null | undefined): string {
   if (!st) return '';
-  const v = (x: number | null) => (x == null ? 'no matching line' : formatValue(x, 'php'));
-  return ` (NEP ${v(st.nep)}, House bill ${v(st.house)}, Senate ${v(st.senate)})`;
+  const v = (x: number | null | undefined) => (x == null ? 'no matching line' : formatValue(x, 'php'));
+  return ` (NEP ${v(st.nep)}, House bill ${v(st.house)}, Senate ${v(st.senate)}${st.bicam !== undefined ? `, bicam ${v(st.bicam)}` : ''})`;
 }
 
 function entryItem(rank: number, e: LeaderEntry, value: number): Item {
@@ -2741,17 +2747,18 @@ function regionRows(data: LeaderboardData, board: BoardDef): RegionRow[] {
  * The regions boards' NEP, House and Senate columns (boards with `stages`): a small header over each, amounts
  * right-aligned, the Senate's darkest. Widths are the widest header or amount plus a gap.
  */
-function stageColumns(ctx: Ctx, rows: RegionRow[], size: number): { w: number[]; total: number; head: number } | null {
+function stageColumns(ctx: Ctx, rows: RegionRow[], size: number, drop = 0): { parts: ReadonlyArray<StagePart>; w: number[]; total: number; head: number } | null {
   if (!rows.some((r) => r.stages)) return null;
   const gap = size * 0.9;
-  const w = STAGE_PARTS.map(([key, label]) => {
+  const parts = stageParts(rows.find((r) => r.stages)?.stages).slice(drop);
+  const w = parts.map(([key, label]) => {
     setFont(ctx, 600, Math.round(size * 0.78), F.body);
     let m = tw(ctx, label.toUpperCase());
     setFont(ctx, 600, size, F.body);
     for (const r of rows) if (r.stages) m = Math.max(m, tw(ctx, stageAmount(r.stages[key])));
     return Math.ceil(m + gap);
   });
-  return { w, total: w.reduce((a, b) => a + b, 0) + size * 0.4, head: size * 1.5 };
+  return { parts, w, total: w.reduce((a, b) => a + b, 0) + size * 0.4, head: size * 1.5 };
 }
 
 /**
@@ -2774,8 +2781,8 @@ function regionsBody(ctx: Ctx, board: BoardDef, all: RegionRow[], x: number, w: 
   const maxPos = Math.max(0, ...all.map((r) => r.value));
   const maxNeg = Math.max(0, ...all.map((r) => -r.value));
   const stageSize = Math.round(sizes.value * 0.8);
-  const cols = stageColumns(ctx, all, stageSize);
-  const head = cols ? cols.head : 0;
+  const allCols = stageColumns(ctx, all, stageSize);
+  const head = allCols ? allCols.head : 0;
   return {
     minH: n * sizes.rowMin + sizes.name + head,
     idealH: n * sizes.rowMax + sizes.name + head,
@@ -2784,9 +2791,15 @@ function regionsBody(ctx: Ctx, board: BoardDef, all: RegionRow[], x: number, w: 
       const top = y0 + sizes.name * 0.5 + head + Math.max(0, hAvail - sizes.name - head - rowH * n) * 0.4;
       const rankW = sizes.rank * 1.7;
       setFont(ctx, 600, sizes.name, F.body);
-      const nameW = Math.min(w * (cols ? 0.3 : 0.36), Math.max(...all.map((r) => tw(ctx, regionName(r.region) ?? r.region))) + sizes.name * 0.6);
+      const nameW = Math.min(w * (allCols ? 0.3 : 0.36), Math.max(...all.map((r) => tw(ctx, regionName(r.region) ?? r.region))) + sizes.name * 0.6);
       setFont(ctx, 700, sizes.value, F.display);
       const valW = Math.max(...all.map((r) => tabWidth(ctx, formatValue(r.value, board.value)))) + sizes.value * 0.5;
+      // Four versions (the bicam boards) leave the bars too thin on the narrow shapes: the NEP's column goes first.
+      let fit = allCols;
+      for (let drop = 1; fit && fit.parts.length > 3 && w - rankW - nameW - valW - fit.total < w * 0.1; drop++) {
+        fit = stageColumns(ctx, all, stageSize, drop);
+      }
+      const cols = fit;
       const colsW = cols ? cols.total : 0;
       const bx = x + rankW + nameW;
       const bw = w - rankW - nameW - valW - colsW;
@@ -2795,7 +2808,7 @@ function regionsBody(ctx: Ctx, board: BoardDef, all: RegionRow[], x: number, w: 
       const colRight = cols ? cols.w.map((_, i) => x + w - cols.w.slice(i + 1).reduce((a, b) => a + b, 0)) : [];
       if (cols) {
         setFont(ctx, 600, Math.round(stageSize * 0.78), F.body);
-        STAGE_PARTS.forEach(([, label], i) => text(ctx, label.toUpperCase(), colRight[i], top - head * 0.35, C.ink3, 'right'));
+        cols.parts.forEach(([, label], i) => text(ctx, label.toUpperCase(), colRight[i], top - head * 0.35, C.ink3, 'right'));
       }
       const zero = signed ? bx + bw * (maxNeg / (maxPos + maxNeg)) : bx;
       const scale = signed ? bw / (maxPos + maxNeg) : bw / Math.max(1, maxPos);
@@ -2833,10 +2846,10 @@ function regionsBody(ctx: Ctx, board: BoardDef, all: RegionRow[], x: number, w: 
         drawTab(ctx, formatValue(r.value, board.value), x + w - colsW, cy + 1, 'right');
         if (cols && r.stages) {
           const st = r.stages;
-          STAGE_PARTS.forEach(([key], i) => {
-            const last = i === STAGE_PARTS.length - 1;
+          cols.parts.forEach(([key], i) => {
+            const last = i === cols.parts.length - 1;
             setFont(ctx, last ? 700 : 500, stageSize, F.body);
-            text(ctx, stageAmount(st[key]), colRight[i], cy + 1, last ? STAGE_INK[senateInk(st)] : C.ink3, 'right');
+            text(ctx, stageAmount(st[key]), colRight[i], cy + 1, last ? STAGE_INK[lastInk(st)] : C.ink3, 'right');
           });
         }
         ctx.textBaseline = 'alphabetic';

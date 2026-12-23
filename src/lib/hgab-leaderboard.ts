@@ -316,11 +316,16 @@ export interface WholeBillRow {
   /** The explorer page that lists its lines. */
   href: string;
   /** Lines only: "house_only" when no line of that name is in the NEP for the agency (a candidate). */
-  status?: 'same' | 'higher' | 'lower' | 'house_only' | 'nep_only' | 'senate_new';
+  status?: 'same' | 'higher' | 'lower' | 'house_only' | 'nep_only' | 'senate_new' | 'bicam_new';
   note?: string | null;
   /** The Senate leaderboards: the Senate committee report's figure (delta_php is then Senate − House bill) and its page. */
   senate_php?: number;
   page?: number | null;
+  /** The bicam leaderboards: the committee report's figure (delta_php is then bicam − House bill), the document its
+   * page is in (`gaa2027-vol-ia`, bicam.ts pdfHref) and how many lines (places) the item adds up. */
+  bicam_php?: number;
+  doc?: string | null;
+  lines?: number;
 }
 
 export interface WholeBillData {
@@ -340,7 +345,9 @@ export interface WholeBillData {
 export type BoardKind = 'ranking' | 'members' | 'congress' | 'shift' | 'regions' | 'lines' | 'mpb';
 export type BoardSection = 'fy2027' | 'wholebill' | 'history' | 'mpb' | 'members' | 'picture'
   // The Senate leaderboards (src/lib/senate-leaderboard.ts).
-  | 'senate-picture' | 'senate-dpwh' | 'senate-wholebill';
+  | 'senate-picture' | 'senate-dpwh' | 'senate-wholebill'
+  // The bicam leaderboards (src/lib/bicam-leaderboard.ts).
+  | 'bicam-picture' | 'bicam-dpwh' | 'bicam-wholebill';
 export type ValueKind = 'php' | 'signed_php' | 'count' | 'pct' | 'share';
 
 export const BOARD_SECTIONS: ReadonlyArray<{ key: BoardSection; label: string; blurb: string }> = [
@@ -405,9 +412,14 @@ export interface BoardDef {
   tone?: 'down' | 'up' | 'change';
 }
 
-/** Senate minus House bill for a row's amounts (no House amount counts as zero); null without a Senate amount. */
+/**
+ * The last version's change from the House bill for a row's amounts (no House amount counts as zero): the bicam's where
+ * the row has a bicam stage, else the Senate's; null without that amount.
+ */
 export function stageChange(st: StageAmounts | null | undefined): number | null {
-  return st && st.senate != null ? st.senate - (st.house ?? 0) : null;
+  if (!st) return null;
+  const last = st.bicam !== undefined ? st.bicam : st.senate;
+  return last != null ? last - (st.house ?? 0) : null;
 }
 
 /** 'is-up' / 'is-down' (the tables' and tiles' colour classes) for a change, '' for none. */
@@ -431,6 +443,8 @@ export interface StageAmounts {
   nep: number | null;
   house: number | null;
   senate: number | null;
+  /** The bicam boards: the committee report's amount, a fourth stage (left out, the row has three). */
+  bicam?: number | null;
 }
 
 /**
