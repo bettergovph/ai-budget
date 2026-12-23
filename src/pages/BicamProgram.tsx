@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
+import { PageChanges } from '../components/PageChanges';
+import type { PageChange } from '../lib/page-changes';
 import { SectionHead } from '../components/shared';
 import { KpiStrip, SkeletonRows } from '../components/Nep2027Bits';
 import { SignedChange } from '../components/SenateBits';
@@ -46,6 +48,16 @@ function changeKpi(label: string, v: number, base: number, what: string) {
   const pct = base ? ` · ${v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v / base) * 100).toFixed(1)}%` : '';
   return { label, value: signed(v), tone: v ? (v > 0 ? ('up' as const) : ('down' as const)) : undefined, sub: `the report minus ${what}${pct}` };
 }
+
+/** Corrections to figures this page has shown, per program, newest first. */
+const PAGE_CHANGES: Partial<Record<BicamProgramKey, readonly PageChange[]>> = {
+  dpwh: [
+    {
+      date: '2026-12-23',
+      text: '51 bicam report lines (₱2.86B) we had counted as projects only the report has are House bill, Senate or NEP projects the report prints in other words or as several lines (checked against its pages). They now count as that project, which shows the report’s wording, instead of a removed project plus a new one. Only in the report: 476 projects (₱15.97B), was 527 (₱18.83B); for example, Candoni–Sipalay Road K0161 (₱40.6M) reads the same as the House bill, no longer removed. The DPWH total doesn’t change.',
+    },
+  ],
+};
 
 export default function BicamProgram({ k }: { k: BicamProgramKey }) {
   const [params] = useSearchParams();
@@ -101,6 +113,7 @@ export default function BicamProgram({ k }: { k: BicamProgramKey }) {
       />
       <main className="nep-main hgab-ex-main">
         {view === 'overview' ? <OverviewView k={k} sum={sum} /> : <ProjectsView k={k} />}
+        <PageChanges changes={PAGE_CHANGES[k] ?? []} className="bco-changes" />
         <p className="nep-provenance">
           From the bicam report’s <a href={bicamDocUrl(REPORT_DOC[k])} target="_blank" rel="noreferrer">{REPORT_DOC_NAME[k]}</a>, matched to the
           House bill’s and the Senate’s projects: <Link to={datasetPath(k)}>{BICAM_PROGRAM_NAME[k]} in the House bill</Link>,{' '}
@@ -257,6 +270,8 @@ interface Row {
   move: ProgramMove | null; senate_status: SenateStatus | null; only_report: boolean;
   nep_doc: string | null; nep_page: number | null; house_doc: string | null; house_page: number | null;
   senate_doc: string | null; senate_page: number | null; bicam_doc: string | null; bicam_page: number | null;
+  /** How the bicam report prints it, when it reworded it; or the number of lines, when it split it (none in older data). */
+  report_title?: string | null; report_lines?: number | null;
 }
 const num = (v: unknown) => (v == null ? null : Number(v));
 const row = (r: Record<string, unknown>): Row => ({
@@ -264,6 +279,7 @@ const row = (r: Record<string, unknown>): Row => ({
   nep_php: num(r.nep_php), house_php: num(r.house_php), senate_php: num(r.senate_php), bicam_php: num(r.bicam_php),
   change_php: Number(r.change_php ?? 0), vs_senate_php: Number(r.vs_senate_php ?? 0),
   nep_page: num(r.nep_page), house_page: num(r.house_page), senate_page: num(r.senate_page), bicam_page: num(r.bicam_page),
+  report_lines: num(r.report_lines),
 });
 
 function ProjectsView({ k }: { k: BicamProgramKey }) {
@@ -347,7 +363,8 @@ function ProjectsView({ k }: { k: BicamProgramKey }) {
   const exportCsv = async () => {
     const r = await runQuery<Record<string, unknown>>(`SELECT * EXCLUDE (search_text) FROM read_parquet(${sqlStr(url)}) ${where} ORDER BY ${SORT_SQL[sort]} ${dir.toUpperCase()} NULLS LAST, id`);
     const cols = ['id', 'title', 'hb_title', 'region', 'office', 'program', 'pap', 'nep_php', 'house_php', 'senate_php', 'bicam_php', 'change_php', 'vs_senate_php',
-      'move', 'senate_status', 'only_report', 'nep_doc', 'nep_page', 'house_doc', 'house_page', 'senate_doc', 'senate_page', 'bicam_doc', 'bicam_page'];
+      'move', 'senate_status', 'only_report', 'nep_doc', 'nep_page', 'house_doc', 'house_page', 'senate_doc', 'senate_page', 'bicam_doc', 'bicam_page']
+      .concat(r.rows[0] && 'report_title' in r.rows[0] ? ['report_title', 'report_lines'] : []);
     const esc = (v: unknown) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const text = [[...cols, 'bicam_label'].join(','), ...r.rows.map((x) => [...cols.map((c) => esc(typeof x[c] === 'bigint' ? Number(x[c]) : x[c])),
       esc(x.move ? PROGRAM_MOVE_LABEL[x.move as ProgramMove] : '')].join(','))].join('\n');
@@ -456,6 +473,8 @@ function ProjectsView({ k }: { k: BicamProgramKey }) {
                     <span className={`bc-chip bc-mv bc-mv-${r.move} bco-tag`} title={`${PROGRAM_MOVE_LABEL[r.move]}: ${PROGRAM_MOVE_TITLE[r.move]}`}>{PROGRAM_MOVE_SHORT[r.move]}</span>
                   )}
                   {r.hb_title && <span className="senate-rename">{r.hb_title}</span>}
+                  {r.report_lines ? <span className="senate-rename bco-report-t">printed as {r.report_lines} lines</span>
+                    : r.report_title && <span className="senate-rename bco-report-t">{r.report_title}</span>}
                   <span className="hgab-ex-sub">{[k === 'hfep' ? r.pap : k === 'dpwh' ? r.pap : null, r.office, r.region].filter(Boolean).join(' · ')}</span>
                 </td>
                 <td className="num nep-td-base">{amt(r.nep_php)}</td>

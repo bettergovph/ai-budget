@@ -114,7 +114,10 @@ function Methodology() {
           <li>
             <strong>DPWH projects (Volume I-C)</strong>: 17,446 projects matched to the House bill’s and the Senate’s by title
             within office, region and activity. A doubtful match is kept only when its place names and numbers agree; otherwise
-            the House or Senate project reads 0 and the report’s is a project only the report has.
+            the House or Senate project reads 0 and the report’s is a project only the report has. We then checked the
+            report-only projects by hand against the report’s pages (23 December 2026): 51 lines (₱2.86 billion) are a NEP,
+            House bill or Senate project the report prints in other words or as several lines. They count as that project,
+            whose row shows “Bicam report:” and the report’s wording. Projects the report prints twice stay as printed.
           </li>
           <li>
             <strong>Farm-to-market roads, health facilities and irrigation</strong>: the report’s lists in Volume I-B, matched the

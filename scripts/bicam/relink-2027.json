@@ -1,0 +1,671 @@
+{
+ "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading, so those program totals differ from the report’s by the moved amount.",
+ "lines": [
+  {
+   "line": "dpwh:gaa:5947bcb26a",
+   "item": "dpwh:house-reading:880",
+   "kind": "reworded",
+   "b": 500000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    147
+   ],
+   "t": "Maharlika Highway (Sn Isidro-Sn Juanico Br) - K0817 + 000 - K0817 + 343, K0817 + 343 - K0817 + 500, K0817 + 500 - K0817 + 508, K0817 + 650 - K0817 + 668, K0817 + 668 - K0817 + 769, K0817 + 769 - K0818 + 000, K0818 + 312 - K0818 + 329, K0819 + 037 - K0819 + 060, K0821 + 500 - K0821 + 793, K0825 + 000 - K0825 + 094, K0827 + 000 - K0827 + 414, K0827 + 597 - K0827 + 673, K0827 + 932 - K0827 + 974, K0828 + 000 - K0828 + 012, K0828 + 012 - K0828 + 078, K0828 + 078 - K0828 + 829, K0828 + 829 - K0828 + 843, K0828 + 843 - K0829 + 000, K0829 + 000 - K0829 + 200",
+   "item_t": "Maharlika Highway (Sn Isidro-Sn Juanico Br) - K0816 + 000 - K0831 + 000",
+   "why": "The same project in other words (km posts within the House line's K0816–K0831, amount ₱1,000,000,000 → ₱500,000,000; the report's other ₱500,000,000 on this stretch is road widening, a new project under another program); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:a450be2b99",
+   "item": "dpwh:house-reading:1718",
+   "kind": "reworded",
+   "b": 216200000,
+   "gp": [
+    "gaa2027-vol-ic",
+    200
+   ],
+   "t": "Quezon-Batangas Road - K0097 + 622 - K0099 + 098, K0099 + 153 - K0099 + 055, K0099 + 631 - K0099 + 846",
+   "item_t": "Quezon-Batangas Road - K0097 + 620 - K0099 + 095, K0099 + 150 - K0100 + 511",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:e1c912b02d",
+   "item": "dpwh:house-reading:2354",
+   "kind": "reworded",
+   "b": 169000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    235
+   ],
+   "t": "Quezon Eco - Tourism - Sariaya - Candelaria - Tiaong - San Antonio Road, Sta. Sta. 11 + 704 - Sta. 13 + 430, Tiaong, Quezon",
+   "item_t": "Quezon Eco - Tourism - Sariaya - Candelaria - Tiaong - San Antonio Road, Section I: Sta. 12 + 355 - Sta. 16+ 285, Section II: Sta. 16 + 325 - Sta. 16 + 377, Quezon",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:1746eb0661",
+   "item": "dpwh:house-reading:2153",
+   "kind": "reworded",
+   "b": 150000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    221
+   ],
+   "t": "Roxas City Circumferential Rd (C1), Chainage 4970 - Chainage 5369, Capiz",
+   "item_t": "Roxas City Circumferential Rd (C1), Chainage 7138 - Chainage 7789, Chainage 7996 - Chainage 9482.5, Capiz",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:7dc811f58a",
+   "item": "dpwh:house-reading:7769",
+   "kind": "reworded",
+   "b": 150000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    439
+   ],
+   "t": "Construction of Burol Overpass, Sta. 0+000 - Sta. 0+060.8, Provincial Road, Borol 2nd, Balagtas, Bulacan (14.831792,120.905132 to 14.832337,120.905104)",
+   "item_t": "Rehabilitation of Burol Overpass, Sta. 1+120 - Sta. 1+145, Provincial Road, Borol 2nd, Balagtas, Bulacan",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:a4051aeb05",
+   "item": "dpwh:house-reading:4844",
+   "kind": "reworded",
+   "b": 150000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    377
+   ],
+   "t": "Construction of Flood Control Structure along Cagayan River, Sta. 0+317.34 - Sta. 0+729.80, Barangay Tupang, Alcala, Cagayan",
+   "item_t": "Rehabilitation of Collapsed Revetment along Cagayan River Revetment 13 (F040011LZ), Sta. 0+729.80 - Sta. 1+142.26, Barangay Tupang, Alcala, Cagayan",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:633a00b278",
+   "item": "dpwh:house-reading:2150",
+   "kind": "reworded",
+   "b": 132627000,
+   "gp": [
+    "gaa2027-vol-ic",
+    221
+   ],
+   "t": "Passi Bypass Road, Sta. 0+000 - Sta. 2+765.40, Sta. 2+953.40 - Sta. 4+573.94, Iloilo",
+   "item_t": "Passi Bypass Road, Sta. 3+676.10 - Sta. 4+573.94, Sta. 4+587.34 - Sta. 5+424.34, Iloilo",
+   "why": "The same project in other words (km posts / stations partly changed, amount ₱191,627,000 → ₱132,627,000); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:8405aca4ad",
+   "item": "dpwh:house-reading:7059",
+   "kind": "reworded",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    434
+   ],
+   "t": "Construction of Concrete Road (Section 1: 0+000 -Sta. 3+145, Section 2: Sta. 0+000 - Sta 0+300) including Construction of Road Slope Protection Structure (Section 1: Sta. 0+125 - Sta. 0+180, Sta. )+215 -Sta. 0+250, Sta. 0+352 -Sta. 1+000. Sta. 1+100 - Sta 1+400. Sta. 1+760 - Sta. 1+960, Section 2: Sta. 0+120 -Sta. 0+300), Sitio Lattu, Barangay Namnama, City of Ilagan, Isabela",
+   "item_t": "Construction of Road Slope Protection Structure (Sta.)+125 - Sta.0+180, Sta.0+215-Sta 0+250, Sta 0+352-Sta.1+000) Including Construction of Concrete Road (Sta.0+000 - Sta 1+400) and Construction of Drainage Structure along Road (Sta. 0+260 - Sta. 0+400, Sta. 0+820-Sta. 1+000, Barangay Namnama, City of Ilagan, Isabela",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:e441db7850",
+   "item": "dpwh:house-reading:1459",
+   "kind": "reworded",
+   "b": 96976000,
+   "gp": [
+    "gaa2027-vol-ic",
+    185
+   ],
+   "t": "Iloilo-Capiz (New Route) - K0037 + 075 - K0037 + 500, K0041 + 000 - K0041+ 235, K0043 + 342 - K0043 + 592, K0047 + 000 - K0048 + 883, K0051 + 525 - K0051 + 675, K0055 + 775 - K0057 + 175, K0061 + 675 - K0062 + 207",
+   "item_t": "Iloilo-Capiz (New Route) - K0036 + (-390) - K0037 + 900, K0043 + 300 -K0043 + 600, K0047 + 500 - K0048 + 200, K0055 + 700 - K0056 + 418, K0061 + 600 - K0062 + 207",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:16f4ad1750",
+   "item": "dpwh:house-reading:2360",
+   "kind": "reworded",
+   "b": 91300000,
+   "gp": [
+    "gaa2027-vol-ic",
+    235
+   ],
+   "t": "Quezon Industrial Highway, Sta. 1 + 524 - Sta. 1 + 696.5, Lucena City, Quezon",
+   "item_t": "Quezon Industrial Highway, Sta. 0 + 484 - Sta. 0 + 825, Sta. 0 + 995 - Sta. 1 + 136, Sta. 2 + 092 - Sta. 2 + 289, Sta. 3 + 882 - Sta. 4 + 138, Lucena City, Quezon",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:c6b3c4998a",
+   "item": "dpwh:house-reading:1035",
+   "kind": "reworded",
+   "b": 79000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    153
+   ],
+   "t": "Iloilo-Antique Rd - K0018 + 677 - K0018 + 876, K0018 +921 - K0020 + 188, K0030+000 - K0030 + 468, K0046 + 240 - K0046 + 383, K0046 + 399 - K0047 + 041, K0054 + 140 - K0054 + 634",
+   "item_t": "Iloilo-Antique Rd - K0018 + 677 - K0018 + 768, K0018 + 768 - K0018 + 802, K0018 + 802 - K0018 + 876, K0018 +921 - K0018 + 951, K0018 + 951 - K0019 + 072, K0019 + 072 - K0019 + 333, K0019 + 333 - K0020 + 000, K0020 + 000 - K0020 + 188",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:c9dfed8bb0",
+   "item": "dpwh:house-reading:679",
+   "kind": "reworded",
+   "b": 62017000,
+   "gp": [
+    "gaa2027-vol-ic",
+    135
+   ],
+   "t": "Calamba-Tagaytay Rd - K0051 + (-740) - K0051 + (-564), K0054 + 000 - K0055 + 000, K0055 + 215 - K0055 + 715",
+   "item_t": "Calamba-Tagaytay Rd - K0051 + (-740) - K0051 + (-564), K0051 + 100 - K0051 + 571, K0051 + 669 - K0051 + 850, K0053 + 000 - K0053 + 150, K0054 + 000 - K0055 + 000, K0055 + 215 - K0056 + 635, K0058 + 840 - K0058 + 870, K0059 + 000 - K0060 + 000, K0062 + 000 - K0063 + 670",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:5c630cb983",
+   "item": "dpwh:house-reading:7584",
+   "kind": "reworded",
+   "b": 60000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    548
+   ],
+   "t": "Construction of Santol - Bunsuran II Bridge, Sta. 0+000 - Sta. 0+25.70, Bunsuran II, Pandi, Bulacan",
+   "item_t": "Rehabilitation of Santol - Bunsuran II Bridge, Sta. 3+580 - Sta. 3+596, Bunsuran II, Pandi, Bulacan (120.923015, 14.856319)",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:1fb8d930bc",
+   "item": "dpwh:house-reading:490",
+   "kind": "reworded",
+   "b": 52515000,
+   "gp": [
+    "gaa2027-vol-ic",
+    122
+   ],
+   "t": "Liloy-Siocon Rd (S01330MN) - K2029 + 563 - K2030 + 300, K2031 + 000 - K2033 + 540",
+   "item_t": "Liloy-Siocon Rd - K2030 + 000 - K2032 + 090, K2034 + 800 - K2035 + 691, K2035 + 711 - K2036 + 200",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:2a0877b3c1",
+   "item": "dpwh:house-reading:1537",
+   "kind": "reworded",
+   "b": 44085000,
+   "gp": [
+    "gaa2027-vol-ic",
+    191
+   ],
+   "t": "Barotac Nuevo-Dumangas-Dacutan Wharf Rd - K0275 + 518 - K0276 + 925, K0280 + 400 - K0281 + 160",
+   "item_t": "Barotac Nuevo-Dumangas-Dacutan Wharf Rd - K0275 + 417 - K0275 + 537, K0275 + 637 - K0276 + 870, K0280 + 723 - K0280 + 992",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:d86de9273f",
+   "item": "dpwh:house-reading:13191",
+   "kind": "reworded",
+   "b": 42500000,
+   "gp": [
+    "gaa2027-vol-ic",
+    865
+   ],
+   "t": "Construction of Multi-Purpose Building (Public Market) at Barangay Longos, Kalayaan, Laguna (14.333054, 121.482386)",
+   "item_t": "Construction of Multi-Purpose Building at Barangay Longos, Kalayaan, Laguna",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:5c4552f957",
+   "item": "dpwh:house-reading:2580",
+   "kind": "reworded",
+   "b": 40600000,
+   "gp": [
+    "gaa2027-vol-ic",
+    183
+   ],
+   "t": "Candoni-Sipalay Rd - K0161 + 740 - K0161 + 855",
+   "item_t": "Candoni-Sipalay Rd - K0161 + 740 - K0161 + 855 (Off-Carriageway Improvement: Paving of Shoulders)",
+   "why": "The same project in other words (same km posts / stations, same amount); the original was shown as removed by the bicam. The report prints it under Asset Preservation Program, Preventive Maintenance - Tertiary Roads (House bill: Network Development Program, Off-Carriageway Improvement - Tertiary Roads).",
+   "pap": "Preventive Maintenance - Tertiary Roads"
+  },
+  {
+   "line": "dpwh:gaa:e6a18c0a25",
+   "item": "dpwh:house-reading:14316",
+   "kind": "reworded",
+   "b": 40500000,
+   "gp": [
+    "gaa2027-vol-ic",
+    926
+   ],
+   "t": "Construction of Multi-Purpose Building (Activity Center), Barangay Poblacion, Alimodian, Iloilo (10.819850, 122.432386)",
+   "item_t": "Construction of 2-units Multi-Purpose Building, Barangay Poblacion, Alimodian, Iloilo",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:b75cda420c",
+   "item": "dpwh:house-reading:1165",
+   "kind": "reworded",
+   "b": 32000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    167
+   ],
+   "t": "Guimbal-Igbaras-Tubungan-Leon Rd - K0040 + 649 - K0040 + 834, K0042 + 571 - K0043 + 000, K0043 + 245 - K0043 + 570, K0043 + 620 - K0043 + 925",
+   "item_t": "Guimbal-Igbaras-Tubungan-Leon Rd - K0040 + 39 - K0041 + 000, K0043 + 245 - K0043 + 925",
+   "why": "The same project in other words (km posts / stations partly changed, amount ₱48,000,000 → ₱32,000,000); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:0cf0434ba0",
+   "item": "dpwh:house-reading:503",
+   "kind": "reworded",
+   "b": 28605000,
+   "gp": [
+    "gaa2027-vol-ic",
+    133
+   ],
+   "t": "Siocon-Sirawai Rd (S01147MN) - K2075 + 018 - K2076 + 925",
+   "item_t": "Siocon-Sirawai Rd - K2075 + 018 - K2075 + 500, K2079 + 800 - K2080 + 000, K2084 + 200 - K2084 + 700, K2085 + 000 - K2085 + 700",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam. The report prints it under Network Development Program, Road Widening - Secondary Roads (House bill: Asset Preservation Program, Preventive Maintenance - Secondary Roads).",
+   "pap": "Road Widening - Secondary Roads"
+  },
+  {
+   "line": "dpwh:gaa:d1c028c643",
+   "item": "dpwh:house-reading:500",
+   "kind": "reworded",
+   "b": 23925000,
+   "gp": [
+    "gaa2027-vol-ic",
+    133
+   ],
+   "t": "Liloy-Siocon Rd (S01330MN) - K2061 + 000 - K2062 + 585",
+   "item_t": "Liloy-Siocon Rd - K2059 + 011 - K2059 + 800, K2061 + 000 - K2061 + 470, K2061 + 670 - K2062 + 000",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:0b6a9bc650",
+   "item": "dpwh:house-reading:1139",
+   "kind": "reworded",
+   "b": 23138000,
+   "gp": [
+    "gaa2027-vol-ic",
+    166
+   ],
+   "t": "Calamba-Tagaytay Rd - K0051 + 850 - K0052 + 543, K0053 + 150 - K0053 + 328, K0053 + 533 - K0053 + 553, K0055 + 000 - K0055 + 215",
+   "item_t": "Calamba-Tagaytay Rd - K0051 + (-564) - K0051 + (-120), K0051 + 571 - K0051 + 669, K0051 + 850 - K0052 + 543, K0053 + 150 - K0053 + 553, K0055 + 000 - K0055 + 215, K0064 + 115 - K0064 + 218",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:1e69246815",
+   "item": "dpwh:stage:17385",
+   "kind": "reworded",
+   "b": 15000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    841
+   ],
+   "t": "Rehabilitation of Multi-Purpose Building (Covered Court), Barangay Matain, Subic, Zambales (14.8510, 120.2435)",
+   "item_t": "Construction of Multi-Purpose Building (Covered Court ), Barangay Matain, Subic, Zambales (14.853572, 120.243572)",
+   "why": "The same project in other words (amount ₱12,000,000 → ₱15,000,000); the original was shown as NEP only."
+  },
+  {
+   "line": "dpwh:gaa:6f6c4129b7",
+   "item": "dpwh:house-reading:1904",
+   "kind": "reworded",
+   "b": 15000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    229
+   ],
+   "t": "Kennon Road to Military Cut-off Road And Loakan Road Bypass Road, Section 1: Sta. 2 + 080 - Sta. 2 + 230, Section 2: Sta. 0+000 - Sta. 0+155, Section 3: Sta. 0+000 - Sta. 0+071, Baguio City",
+   "item_t": "Kennon Road to Military Cut-off Road And Loakan Road Bypass Road, Sta. 1 + 594 - Sta. 1+844.04, Baguio City",
+   "why": "The same project in other words (other km posts / stations, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:28d86386d7",
+   "item": "dpwh:house-reading:1538",
+   "kind": "reworded",
+   "b": 14420000,
+   "gp": [
+    "gaa2027-vol-ic",
+    191
+   ],
+   "t": "Passi-Calinog Rd - K0052 + 000 - K0052 + 900, K0053 + 940 - K0054 + 100, K0054 + 390 - K0054 + 490",
+   "item_t": "Passi-Calinog Rd - K0052+220 - K0052+850, K0053+940 - K0054+252, K0054+680 - K0054+780",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:f5f9b0f7ba",
+   "item": "dpwh:house-reading:1296",
+   "kind": "reworded",
+   "b": 14000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    177
+   ],
+   "t": "Passi-Sn Rafael-Lemery-Sara Rd - K0053 + 460 - K0053 + 611, K0062 + 740 - K0062 + 780, K0063 + 600 - K0063 + 654, K0063 + 754 - K0063 + 870, K0063 + 900 - K0064 + 000",
+   "item_t": "Passi-Sn Rafael-Lemery-Sara Rd - K0053 + 460 - K0053 + 611, K0062 + 180 - K0062 + 220, K0062 + 380 - K0062 + 420, K0062 + 740 - K0062 + 780, K0063 + 600 - K0063 + 654, K0063 + 754 - K0063 + 808, K0065 + 480 - K0065 + 520",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:11e42cda4d",
+   "item": "dpwh:house-reading:11927",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    795
+   ],
+   "t": "Construction of Multi-Purpose Building (Covered Court), Barangay Purok ni Bulan, Ramon, Isabela, 16.810828, 121.56232",
+   "item_t": "Construction of Multi-Purpose Building, Barangay Purok ni Bulan, Ramon, Isabela, 16.758972, 121.55808",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:1654237626",
+   "item": "dpwh:stage:17326",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    772
+   ],
+   "t": "Construction of Multi-Purpose Building, (Barangay Hall), Barangay Madduang, Kabuqao, Apayao (17.98251389, 121.11535)",
+   "item_t": "Construction of Multi-Purpose Building (MPB ), (Barangay Hall ), Barangay Madduang, Kabugao, Apayao",
+   "why": "The same project in other words (same amount); the original was shown as NEP only."
+  },
+  {
+   "line": "dpwh:gaa:18347aa177",
+   "item": "dpwh:house-reading:13209",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    866
+   ],
+   "t": "Construction of Multi-Purpose Building (Municipal Facilities), Barangay Sto. Niño, Lumban, Laguna (14.298942, 121.462835)",
+   "item_t": "Construction of Multi-Purpose Building, Barangay Sto. Niño, Lumban, Laguna",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:22045ea58d",
+   "item": "dpwh:house-reading:11934",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    795
+   ],
+   "t": "Construction of Multi-Purpose Building (Covered Court), Barangay Villa Marcos, Ramon, Isabela, 16.758972, 121.55808",
+   "item_t": "Construction of Multi-Purpose Building, Barangay Villa Marcos, Ramon, Isabela, 16.810828, 121.56232",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:692c412f74",
+   "item": "dpwh:house-reading:8554",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    597
+   ],
+   "t": "Rehabilitation of Paved Road, Barangay Isabang, Section I: Sta. 0 + 000 - Sta. 0 + 190, Section II: Sta. 0 + 000 - Sta. 0 + 070, Section III: Sta. 0 + 000 - Sta. 0 + 024, Lucena City, Quezon",
+   "item_t": "Construction of Road, Purok Maulawin, Barangay Isabang, Lucena City, Quezon",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:8184e29625",
+   "item": "dpwh:house-reading:10416",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    779
+   ],
+   "t": "Construction of Multi-Purpose Building (Livelihood and Farming Support Services Center),in Brgy. Calutit, Bontoc, Mountatin, 17.0960728, 120.9794175",
+   "item_t": "Construction of Multi-Purpose Building,in Bgy Calutit, Bontoc, Mountatin",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:84af60141e",
+   "item": "dpwh:house-reading:10280",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    773
+   ],
+   "t": "Construction (Completion) of Multi-Purpose Building, Multi-Hazard Resilient Evacuation and Multi-Purpose Facility/Construction of Indigenous Peoples Community Gathering and Multi-Purpose Center, Barangay San Luis, Pudtol, Apayao (18.239984, 121.372227)",
+   "item_t": "Construction (Completion) of Multi-Purpose Building, Barangay San Luis, udtol, Apayao",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:f163cc2b66",
+   "item": "dpwh:house-reading:7818",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    559
+   ],
+   "t": "Construction of Road, Barangay Balingog East, Guimba, Nueva Ecija, Road A Sta. 0+000 - Sta. 0+500, Road B Sta. 0+000 - Sta. 0+500",
+   "item_t": "Construction of Road, Barangay Balingog East, Guimba, Nueva Ecija, Sta. 0+000 - Sta. 0+798",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:8708d81f5a",
+   "item": "dpwh:house-reading:729",
+   "kind": "reworded",
+   "b": 8980000,
+   "gp": [
+    "gaa2027-vol-ic",
+    141
+   ],
+   "t": "Balabag-Maquina-Cayos-Patlad Rd - K0283 + (-350) - K0283 + (-202), K0283 + 100 - K0283 + 535, K0284 + 120- K0284 + 140, K0284 + 545 - K0284 + 590, K0285 + 100 - K0285 + 500, K0286 + 240 - K0286 + 629, K0288 + 020 - K0288 + 090",
+   "item_t": "Balabag-Maquina-Cayos-Patlad Rd - K0283 + (-324) - K0283 + (-281.20), K0283 + (-272.20) - K0283 + (-215.80), K0283 + (-211.30) - K0283 + (-185.00), K0283 + 023.30 - K0283 + 120, K0283 + 496.40 - K0283 + 534.20, K0286 + 263.00 - K0286 + 375.50, K0286 + 390.00 - K0286 + 521.00, K0286 + 534.50 - K0286 + 629.00, K0288 + 090.00 - K0288 + 108.00, K0288+1050 - K0288+1262.50",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:60caa27115",
+   "item": "dpwh:house-reading:10276",
+   "kind": "reworded",
+   "b": 7000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    772
+   ],
+   "t": "Construction of Multi-Purpose Building, Multi-Hazard Resilient Evacuation and Multi- Purpose Facility/Construction of Indigenous Peoples Community Gathering and Multi- Purpose Center, Barangay Karagawan, Kabugao, Apayao (17.917069, 121.161061)",
+   "item_t": "Construction of Multi-Purpose Building, Barangay Karagawan, Kabugao, Apayao (17.950264, 121 .186425)",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:f6f5be1a1f",
+   "item": "dpwh:house-reading:13200",
+   "kind": "reworded",
+   "b": 6500000,
+   "gp": [
+    "gaa2027-vol-ic",
+    865
+   ],
+   "t": "Construction of Multi-Purpose Building (Barangay Hall) at Barangay Tibatib, Cavinti, Laguna (14.259506, 121.507392)",
+   "item_t": "Construction of Multi-Purpose Building at Barangay Tibatib, Cavinti, Laguna",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:94396e6156",
+   "item": "dpwh:house-reading:1539",
+   "kind": "reworded",
+   "b": 5625000,
+   "gp": [
+    "gaa2027-vol-ic",
+    191
+   ],
+   "t": "Passi-Sn Rafael-Lemery-Sara Rd - K0058 + 950 - K0059 + 400",
+   "item_t": "Passi-Sn Rafael-Lemery-Sara Rd - K0051 + 300 - K0051 + 450, K0058 + 950 - K0059 + 250",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:5b7b210f14",
+   "item": "dpwh:house-reading:14950",
+   "kind": "reworded",
+   "b": 5500000,
+   "gp": [
+    "gaa2027-vol-ic",
+    988
+   ],
+   "t": "Rehabilitation and Improvement of Multi-Purpose Building (Bleachers and Other Facilities) at Barangay Consolacion, Cagayan de Oro City (8.48902635, 124.64418493)",
+   "item_t": "Rehabilitation and Improvement of Multi-Purpose Building at Barangay Consolacion, Cagayan de Oro City, Misamis Oriental",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:3c79bc8d60",
+   "item": "dpwh:house-reading:12085",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    806
+   ],
+   "t": "Construction of Multi-Purpose Building (Covered Court), Barangay Napo, Ambaguio, Nueva Vizcaya, (16.558452, 120.964883)",
+   "item_t": "Construction of Multi-Purpose Building, BarangayNapo, Ambaguio, Nueva Vizcaya, 16.558611150830984, 120.96489029936492",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:7cd0ba66a2",
+   "item": "dpwh:senate-r2-dpwh-17200",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    974
+   ],
+   "t": "Construction of Multi-Purpose Building (Covered Court) in Barangay Natan, Diplahan, Zamboanga Sibugay (7.787079, 122.953115)",
+   "item_t": "CONSTRUCTION OF MULTI-PURPOSE BUILDING IN BARANGAY NATAN, DIPLAHN, ZAMBOANGA SIBUGAY (7.078694, 122.953056)",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:d234770260",
+   "item": "dpwh:house-reading:7947",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    559
+   ],
+   "t": "Construction of Road, Barangay Valle, Talavera, Nueva Ecija Road A Sta. 0+000 - Sta. 0+102, Road B Sta. 0+000 - Sta. 0+112, Road C Sta. 0+000 - Sta. 0+184, Road D Sta. 0+000 - Sta. 0+160",
+   "item_t": "Construction of Road, Barangay Valle, Talavera, Nueva Ecija, Sta. 0+000 - Sta. 0+444",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:f45299c2e5",
+   "item": "dpwh:house-reading:14947",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    988
+   ],
+   "t": "Rehabilitation and Improvement of Multi-Purpose Building (Day Care Center) at Barangay Agusan, Cagayan de Oro City (8.48878882, 124.73753195)",
+   "item_t": "Rehabilitation and Improvement of Multi-Purpose Building at Barangay Agusan, Cagayan de Oro City, Misamis Oriental",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:4ee592e110",
+   "item": "dpwh:house-reading:5814",
+   "kind": "reworded",
+   "b": 4000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    775
+   ],
+   "t": "Construction (Completion) of Barangay Tulludan Multi-purpose Building (Barangay Hall), Barangay Tulludan, Tinoc, Ifugao, 16.753699, 120.951568",
+   "item_t": "Construction of Tulludan MPB (MPB-Barangay Hall), Barangay Tulludan, Tinoc, Ifugao",
+   "why": "The same project in other words (amount ₱8,000,000 → ₱4,000,000); the original was shown as removed by the bicam. The report prints it under Convergence and Special Support Program, BIP - Multi-Purpose Buildings/ Facilities to support Social Services (House bill: Convergence and Special Support Program, BIP - Access Roads and/or Bridges from the National Roads leading to Major/ Strategic Public Buildings/ Facilities).",
+   "pap": "BIP - Multi-Purpose Buildings/ Facilities to support Social Services"
+  },
+  {
+   "line": "dpwh:gaa:15eafbc230",
+   "item": "dpwh:house-reading:10942",
+   "kind": "reworded",
+   "b": 2500000,
+   "gp": [
+    "gaa2027-vol-ic",
+    939
+   ],
+   "t": "Construction(Completion) of Multi-Purpose Building (Covered Court), Barangay Canlahao, Dayoyo, Negros Oriental",
+   "item_t": "Construction(Completion) of Multi-Purpose Building, Barangay Canlahao, Jimalalud, Negros Oriental, 9.995572, 123.189265",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:fc226e5191",
+   "item": "dpwh:house-reading:13431",
+   "kind": "reworded",
+   "b": 2500000,
+   "gp": [
+    "gaa2027-vol-ic",
+    878
+   ],
+   "t": "Construction (Completion) of Multi-Purpose Building (Covered Court), Barangay Bulagsong, Municipality of Catanauan, Quezon, (13.646245, 122.300882)",
+   "item_t": "Construction (Completion) of Multi-Purpose Building, Barangay Bulagsong, Municipality of Catanauan, Quezon, 13.783444, 122.089353",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:f32d74cf60",
+   "item": "dpwh:house-reading:826",
+   "kind": "reworded",
+   "b": 1687000,
+   "gp": [
+    "gaa2027-vol-ic",
+    149
+   ],
+   "t": "Calamba-Sta Cruz-Famy Jct Rd - K0057 + 189 - K0057 + 207, K0057 + 678 - K0057 + 707",
+   "item_t": "Calamba-Sta Cruz-Famy Jct Rd - K0051 + 000 - K0052 + 000, K0057 + 187 - K0057 + 413, K0057 + 494 - K0057 + 707",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:48744fc887",
+   "item": "dpwh:house-reading:9014",
+   "kind": "reworded",
+   "b": 50000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    619
+   ],
+   "t": "Construction of Bacolod - Puting Sapa - Añog- Rangas Road, Juban, Sorsogon, Sta. 0+000 - Sta. 0+364, Sta. 2+760 - Sta. 3+657",
+   "item_t": "Construction og Bacolod - Putting Sapa - Añog - Rangas Road, Juban, Sorsogon Sta. 0+000 - Sta. 2+000",
+   "why": "The same project in other words (km posts / stations partly changed, same amount); the original was shown as kept out (the Senate removed it)."
+  },
+  {
+   "line": "dpwh:gaa:958a67eca3",
+   "item": "dpwh:house-reading:14420",
+   "kind": "reworded",
+   "b": 20000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    930
+   ],
+   "t": "Rehabilitation of Multi-Purpose Building (Government Services Building) in Land Transportation Office, Iloilo City, Iloilo (10.738375, 122.561720)",
+   "item_t": "Rehabilitation of LTO Building, Iloilo City, Iloilo (10.738375, 122.561720)",
+   "why": "The same project in other words (same amount); the original was shown as removed by the bicam."
+  },
+  {
+   "line": "dpwh:gaa:e9cc4e58fd",
+   "item": "dpwh:house-reading:4299",
+   "kind": "split",
+   "b": 150000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    311
+   ],
+   "t": "Construction of Revetment along Zapote River, Barangay Molino III, Sta. 11 + 340 - Sta. 11 + 650, Bacoor City, Cavite",
+   "item_t": "Construction of Revetment along Zapote River, Barangay Molino III, Bacoor City, Cavite",
+   "why": "One of the lines the report prints this House project as (with its stations); the project was shown at the first line’s amount only."
+  },
+  {
+   "line": "dpwh:gaa:fa6cba50d2",
+   "item": "dpwh:house-reading:4299",
+   "kind": "split",
+   "b": 150000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    311
+   ],
+   "t": "Construction of Revetment along Zapote River, Barangay Molino III, Sta. 11 + 960 - Sta. 12 + 330, Bacoor City, Cavite",
+   "item_t": "Construction of Revetment along Zapote River, Barangay Molino III, Bacoor City, Cavite",
+   "why": "One of the lines the report prints this House project as (with its stations); the project was shown at the first line’s amount only."
+  }
+ ]
+}

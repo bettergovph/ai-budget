@@ -9,8 +9,11 @@ log by freeze_final.py. This writes them into the built files:
   - on each department row of overview.json, `decided` (items whose amount differs from the House bill's) and
     `carried` (the rest), counted on lines and projects (a line its projects set counts through them);
   - `final` in overview.json: the source and when it was set.
+A report line that is a project a version already has, in other words or as one of several lines
+(scripts/bicam/relink-2027.json): its amount is added to that project's, not set on a line of its own (add_gaa.py
+leaves those out).
 Checks: every department equals final-2027.json's total (the report's General Summary), and every amount there is on
-an item the data has. Safe to run again.
+an item the data has (a relinked line's, through its project). Safe to run again.
 
 Run by scripts/bicam/run.sh after add_gaa.py.
   python3 scripts/bicam/add_final.py --out data/bicam/2027
@@ -26,18 +29,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="data/bicam/2027")
 ap.add_argument("--final", default=os.path.join(HERE, "final-2027.json"))
+ap.add_argument("--relink", default=os.path.join(HERE, "relink-2027.json"))
 args = ap.parse_args()
 
 F = json.load(open(args.final))
 amounts: dict[str, int] = F["amounts"]
 used: set[str] = set()
+# Relinked report lines: their amount goes to the project they are (add_gaa.py doesn't add them as lines).
+extra: dict[str, int] = {}
+via: dict[str, list[str]] = {}
+for r in (json.load(open(args.relink))["lines"] if os.path.exists(args.relink) else []):
+    if amounts.get(r["line"]) != r["b"]:
+        raise SystemExit(f"add_final: relinked line {r['line']} is {amounts.get(r['line'])} in final-2027.json, not {r['b']}")
+    extra[r["item"]] = extra.get(r["item"], 0) + r["b"]
+    via.setdefault(r["item"], []).append(r["line"])
 
 
 def amount(x: dict) -> int:
+    v = x["h"]
     if x["id"] in amounts:
         used.add(x["id"])
-        return amounts[x["id"]]
-    return x["h"]
+        v = amounts[x["id"]]
+    if x["id"] in extra:
+        used.update(via[x["id"]])
+        v += extra[x["id"]]
+    return v
 
 
 def fill(nodes: list[dict], c: dict) -> int:
@@ -103,6 +119,9 @@ for path in sorted(glob.glob(os.path.join(args.out, "d", "*.json"))):
 
 if bad:
     raise SystemExit(f"add_final: departments that don't equal final-2027.json: {bad}")
+lost = sorted(set(extra) - {i for i in extra if set(via[i]) <= used})
+if lost:
+    raise SystemExit(f"add_final: relinked projects the data doesn't have: {lost[:5]}")
 missing = sorted(set(amounts) - used)
 if missing:
     raise SystemExit(f"add_final: {len(missing)} amounts for items the data doesn't have, e.g. {missing[:5]}")
@@ -117,4 +136,5 @@ with open(ov_path, "w") as f:
     json.dump(ov, f, ensure_ascii=False, separators=(",", ":"))
 print(f"add_final: {len(ov['depts'])} departments equal the report's totals; programmed {ov['totals']['programmed']['bicam']:,} "
       f"(ceiling {ov['cap']:,}), unprogrammed {ov['totals']['unprogrammed']['bicam']:,}; "
-      f"decided {sum(r['decided'] for r in ov['depts']):,}, carried over {sum(r['carried'] for r in ov['depts']):,}")
+      f"decided {sum(r['decided'] for r in ov['depts']):,}, carried over {sum(r['carried'] for r in ov['depts']):,}; "
+      f"{sum(len(v) for v in via.values())} relinked report lines on {len(via)} projects")

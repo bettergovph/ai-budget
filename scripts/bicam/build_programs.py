@@ -10,7 +10,9 @@ kind of budget, the House bill's title, the NEP / House / Senate pages, the Sena
 `<program>:<the Senate list's id>`; the report's own projects (`o: "gaa"`) take their place from the bicam data's headings.
 Writes, per program:
   projects.parquet  one row per project (bicam_php null where the report doesn't have it), `move` = the Browser's label
-                    (`bicamMove`, or `same` / `nep_only`), `search_text` for the page's search
+                    (`bicamMove`, or `same` / `nep_only`), `report_title` (the report's wording, for a project it prints
+                    in other words: scripts/bicam/relink-2027.json), `report_lines` (the lines it prints a split project
+                    as), `search_text` for the page's search
   summary.json      totals, by label, by the Senate's status, by region, program line (HFEP: kind of budget) and office
 Needs duckdb (the Senate pipeline's venv: /tmp/senate-cr-venv/bin/python).
 """
@@ -136,7 +138,8 @@ for key in PROGRAMS:
             'house_doc': (m or {}).get('house_doc'), 'house_page': (m or {}).get('house_page'),
             'senate_doc': (m or {}).get('senate_doc'), 'senate_page': (m or {}).get('senate_page'),
             'bicam_doc': gp[0], 'bicam_page': gp[1],
-            'search_text': ' '.join(v for v in (title, hb, region, office, program, pap, x.get('r')) if v).lower(),
+            'report_title': ' · '.join(x['gt']) if x.get('gt') and not x.get('gs') else None, 'report_lines': x.get('gs'),
+            'search_text': ' '.join(v for v in (title, hb, region, office, program, pap, x.get('r'), *(x.get('gt') or [])) if v).lower(),
         })
     tot = lambda rs: {'count': len(rs), **{f'{v}_php': sum(r[f'{v}_php'] or 0 for r in rs) for v in ('nep', 'house', 'senate', 'bicam')},
                       'changed': sum(1 for r in rs if (r['bicam_php'] or 0) != (r['house_php'] or 0))}
@@ -180,13 +183,15 @@ for key in PROGRAMS:
                          nep_php::BIGINT nep_php, house_php::BIGINT house_php, senate_php::BIGINT senate_php, bicam_php::BIGINT bicam_php,
                          change_php::BIGINT change_php, vs_senate_php::BIGINT vs_senate_php, move, senate_status, only_report,
                          nep_doc, nep_page::INTEGER nep_page, house_doc, house_page::INTEGER house_page,
-                         senate_doc, senate_page::INTEGER senate_page, bicam_doc, bicam_page::INTEGER bicam_page, search_text
+                         senate_doc, senate_page::INTEGER senate_page, bicam_doc, bicam_page::INTEGER bicam_page,
+                         report_title, report_lines::INTEGER report_lines, search_text
                   FROM read_json(?, format='array', columns={{
                     id: 'VARCHAR', senate_id: 'VARCHAR', title: 'VARCHAR', hb_title: 'VARCHAR', region: 'VARCHAR', office: 'VARCHAR',
                     program: 'VARCHAR', pap: 'VARCHAR', nep_php: 'BIGINT', house_php: 'BIGINT', senate_php: 'BIGINT', bicam_php: 'BIGINT',
                     change_php: 'BIGINT', vs_senate_php: 'BIGINT', move: 'VARCHAR', senate_status: 'VARCHAR', only_report: 'BOOLEAN',
                     nep_doc: 'VARCHAR', nep_page: 'INTEGER', house_doc: 'VARCHAR', house_page: 'INTEGER', senate_doc: 'VARCHAR',
-                    senate_page: 'INTEGER', bicam_doc: 'VARCHAR', bicam_page: 'INTEGER', search_text: 'VARCHAR'}})
+                    senate_page: 'INTEGER', bicam_doc: 'VARCHAR', bicam_page: 'INTEGER', report_title: 'VARCHAR', report_lines: 'INTEGER',
+                    search_text: 'VARCHAR'}})
                   ORDER BY greatest(coalesce(house_php, 0), coalesce(bicam_php, 0)) DESC, id)
                  TO '{os.path.join(od, 'projects.parquet')}' (FORMAT parquet, COMPRESSION zstd)""", [tmp])
     os.remove(tmp)

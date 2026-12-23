@@ -1437,6 +1437,8 @@ function ItemRow({ x, depth, dept, base, label, target, onPanel, pjOpen, onPj }:
           <span className="bc-proj-t">
             {x.t}
             {x.ht && <span className="bc-ht" title="The House bill’s title">House: {x.ht}</span>}
+            {x.gs ? <span className="bc-ht" title="How the bicameral conference committee report prints it">Bicam report: printed as {x.gs} lines</span>
+              : x.gt?.map((t, i) => <span key={i} className="bc-ht" title="How the bicameral conference committee report prints it">Bicam report: {t}</span>)}
           </span>
         ) : (
           <span className="bc-class">{x.o === 'bicam' && x.m ? <>Matrix: {x.m}</> : CLASS_LABEL[x.e] || 'Line'}{x.pj?.length ? <span className="bc-muted"> · {x.pj.length.toLocaleString()} projects</span> : null}</span>

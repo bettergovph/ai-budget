@@ -441,7 +441,12 @@ only one district (shared and Central Office ones are `not_placed`); it splits e
 do (own office, another district office, Central Office; how placed), checked against the House split
 (`placed[*].by_office`, `by_basis`), and a lone office's district matches the office's bicam amount less what the House
 places elsewhere.
-Docs: `docs/bicam-2027.md`, "Leaderboards".
+**Reworded and split report lines** (2026-12-23): 51 Volume I-C lines (₱2.86B) the report matching left as report-only
+are a NEP / House / Senate project printed in other words or split; `scripts/bicam/relink-2027.json` (hand-checked
+against the PDF) folds each into its project in `add_gaa.py` → `add_final.py` → `add_pages.py` (`gt`, `gs`) →
+`build_programs.py` (`report_title`, `report_lines`) → `build_report.py`; DPWH report-only 527 → 476. Lines the GAA
+prints twice stay as printed.
+Docs: `docs/bicam-2027.md`, "Leaderboards", "Reworded and split report lines".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 

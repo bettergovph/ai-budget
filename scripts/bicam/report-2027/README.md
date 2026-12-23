@@ -28,3 +28,10 @@ Order:
 11. `pages.py` → `scripts/bicam/report-pages-2027.json`: each matched line's and project's PDF page in the report (from
     the same maps), which `scripts/bicam/add_pages.py` writes as `gp` (run.sh, after add_final.py). The PDFs are on R2
     at `bicam/2027/pdf/gaa2027-*.pdf`.
+12. Check the DPWH projects only the report has (2026-12-23; `work/checks/classify2.py`, `pdfcheck.py` →
+    `work/checks/dpwh-added-verify-20261223.csv`): by office, km posts / stations, coordinates and amount against the NEP,
+    House and Senate projects the match left with no bicam amount, then each candidate on its PDF page. The ones that are
+    the same project printed in other words, or split into several lines, go in `scripts/bicam/relink-2027.json` (by
+    hand; `line` → `item`, the report's wording `t`, its activity `pap` when it differs). `add_gaa.py`, `add_final.py`,
+    `add_pages.py`, `build_programs.py` and `build_report.py` read it: rerun them from `add_gaa.py` on, then
+    `build_districts.py` and `build_leaderboard.py`. Lines the GAA prints twice stay as printed.
