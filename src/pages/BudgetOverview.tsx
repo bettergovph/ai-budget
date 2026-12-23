@@ -7,7 +7,8 @@
  * the bicam version. Perhaps just write the story and just have the old versions expand. So we can compress it and just
  * make it graphical"; and "the description is too long and no one reads those anymore"):
  *
- *   1. Where the 2027 budget goes: the bicam report's total and its ten largest departments and funds.
+ *   1. Where the 2027 budget goes: the whole budget, ₱7.20 trillion (the bicam report's new appropriations plus the NEP's
+ *      automatic appropriations, NEP_AUTOMATIC), and the new appropriations' ten largest departments and funds.
  *   2. What the conference decided: whose amount it took where the chambers differed, DPWH and foreign-assisted projects
  *      in the four versions, two figures.
  *   3. How it got here: the stages as one timeline; each earlier stage opens to what the old chapter showed (the NEP's
@@ -31,7 +32,8 @@ import SiteFooter from '../components/SiteFooter';
 import { BUDGET_2027_STAGES } from '../lib/budget-stage';
 import { BICAM_ROOT } from '../lib/bicam';
 import {
-  BICAM_DISTRICTS_ROOT, BICAM_FAP_ROOT, BICAM_OVERVIEW, bicamDeptPath, deptNep, loadBicamFigures, nepTotals, type BicamFigures,
+  BICAM_DISTRICTS_ROOT, BICAM_FAP_ROOT, BICAM_OVERVIEW, NEP_AUTOMATIC, NEP_AUTOMATIC_INTEREST, NEP_AUTOMATIC_NTA, UNPROGRAMMED_ID,
+  bicamDeptPath, deptNep, loadBicamFigures, nepTotals, wholeBudget, type BicamFigures,
 } from '../lib/bicam-section';
 import { bicamProgramPath } from '../lib/bicam-programs';
 import { CITIZEN_REPORTS_ROOT } from '../lib/citizen-reports';
@@ -183,7 +185,7 @@ export default function BudgetOverview() {
       </header>
       <main className="nep-main bo-main">
         <Section id="bo-goes" title="Where the 2027 budget goes">
-          {bf.data ? <WhereItGoes r={bf.data} nep={nep.data} /> : <Waiting failed={bf.failed} what="the bicam report" />}
+          {bf.data ? <WhereItGoes r={bf.data} /> : <Waiting failed={bf.failed} what="the bicam report" />}
         </Section>
 
         <Section
@@ -240,36 +242,59 @@ export default function BudgetOverview() {
 // 1. Where the 2027 budget goes
 // ---------------------------------------------------------------------------
 
-/** The report's total, and its ten largest departments and funds as amber bars on one scale. */
-function WhereItGoes({ r, nep }: { r: BicamFigures; nep: NepNationalIndex | null }) {
+/**
+ * The whole budget (Jason, 2026-12-23: "put in the 7.2 Trillion budget to include everything and not just the new
+ * appropriation"): the bicam report's new appropriations plus the NEP's automatic appropriations, as one bar in two parts;
+ * then the ten largest departments and funds of the new appropriations as amber bars on one scale. Unprogrammed
+ * appropriations are outside the total, as in the NEP's ₱7.20 trillion, and outside the bars.
+ */
+function WhereItGoes({ r }: { r: BicamFigures }) {
   const T = r.totals;
-  const N = nepTotals(T);
-  const ranked = [...r.departments].sort((a, b) => b.bicam - a.bicam);
+  const whole = wholeBudget(T.programmed.bicam);
+  const parts = [
+    { key: 'bicam', label: 'New appropriations', v: T.programmed.bicam },
+    { key: 'auto', label: 'Automatic appropriations', v: NEP_AUTOMATIC },
+  ];
+  const ranked = r.departments.filter((d) => d.id !== UNPROGRAMMED_ID).sort((a, b) => b.bicam - a.bicam);
   const top = ranked.slice(0, 10);
   const rest = ranked.slice(10);
   const max = top[0]?.bicam || 1;
   return (
     <div className="bo-goes">
       <div className="bo-goes-total">
-        <p className="bo-big">{T.total.bicam >= 1e12
-          ? <>₱{(T.total.bicam / 1e12).toFixed(2)}<small> trillion</small></>
-          : words(T.total.bicam)}</p>
-        <p className="bo-goes-cap">in new appropriations, as Congress ratified it</p>
-        <dl className="bo-goes-dl">
-          <div><dt>Programmed</dt><dd>{short(T.programmed.bicam)}</dd></div>
-          <div><dt>Unprogrammed</dt><dd>{short(T.unprogrammed.bicam)}</dd></div>
+        <p className="bo-big">₱{(whole / 1e12).toFixed(2)}<small> trillion</small></p>
+        <p className="bo-goes-cap">the whole 2027 budget, with the new appropriations Congress ratified</p>
+        <div className="bo-seg bo-seg-whole" role="img" aria-label={parts.map((p) => `${p.label}: ${words(p.v)}, ${pct(p.v, whole)}`).join('; ')}>
+          {parts.map((p) => (
+            <span key={p.key} className={`bo-seg-part is-${p.key}`} style={{ flexGrow: p.v }} title={`${p.label}: ${words(p.v)} (${pct(p.v, whole)})`}>
+              {pct(p.v, whole)}
+            </span>
+          ))}
+        </div>
+        <dl className="bo-whole">
+          <div>
+            <dt><i className="is-bicam" aria-hidden="true" />New appropriations <b>{short(T.programmed.bicam)}</b></dt>
+            <dd>What Congress decides each year, line by line in the bicam report.</dd>
+          </div>
+          <div>
+            <dt><i className="is-auto" aria-hidden="true" />Automatic appropriations <b>{short(NEP_AUTOMATIC)}</b></dt>
+            <dd>
+              Set by standing laws, outside the bill: {short(NEP_AUTOMATIC_NTA)} National Tax Allotment for LGUs,{' '}
+              {short(NEP_AUTOMATIC_INTEREST)} interest on the debt, {short(NEP_AUTOMATIC - NEP_AUTOMATIC_NTA - NEP_AUTOMATIC_INTEREST)} more. The NEP’s amounts.
+            </dd>
+          </div>
         </dl>
         <p className="bo-note">
-          {T.total.bicam === N.total ? 'The same total as the President’s proposal, to the peso.' : `The President proposed ${words(N.total)}.`}{' '}
-          {nep ? <>The NEP’s {words(nep.national.amount)} also counts automatic appropriations, such as interest on the debt, which
-            the law sets and the bill doesn’t carry.</> : null}
+          {T.programmed.bicam === T.programmed.nep ? 'The same total as the President’s proposal, to the peso. ' : `The President proposed ${words(wholeBudget(T.programmed.nep))}. `}
+          Not in it: {words(T.unprogrammed.bicam)} of unprogrammed appropriations, on standby, used only if revenue beats its target or
+          new loans come in.
         </p>
       </div>
       <figure className="bo-goes-chart">
-        <figcaption>The ten largest departments and funds</figcaption>
+        <figcaption>The new appropriations’ ten largest departments and funds</figcaption>
         <ol className="bo-bars">
           {top.map((d) => (
-            <li key={d.id} title={`${deptName(d.name)}: ${words(d.bicam)}, ${pct(d.bicam, T.total.bicam)} of the budget. NEP ${short(deptNep(d))}, House bill ${short(d.house)}, Senate ${short(d.senate)}.`}>
+            <li key={d.id} title={`${deptName(d.name)}: ${words(d.bicam)}, ${pct(d.bicam, T.programmed.bicam)} of the new appropriations. NEP ${short(deptNep(d))}, House bill ${short(d.house)}, Senate ${short(d.senate)}.`}>
               <Link className="bo-bars-name" to={bicamDeptPath(d.id)}>{deptName(d.name)}</Link>
               <span className="bo-bars-track" aria-hidden="true"><i style={{ width: `${(d.bicam / max) * 100}%` }} /></span>
               <b className="bo-bars-val">{short(d.bicam)}</b>
@@ -278,7 +303,7 @@ function WhereItGoes({ r, nep }: { r: BicamFigures; nep: NepNationalIndex | null
         </ol>
         <p className="bo-bars-rest">
           The other {rest.length}: {short(rest.reduce((a, d) => a + d.bicam, 0))} in all.{' '}
-          <Link to={BICAM_OVERVIEW}>All {r.departments.length}, beside the NEP, the House bill and the Senate →</Link>
+          <Link to={BICAM_OVERVIEW}>Every department and fund, beside the NEP, the House bill and the Senate →</Link>
         </p>
       </figure>
     </div>
@@ -404,14 +429,16 @@ function Path({ nep, hear, hs, so, sv, srf, bf }: {
       <Step
         when={STAGE('NEP')?.when ?? 'Aug 2026'} name="The President’s proposal (NEP)"
         fig={nep.data ? <>Asks for {words(nep.data.national.amount)}</>
-          : bf.data ? <>{words(nepTotals(bf.data.totals).total)} in new appropriations</> : undefined}
+          : bf.data ? <>Asks for {words(wholeBudget(bf.data.totals.programmed.nep))}</> : undefined}
       >
         {nep.data ? <>
           <p className="bo-text">
             The National Expenditure Program is the budget the President submits to Congress. For 2027 it asks for{' '}
             {words(nep.data.national.amount)}, {words(nep.data.national.amount - nep.data.national.base_amount)} ({pct(nep.data.national.amount - nep.data.national.base_amount, nep.data.national.base_amount)}) more
             than the {nep.data.baseline_year} budget, across {n(nep.data.national.line_items)} lines
-            {bf.data ? <>; {words(nepTotals(bf.data.totals).total)} of it is new appropriations, the part Congress decides</> : null}.
+            {bf.data ? <>: {words(bf.data.totals.programmed.nep)} of new appropriations, the part Congress decides, and{' '}
+              {words(nep.data.national.amount - bf.data.totals.programmed.nep)} of automatic appropriations, which standing laws set.
+              Another {words(nepTotals(bf.data.totals).unprogrammed)} of unprogrammed appropriations is on standby, outside the total</> : null}.
           </p>
           <NepChanges nep={nep.data} />
         </> : <Waiting failed={nep.failed} what="the NEP" />}
@@ -467,7 +494,8 @@ function Path({ nep, hear, hs, so, sv, srf, bf }: {
       <Step when="Dec 23, 2026" name="The bicameral conference" state="bicam" fig="Ratified by both chambers">
         <p className="bo-text">
           The conference committee, members of both chambers, settled the House bill and the Senate’s version into one text; both
-          chambers ratified its report on 23 December. The departments and funds that end furthest from the NEP, in all four versions:
+          chambers ratified its report on 23 December. The departments and funds whose new appropriations end furthest from the
+          NEP’s, in all four versions:
         </p>
         {bf.data ? <AllVersions r={bf.data} /> : <Waiting failed={bf.failed} what="the bicam report" />}
         <More links={[
@@ -614,7 +642,7 @@ function AllVersions({ r }: { r: BicamFigures }) {
           </thead>
           <tbody>
             <tr className="bo-table-total">
-              <td className="nep-td-name">The whole budget</td>
+              <td className="nep-td-name">All new appropriations</td>
               <td className="num nep-td-base">{short(N.total)}</td>
               <td className="num">{short(r.totals.total.house)}</td>
               <td className="num">{short(r.totals.total.senate)}</td>
@@ -638,8 +666,8 @@ function AllVersions({ r }: { r: BicamFigures }) {
         </table>
       </div>
       <p className="bo-text">
-        The NEP’s whole budget here is its new appropriations, unprogrammed included ({short(N.unprogrammed)}, the same in the
-        House bill and the report).
+        New appropriations, unprogrammed included ({short(N.unprogrammed)}, the same in the House bill and the report). The
+        whole budget adds the NEP’s {short(NEP_AUTOMATIC)} of automatic appropriations, which no version of the bill carries.
       </p>
     </>
   );

@@ -63,10 +63,18 @@
 .bo-goes { display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(0, 2fr); gap: 24px 56px; align-items: start; margin-top: 6px; }
 .bo-big { margin: 0; font-family: var(--font-hero); font-size: clamp(44px, 5.6vw, 68px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: var(--ink); }
 .bo-big small { font-size: 0.5em; letter-spacing: -0.01em; }
-.bo-goes-cap { margin: 8px 0 18px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
-.bo-goes-dl { display: flex; gap: 32px; margin: 0 0 16px; }
-.bo-goes-dl dt { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute); }
-.bo-goes-dl dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; color: var(--ink); }
+.bo-goes-cap { margin: 8px 0 14px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+/* The whole budget as one bar in two parts, and its legend with what each part is. */
+.bo-seg-whole { margin: 0 0 12px; }
+.bo-seg-part.is-bicam { background: var(--bo-bicam); color: #0b0b0b; }
+.bo-seg-part.is-auto { background: var(--bo-other); color: #0b0b0b; }
+.bo-whole { display: grid; gap: 10px; margin: 0 0 14px; }
+.bo-whole dt { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.bo-whole dt b { margin-left: auto; font-family: var(--font-mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.bo-whole dt i { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; }
+.bo-whole dt i.is-bicam { background: var(--bo-bicam); }
+.bo-whole dt i.is-auto { background: var(--bo-other); }
+.bo-whole dd { margin: 2px 0 0 19px; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
 .bo-note { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-3); max-width: 46ch; }
 .bo-goes-chart, .bo-seg-fig { margin: 0; }
 .bo-goes-chart figcaption, .bo-seg-fig figcaption { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }

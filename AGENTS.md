@@ -159,9 +159,11 @@ graphical"):
   `current` moves in `budget-stage.ts`), the title "The People's Budget Portal" (was "National Budget 2027"; the social
   card `public/og.png` says the same), one subtitle line, and the call to action "See the Bicam version" (the Browser,
   `/bicam/2027`). No paragraph and no chapter chips ("no one reads those anymore").
-- **Where the 2027 budget goes:** the report's total (₱4.61 trillion in new appropriations, programmed and unprogrammed;
-  the NEP's ₱7.20T also counts automatic appropriations, outside the bill) and its ten largest departments and funds as
-  bars.
+- **Where the 2027 budget goes:** the whole budget, ₱7.20 trillion (Jason: "put in the 7.2 Trillion budget to include
+  everything and not just the new appropriation"): the report's ₱4.49T of new appropriations plus the NEP's ₱2.71T of
+  automatic appropriations (`NEP_AUTOMATIC` in `bicam-section.ts`: the NEP's fund-104 lines, summed from NEP-FY2027.csv;
+  fund 101 is exactly the report's programmed total), as one bar in two parts. Unprogrammed (₱112.0B) is outside the
+  total, as in the NEP's. Then the new appropriations' ten largest departments and funds as bars.
 - **What the conference decided:** whose amount the report took where the House bill and the Senate differed (one bar
   split in three), DPWH and foreign-assisted projects in the four versions (columns), the departments changed from the
   NEP, and the DPWH projects neither chamber had (links to `?view=projects&mv=added`).

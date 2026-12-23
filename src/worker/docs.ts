@@ -1012,8 +1012,9 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 <h3>23 December 2026</h3>
 <ul>
   <li><b>The landing page is the People's Budget Portal, built on the version Congress ratified</b>. It opens with
-      where the 2027 budget goes in the bicam report (its total and largest departments), then what the conference
-      decided, as charts: whose amount it took where the House bill and the Senate differed, DPWH and foreign-assisted
+      the whole 2027 budget, ₱7.20 trillion: the ₱4.49 trillion of new appropriations in the bicam report and ₱2.71
+      trillion of automatic appropriations, which standing laws set (the NEP's amounts), with the largest departments.
+      Then what the conference decided, as charts: whose amount it took where the House bill and the Senate differed, DPWH and foreign-assisted
       projects in all four versions. The NEP, the House hearings, the House bill and the Senate are one timeline, each
       stage opening to what it changed. A shorter hero with a "See the Bicam version" button, and the top tab now reads
       "Bicam 2027".</li>
