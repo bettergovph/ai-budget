@@ -10,6 +10,8 @@
 }
 .bc-head-title { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
 .bc-head h1 { font-family: var(--font-hero); font-size: 1.15rem; font-weight: 700; margin: 0; }
+/* The public view's title is for screen readers only (nep2027.css, where .visually-hidden lives, isn't loaded here). */
+.bc-head .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .bc-head-sub { color: var(--ink-3); font-size: 0.8rem; }
 .bc-menu { display: none; }
 

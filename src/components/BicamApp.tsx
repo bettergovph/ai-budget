@@ -338,30 +338,6 @@ function PublicCells({ b, h, s, k, c = 0, of, item = false, bold = false }: {
 }
 
 /**
- * The public's notice. While the conference sat (Jason, 2026-12-12: "add an info about that it's ongoing and changes are
- * in progress"), "Ongoing" with a flashing dot. Since it ended (2026-12-15: "say that the team is still reconciling the
- * work and waiting for the report"), the same words as the landing page's notice: done, waiting for the committee report.
- * Since 2026-12-23 the report is out and every amount follows it (Jason: "We need to update our numbers based on this").
- */
-function Ongoing() {
-  const { recent } = useLive();
-  const last = recent.find((e) => !e.item.startsWith('set:'));
-  return (
-    <div className="bc-ongoing" role="status">
-      <span className="bc-ongoing-tag">Report out</span>
-      <p>
-        <b>The bicameral conference committee report is out, and every amount here follows it</b>: the General
-        Appropriations Act as enrolled, line by line and project by project (set on 23 December). Lines and projects marked
-        “Bicam report only” are in the report but not in the House bill or the Senate’s version as we read them. Both
-        chambers ratify the report; the President then signs the budget into law and may veto items.{BICAM_FINAL
-          ? <> The amounts are fixed, like the House bill’s and the Senate’s. See <Link to={`${BICAM_ROOT}/approved`}>what the report changed</Link> from the House bill; how the team encoded it is in <Link to={`${BICAM_ROOT}/changes`}>every change</Link>.</>
-          : last && <> Last change {ago(last.at)}.</>}
-      </p>
-    </div>
-  );
-}
-
-/**
  * Carry a group over (Jason, 2026-12-13: "agencies/groups that aren't debated. We need to mass approve them as well but
  * not as 'decided' but rather as carried over from the previous version"): every pending line under a heading or an
  * agency, at its starting amount. Lines already approved, and lines with a draft, are left as they are. And back.
@@ -669,16 +645,14 @@ function Shell({ mode }: { mode: BicamMode }) {
                 <Link to={BICAM_ROOT} className="bc-public-link" target="_blank" rel="noopener">The public view ↗</Link>
               </>
             ) : (
-              <>
-                <h1>{BICAM_TITLE}: the 2027 budget in the bicameral conference</h1>
-                <span className="bc-head-sub">The NEP, the House bill (HB 10858) and the Senate’s version ({senate}), and what the conference changed, line by line</span>
-              </>
+              // The section's sub-nav names the page (Jason, 2026-12-23: "remove the bicam browser header and "report
+              // out" notice to save space"): only the totals stay; the title is for screen readers.
+              <h1 className="visually-hidden">{BICAM_TITLE}: the 2027 budget in the bicameral conference committee report, line by line</h1>
             )}
           </div>
           <TopBar />
         </div>
         {live.error && !overview && <p className="bc-error">{live.error}</p>}
-        {!editorView && overview && <Ongoing />}
         {live.error && overview && <p className="bc-warn">The live amounts couldn’t load: {live.error} The page shows each version’s amounts only.</p>}
         <div className={`bc-body ${menu ? 'bc-menu-open' : ''}`}>
           <Files onPick={() => setMenu(false)} />
