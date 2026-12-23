@@ -81,6 +81,7 @@ const HgabRedFlags = lazy(() => import('./pages/HgabRedFlags'));
 const HgabReview = lazy(() => import('./pages/HgabReview'));
 const Bicam = lazy(() => import('./pages/Bicam'));
 const BicamEditor = lazy(() => import('./pages/BicamEditor'));
+const BicamReport = lazy(() => import('./pages/BicamReport'));
 const HgabReviewReport = lazy(() => import('./pages/HgabReviewReport'));
 const HgabReviewHowto = lazy(() => import('./pages/HgabReviewHowto'));
 const HgabFap = lazy(() => import('./pages/HgabFap'));
@@ -249,6 +250,8 @@ export default function App() {
               address (Clerk sign-in, no site header, noindex). */}
           <Route path="/bicam" element={<Navigate to="/bicam/2027" replace />} />
           <Route path="/bicam/2027/editor/*" element={<BicamEditor />} />
+          {/* The executive report on the committee report: hidden (no menu, not in the sitemap, noindex), as the Senate's. */}
+          <Route path="/bicam/2027/report/*" element={<BicamReport />} />
           <Route path="/bicam/2027/*" element={<Bicam />} />
           {/* How to review a project, step by step with screenshots; linked from the reviewer. */}
           <Route path={HOWTO_ROOT} element={<HgabReviewHowto />} />

@@ -1,0 +1,19 @@
+/* /bicam/2027/report: the few pieces the Senate and review reports don't have (BicamReport.tsx). */
+.rr-list { margin: 6px 0 12px; padding-left: 20px; max-width: 90ch; color: var(--ink-2); line-height: 1.55; }
+.rr-list li { margin: 4px 0; }
+
+/* Whose amount the report kept. */
+.bcr-whose {
+  display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--rule);
+  font-size: 11px; font-weight: 700; white-space: nowrap; color: var(--ink-2); background: var(--paper);
+}
+.bcr-whose.is-house { border-color: #9cc1e8; background: #eef5fc; color: #1d5a96; }
+.bcr-whose.is-senate { border-color: #e3b6a3; background: #fcf1ec; color: #92421f; }
+.bcr-whose.is-between { border-color: #c9bde6; background: #f4f1fb; color: #5a3e99; }
+.bcr-whose.is-neither, .bcr-whose.is-both_changed { border-color: #f1d39b; background: #fff8eb; color: #8a5a00; }
+.bcr-whose.is-same { color: var(--ink-3); }
+
+.bcr-tally { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; max-width: 90ch; }
+.bcr-tally li { padding: 10px 14px; border: 1px solid var(--rule-soft); border-radius: 6px; background: var(--paper-2); }
+.bcr-tally li > b { margin-left: 6px; font-variant-numeric: tabular-nums; }
+.bcr-tally .rr-sub { margin-top: 4px; font-size: 13px; line-height: 1.5; }

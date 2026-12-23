@@ -20,3 +20,6 @@ Order:
 8. `write_sql.py <copy of the live log as SQLite> [--out d1-fix --fix]`: guarded log entries (like the Worker's), run
    with `wrangler d1 execute budget --remote --file=…` after a local dry run on a copy.
 9. `report.py <patched data dir>`: the change report.
+10. `build_report.py [--data data/bicam/2027] [--out data/bicam/2027/report.json]`: the executive report's figures
+    (`/bicam/2027/report`, unlinked); reads the change report's CSV, the General Summary, the patched rows and the public
+    API before and after (`backup/bicam-api-overview-after-20261223.json`). Upload with `upload:bicam`.
