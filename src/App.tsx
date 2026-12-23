@@ -82,6 +82,10 @@ const HgabReview = lazy(() => import('./pages/HgabReview'));
 const Bicam = lazy(() => import('./pages/Bicam'));
 const BicamEditor = lazy(() => import('./pages/BicamEditor'));
 const BicamReport = lazy(() => import('./pages/BicamReport'));
+const BicamOverview = lazy(() => import('./pages/BicamOverview'));
+const BicamFap = lazy(() => import('./pages/BicamFap'));
+const BicamAbout = lazy(() => import('./pages/BicamAbout'));
+const BicamProgram = lazy(() => import('./pages/BicamProgram'));
 const HgabReviewReport = lazy(() => import('./pages/HgabReviewReport'));
 const HgabReviewHowto = lazy(() => import('./pages/HgabReviewHowto'));
 const HgabFap = lazy(() => import('./pages/HgabFap'));
@@ -248,10 +252,22 @@ export default function App() {
           <Route path={`${REPORT_ROOT}/*`} element={<HgabReviewReport />} />
           {/* Bicam: the public view ("Bicam" in the menu; "Live Bicam" until the conference ended), and the encoders' own
               address (Clerk sign-in, no site header, noindex). */}
-          <Route path="/bicam" element={<Navigate to="/bicam/2027" replace />} />
+          <Route path="/bicam" element={<Navigate to="/bicam/2027/overview" replace />} />
           <Route path="/bicam/2027/editor/*" element={<BicamEditor />} />
           {/* The executive report on the committee report: hidden (no menu, not in the sitemap, noindex), as the Senate's. */}
           <Route path="/bicam/2027/report/*" element={<BicamReport />} />
+          {/* The section's pages beside the Browser (BicamBits.tsx's sub-nav), before the Browser's catch-all. */}
+          <Route path="/bicam/2027/overview" element={<BicamOverview />} />
+          <Route path="/bicam/2027/foreign-assisted" element={<BicamFap />} />
+          {/* The four project lists, one page each (Overview, Projects), as the Senate's; not `:program`, which would
+              take the Browser's own pages (/approved, /changes). */}
+          <Route path="/bicam/2027/dpwh" element={<BicamProgram k="dpwh" />} />
+          <Route path="/bicam/2027/fmr" element={<BicamProgram k="fmr" />} />
+          <Route path="/bicam/2027/hfep" element={<BicamProgram k="hfep" />} />
+          <Route path="/bicam/2027/nia" element={<BicamProgram k="nia" />} />
+          <Route path="/bicam/2027/sources" element={<BicamAbout which="sources" />} />
+          <Route path="/bicam/2027/methodology" element={<BicamAbout which="methodology" />} />
+          <Route path="/bicam/2027/data" element={<BicamAbout which="data" />} />
           <Route path="/bicam/2027/*" element={<Bicam />} />
           {/* How to review a project, step by step with screenshots; linked from the reviewer. */}
           <Route path={HOWTO_ROOT} element={<HgabReviewHowto />} />

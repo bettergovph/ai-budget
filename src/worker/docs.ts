@@ -780,8 +780,8 @@ While the conference sat, BetterGov's encoders entered its decisions one by one 
 (4)&nbsp;Encoders' drafts, names and notes were never public.
 (5)&nbsp;The conference's committee report is out (2026-12-23) and every amount is its, the General Appropriations
 Act as enrolled. <code>only_in: "gaa"</code> on a line or project: in the report, but in neither the House bill nor the
-Senate's version as BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may
-veto items. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
+Senate's version as BetterGov reads them. Both chambers ratified the report on 23 December 2026; the President signs it
+into law and may veto items. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
 (6)&nbsp;The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.</div>
 
 <div class="ep" id="bicam-overview"><span class="method">GET</span><code>/api/v1/bicam/2027</code></div>
@@ -1011,6 +1011,19 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>Congress has ratified the 2027 budget.</b> The House and the Senate ratified the bicameral conference committee
+      report on 23 December; it goes to the President, who signs it into law and may veto items. The stage timeline marks
+      Ratification done and a new Signing stage current; the landing page, the NEP overview, the Bicam pages and the API's
+      <code>meta.notice</code> say so.</li>
+  <li><b>The Bicam has a section menu, like the Senate's.</b> <a href="${SITE}/bicam/2027/overview">Overview</a> (what the
+      committee report settled: whose amounts it took, the departments that change most, the four project lists against the
+      House bill), Browser (the line-by-line page at <code>/bicam/2027</code>, now without its title row and notice), DPWH, Farm to
+      Market, Health and Irrigation (each with an overview, by label, region, program line and office, and every project in a
+      filterable list with a CSV, the projects in the report by default: <a href="${SITE}/bicam/2027/dpwh">DPWH</a>, <a href="${SITE}/bicam/2027/fmr">farm-to-market
+      roads</a>, <a href="${SITE}/bicam/2027/hfep">HFEP</a>, <a href="${SITE}/bicam/2027/nia">NIA</a>; the files are in
+      <code>bicam/2027/programs/</code>), <a href="${SITE}/bicam/2027/foreign-assisted">Foreign-assisted</a> (every loan- and grant-financed line
+      against the NEP, the House bill and the Senate, with a CSV) and About (<a href="${SITE}/bicam/2027/sources">Sources</a>, with
+      the report's PDFs and their SHA-256; Methodology; Download data). The Bicam tab opens the Overview.</li>
   <li><b>The bicameral conference committee report is out, and the <a href="${SITE}/bicam/2027">Bicam</a> follows it.</b>
       Every bicam amount, line by line and project by project (DPWH, farm-to-market roads, HFEP and NIA included), is now
       the report's: the General Appropriations Act as enrolled. Lines and projects the report itemizes that neither the

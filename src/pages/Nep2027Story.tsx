@@ -317,12 +317,12 @@ function StageNotice() {
           Notice · Where the 2027 budget is now
         </p>
         <h2 id="story-notice-title" className="story-notice-title">
-          The bicameral conference committee report is out.
+          Congress has ratified the 2027 budget. It goes to the President to sign.
         </h2>
         <p className="story-notice-body">
-          Both chambers approved their versions of the 2027 budget on third reading, and the bicameral conference has settled
-          them into one text: its committee report, which both chambers then ratify. You are reading the NEP, where the budget
-          started; the Bicam page has the report's amounts.
+          Both chambers approved their versions of the 2027 budget on third reading, the bicameral conference settled them
+          into one text, and on 23 December both chambers ratified its committee report. You are reading the NEP, where the
+          budget started; the Bicam page has the report's amounts.
         </p>
       </div>
       <Link className="story-notice-cta" to="/bicam/2027">

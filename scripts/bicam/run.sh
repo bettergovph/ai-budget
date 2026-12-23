@@ -22,3 +22,6 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
 "$PY" scripts/bicam/add_final.py --out data/bicam/2027
 # The committee report's PDF page on every line and project matched to it (`gp`, scripts/bicam/report-pages-2027.json).
 "$PY" scripts/bicam/add_pages.py --out data/bicam/2027
+# The section's program pages (/bicam/2027/{dpwh,fmr,hfep,nia}): each annex's projects with the Senate list's region,
+# office and program line (programs/<program>/projects.parquet + summary.json).
+"$PY" scripts/bicam/build_programs.py --out data/bicam/2027 --senate "${SENATE:-data/senate/2027}"

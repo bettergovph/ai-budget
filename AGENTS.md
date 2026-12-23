@@ -369,6 +369,12 @@ the log (public reads edge-cached 5 s). Static data `npm run build:bicam` → R2
 Bicameral done and Ratification current, and the landing page, the NEP overview and the Bicam page carry a notice that
 we're waiting for the report while the team reconciles the conference's work (`docs/bicam-2027.md`, "The conference is
 done"). When the report is out, rewrite those three notices and move `current` in `src/lib/budget-stage.ts`.
+**Ratified 2026-12-23** (Jason: "it has been ratified just today"): the House and the Senate ratified the committee
+report the day it came out. `budget-stage.ts` marks Ratification done and a new **Signing** stage current (the President
+signs and may veto items; `.hgab-timeline-track` has 8 columns); the landing and NEP notices say "Congress has ratified
+the 2027 budget. It goes to the President to sign."; the Bicam disclaimer, Overview, Browser note, API `meta.notice`,
+MCP and OpenAPI say it was ratified on 23 December. When the President signs it, mark Signing done, make the GAA stage
+current (or done) and rewrite those notices.
 **Since 2026-12-23 every amount follows the committee report** (the GAA as enrolled, "BICAM Report (H.B. No. 10858)"):
 55,917 log entries signed by an admin (backup of the log first, `/data/bicam-report-2027/backup/`), every item approved,
 all 43 departments equal to the report's General Summary (₱4,606,066,495,000). Lines, projects and agencies only the
@@ -392,6 +398,18 @@ on the annex pages (one multiple-choice "Bicam label" dropdown, the reviewer's, 
 totals strip) and in the API (`bicam_move`); docs: `docs/bicam-2027.md`, "Labels". Every line and project matched to the
 report links to its page in the report PDFs (`gp`, R2 `bicam/2027/pdf/`, from `scripts/bicam/report-pages-2027.json`
 via add_pages.py; docs: "The bicam report's pages"). Corrections go in final-2027.json. Upload the data before deploying code. Docs: `docs/bicam-2027.md`, "Static since 2026-12-23".
+**Section menu** (2026-12-23, Jason: "Under bicam we now need a subnav to have our pages similar to the Senate"):
+`BicamHeader` (`src/components/BicamBits.tsx`, the Senate's `SenateHeader` shape) on every bicam page: Overview
+(`/bicam/2027/overview`, `src/pages/BicamOverview.tsx`), Browser (BicamApp at `/bicam/2027`, `/d/*`, `/approved`, `/changes`),
+DPWH / Farm to Market / Health / Irrigation (`/bicam/2027/{dpwh,fmr,hfep,nia}`, `BicamProgram.tsx`, the Senate program
+pages' shape: an Overview of totals, labels, regions, program lines and offices, and a DuckDB project list over
+`programs/<program>/projects.parquet` from `scripts/bicam/build_programs.py`, the last step of `run.sh`), Foreign-assisted (`/bicam/2027/foreign-assisted`,
+`BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
+in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
+line). The Bicam tab and the Bicameral stage open the Overview. The public Browser has no title row or "Report out"
+notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Red Flags, Double Entries, Leaderboards, Districts and
+Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
+yet). Docs: `docs/bicam-2027.md`, "Section menu".
 
 ### Citizen Reports (`/citizen-reports`, #53)
 

@@ -34,13 +34,13 @@ const SITE = "https://budget.bettergov.ph";
 const ASSETS = "https://budget-assets.bettergov.ph";
 const DEPT_ID_RE = /^[a-z0-9-]{1,100}$/;
 
-// Since 2026-12-15 the conference is done; since 2026-12-23 its committee report is out and every amount follows it
-// (it read "still in session", then "report not out yet", before).
+// Since 2026-12-15 the conference is done; since 2026-12-23 its committee report is out, every amount follows it, and
+// both chambers have ratified it (it read "still in session", then "report not out yet", before).
 export const BICAM_NOTICE =
   "The bicam is final: every bicam amount is the bicameral conference committee report's (the General Appropriations " +
   "Act as enrolled, set 2026-12-23), fixed like the House bill's and the Senate's. Status is changed where the report's " +
   "amount differs from the House bill's, unchanged where it's the same. Lines and projects with only_in 'gaa' are in the report but in neither the House bill nor the Senate's version as " +
-  "BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may veto items. Amounts are " +
+  "BetterGov reads them. Both chambers ratified the report on 2026-12-23; the President signs it into law and may veto items. Amounts are " +
   "integer pesos; the NEP, the House bill, the Senate's version and the bicam are versions of one budget: compare them, " +
   "never add them.";
 

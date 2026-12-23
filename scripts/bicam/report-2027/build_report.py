@@ -207,6 +207,8 @@ foreign_assisted = {
     'by_department': sorted(({'department': k, **fa_sum(v)} for k, v in fa_d.items()), key=lambda x: x['bicam'] - x['house']),
     'unprogrammed': {k: ua_fap[k] for k in ('nep', 'house', 'senate', 'bicam')},
     'largest': [short(it, ('type', 'region', 'office')) for it in sorted(FA, key=lambda it: it['bicam'] - it['house'])[:20]],
+    # Every project, for the section's Foreign-assisted page (/bicam/2027/foreign-assisted; 2026-12-23), largest first.
+    'projects': [short(it, ('type',)) for it in sorted(FA, key=lambda it: -max(it['nep'], it['house'], it['senate'], it['bicam']))],
 }
 print('foreign-assisted (programmed):', {k: foreign_assisted[k] for k in ('n', 'house', 'senate', 'bicam')}, 'unprogrammed support:', foreign_assisted['unprogrammed'])
 

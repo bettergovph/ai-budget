@@ -115,19 +115,20 @@ function Ranked({ rows, tone }: { rows: { label: string; sub?: string; value: nu
  * Where the 2027 budget is now, at the top of the hero (Jason, 2026-12-15: "update the state that the bicam has been
  * done ... say something about that we are waiting for the committee report on the landing"). A compact notice, as on the
  * NEP overview (StageNotice in Nep2027Story.tsx); the timeline is the stage strip just under the hero. The Bicam page's
- * notice (BicamApp.tsx, Ongoing) says the same. Since 2026-12-23 the committee report is out and the Bicam page follows
- * it; when both chambers have ratified it, move `current` in budget-stage.ts.
+ * notice (BicamApp.tsx, Ongoing) said the same. Since 2026-12-23 the committee report is out, the Bicam page follows it,
+ * and both chambers have ratified it (Jason: "it has been ratified just today"); when the President signs it, move
+ * `current` in budget-stage.ts and rewrite this.
  */
 function StageNotice() {
   return (
     <aside className="bo-notice" aria-labelledby="bo-notice-title">
       <div>
         <p className="bo-notice-tag"><span className="bo-notice-icon" aria-hidden="true">i</span>Notice · Where the 2027 budget is now</p>
-        <h2 id="bo-notice-title" className="bo-notice-title">The bicameral conference committee report is out. The Bicam page now follows it.</h2>
+        <h2 id="bo-notice-title" className="bo-notice-title">Congress has ratified the 2027 budget. It goes to the President to sign.</h2>
         <p className="bo-notice-body">
-          The report settles the House bill and the Senate’s version into one budget. Both chambers ratify it, then the
-          President signs it into law and may veto items. On 23 December we set every bicam amount, line by line and project
-          by project, to the report’s.
+          On 23 December the House and the Senate ratified the bicameral conference committee report, which settles the
+          House bill and the Senate’s version into one budget. The President signs it into law and may veto items. The
+          Bicam page has the report’s amounts, line by line and project by project.
         </p>
       </div>
       <Link className="bo-notice-cta" to={BICAM_ROOT}>See the Bicam <span aria-hidden="true">→</span></Link>
@@ -159,14 +160,14 @@ export default function BudgetOverview() {
       <header className="nep-dept-hero bo-hero">
         <div className="nep-dept-hero-inner">
           <StageNotice />
-          <p className="nep-dept-hero-eyebrow">The story so far · after the bicameral conference</p>
+          <p className="nep-dept-hero-eyebrow">The story so far · ratified by Congress</p>
           <h1 className="nep-dept-hero-title bo-title">National Budget 2027</h1>
-          <p className="bo-subtitle">From the President’s proposal to the bicameral conference</p>
+          <p className="bo-subtitle">From the President’s proposal to the bill Congress ratified</p>
           <p className="bo-dek">
             The 2027 budget has passed both chambers of Congress. The House approved its bill on third reading; the Senate
             amended it and approved its own version on third reading. A bicameral conference has since settled the two into
-            one text, and its committee report is out; both chambers ratify it before the President signs the budget. This
-            page walks through what each stage did, and what the conference decided.
+            one text, and both chambers ratified its committee report on 23 December; the President signs the budget into
+            law and may veto items. This page walks through what each stage did, and what the conference decided.
           </p>
           <nav className="bo-toc" aria-label="Chapters">
             {[['bo-nep', 'The proposal'], ['bo-hearings', 'The hearings'], ['bo-house', 'The House bill'], ['bo-senate', 'The Senate'],
@@ -242,11 +243,11 @@ export default function BudgetOverview() {
 
         {/* ---------------------------------------------- chapter 5: bicameral */}
         <Chapter
-          id="bo-bicam" no={5} when={`${bicam?.when ?? 'Done'}: the bicameral conference · its committee report is out`}
+          id="bo-bicam" no={5} when={`${bicam?.when ?? 'Done'}: the bicameral conference · its committee report ratified 23 December`}
           title="What the bicameral conference had to settle"
           lede={<>
             The conference committee, members of both chambers, has reconciled the House bill and the Senate’s version into one text, and
-            its committee report is out: both chambers ratify it, and the President signs it into law and may veto items. Neither
+            both chambers ratified its committee report on 23 December; the President signs it into law and may veto items. Neither
             version could go above what the President recommended, so the conference was about where the budget goes, line by line and project
             by project, red-flag lines included. Below, the two versions it started from; the Bicam page has what it changed.
           </>}

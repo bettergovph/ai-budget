@@ -186,7 +186,7 @@ export default function BicamReport() {
               Every department adds up to the report’s General Summary to the peso. Line by line, the match between versions is ours: before you cite one,
               check it in the report.
             </p>
-            <p><b>This report isn’t linked from the site yet; please don’t share it.</b> Both chambers still have to ratify the report, and the President may veto items when he signs it.</p>
+            <p><b>This report isn’t linked from the site yet; please don’t share it.</b> Both chambers ratified the report on 23 December 2026; the President may veto items when he signs it.</p>
           </div>
           {s?.err ? <div className="rr-gate"><h2>We couldn’t load the report</h2><p>{s.err}</p></div>
             : !r ? <div className="rr-gate"><span role="status">Loading the report…</span></div> : (
@@ -1210,7 +1210,7 @@ function AboutPage({ r }: { r: Report }) {
         <h3 className="rr-h3">What it does not say</h3>
         <ul className="rr-list">
           <li>Why the conference changed anything: the report gives amounts, not reasons.</li>
-          <li>What becomes law: both chambers ratify the report, and the President may veto items when he signs it.</li>
+          <li>What becomes law: both chambers ratified the report on 23 December 2026; the President may veto items when he signs it.</li>
           <li>DepEd’s School Building Program masterlist in Volume I-B is not itemized here; its lines carry its amount.</li>
           <li>Unprogrammed appropriations are a standby authority, released only under the conditions the act sets (such as revenue above the target).</li>
         </ul>

@@ -10,6 +10,8 @@
 }
 .bc-head-title { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
 .bc-head h1 { font-family: var(--font-hero); font-size: 1.15rem; font-weight: 700; margin: 0; }
+/* The public view's title is for screen readers only (nep2027.css, where .visually-hidden lives, isn't loaded here). */
+.bc-head .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .bc-head-sub { color: var(--ink-3); font-size: 0.8rem; }
 .bc-menu { display: none; }
 
@@ -359,9 +361,9 @@
 
 /* What the bicam did with a project, after the Senate's label (2026-12-23): the bicam's amber, a left rule to tell it
    from the Senate's chips; removals in red. */
-.bc-mv { background: #fff1d6; color: #7a4a00; box-shadow: inset 2px 0 0 #d99a00; }
-.bc-mv-removed, .bc-mv-stays_removed { background: #fdecea; color: var(--negative); box-shadow: inset 2px 0 0 var(--negative); }
-.bc-mv-put_back, .bc-mv-put_back_nep, .bc-mv-kept_insertion { background: #e6f4ea; color: var(--positive); box-shadow: inset 2px 0 0 var(--positive); }
+.bc-mv { background: #fff1d6; color: #7a4a00; }
+.bc-mv-removed, .bc-mv-stays_removed { background: #fdecea; color: var(--negative); }
+.bc-mv-put_back, .bc-mv-put_back_nep, .bc-mv-kept_insertion { background: #e6f4ea; color: var(--positive); }
 /* An annex's bicam labels: the reviewer's checkbox dropdown (FilterDropdown.tsx, hgab-review.css), its accent here. */
 .bc-rv { --rv-flag: var(--negative); display: inline-flex; }
 .bc-rv .rv-dd-btn { height: 28px; font-size: 0.8rem; }
