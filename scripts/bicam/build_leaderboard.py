@@ -108,9 +108,9 @@ def block(rows):
     }
 
 
-def office_list(labels):
-    """The bicam DPWH project list filtered to an office group's offices (BicamProgram reads `office` split on '|')."""
-    return f"{ROOT}/dpwh?view=projects&office={quote('|'.join(labels), safe='')}"
+def bicam_href(href):
+    """A House bill district page's address, on the bicam's district pages (/bicam/2027/districts/<id>)."""
+    return href.replace("/hgab/2027/districts/", f"{ROOT}/districts/", 1) if href and href.startswith("/hgab/2027/districts/") else href
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -210,9 +210,9 @@ def main():
             used.add(x)
         sub = pd.concat([by_label[x] for x in labels if x in by_label]) if any(x in by_label for x in labels) else rows.iloc[0:0]
         subs[e["key"]] = sub
-        # No bicam district pages yet: the office and its people link to the office's projects in the bicam DPWH list.
-        href = office_list(labels) if labels else e.get("href")
-        entries.append({**e, "href": href, "people": [{**p, "href": href} for p in e.get("people", [])], "bicam": block(sub)})
+        # The office and its people link to the bicam district pages (/bicam/2027/districts/<id>), as the Senate's do.
+        entries.append({**e, "href": bicam_href(e.get("href")), "people": [{**p, "href": bicam_href(p.get("href"))} for p in e.get("people", [])],
+                        "bicam": block(sub)})
 
     inside = rows.office.fillna("").isin(used)
     outside = rows[~inside]
