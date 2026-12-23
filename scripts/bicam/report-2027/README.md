@@ -22,4 +22,5 @@ Order:
 9. `report.py <patched data dir>`: the change report.
 10. `build_report.py [--data data/bicam/2027] [--out data/bicam/2027/report.json]`: the executive report's figures
     (`/bicam/2027/report`, unlinked); reads the change report's CSV, the General Summary, the patched rows and the public
-    API before and after (`backup/bicam-api-overview-after-20261223.json`). Upload with `upload:bicam`.
+    API before and after (`backup/bicam-api-overview-after-20261223.json`), and the bicam data's project labels for the
+    Insertions and put backs page (`insertions`). Upload with `upload:bicam`.

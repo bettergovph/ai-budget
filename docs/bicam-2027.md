@@ -304,8 +304,9 @@ the stages still mark Ratification current until both chambers have ratified it.
 Jason: "can you make me the bicam report page similar to our other report pages". `/bicam/2027/report/*`
 (`src/pages/BicamReport.tsx`, `src/bicam-report.css`) in the Senate report's shell (`hgab-review-report.css`,
 `senate.css`): a bar, pages on the left, cards, findings and tables. Not in any menu or the sitemap, noindex (`seo.ts`,
-X-Robots-Tag), "Under citizen review … please don't share it". Ten pages: Overview, The whole bill, House or Senate?,
-Largest changes, Infrastructure programs, DPWH, Foreign-assisted projects, New and dropped, Our update, About. Item rows
+X-Robots-Tag), "Under citizen review … please don't share it". Eleven pages: Overview, The whole bill, House or Senate?,
+Largest changes, Infrastructure programs, DPWH, Foreign-assisted projects, Insertions and put backs, New and dropped, Our
+update, About. Item rows
 link to the Bicam page (`/bicam/2027/d/<dept>?item=<id>`). Nothing about encoders: no names, no drafts.
 
 Figures: `bicam/2027/report.json` from `scripts/bicam/report-2027/build_report.py` (reads `/data/bicam-report-2027/`:
@@ -389,4 +390,21 @@ HFEP 2 / 1. The chips are amber with a left rule (green for put back and kept, r
 leaves; with labels picked a line shows only through its projects, and the note counts projects. The CSV has
 `senate_label` and `bicam_label`. API: `bicam_move` + `bicam_move_label` on project rows; `senate_status` and
 `bicam_move` filters on `/departments/{id}` (and the MCP tool).
+
+### Insertions and put backs (2026-12-23)
+
+Jason: "Can you make me a new page for the insertions report and put back in the bicam report in the
+bicam/2027/report". `/bicam/2027/report/insertions` (`InsertionsPage`), figures from report.json's `insertions` block
+(`build_report.py`, the change report's project items with the Bicam page's labels: `bicam_move()` mirrors `bicamMove`
+in `src/lib/bicam.ts`, the Senate label comes from the data's `st`; regions normalized by `region_name()`). The four
+project lists only (DPWH, FMR, HFEP, NIA); lines are on Largest changes and New and dropped.
+- Removed by the Senate (House > 0, Senate 0): 4,094; put back in the bicam 3,609 (₱100.6B; 3,549 at the House amount;
+  3,258 House insertions; DPWH 3,325, FMR 198, NIA 84, HFEP 2), stays removed 485. By region, and the 30 largest.
+- House insertions (no NEP amount): 6,971 (₱189.2B); Senate removed 3,564; report keeps 6,499 at the House amount,
+  changes 80, removes 392. These agree with Infrastructure programs' `house_inserted` counts.
+- Senate insertions (in the Senate's version, not the House bill): 1,650; kept 1,402, new amount 30, removed 218
+  (agree with `senate_added_kept` / `senate_added_dropped`).
+- Report only (no version, or NEP only): 692 (₱24.8B), 40 from the NEP.
+Every count in the table links to the Bicam page's annex filtered by the labels (`?st=cut&mv=put_back`). The Overview
+has a finding that links here. Rebuilding report.json changed nothing else in it (checked).
 

@@ -17,3 +17,15 @@
 .bcr-tally li { padding: 10px 14px; border: 1px solid var(--rule-soft); border-radius: 6px; background: var(--paper-2); }
 .bcr-tally li > b { margin-left: 6px; font-variant-numeric: tabular-nums; }
 .bcr-tally .rr-sub { margin-top: 4px; font-size: 13px; line-height: 1.5; }
+
+/* A project's labels on the Insertions page: the Senate's, then the bicam's (the Bicam page's chips). */
+.bcr-labs { white-space: normal; }
+.bcr-lab {
+  display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; border: 1px solid #f1d39b;
+  font-size: 11px; font-weight: 700; white-space: nowrap; background: #fff8eb; color: #8a5a00;
+}
+.bcr-lab.is-senate { border-color: #e3b6a3; background: #fcf1ec; color: #92421f; }
+.bcr-lab.is-put_back, .bcr-lab.is-put_back_nep, .bcr-lab.is-kept_insertion { border-color: #a8d5b5; background: #eef8f1; color: #1d6b38; }
+.bcr-lab.is-removed, .bcr-lab.is-stays_removed { border-color: #efb3ab; background: #fdecea; color: #a12b1f; }
+.rr-row-group th { background: var(--paper-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); text-align: left; }
+

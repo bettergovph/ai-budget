@@ -14,7 +14,7 @@ import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import * as fmt from '../lib/format';
 import { cached, getJson } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
-import { BICAM_ROOT } from '../lib/bicam';
+import { BICAM_ROOT, MOVE_LABEL, MOVE_TITLE, STATUS_LABEL, type BicamMove } from '../lib/bicam';
 import { nameCase } from '../lib/senate';
 import '../hgab-review-report.css';
 import '../senate.css';
@@ -30,6 +30,8 @@ interface Dept extends Amounts { id: string; roman: string | null; name: string 
 interface Item {
   id: string; dept: string; department: string; agency: string; label: string; context?: string; where?: string;
   nep: number; house: number; senate: number; bicam: number; followed: Followed; type?: string; region?: string; office?: string; was?: number; n?: number;
+  /** A project's Senate label and what the bicam did with it (the Bicam page's labels). */
+  st?: string; move?: BicamMove;
 }
 /** Where an item sits, under its name: department, agency (when it isn't the department's own name), program, place. */
 function itemSub(x: Item) {
@@ -48,6 +50,8 @@ interface Program {
   senate_added_kept: Cell; senate_added_dropped: Cell; house_inserted: Cell; house_inserted_removed: Cell;
 }
 interface Group { name: string; n: number; house: number; senate: number; bicam: number; removed_n: number; new_n: number }
+interface Sums { n: number; nep: number; house: number; senate: number; bicam: number }
+type ByKind = Record<'all' | 'dpwh' | 'fmr' | 'hfep' | 'nia', Sums>;
 interface Report {
   built_at: string;
   senate_version: { key: string; label: string; date: string } | null;
@@ -68,6 +72,13 @@ interface Report {
   };
   new_items: { n: number; amount: number; groups: Array<{ department: string; type: string; n: number; amount: number }>; largest: Item[] };
   dropped: { n: number; house: number; groups: Array<{ department: string; type: string; n: number; amount: number }>; largest: Item[] };
+  /** The four project lists by what each chamber and the report did (insertions, and what the Senate removed). */
+  insertions?: {
+    put_back: { by_kind: ByKind; stays_removed: ByKind; at_house: ByKind; house_inserted: ByKind; regions: Array<{ name: string } & Sums>; largest: Item[] };
+    senate: { all: ByKind; kept: ByKind; new_amount: ByKind; removed: ByKind; largest_kept: Item[]; largest_removed: Item[] };
+    house: { all: ByKind; kept: ByKind; changed: ByKind; removed: ByKind; senate_removed: ByKind; largest_removed: Item[] };
+    bicam_only: { by_kind: ByKind; nep_put_back: ByKind; largest: Item[] };
+  };
   update: {
     set_on: string; items: number; changed_on_page: number; carried_changed: number; delayed_flags_off: number;
     entries: { first: number; corrections: number; already: number };
@@ -90,6 +101,7 @@ const PAGES: ReadonlyArray<{ slug: string; label: string; note: string }> = [
   { slug: 'programs', label: 'Infrastructure programs', note: 'DPWH, farm-to-market roads, health facilities and irrigation, project by project.' },
   { slug: 'dpwh', label: 'DPWH', note: 'DPWH by program and region, and the projects raised, removed and added.' },
   { slug: 'foreign-assisted', label: 'Foreign-assisted projects', note: 'Less programmed budget for loan-funded projects, more in Unprogrammed Appropriations.' },
+  { slug: 'insertions', label: 'Insertions and put backs', note: 'Projects each chamber inserted, the ones the Senate removed that the report puts back, and the report’s own.' },
   { slug: 'new-and-dropped', label: 'New and dropped', note: 'What the report has that neither chamber had, and the House items it doesn’t fund.' },
   { slug: 'update', label: 'Our update', note: 'What changed on the Bicam page on 23 December, and the encoders’ decisions the report overrode.' },
   { slug: 'about', label: 'About this report', note: 'Where every figure comes from, and what it does not say.' },
@@ -183,6 +195,7 @@ export default function BicamReport() {
                 <Route path="programs" element={<ProgramsPage r={r} />} />
                 <Route path="dpwh" element={<DpwhPage r={r} />} />
                 <Route path="foreign-assisted" element={<ForeignAssistedPage r={r} />} />
+                <Route path="insertions" element={<InsertionsPage r={r} />} />
                 <Route path="new-and-dropped" element={<NewDroppedPage r={r} />} />
                 <Route path="update" element={<UpdatePage r={r} />} />
                 <Route path="about" element={<AboutPage r={r} />} />
@@ -324,6 +337,13 @@ function Overview({ r }: { r: Report }) {
             Its projects come to {php(dp.bicam)} ({n(dp.kept.n)} at the House amount, {n(dp.raised.n)} raised, {n(dp.cut.n)} cut, {n(dp.removed.n)} House projects removed); the report
             keeps {n(dp.senate_added_kept.n)} of the Senate’s own projects and lists {n(dp.new.n)} that neither chamber had ({php(dp.new.bicam)}).
           </Finding>
+          {r.insertions && (
+            <Finding head="Most projects the Senate removed are back.">
+              The report puts back {n(r.insertions.put_back.by_kind.all.n)} projects the Senate removed ({php(r.insertions.put_back.by_kind.all.bicam)}; {n(r.insertions.put_back.by_kind.dpwh.n)} of them DPWH’s),
+              {' '}{n(r.insertions.put_back.house_inserted.all.n)} of them House insertions; {n(r.insertions.put_back.stays_removed.all.n)} stay removed.
+              {' '}<Link to={reportPath('insertions')}>Insertions and put backs</Link>
+            </Finding>
+          )}
           <Finding head="Less programmed budget for foreign-assisted projects, more on standby.">
             Programmed budget for foreign-assisted projects goes from {php(r.foreign_assisted.house)} in the House bill to {php(r.foreign_assisted.bicam)} in the report
             ({r.foreign_assisted.by_department.filter((d) => d.bicam !== d.house).slice(0, 4).map((d) => `${nameCase(d.department).replace(/^Department of /, '')} ${signed(d.bicam - d.house)}`).join(', ')}),
@@ -697,6 +717,171 @@ function ForeignAssistedPage({ r }: { r: Report }) {
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">Cut most</h3>
         <ItemTable rows={f.largest} />
+      </section>
+    </>
+  );
+}
+
+// --- Insertions and put backs ------------------------------------------------------------------------------------------
+
+const KINDS = ['dpwh', 'fmr', 'hfep', 'nia'] as const;
+/** The Bicam page's annex, filtered by the labels. */
+const annexLink = (k: (typeof KINDS)[number], q: string) => `${BICAM_ROOT}/annex/${k}?${q}`;
+
+/** A project with its labels: what the Senate did, then what the bicam did. */
+function ProjectTable({ rows, show = 'bicam' }: { rows: Item[]; show?: 'bicam' | 'house' | 'senate' }) {
+  return (
+    <div className="rr-table-wrap">
+      <table className="rr-table">
+        <thead>
+          <tr>
+            <th scope="col">Project</th>
+            <th scope="col" className="num">NEP</th>
+            <th scope="col" className="num">House bill</th>
+            <th scope="col" className="num">Senate</th>
+            <th scope="col" className="num">Report</th>
+            <th scope="col">Labels</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((x) => (
+            <tr key={x.id}>
+              <td>
+                <Link to={itemPath(x)}>{x.label}</Link>
+                <span className="rr-sub">{[x.type ? TYPE_NAME[x.type] : null, x.region ? (x.office ? `${x.region}, ${x.office}` : x.region) : null].filter(Boolean).join(' · ')}</span>
+              </td>
+              <Amt v={x.nep} />
+              {show === 'house' ? <td className="num"><b>{php(x.house)}</b></td> : <Amt v={x.house} />}
+              {show === 'senate' ? <td className="num"><b>{php(x.senate)}</b></td> : <Amt v={x.senate} />}
+              {show === 'bicam' ? <td className="num"><b>{php(x.bicam)}</b></td> : <Amt v={x.bicam} />}
+              <td className="bcr-labs">
+                {x.st && x.st !== 'unchanged' && x.st !== 'renamed' && <span className="bcr-lab is-senate">{STATUS_LABEL[x.st] ?? x.st}</span>}
+                {x.move && <span className={`bcr-lab is-${x.move}`} title={MOVE_TITLE[x.move]}>{MOVE_LABEL[x.move]}</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Counts by project list: "3,325 · ₱93.5B" per cell, the budget in the version that matters for the row. */
+function KindRow({ label, c, which = 'bicam', links }: { label: ReactNode; c: ByKind; which?: 'house' | 'senate' | 'bicam'; links?: string }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      {KINDS.map((k) => (
+        <td key={k} className="num">
+          {c[k].n ? (links ? <Link to={annexLink(k, links)}>{n(c[k].n)}</Link> : n(c[k].n)) : <span className="rr-muted">0</span>}
+          {c[k].n > 0 && <span className="rr-sub">{php(c[k][which])}</span>}
+        </td>
+      ))}
+      <td className="num"><b>{n(c.all.n)}</b><span className="rr-sub">{php(c.all[which])}</span></td>
+    </tr>
+  );
+}
+
+function InsertionsPage({ r }: { r: Report }) {
+  const i = r.insertions;
+  if (!i) return <PageHead title="Insertions and put backs"><p>This page needs the report’s newer data; reload in a few minutes.</p></PageHead>;
+  const pb = i.put_back;
+  const removedBySenate = pb.by_kind.all.n + pb.stays_removed.all.n;
+  const sKept = i.senate.kept.all.n + i.senate.new_amount.all.n;
+  const h = i.house;
+  const head = (
+    <thead><tr><th scope="col">Projects</th>{KINDS.map((k) => <th key={k} scope="col" className="num">{PROGRAM_NAME[k]}</th>)}<th scope="col" className="num">All four</th></tr></thead>
+  );
+  return (
+    <>
+      <PageHead title="Insertions and put backs">
+        <p>
+          The four project lists (DPWH, farm-to-market roads, health facilities and irrigation), project by project: what each chamber inserted, what the Senate removed that the
+          report puts back, and what only the report has. The labels are the <Link to={`${BICAM_ROOT}/annex/dpwh`}>Bicam page’s</Link>; every count links to those projects there.
+        </p>
+      </PageHead>
+      <section className="rr-sec">
+        <div className="rr-cards is-4">
+          <Card label="Removed by the Senate, put back in the bicam" value={n(pb.by_kind.all.n)} note={`${php(pb.by_kind.all.bicam)} in the report; ${n(pb.stays_removed.all.n)} stay removed`} tone="up" to={annexLink('dpwh', 'st=cut&mv=put_back')} />
+          <Card label="House insertions in the report" value={n(h.kept.all.n + h.changed.all.n)} note={`of ${n(h.all.all.n)} (no NEP amount); ${n(h.removed.all.n)} removed`} />
+          <Card label="Senate insertions kept" value={n(sKept)} note={`of ${n(i.senate.all.all.n)}; ${n(i.senate.removed.all.n)} removed (${php(i.senate.removed.all.senate)})`} />
+          <Card label="In the report only" value={n(i.bicam_only.by_kind.all.n)} note={`${php(i.bicam_only.by_kind.all.bicam)}; in no version as we read them`} />
+        </div>
+        <h3 className="rr-h3">Key findings</h3>
+        <ul className="sr-findings">
+          <Finding head="Most of what the Senate removed is back.">
+            The Senate removed {n(removedBySenate)} projects the House bill funds. The report puts back {n(pb.by_kind.all.n)} of them ({pct(pb.by_kind.all.n, removedBySenate)}), {php(pb.by_kind.all.bicam)},
+            {' '}{n(pb.at_house.all.n)} at the House bill’s exact amount; {n(pb.stays_removed.all.n)} stay removed ({php(pb.stays_removed.all.house)} in the House bill).
+            {' '}{n(pb.house_inserted.all.n)} of those put back are House insertions, projects with no NEP amount ({php(pb.house_inserted.all.bicam)}). DPWH has {n(pb.by_kind.dpwh.n)} of them.
+          </Finding>
+          <Finding head="House insertions survive.">
+            Of the {n(h.all.all.n)} projects the House inserted ({php(h.all.all.house)}, no NEP amount), the Senate removed {n(h.senate_removed.all.n)}; the report keeps {n(h.kept.all.n)} at the House
+            bill’s amount, changes {n(h.changed.all.n)} and removes {n(h.removed.all.n)} ({php(h.removed.all.house)}).
+          </Finding>
+          <Finding head="Senate insertions are mostly kept.">
+            Of the {n(i.senate.all.all.n)} projects in the Senate’s version but not the House bill ({php(i.senate.all.all.senate)}), the report keeps {n(i.senate.kept.all.n)} at the Senate’s amount and
+            {' '}{n(i.senate.new_amount.all.n)} at another, and drops {n(i.senate.removed.all.n)} ({php(i.senate.removed.all.senate)}; {n(i.senate.removed.nia.n)} of them irrigation projects).
+          </Finding>
+          <Finding head="The conference’s own.">
+            {n(i.bicam_only.by_kind.all.n)} projects ({php(i.bicam_only.by_kind.all.bicam)}) are in the report but not in the House bill or the Senate’s version; {n(i.bicam_only.nep_put_back.all.n)} of them were in the NEP.
+            Some may be a chamber’s project renamed or moved that we couldn’t match with confidence (<Link to={reportPath('new-and-dropped')}>New and dropped</Link>).
+          </Finding>
+        </ul>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">By project list</h3>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            {head}
+            <tbody>
+              <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>Removed by the Senate</th></tr>
+              <KindRow label="Put back in the bicam (report)" c={pb.by_kind} links="st=cut&mv=put_back" />
+              <KindRow label="Stays removed in the bicam (House bill)" c={pb.stays_removed} which="house" links="st=cut&mv=stays_removed" />
+              <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>House insertions (no NEP amount)</th></tr>
+              <KindRow label="All (House bill)" c={h.all} which="house" />
+              <KindRow label="At the House bill’s amount" c={h.kept} />
+              <KindRow label="Another amount (report)" c={h.changed} />
+              <KindRow label="Removed (House bill)" c={h.removed} which="house" />
+              <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>Senate insertions (not in the House bill)</th></tr>
+              <KindRow label="All (Senate)" c={i.senate.all} which="senate" />
+              <KindRow label="Kept in the bicam" c={i.senate.kept} links="mv=kept_insertion" />
+              <KindRow label="Kept in the bicam, new amount (report)" c={i.senate.new_amount} links="mv=insertion_new_amount" />
+              <KindRow label="Removed in the bicam (Senate)" c={i.senate.removed} which="senate" />
+              <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>In the report only</th></tr>
+              <KindRow label="Bicam report only or put back from the NEP" c={i.bicam_only.by_kind} />
+            </tbody>
+          </table>
+        </div>
+        <p className="rr-note">The budget under each count is the report’s unless the row says otherwise. A count links to those projects on the Bicam page, filtered by its labels.</p>
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Put back in the bicam, by region</h3>
+        <div className="rr-table-wrap">
+          <table className="rr-table">
+            <thead><tr><th scope="col">Region</th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Report</th></tr></thead>
+            <tbody>
+              {pb.regions.map((g) => (
+                <tr key={g.name}><td>{g.name}</td><td className="num">{n(g.n)}</td><Amt v={g.house} /><td className="num"><b>{php(g.bicam)}</b></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <h3 className="rr-h3">Largest put back</h3>
+        <ProjectTable rows={pb.largest} />
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">Senate insertions the report keeps, largest</h3>
+        <ProjectTable rows={i.senate.largest_kept} />
+        <h3 className="rr-h3">Senate insertions the report drops, largest</h3>
+        <ProjectTable rows={i.senate.largest_removed} show="senate" />
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">House insertions the report removes, largest</h3>
+        <ProjectTable rows={h.largest_removed} show="house" />
+      </section>
+      <section className="rr-sec">
+        <h3 className="rr-h3 is-first">In the report only, largest</h3>
+        <ProjectTable rows={i.bicam_only.largest} />
       </section>
     </>
   );
