@@ -1,21 +1,28 @@
 /**
  * The bicam district lists as cards or one table. Jason, 2026-12-23: "The districts districts?view=list-legislative
- * should have the card and table view"; "Both district views should have the table and card view".
+ * should have the card and table view"; "Both district views should have the table and card view"; then "Put the cards
+ * and table flip just below the filter", "Table view still needs the images", "[List legislative] needs the sidebar",
+ * "Make the two look consistent".
+ *
+ * Both lists are laid out as the House bill's District Engineering Offices list: the line on what no card holds, then the
+ * district sidebar beside a column of controls, "Show as: Cards · Table" (LayoutToggle) just under them, the count, and
+ * the cards or the table. Table rows carry each representative's face, as the shared cards do.
  *
  * - District Engineering Offices as a table (`?view=list&layout=table`; the cards are the House bill's, through
  *   BicamDistrictBits): a row per card, a lone district with its office or a shared office with every district it
  *   serves, and the office's House bill, Senate and bicam amounts, change, put back, left out and the projects the House
- *   bill doesn't have, once, not split.
+ *   bill doesn't have, once, not split. Its sidebar is the cards' (by district or by office, the bicam's figures).
  * - Legislative Districts (`?view=list-legislative`): each district's own placed projects, as cards (the default) or a
- *   table (`layout=table`).
+ *   table (`layout=table`); the sidebar gives each district's placed projects' bicam amount.
  *
- * Search, region and order live in the address (`q`, `region`, `tsort`/`tdir`); a column header sorts by its figure;
- * `#d-<district>` lands on a district's card or row. "Show as: Cards · Table" (LayoutToggle) heads both lists.
+ * Search, region, order and the sidebar's browse mode live in the address (`q`, `region`, `tsort`/`tdir`, `by`); a column
+ * header sorts by its figure; `#d-<district>` lands on a district's card or row, `#region-<key>` on a region's heading
+ * when the list is by region.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import SiteFooter from './SiteFooter';
-import { SectionHead } from './shared';
+import DistrictSidebar from './HgabDistrictSidebar';
 import { SignedPhp } from './HgabBits';
 import { Fy27Headline, Portrait, RepresentativeBlock } from './HgabDistrictBits';
 import { BicamHeader, BicamHero, BicamNotice } from './BicamBits';
@@ -23,24 +30,27 @@ import { LayoutToggle, StatusTable } from './BicamDistrictBits';
 import * as fmt from '../lib/format';
 import { formatPct, pctChange, regionKeyOf, type DistrictCard, type DistrictRepresentative, type HgabDistrictIndex } from '../lib/hgab';
 import {
-  TIER_MEANING, cardOffices, districtAnchor, districtRegionKey, dpwhOfficeName, filterDistricts, groupDistrictsByRegion, listUnits, regionFilterKey,
-  regionNames, regionOptionLabel, regionsOf, unitDistricts, type ListUnit, type RegionSectionKey,
+  TIER_MEANING, cardOffices, districtAnchor, districtAnchorFromHash, districtRegionKey, dpwhOfficeName, filterDistricts, groupDistrictsByRegion,
+  listUnits, regionAnchor, regionFilterKey, regionFromHash, regionNames, regionOptionLabel, regionsOf, sidebarOfficeRegions, sidebarRegions,
+  unitDistricts, type DistrictBrowse, type ListUnit, type RegionSectionKey, type SidebarDistrict, type SidebarOffice, type SidebarRegion,
 } from '../lib/hgab-districts';
-import { displayName } from '../lib/hgab-leaderboard';
+import { DEO_MEANING, displayName } from '../lib/hgab-leaderboard';
 import { useDistrictSite } from '../lib/district-site';
 import {
-  BICAM_DISTRICTS_ROOT, DEFAULT_LIST_SORT, HOUSE_STATUSES, LIST_SORT_COLUMNS, LIST_SORT_PRESETS, bicamDistrictPath, districtOffices, firstDir,
-  layoutOf, listSortOf, sortByFigure, statusRows, sumOffices, type BicamDistrictsData, type BicamPlaced, type ListDir, type ListFigures,
-  type ListSort, type ListSortKey,
+  BICAM_DISTRICTS_ROOT, DEFAULT_LIST_SORT, HOUSE_STATUSES, LIST_SORT_COLUMNS, LIST_SORT_PRESETS, bicamDistrictPath, bicamDistrictsHref,
+  bicamDistrictSources, districtOffices, firstDir, layoutOf, listSortOf, sortByFigure, statusRows, sumOffices, type BicamDistrictsData,
+  type BicamPlaced, type ListDir, type ListFigures, type ListSort, type ListSortKey,
 } from '../lib/bicam-districts';
 
 const n = (v: number) => v.toLocaleString('en-US');
 /** Cards drawn before "Show more". */
 const PAGE = 60;
+/** When a search or region leaves this few districts, the sidebar opens every region (as on the House bill's lists). */
+const NARROW = 40;
 const byLabel = (a: DistrictCard, b: DistrictCard) => a.label.localeCompare(b.label, 'en', { numeric: true });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The address: search, region, order, layout
+// The address: search, region, order, layout, browse mode
 // ---------------------------------------------------------------------------------------------------------------------
 
 function useListParams() {
@@ -59,44 +69,14 @@ function useListParams() {
     tsort: s.key === DEFAULT_LIST_SORT.key && s.dir === DEFAULT_LIST_SORT.dir ? null : s.key,
     tdir: s.dir === firstDir(s.key) ? null : s.dir,
   }), [update]);
-  return { q: params.get('q') ?? '', region: params.get('region') ?? '', sort, layout: layoutOf(params), update, setSort };
+  const by: DistrictBrowse = params.get('by') === 'office' ? 'office' : 'district';
+  return { q: params.get('q') ?? '', region: params.get('region') ?? '', sort, layout: layoutOf(params), by, update, setSort };
 }
 type ListParams = ReturnType<typeof useListParams>;
 
-/** The districts the search and region keep, in the list's order; by region, the region groups too. */
-function orderDistricts(index: HgabDistrictIndex, lp: ListParams, figures: (c: DistrictCard) => ListFigures | null) {
-  const kept = filterDistricts(index, { q: lp.q, region: lp.region, tier: '', office: '' });
-  const { key, dir } = lp.sort;
-  if (key === 'region') {
-    const groups = groupDistrictsByRegion([...kept].sort(byLabel));
-    if (dir === 'desc') groups.reverse();
-    return { cards: groups.flatMap((g) => g.cards), groups };
-  }
-  if (key === 'name') {
-    const cards = [...kept].sort(byLabel);
-    return { cards: dir === 'desc' ? cards.reverse() : cards, groups: null };
-  }
-  return { cards: sortByFigure(kept, figures, (c) => c.label, lp.sort), groups: null };
-}
-
-/** Scrolls to `#d-<district>` (a card or a row) once it is drawn, and marks it for a moment. */
-function useHashTarget(drawn: unknown) {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash) return;
-    const el = document.getElementById(decodeURIComponent(hash.slice(1)));
-    if (!el) return;
-    el.scrollIntoView({ block: 'center' });
-    el.classList.add('is-flash');
-    const t = window.setTimeout(() => el.classList.remove('is-flash'), 2000);
-    return () => window.clearTimeout(t);
-  }, [hash, drawn]);
-  return hash;
-}
-
-function ListControls({ index, lp, offices = false, children }: { index: HgabDistrictIndex; lp: ListParams; offices?: boolean; children?: ReactNode }) {
+/** The search box, shared by the sidebar and the controls: shows what you type at once; the address follows 250 ms later. */
+function useSearchDraft(lp: ListParams) {
   const { q, update } = lp;
-  // The search box shows what you type at once; the address follows 250 ms after a pause.
   const [draft, setDraft] = useState(q);
   const written = useRef(q);
   useEffect(() => {
@@ -114,6 +94,119 @@ function ListControls({ index, lp, offices = false, children }: { index: HgabDis
     }, 250);
     return () => window.clearTimeout(t);
   }, [draft, update]);
+  const commit = useCallback(() => {
+    const next = draft.trim();
+    written.current = next;
+    update({ q: next || null });
+  }, [draft, update]);
+  return { draft, setDraft, commit };
+}
+type SearchDraft = ReturnType<typeof useSearchDraft>;
+
+/** The districts the search and region keep; in the list's order; by region, the region groups too. */
+function orderDistricts(index: HgabDistrictIndex, q: string, region: string, { key, dir }: ListSort, figures: (c: DistrictCard) => ListFigures | null) {
+  const kept = filterDistricts(index, { q, region, tier: '', office: '' });
+  if (key === 'region') {
+    const groups = groupDistrictsByRegion([...kept].sort(byLabel));
+    if (dir === 'desc') groups.reverse();
+    return { kept, cards: groups.flatMap((g) => g.cards), groups };
+  }
+  if (key === 'name') {
+    const cards = [...kept].sort(byLabel);
+    return { kept, cards: dir === 'desc' ? cards.reverse() : cards, groups: null };
+  }
+  return { kept, cards: sortByFigure(kept, figures, (c) => c.label, { key, dir }), groups: null };
+}
+
+/** Districts per region before any filter, for the sidebar's "5 of 24". */
+function useRegionSize(index: HgabDistrictIndex) {
+  return useMemo(() => {
+    const m = new Map<RegionSectionKey, number>();
+    for (const d of index.districts) m.set(districtRegionKey(d), (m.get(districtRegionKey(d)) ?? 0) + 1);
+    return m;
+  }, [index]);
+}
+
+/** Brings a card, a row or a region heading into view; a district is marked for a moment. */
+function land(el: HTMLElement, region: boolean, glide: boolean) {
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const near = Math.abs(el.getBoundingClientRect().top) < 3 * window.innerHeight;
+  el.scrollIntoView({ block: region ? 'start' : 'center', behavior: glide && near && !reduce ? 'smooth' : 'auto' });
+  if (region) return;
+  el.classList.remove('is-flash');
+  void el.offsetWidth; // restart the mark when the same district is picked again
+  el.classList.add('is-flash');
+  window.setTimeout(() => el.classList.remove('is-flash'), 2000);
+}
+
+/**
+ * Where the reader is (`#d-<district>` or `#region-<key>`), the sidebar's picks, and the scroll to them once `drawn`
+ * changes (a card or row drawn later, after "Show all").
+ */
+function useListNav(index: HgabDistrictIndex, drawn: unknown) {
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const byAnchor = useMemo(() => new Map(index.districts.map((d) => [districtAnchor(d.id), d] as const)), [index]);
+  const anchor = districtAnchorFromHash(hash);
+  const hashCard = anchor ? byAnchor.get(anchor) ?? null : null;
+  const hashRegion = regionFromHash(hash);
+  const glide = useRef(false);
+  useEffect(() => {
+    if (!hash) return;
+    const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!el) return;
+    land(el, hashRegion != null, glide.current);
+    glide.current = false;
+  }, [hash, hashRegion, drawn]);
+  const go = useCallback((id: string, region: boolean) => {
+    if (window.location.hash === `#${id}`) {
+      const el = document.getElementById(id);
+      if (el) land(el, region, true);
+      return;
+    }
+    glide.current = true;
+    navigate({ search: window.location.search, hash: id });
+  }, [navigate]);
+  const goRegion = useCallback((k: RegionSectionKey) => go(regionAnchor(k), true), [go]);
+  const goDistrict = useCallback((d: SidebarDistrict) => go(d.anchor, false), [go]);
+  return {
+    selectedId: hashCard?.id ?? null,
+    focusRegion: hashCard ? districtRegionKey(hashCard) : hashRegion,
+    goRegion,
+    goDistrict,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The two lists' shared frame
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The line on what no card holds, the sidebar beside the controls, the switch, the count, the list, and the notes. */
+function ListFrame({ offCard, sidebar, controls, count, children, foot }: {
+  offCard: ReactNode; sidebar: ReactNode; controls: ReactNode; count: ReactNode; children: ReactNode; foot: ReactNode;
+}) {
+  const copy = useDistrictSite().list ?? {};
+  return (
+    <main className="nep-main hgab-dx-listmain">
+      {offCard}
+      <div className="hgab-dx-layout">
+        {sidebar}
+        <div className="hgab-dx-content">
+          {controls}
+          <LayoutToggle />
+          {count}
+          {copy.asOf}
+          {children}
+          {foot}
+          <BicamNotice />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function ListControls({ index, lp, search, offices = false }: { index: HgabDistrictIndex; lp: ListParams; search: SearchDraft; offices?: boolean }) {
+  const { update } = lp;
   const regionOptions = useMemo(() => regionsOf(index), [index]);
   const regionKey = regionFilterKey(lp.region);
   const regionValue = regionKey ? regionOptions.find((r) => regionKeyOf(r) === regionKey) ?? lp.region : lp.region;
@@ -122,14 +215,16 @@ function ListControls({ index, lp, offices = false, children }: { index: HgabDis
   const known = presets.some((p) => `${p.key}:${p.dir}` === current);
   return (
     <div className="nep-explore-controls hgab-dx-controls bdx-controls">
+      {/* On wide screens the sidebar's filter box is the search (hgab-dx-listmain hides this one). */}
       <label className="hgab-dx-search">
         <span>Search</span>
         <input
           className="text-input"
           type="search"
           placeholder="district, representative, office…"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          value={search.draft}
+          onChange={(e) => search.setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') search.commit(); }}
           aria-label="Search districts, representatives and offices"
         />
       </label>
@@ -155,8 +250,18 @@ function ListControls({ index, lp, offices = false, children }: { index: HgabDis
           {!known && <option value={current}>{LIST_SORT_COLUMNS[lp.sort.key]}, {lp.sort.dir === 'desc' ? 'largest first' : 'smallest first'}</option>}
         </select>
       </label>
-      {children}
     </div>
+  );
+}
+
+/** "12 of 254 districts · …", with "Clear filters" when a search or region is on. */
+function ListCount({ shown, total, lp, children }: { shown: number; total: number; lp: ListParams; children?: ReactNode }) {
+  return (
+    <p className="hgab-dx-count" role="status">
+      <span><strong>{n(shown)}</strong> of {n(total)} districts</span>
+      {children}
+      {(lp.q.trim() || lp.region) && <button type="button" onClick={() => lp.update({ q: null, region: null })}>Clear filters</button>}
+    </p>
   );
 }
 
@@ -195,14 +300,52 @@ function repText(rep: DistrictRepresentative | null | undefined): string {
   if (rep.status === 'ambiguous') return `${(rep.candidates ?? []).length || 'Several'} members listed`;
   return displayName(rep.name);
 }
+/** "Oscar Malapitan" → "OM"; quoted nicknames are skipped (as on the shared cards). */
+function initialsOf(name: string): string {
+  return name.replace(/[“”"][^“”"]*[“”"]/g, '').split(/\s+/).filter((w) => /^\p{Lu}/u.test(w)).slice(0, 2).map((w) => w[0]).join('') || '?';
+}
+
+/** The representative's face, small and round, as on a shared office's card; initials when there is no portrait. */
+function RepFace({ rep }: { rep: DistrictRepresentative | null | undefined }) {
+  const ambiguous = rep?.status === 'ambiguous';
+  return (
+    <span className="hgab-dc-face bdx-face" aria-hidden="true">
+      <span className="hgab-dc-face-initials">{ambiguous ? '2' : rep ? initialsOf(displayName(rep.name)) : '?'}</span>
+      {!ambiguous && rep?.portrait_url && (
+        <img src={rep.portrait_url} alt="" loading="lazy" width={34} height={34} onError={(e) => e.currentTarget.remove()} />
+      )}
+    </span>
+  );
+}
+
+/** A table row's district: the face, the district's page, and its representative. */
+function DistrictWho({ card }: { card: DistrictCard }) {
+  return (
+    <span className="bdx-who">
+      <RepFace rep={card.representative} />
+      <span className="bdx-who-body">
+        <Link to={bicamDistrictPath(card.id)}>{card.label}</Link>
+        <small>{repText(card.representative)}</small>
+      </span>
+    </span>
+  );
+}
+
 const regionLabel = (k: RegionSectionKey) => (k === 'other' ? 'Other' : regionNames(k).name);
 
 function RegionRow({ k, count, cols }: { k: RegionSectionKey; count: number; cols: number }) {
   return (
-    <tr className="bdx-dt-region">
+    <tr className="bdx-dt-region" id={regionAnchor(k)}>
       <th scope="colgroup" colSpan={cols}>{regionLabel(k)}<small>{n(count)} {count === 1 ? 'district' : 'districts'}</small></th>
     </tr>
   );
+}
+
+/** What the sidebar watches for the region in view: the region headings when the list is by region, else every district. */
+function trackOf(cards: readonly DistrictCard[], groups: ReadonlyArray<{ key: RegionSectionKey }> | null) {
+  return groups
+    ? groups.map((g) => ({ id: regionAnchor(g.key), region: g.key }))
+    : cards.map((c) => ({ id: districtAnchor(c.id), region: districtRegionKey(c) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -221,17 +364,34 @@ export function OfficeTablePage({ data }: { data: BicamDistrictsData }) {
   const copy = site.list ?? {};
   const index = data.house;
   const lp = useListParams();
+  const search = useSearchDraft(lp);
   const cardFigures = useMemo(() => {
     const m = new Map<string, ReturnType<typeof officeFigures>>();
     for (const c of index.districts) m.set(c.id, officeFigures(data, cardOffices(c, index).map((o) => o.id)));
     return m;
   }, [data, index]);
-  const { cards, groups } = orderDistricts(index, lp, (c) => cardFigures.get(c.id) ?? null);
+  const { q, region, sort: { key, dir } } = lp;
+  const { kept, cards, groups } = useMemo(
+    () => orderDistricts(index, q, region, { key, dir }, (c) => cardFigures.get(c.id) ?? null),
+    [index, q, region, key, dir, cardFigures],
+  );
   const sections: Array<{ key: RegionSectionKey | null; units: ListUnit[]; count: number }> = groups
     ? groups.map((g) => ({ key: g.key, units: listUnits(g.cards, index), count: g.cards.length }))
     : [{ key: null, units: listUnits(cards, index), count: cards.length }];
   const rows = sections.reduce((a, s) => a + s.units.length, 0);
-  useHashTarget(rows);
+  const nav = useListNav(index, rows);
+  const regionSize = useRegionSize(index);
+  // The cards' sidebar: by district, or by office (`by=office`), with the bicam's figures (the site's).
+  const tree = useMemo<SidebarRegion[]>(
+    () => (lp.by === 'office' ? sidebarOfficeRegions(kept, index) : sidebarRegions(kept, index)),
+    [lp.by, kept, index],
+  );
+  const { goDistrict, goRegion } = nav;
+  // An office picked in the sidebar: its row (a shared office's row starts with its first district).
+  const goOffice = useCallback((o: SidebarOffice) => { if (o.districts[0]) goDistrict(o.districts[0]); }, [goDistrict]);
+  const { update } = lp;
+  const setBy = useCallback((by: DistrictBrowse) => update({ by: by === 'office' ? 'office' : null }), [update]);
+  const narrowed = Boolean(lp.q.trim() || lp.region) && (tree.length <= 3 || kept.length <= NARROW);
   const COLS = 10;
   return (
     <>
@@ -252,15 +412,36 @@ export function OfficeTablePage({ data }: { data: BicamDistrictsData }) {
         }
         note={copy.heroNote}
       />
-      <main className="nep-main sdx-main">
-        <LayoutToggle />
-        {copy.offCard}
-        <ListControls index={index} lp={lp} offices />
-        <p className="bdx-count" role="status">
-          <strong>{n(cards.length)}</strong> of {n(index.districts.length)} districts · in {n(rows)} {rows === 1 ? 'row' : 'rows'} · a shared office is one row,
-          its amounts not split
-        </p>
-        {copy.asOf}
+      <ListFrame
+        offCard={copy.offCard}
+        sidebar={
+          <DistrictSidebar
+            mode="list"
+            regions={tree}
+            regionSize={regionSize}
+            query={search.draft}
+            onQuery={search.setDraft}
+            onCommit={search.commit}
+            selectedId={nav.selectedId}
+            focusRegion={nav.focusRegion}
+            narrowed={narrowed}
+            track={trackOf(cards, groups)}
+            onRegion={groups ? goRegion : undefined}
+            onDistrict={goDistrict}
+            by={lp.by}
+            onBy={setBy}
+            onOffice={goOffice}
+          />
+        }
+        controls={<ListControls index={index} lp={lp} search={search} offices />}
+        count={
+          <ListCount shown={cards.length} total={index.districts.length} lp={lp}>
+            <span>· in {n(rows)} {rows === 1 ? 'row' : 'rows'}</span>
+            <span>· a shared office is one row, its amounts not split</span>
+          </ListCount>
+        }
+        foot={<>{copy.note}{copy.foot}</>}
+      >
         {rows === 0 ? (
           <p className="hgab-dx-empty">No district matches these filters.</p>
         ) : (
@@ -289,10 +470,7 @@ export function OfficeTablePage({ data }: { data: BicamDistrictsData }) {
             </table>
           </div>
         )}
-        {copy.note}
-        {copy.foot}
-        <BicamNotice />
-      </main>
+      </ListFrame>
       <SiteFooter source={copy.sources} />
     </>
   );
@@ -317,9 +495,7 @@ function OfficeSectionRows({ section, data, cardFigures, cols }: {
             <th scope="row">
               <ul className="bdx-dt-districts">
                 {districts.map((c) => (
-                  <li key={c.id} id={u.kind === 'shared' ? districtAnchor(c.id) : undefined}>
-                    <Link to={bicamDistrictPath(c.id)}>{c.label}</Link><small>{repText(c.representative)}</small>
-                  </li>
+                  <li key={c.id} id={u.kind === 'shared' ? districtAnchor(c.id) : undefined}><DistrictWho card={c} /></li>
                 ))}
               </ul>
             </th>
@@ -350,26 +526,112 @@ function OfficeSectionRows({ section, data, cardFigures, cols }: {
 // Legislative Districts: each district's placed projects, as cards or a table
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** `?view=list-legislative`: the switch, the controls, then the cards or the table. */
+/** `?view=list-legislative`: the page, with the sidebar, the controls, the switch, then the cards or the table. */
 export function PlacedView({ data }: { data: BicamDistrictsData }) {
+  const site = useDistrictSite();
+  const copy = site.list ?? {};
   const index = data.house;
   const lp = useListParams();
+  const search = useSearchDraft(lp);
   const placed = data.bicam.placed;
-  const { cards, groups } = orderDistricts(index, lp, (c) => placed[c.id] ?? null);
-  const t = Object.values(placed).reduce((a, p) => a + p.rows, 0);
+  const { q, region, sort: { key, dir } } = lp;
+  const { kept, cards, groups } = useMemo(
+    () => orderDistricts(index, q, region, { key, dir }, (c) => placed[c.id] ?? null),
+    [index, q, region, key, dir, placed],
+  );
+  const table = lp.layout === 'table';
+  const regionSize = useRegionSize(index);
+  // Cards drawn before "Show more"; a link to one district or region (`#d-…`, `#region-…`) draws every card, so it can land on it.
+  const [limit, setLimit] = useState(PAGE);
+  const { hash } = useLocation();
+  const drawn = table || hash ? cards.length : Math.min(limit, cards.length);
+  const nav = useListNav(index, `${lp.layout}|${drawn}`);
+  const tree = useMemo<SidebarRegion[]>(
+    () => groupDistrictsByRegion(kept).map((g) => ({
+      key: g.key,
+      anchor: regionAnchor(g.key),
+      districts: g.cards
+        .map<SidebarDistrict>((c) => ({
+          id: c.id, label: c.label, anchor: districtAnchor(c.id), hgab3_php: placed[c.id]?.bicam_php ?? null, shared: false, none: false, placed: true,
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true })),
+    })),
+    [kept, placed],
+  );
+  const narrowed = Boolean(lp.q.trim() || lp.region) && (tree.length <= 3 || kept.length <= NARROW);
+  const all = useMemo(() => Object.values(placed).reduce((a, p) => ({ rows: a.rows + p.rows, house_php: a.house_php + p.house_php, bicam_php: a.bicam_php + p.bicam_php }),
+    { rows: 0, house_php: 0, bicam_php: 0 }), [placed]);
   return (
     <>
-      <LayoutToggle />
-      <SectionHead
-        eyebrow="Projects placed in each district"
-        headline={`${n(t)} House bill projects placed in a legislative district`}
-        dek="A project is placed by the place its title names, or by its office when that office serves one district. A placement is where the work is, not who asked for it. Only House bill projects are placed; the projects the bicam report adds are not."
+      <BicamHeader
+        crumb={<><Link to={BICAM_DISTRICTS_ROOT}>Districts</Link> › Legislative Districts</>}
+        compiledMeta={`${n(index.districts.length)} districts · ${n(all.rows)} projects placed`}
       />
-      <ListControls index={index} lp={lp} />
-      <p className="bdx-count" role="status"><strong>{n(cards.length)}</strong> of {n(index.districts.length)} districts</p>
-      {cards.length === 0 ? <p className="hgab-dx-empty">No district matches these filters.</p>
-        : lp.layout === 'table' ? <PlacedTable data={data} cards={cards} groups={groups} lp={lp} />
-          : <PlacedCards data={data} cards={cards} grouped={groups != null} />}
+      <BicamHero
+        compact
+        crumb={<><Link to={BICAM_DISTRICTS_ROOT}>Districts</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">Legislative Districts</span></>}
+        title="Legislative Districts"
+        dek={
+          <>
+            One {table ? 'row' : 'card'} per legislative district, with the House bill’s DPWH projects placed in it: by the
+            place the project’s title names, or by a DPWH office that serves only that district. Each project counts once,
+            so no figure is shared. {table
+              ? 'Each row has their House bill, Senate and bicam amounts, and the projects the bicam report puts back and leaves out.'
+              : 'Each card shows what the bicam report does with them.'}
+          </>
+        }
+        note={
+          <>
+            A placement is where the documents put the work. It is not a verified site, and it says nothing about who asked
+            for a project. The representative shown holds the seat in the 20th Congress; nothing here says or implies that a
+            representative requested, sponsored or controlled a project. The bicam report changes amounts; it does not say
+            why, or who asked. {DEO_MEANING}
+          </>
+        }
+      />
+      <ListFrame
+        offCard={
+          <p className="hgab-dx-offcard">
+            <strong>{n(all.rows)}</strong> House bill projects are placed in one legislative district: {fmt.php(all.house_php)} in
+            the House bill, {fmt.php(all.bicam_php)} in the bicam report. The projects the bicam report adds are not placed.{' '}
+            <Link to={bicamDistrictsHref('list')}>Or see each district’s DPWH office →</Link>
+          </p>
+        }
+        sidebar={
+          <DistrictSidebar
+            mode="list"
+            figure="placed"
+            regions={tree}
+            regionSize={regionSize}
+            query={search.draft}
+            onQuery={search.setDraft}
+            onCommit={search.commit}
+            selectedId={nav.selectedId}
+            focusRegion={nav.focusRegion}
+            narrowed={narrowed}
+            track={trackOf(cards, groups)}
+            onRegion={groups ? nav.goRegion : undefined}
+            onDistrict={nav.goDistrict}
+          />
+        }
+        controls={<ListControls index={index} lp={lp} search={search} />}
+        count={<ListCount shown={cards.length} total={index.districts.length} lp={lp} />}
+        foot={
+          <>
+            <p className="hgab-dx-note">
+              A district’s figures add the House bill projects placed in it, in the House bill, the Senate’s version and the
+              bicam report. A project the bicam report leaves out adds nothing to its Bicam figure. The House bill, the
+              Senate’s version and the bicam report are versions of one budget: compare them, never add them.
+            </p>
+            {copy.foot}
+          </>
+        }
+      >
+        {cards.length === 0 ? <p className="hgab-dx-empty">No district matches these filters.</p>
+          : table ? <PlacedTable data={data} cards={cards} groups={groups} lp={lp} />
+            : <PlacedCards data={data} cards={cards} groups={groups} drawn={drawn} more={() => setLimit(drawn + PAGE)} showAll={() => setLimit(cards.length)} />}
+      </ListFrame>
+      <SiteFooter source={bicamDistrictSources('DPWH OFFICE-TO-DISTRICT CROSSWALK (DEO2LEG)')} />
     </>
   );
 }
@@ -377,7 +639,6 @@ export function PlacedView({ data }: { data: BicamDistrictsData }) {
 function PlacedTable({ data, cards, groups, lp }: {
   data: BicamDistrictsData; cards: DistrictCard[]; groups: Array<{ key: RegionSectionKey; cards: DistrictCard[] }> | null; lp: ListParams;
 }) {
-  useHashTarget(cards.length);
   const sections = groups ?? [{ key: null, cards }];
   const all = Object.values(data.bicam.placed).reduce((a, p) => ({
     rows: a.rows + p.rows, house_php: a.house_php + p.house_php, senate_php: a.senate_php + p.senate_php, bicam_php: a.bicam_php + p.bicam_php,
@@ -426,7 +687,7 @@ function PlacedSectionRows({ k, cards, placed, cols }: { k: RegionSectionKey | n
         const p = placed[d.id] ?? null;
         return (
           <tr key={d.id} id={districtAnchor(d.id)}>
-            <th scope="row"><Link to={bicamDistrictPath(d.id)}>{d.label}</Link><small>{repText(d.representative)}</small></th>
+            <th scope="row"><DistrictWho card={d} /></th>
             {p ? (
               <>
                 <td className="num">{n(p.rows)}</td><Money v={p.house_php} /><Money v={p.senate_php} /><Money v={p.bicam_php} />
@@ -441,23 +702,22 @@ function PlacedSectionRows({ k, cards, placed, cols }: { k: RegionSectionKey | n
   );
 }
 
-function PlacedCards({ data, cards, grouped }: { data: BicamDistrictsData; cards: DistrictCard[]; grouped: boolean }) {
-  const hash = useLocation().hash;
-  const [limit, setLimit] = useState(PAGE);
-  // A link to one district (`#d-…`) draws every card, so it can land on it.
-  const shown = hash ? cards : cards.slice(0, limit);
-  useHashTarget(shown.length);
-  const sections = grouped ? groupDistrictsByRegion(shown) : [{ key: null as RegionSectionKey | null, cards: shown }];
-  // Keep the region order the list chose (groupDistrictsByRegion re-sorts by region).
-  if (grouped && shown.length && districtRegionKey(shown[0]) !== sections[0]?.key) sections.reverse();
-  const totalIn = (k: RegionSectionKey) => cards.filter((c) => districtRegionKey(c) === k).length;
+function PlacedCards({ data, cards, groups, drawn, more, showAll }: {
+  data: BicamDistrictsData; cards: DistrictCard[]; groups: Array<{ key: RegionSectionKey; cards: DistrictCard[] }> | null;
+  drawn: number; more: () => void; showAll: () => void;
+}) {
+  const shown = cards.slice(0, drawn);
+  const shownIds = new Set(shown.map((c) => c.id));
+  // The list's own region order (by region, the groups; else one flat section).
+  const sections = groups
+    ? groups.map((g) => ({ key: g.key as RegionSectionKey | null, total: g.cards.length, cards: g.cards.filter((c) => shownIds.has(c.id)) })).filter((s) => s.cards.length)
+    : [{ key: null as RegionSectionKey | null, total: shown.length, cards: shown }];
   const rest = cards.length - shown.length;
-  // `.hgab-dx-content` sizes the grid to its column (three cards, two, one), as on the House bill's lists.
   return (
-    <div className="hgab-dx-content">
+    <>
       {sections.map((s) => (
-        <section key={s.key ?? 'all'} aria-label={s.key ? regionLabel(s.key) : 'Legislative districts'}>
-          {s.key && <h2 className="bdx-region-head">{regionLabel(s.key)}<small>{n(totalIn(s.key))} {totalIn(s.key) === 1 ? 'district' : 'districts'}</small></h2>}
+        <section key={s.key ?? 'all'} className="bdx-region-sec" id={s.key ? regionAnchor(s.key) : undefined} aria-label={s.key ? regionLabel(s.key) : 'Legislative districts'}>
+          {s.key && <h2 className="bdx-region-head">{regionLabel(s.key)}<small>{n(s.total)} {s.total === 1 ? 'district' : 'districts'}</small></h2>}
           <div className="hgab-dx-grid">
             {s.cards.map((c) => <PlacedCard key={c.id} card={c} p={data.bicam.placed[c.id] ?? null} />)}
           </div>
@@ -465,11 +725,11 @@ function PlacedCards({ data, cards, grouped }: { data: BicamDistrictsData; cards
       ))}
       {rest > 0 && (
         <p className="hgab-dx-more">
-          <button type="button" className="nep-more" onClick={() => setLimit(limit + PAGE)}>Show {n(Math.min(PAGE, rest))} more</button>{' '}
-          <button type="button" className="nep-more" onClick={() => setLimit(cards.length)}>Show all {n(cards.length)}</button>
+          <button type="button" className="nep-more" onClick={more}>Show {n(Math.min(PAGE, rest))} more</button>{' '}
+          <button type="button" className="nep-more" onClick={showAll}>Show all {n(cards.length)}</button>
         </p>
       )}
-    </div>
+    </>
   );
 }
 

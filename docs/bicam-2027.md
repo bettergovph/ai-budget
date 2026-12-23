@@ -615,16 +615,24 @@ district", "Projects placed in each district".
 
 **Cards and tables** (Jason, the same day: "The districts districts?view=list-legislative should have the card and table
 view"; "For the card view the inside cards (Put back, left out, reduce, raised) should be just a table and more compact";
-"Both district views should have the table and card view"). "Show as: Cards · Table" (`LayoutToggle`, `layout=table`)
-heads both lists (`src/components/BicamDistrictLists.tsx`):
+"Both district views should have the table and card view"; then "Put the cards and table flip just below the filter",
+"Table view still needs the images", "[List legislative] needs the sidebar", "Make the two look consistent"). Both
+lists, in both layouts, are laid out as the House bill's District Engineering Offices list (`ListFrame` in
+`src/components/BicamDistrictLists.tsx`): the line on what no card holds, then the district sidebar beside a column of
+controls, "Show as: Cards · Table" (`LayoutToggle`, `layout=table`) just under them, the count, the as-of line, and the
+cards or the table. Table rows carry each representative's face (small and round, as on a shared office's card;
+initials when there is no portrait).
 
 - A card's statuses are one compact table (`StatusTable` in `BicamDistrictBits.tsx`): a colour mark, projects, House bill
   and bicam amounts, only the statuses with projects, the meaning on hover; House insertions kept as a line under it.
 - District Engineering Offices as a table: a row per card (`listUnits`: a lone district, or a shared office with each
   district and representative), the office's projects, House bill, Senate, Bicam, change, put back, left out, not in the
   House bill, figures once, not split. The cards stay the House bill's (`DistrictsCardsList`), with the toggle in the
-  site's `list.banner`.
+  site's `list.controlsFoot` (drawn under the cards' controls). The table's sidebar is the cards' (by district or by
+  office, `by=office`, the bicam's figures); an office picked there lands on its row.
 - Legislative Districts as cards (the default; a card per district: House → Bicam and the status table of its placed
   projects, 60 at a time) or a table. Both lists: search, region and order in the address (`q`, `region`, `tsort`/`tdir`,
   apart from the cards' own `sort`); a column header sorts; by region, region headings; `#d-<district>` lands on a
-  card or a row (a link to one district draws every card).
+  card or a row (a link to one district draws every card), `#region-<key>` on a region's heading when the list is by
+  region. The Legislative list's sidebar gives each district's placed projects' bicam amount (`figure="placed"`, worded
+  by the site's `placedAmountLabel`, "2027 Bicam").

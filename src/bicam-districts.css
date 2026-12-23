@@ -26,16 +26,13 @@
 .bdx-st-foot { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); }
 .bdx-st-foot strong { font-weight: 600; color: var(--ink); }
 
-/* "Show as: Cards · Table" above both lists. */
-.bdx-layoutbar { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+/* "Show as: Cards · Table", just under both lists' controls. */
+.bdx-layoutbar { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; }
 .bdx-layoutbar .hgab-dsb-by-label { margin: 0; }
 .bdx-layoutbar .hgab-dsb-by-seg { flex: 0 0 auto; }
 .bdx-layoutbar .hgab-dsb-by-seg button { min-width: 76px; }
 
-/* The lists' own controls and tables (BicamDistrictLists.tsx). */
-.bdx-controls { margin-bottom: 10px; }
-.bdx-count { margin: 0 0 10px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3, #6b7385); }
-.bdx-count strong { color: var(--ink); }
+/* The lists' own tables (BicamDistrictLists.tsx), in the House bill list's column beside the sidebar. */
 .bdx-dt { font-size: 13px; }
 .bdx-dt thead th { position: sticky; top: 0; z-index: 1; background: var(--paper); vertical-align: bottom; }
 .bdx-dt thead th button { all: unset; cursor: pointer; display: inline-flex; gap: 3px; align-items: baseline; }
@@ -48,12 +45,24 @@
 .bdx-dt tr:target th, .bdx-dt tr:target td, .bdx-dt tr.is-flash th, .bdx-dt tr.is-flash td { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
 .bdx-dt .bdx-dt-districts { margin: 0; padding: 0; list-style: none; }
 .bdx-dt .bdx-dt-districts li + li { margin-top: 2px; }
-/* A row's districts one per line, each with its representative beside it (not under it), so a shared office stays short. */
-.bdx-dt th[scope='row'] .bdx-dt-districts small { display: inline; margin-left: 6px; font-size: 11.5px; }
-.bdx-dt .bdx-dt-districts li { line-height: 1.35; }
+/* A row's districts one per line: the representative's face, the district, and the representative under it. */
+.bdx-who { display: flex; align-items: center; gap: 8px; min-width: 180px; }
+.bdx-who-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.bdx-dt th[scope='row'] .bdx-who-body small { display: block; font-size: 11.5px; font-weight: 400; }
+.bdx-dt .bdx-face { width: 28px; height: 28px; }
+.bdx-dt .bdx-face .hgab-dc-face-initials { font-size: 10px; }
+.bdx-dt .bdx-dt-districts li { border-radius: 4px; }
+.bdx-dt .bdx-dt-districts li.is-flash { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+/* A region picked in the sidebar lands under the masthead. */
+.bdx-region-sec, .bdx-dt tr.bdx-dt-region, .bdx-dt tr[id], .bdx-dt li[id] { scroll-margin-top: calc(var(--hgab-masthead-h, 0px) + 16px); }
 .bdx-dt .bdx-dt-office { min-width: 130px; max-width: 190px; font-size: 12px; color: var(--ink-2); }
 .bdx-dt .bdx-dt-office small { display: block; }
 .bdx-dt thead th { white-space: normal; }
+/* Ten columns beside the sidebar: tighter cells, and headers that wrap ("Not in / House bill"). */
+.bdx-dt.nep-table th, .bdx-dt.nep-table td { padding-left: 8px; padding-right: 8px; }
+.bdx-dt thead th button { white-space: normal; text-align: inherit; }
+.bdx-dt thead th.num button { justify-content: flex-end; }
+.bdx-dt thead th:last-child button { max-width: 72px; }
 .bdx-dt .hgab-dt-none, .bdx-dt .bdx-none { color: var(--ink-3, #6b7385); }
 .bdx-card-count { margin: 0 0 2px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3, #6b7385); }
 .bdx-region-head { margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }

@@ -129,7 +129,7 @@ export function BicamOfficePanel({ office, withName = false }: { office: OfficeH
   );
 }
 
-/** "Show as: Cards · Table", above both lists; keeps the rest of the address. */
+/** "Show as: Cards · Table", just under both lists' controls; keeps the rest of the address. */
 export function LayoutToggle() {
   const [params, setParams] = useSearchParams();
   const layout = layoutOf(params);
@@ -189,6 +189,7 @@ function bicamSite(data: BicamDistrictsData): DistrictSite {
     cardMetric: (card, index, key) => sortMetric(cardBicam(bicam, card, index), key),
     groupMetric: (group: OfficeGroup, key) => sortMetric(sumOfficeIds(bicam, group.offices.map((o) => o.id)), key),
     amountLabel: '2027 Bicam',
+    placedAmountLabel: '2027 Bicam',
     officeAmount: (ids) => sumOfficeIds(bicam, ids)?.bicam_php ?? null,
     sidebarAmount: (id) => {
       const card = byId.get(id);
@@ -217,7 +218,7 @@ function bicamSite(data: BicamDistrictsData): DistrictSite {
           why, or who asked. {DEO_MEANING}
         </>
       ),
-      banner: <LayoutToggle />,
+      controlsFoot: <LayoutToggle />,
       offCard: (
         <p className="hgab-dx-offcard">
           <strong>{fmt.pct(offCard / bicam.total.bicam_php, 1)}</strong> of the DPWH budget in the bicam report ({fmt.php(offCard)})

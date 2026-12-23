@@ -23,7 +23,7 @@ import { REGION_ORDER, formatPct, pctChange, regionKeyOf } from '../lib/hgab';
 import { regionNames } from '../lib/hgab-districts';
 import { DEO_MEANING } from '../lib/hgab-leaderboard';
 import {
-  BICAM_DISTRICTS_ROOT, BICAM_DISTRICT_VIEWS, addsOnCards, bicamDistrictSources, bicamDistrictsHref, layoutOf, loadBicamDistricts,
+  BICAM_DISTRICT_VIEWS, addsOnCards, bicamDistrictSources, bicamDistrictsHref, layoutOf, loadBicamDistricts,
   statusOnCards, type BicamDistrictView, type BicamDistrictsData, type BicamTally,
 } from '../lib/bicam-districts';
 import '../nep2027.css';
@@ -50,29 +50,27 @@ export default function BicamDistricts() {
   useEffect(() => { document.title = pageMeta(pathname).title; }, [pathname]);
   if (err) return <BicamError message={err} />;
   if (!data) return <BicamLoading what="the bicam report by district" />;
-  // The District Engineering Offices: the House bill's cards with the bicam's figures, or one table (`layout=table`).
-  if (view === 'list') {
+  // Both lists, in the House bill's list layout (sidebar, controls, "Show as: Cards · Table"): the District Engineering
+  // Offices (the House bill's cards with the bicam's figures, or one table) and each district's placed projects.
+  if (view === 'list' || view === 'list-legislative') {
     return (
       <BicamDistrictsProvider data={data}>
-        {layoutOf(params) === 'table' ? <OfficeTablePage data={data} /> : <DistrictsCardsList index={data.house} />}
+        {view === 'list-legislative' ? <PlacedView data={data} />
+          : layoutOf(params) === 'table' ? <OfficeTablePage data={data} /> : <DistrictsCardsList index={data.house} />}
       </BicamDistrictsProvider>
     );
   }
-  const label = BICAM_DISTRICT_VIEWS.find((v) => v.key === view)!.label;
   return (
     <>
       <BicamHeader crumb="Districts" compiledMeta={`${n(data.house.districts.length)} districts · ${n(officeCount(data))} DPWH offices`} />
       <BicamHero
         compact
-        crumb={view === 'overview' ? 'Districts' : <><Link to={BICAM_DISTRICTS_ROOT}>Districts</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">{label}</span></>}
-        title={view === 'list-legislative' ? 'Projects placed in each district' : 'DPWH budget by office and district'}
-        dek={view === 'list-legislative'
-          ? 'Each district’s projects, placed by the place their titles name or the one district their office serves, in the House bill, the Senate’s version and the bicam report.'
-          : `The DPWH budget the bicam report gives each DPWH office, beside the House bill, the Senate’s version and the legislative districts it serves. ${DEO_MEANING} An office that serves several districts is shown whole, not split.`}
+        crumb="Districts"
+        title="DPWH budget by office and district"
+        dek={`The DPWH budget the bicam report gives each DPWH office, beside the House bill, the Senate’s version and the legislative districts it serves. ${DEO_MEANING} An office that serves several districts is shown whole, not split.`}
       />
       <main className="nep-main sdx-main">
-        {view === 'overview' && <Overview data={data} />}
-        {view === 'list-legislative' && <PlacedView data={data} />}
+        <Overview data={data} />
         <p className="sdx-note">
           Amounts belong to DPWH offices, not to people. The representative shown holds the district’s seat in the 20th Congress.
           The bicam report changes amounts and adds projects; it does not say why, or who asked. The House bill, the Senate’s

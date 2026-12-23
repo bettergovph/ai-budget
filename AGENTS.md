@@ -431,8 +431,9 @@ version and the bicam DPWH parquet; checks each office's House figure against th
 program against `report.json`). Each office: House bill / Senate / Bicam, status against the House bill (unchanged, put
 back, raised, reduced, left out; Senate-added kept, new in the bicam, NEP put back, Senate-added dropped), House
 insertions kept, its 8 largest put back / left out / new (linking Browser rows). District pages link the House bill's
-and the Senate's page for the same district. Both lists have "Show as: Cards · Table" (`layout=table`,
-`src/components/BicamDistrictLists.tsx`); a card's statuses are one compact table (`StatusTable`).
+and the Senate's page for the same district. Both lists have the House list's layout (sidebar, controls, then "Show as:
+Cards · Table", `layout=table`, `src/components/BicamDistrictLists.tsx`); table rows show each representative's face; a
+card's statuses are one compact table (`StatusTable`).
 Docs: `docs/bicam-2027.md`, "Leaderboards".
 
 ### Citizen Reports (`/citizen-reports`, #53)

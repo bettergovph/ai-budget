@@ -1014,7 +1014,8 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
   <li><b>Bicam districts</b>: <a href="${SITE}/bicam/2027/districts">the bicam report by DPWH office and legislative
       district</a>, in the House bill's district pages' design: every district's card with House bill → Bicam, the
       projects the bicam puts back, leaves out and adds, a page per district, and the projects placed in each district.
-      Both lists show as cards or as one table, sortable by any column. The bicam leaderboards now link each office to
+      Both lists have the district sidebar and show as cards or as one table with each representative's face, sortable
+      by any column. The bicam leaderboards now link each office to
       its district page. Data: <code>bicam/2027/districts.json</code>.</li>
   <li><b>Bicam leaderboards</b>: <a href="${SITE}/bicam/2027/leaderboard">22 boards</a> of what the bicameral conference
       committee report changes from the House bill: DPWH budgets by region; DPWH offices by the budget the bicam puts back,
