@@ -906,7 +906,7 @@ const BICAM_PATHS = {
       summary: "One department, line by line",
       description:
         "Every line and project of one department with its NEP, House bill, Senate and bicam (committee report) amounts, " +
-        "whether the report changed it from the House bill (status changed or unchanged), its headings and PDF pages.",
+        "whether the report changed it from the House bill (status changed or unchanged), its headings and PDF pages (NEP, House, Senate and the bicam report: pdf_pages.bicam).",
       parameters: [
         { name: "id", in: "path", required: true, schema: { type: "string" }, description: "Department id, e.g. department-of-health" },
         { name: "changed", in: "query", schema: { type: "boolean" }, description: "Only lines the bicam report changed from the House bill (true) or left unchanged (false); `decided` is the old name and still works" },

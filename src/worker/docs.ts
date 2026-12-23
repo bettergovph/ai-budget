@@ -808,7 +808,7 @@ more), how many lines the bicam report changed from the House bill, every depart
 <p>One department's lines (an expense class at the deepest level the bill prints) and projects (DPWH's one by one;
 farm-to-market roads, NIA and HFEP under the line they make up, <code>parent_id</code>), each with its headings, the
 four amounts, <code>status</code> (<code>changed</code> or <code>unchanged</code> from the House bill) and PDF pages (<code>pdf_pages.nep</code>,
-<code>.house</code>, <code>.senate</code>); a line its projects make up has <code>projects_changed</code>. A project also has
+<code>.house</code>, <code>.senate</code>, and <code>.bicam</code>: its page in the bicam report, the GAA as enrolled); a line its projects make up has <code>projects_changed</code>. A project also has
 its Senate label (<code>senate_status</code>: <code>cut</code> is removed by the Senate) and what the bicam did with it,
 <code>bicam_move</code>: <code>put_back</code> (removed by the Senate, back in the bicam report), <code>stays_removed</code>,
 <code>removed</code>, <code>kept_insertion</code>, <code>insertion_new_amount</code>, <code>senate_amount</code>,
@@ -1029,6 +1029,14 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       “Kept in the bicam” (a Senate insertion) or “House amount in the bicam”. The annex pages (DPWH, farm-to-market roads,
       NIA, HFEP) filter by both labels, and the CSV has them. API: <code>bicam_move</code> on each project, and the
       <code>senate_status</code> and <code>bicam_move</code> filters.</li>
+  <li><b>The bicam report's page on every line and project.</b> Lines and projects link to their page in the bicam report
+      (the GAA as enrolled, Volumes I-A, I-B and I-C) beside their NEP, House and Senate pages: 67,365 of them, every annex
+      project the report has included. API: <code>pdf_pages.bicam</code>.</li>
+  <li><b>The annexes' label filter is one multiple-choice dropdown.</b> Check any of the bicam labels (“Put back in the
+      bicam”, “Stays removed in the bicam”, “Kept in the bicam”…) to see projects with any of them; the Senate label filter
+      is gone (“Put back in the bicam” is every project the Senate removed that the report has). Whatever a filter, a search
+      or labels match is now added up above the table: how many lines and projects, and their NEP, House, Senate and bicam
+      totals.</li>
 </ul>
 
 <h3>15 December 2026</h3>

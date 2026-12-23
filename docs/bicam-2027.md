@@ -386,9 +386,17 @@ Every project keeps its Senate label (`st`, `STATUS_LABEL`) and gets a second fo
 
 Counts (Senate removed → put back / stays removed): DPWH 3,325 / 215, farm-to-market roads 198 / 204, NIA 84 / 65,
 HFEP 2 / 1. The chips are amber with a left rule (green for put back and kept, red for removals), after the Senate's.
-**Annex filters:** two selects beside the filter chips, Senate and Bicam (URL `st`, `mv`), each counting what the other
-leaves; with labels picked a line shows only through its projects, and the note counts projects. The CSV has
-`senate_label` and `bicam_label`. API: `bicam_move` + `bicam_move_label` on project rows; `senate_status` and
+**Annex filter:** Jason, the same day: "Our recent dropdown filter does not styled similar to our other dropdowns (see
+our reviewer filters with multiple choices)" and "The senate dropdown can be removed. The bicam multiple-choice
+options". One "Bicam label" dropdown beside the filter chips, the reviewer's (`Dropdown` / `Check` / `PanelFoot`, now in
+`src/components/FilterDropdown.tsx`, re-exported by ReviewFilterBar.tsx; accent `--rv-flag` on `.bc-rv`): the labels
+in four groups (`MOVE_GROUPS`), each with its count among the annex's projects under the current filter chip; a project
+shows when it has any checked label. URL `mv`, comma-separated (`?mv=put_back,stays_removed`); `st` is ignored now
+("Put back in the bicam" is every project the Senate removed that the report has, so `?st=cut&mv=put_back` links still
+work). With labels picked a line shows only through its projects. The CSV has `senate_label` and `bicam_label`.
+**Totals:** "Filtered result should have some total somewhere": whatever a filter chip, a search or labels match is
+added up in a strip above the table (`.bc-match`): how many lines and projects, NEP, House, Senate, bicam, vs House and
+vs Senate. It adds the rows it shows: a line's matching projects in place of the line, else the line. API: `bicam_move` + `bicam_move_label` on project rows; `senate_status` and
 `bicam_move` filters on `/departments/{id}` (and the MCP tool).
 
 ### Insertions and put backs (2026-12-23)
@@ -405,6 +413,23 @@ project lists only (DPWH, FMR, HFEP, NIA); lines are on Largest changes and New 
 - Senate insertions (in the Senate's version, not the House bill): 1,650; kept 1,402, new amount 30, removed 218
   (agree with `senate_added_kept` / `senate_added_dropped`).
 - Report only (no version, or NEP only): 692 (₱24.8B), 40 from the NEP.
-Every count in the table links to the Bicam page's annex filtered by the labels (`?st=cut&mv=put_back`). The Overview
+Every count in the table links to the Bicam page's annex filtered by the labels (`?mv=put_back`). The Overview
 has a finding that links here. Rebuilding report.json changed nothing else in it (checked).
+
+## The bicam report's pages (2026-12-23)
+
+Jason: "Our annexes does not link the bicam report PDF page numbers". Every line and project we matched to the report
+has `gp`: [GAA document, PDF page], shown as "Bicam report p.N" after its NEP, House and Senate pages (`Pages` in
+BicamApp.tsx; API `pdf_pages.bicam`). The PDFs are on R2 at `bicam/2027/pdf/` (`gaa2027-vol-ia`, `-vol-ib`, `-vol-ic`,
+`-vol-ii`, `-general-summary`; uploaded 2026-12-23); `pdfHref` and the API's `pdf()` send `gaa2027-*` there.
+- `scripts/bicam/report-2027/pages.py` writes `scripts/bicam/report-pages-2027.json` ({document: {id: page}}) from the
+  maps the amounts came from (`/data/bicam-report-2027/work/map/`): farm-to-market roads, HFEP and NIA
+  (annex-*-verified.csv, Volume I-B), DPWH (dpwh-map-verified.csv, Volume I-C), lines (line-match.json: a House line's
+  report row, or a Senate / NEP-only line a report row was placed on; Volumes I-A and I-B) and DepEd's schools list
+  (enrolled_deped_annex.csv by region, division and school, Volume I-B). Verified matches only.
+- `scripts/bicam/add_pages.py` (run.sh, after add_final.py) writes them; items only the report has keep the `gp`
+  add_gaa.py gave them. 67,365 items: 2,437 annex projects, 16,919 DPWH projects, 27,283 lines, 20,726 school lines.
+  No page: projects the report doesn't have (981 annex, 2,287 DPWH) and 770 lines we couldn't place.
+- Checked against the PDFs (pdftotext): sampled annex projects and lines are on their pages; a project the report
+  renamed is on its page under the new title.
 

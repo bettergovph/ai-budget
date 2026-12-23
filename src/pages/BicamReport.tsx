@@ -802,7 +802,7 @@ function InsertionsPage({ r }: { r: Report }) {
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
-          <Card label="Removed by the Senate, put back in the bicam" value={n(pb.by_kind.all.n)} note={`${php(pb.by_kind.all.bicam)} in the report; ${n(pb.stays_removed.all.n)} stay removed`} tone="up" to={annexLink('dpwh', 'st=cut&mv=put_back')} />
+          <Card label="Removed by the Senate, put back in the bicam" value={n(pb.by_kind.all.n)} note={`${php(pb.by_kind.all.bicam)} in the report; ${n(pb.stays_removed.all.n)} stay removed`} tone="up" to={annexLink('dpwh', 'mv=put_back')} />
           <Card label="House insertions in the report" value={n(h.kept.all.n + h.changed.all.n)} note={`of ${n(h.all.all.n)} (no NEP amount); ${n(h.removed.all.n)} removed`} />
           <Card label="Senate insertions kept" value={n(sKept)} note={`of ${n(i.senate.all.all.n)}; ${n(i.senate.removed.all.n)} removed (${php(i.senate.removed.all.senate)})`} />
           <Card label="In the report only" value={n(i.bicam_only.by_kind.all.n)} note={`${php(i.bicam_only.by_kind.all.bicam)}; in no version as we read them`} />
@@ -835,8 +835,8 @@ function InsertionsPage({ r }: { r: Report }) {
             {head}
             <tbody>
               <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>Removed by the Senate</th></tr>
-              <KindRow label="Put back in the bicam (report)" c={pb.by_kind} links="st=cut&mv=put_back" />
-              <KindRow label="Stays removed in the bicam (House bill)" c={pb.stays_removed} which="house" links="st=cut&mv=stays_removed" />
+              <KindRow label="Put back in the bicam (report)" c={pb.by_kind} links="mv=put_back" />
+              <KindRow label="Stays removed in the bicam (House bill)" c={pb.stays_removed} which="house" links="mv=stays_removed" />
               <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>House insertions (no NEP amount)</th></tr>
               <KindRow label="All (House bill)" c={h.all} which="house" />
               <KindRow label="At the House bill’s amount" c={h.kept} />

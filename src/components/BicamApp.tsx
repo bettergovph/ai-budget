@@ -19,6 +19,7 @@ import {
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import SiteHeader from './SiteHeader';
 import SiteFooter from './SiteFooter';
+import { Check, Dropdown, PanelFoot } from './FilterDropdown';
 import { useMember } from '../lib/hgab-review-member';
 import {
   BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_FINAL, BICAM_ROOT, BICAM_TITLE, BicamApiError, finalAt, staticValues, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
@@ -855,19 +856,13 @@ function itemMatches(x: BItem, f: Filter, values: Values): boolean {
 }
 
 /**
- * An annex's label filters (Jason, 2026-12-23: "For the annexes I would like to have those labels as part of the filters
- * as well"): a project's Senate label (`st`) and what the bicam did with it (bicamMove). URL `st` and `mv`.
+ * An annex's label filter (Jason, 2026-12-23: "For the annexes I would like to have those labels as part of the filters
+ * as well", then "The senate dropdown can be removed. The bicam multiple-choice options"): what the bicam did with a
+ * project (bicamMove), any of the checked labels. URL `mv`, comma-separated.
  */
-interface Tags { st: string | null; mv: string | null }
-const tagsOn = (t?: Tags): t is Tags => !!t && !!(t.st || t.mv);
-function tagOk(x: BItem, t: Tags): boolean {
-  if (!isProject(x)) return false;
-  if (t.st && (x.st ?? '') !== t.st) return false;
-  if (t.mv && (bicamMove(x) ?? '') !== t.mv) return false;
-  return true;
-}
-/** The Senate's labels, in the filter's order. */
-const ST_ORDER = ['cut', 'added', 'restored', 'raised', 'reduced', 'renamed', 'unchanged', 'nep_only'];
+type Tags = ReadonlySet<string>;
+const tagsOn = (t?: Tags): t is Tags => !!t && t.size > 0;
+const tagOk = (x: BItem, t: Tags): boolean => isProject(x) && t.has(bicamMove(x) ?? '');
 
 interface ViewOpts { filter: Filter; q: string; focus: ((n: BNode, x?: BItem) => boolean) | null; tags?: Tags }
 
@@ -927,9 +922,11 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
   const [loaded, setLoaded] = useState<{ id: string; dept?: BDept; err?: string } | null>(null);
   const [params, setParams] = useSearchParams();
   const filter = fixedFilter ?? asFilter(params.get('f'));
-  const tagSt = annex ? params.get('st') : null;
-  const tagMv = annex ? params.get('mv') : null;
-  const tags = useMemo<Tags | undefined>(() => (tagSt || tagMv ? { st: tagSt, mv: tagMv } : undefined), [tagSt, tagMv]);
+  const tagMv = annex && BICAM_FINAL ? params.get('mv') : null;
+  const tags = useMemo<Tags | undefined>(() => {
+    const t = new Set((tagMv ?? '').split(',').filter((k) => k in MOVE_LABEL));
+    return t.size ? t : undefined;
+  }, [tagMv]);
   const [q, setQ] = useState(params.get('q') ?? '');
   const [more, setMore] = useState<Set<string>>(new Set());
   const [panel, setPanel] = useState<{ x: BItem; label: string } | null>(null);
@@ -1007,7 +1004,14 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
   const isOpen = (k: string) => (vis.auto ? !expanded.has(`closed:${k}`) : expanded.has(k));
   const toggleOpen = (k: string) => (vis.auto ? toggle(`closed:${k}`) : toggle(k));
   const setFilter = (f: Filter) => { const p = new URLSearchParams(params); if (f === 'all') p.delete('f'); else p.set('f', f); p.delete('item'); setParams(p, { replace: true }); };
-  const setTag = (key: 'st' | 'mv', v: string) => { const p = new URLSearchParams(params); if (v) p.set(key, v); else p.delete(key); p.delete('item'); setParams(p, { replace: true }); };
+  const setTags = (mv: string[]) => {
+    const p = new URLSearchParams(params);
+    if (mv.length) p.set('mv', mv.join(',')); else p.delete('mv');
+    p.delete('st'); p.delete('item');
+    setParams(p, { replace: true });
+  };
+  // A line's projects that show under the filter, the search and the labels (all of them otherwise).
+  const shownProjects = (x: BLine) => x.pj!.filter((p) => !vis.active || ((itemMatches(p, filter, values) || !!q) && (!tags || tagOk(p, tags))));
   const deptBicam = dept.agencies.reduce((a, ag) => a + ag.tree.reduce((b, n) => b + nodeSums(n, values, base, cache).b, 0), 0);
   const totals = focus ? annexTotals(dept, focus, values, base) : { n: dept.nep, h: dept.house, s: dept.senate, b: deptBicam };
 
@@ -1052,7 +1056,7 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
       onPanel={() => setPanel({ x, label })} pjOpen={!isProject(x) && !!x.pj?.length ? isOpen(`pj:${x.id}`) : undefined}
       onPj={() => toggleOpen(`pj:${x.id}`)} />);
     if (!isProject(x) && x.pj?.length && isOpen(`pj:${x.id}`)) {
-      const ps = x.pj.filter((p) => !vis.active || ((itemMatches(p, filter, values) || !!q) && (!tags || tagOk(p, tags))));
+      const ps = shownProjects(x);
       const k = `pj:${x.id}`;
       const lim = more.has(k) ? ps.length : ITEM_LIMIT;
       for (const p of ps.slice(0, lim)) {
@@ -1127,19 +1131,42 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
               <button key={f.key} type="button" title={f.title} className={`bc-filter ${filter === f.key ? 'on' : ''}`} onClick={() => setFilter(f.key)}>{f.label}</button>
             ))}
           </div>
-          {annex && annexProjects.length > 0 && <LabelFilters projects={annexProjects} st={tagSt} mv={tagMv} onPick={setTag} />}
+          {annex && BICAM_FINAL && annexProjects.length > 0 && (
+            <LabelFilter projects={annexProjects.filter((p) => itemMatches(p, filter, values))} on={tags} onChange={setTags} />
+          )}
           <input className="bc-search" type="search" placeholder={annex ? 'Find a project, a place, an office' : 'Find a line or heading'}
             value={q} onChange={(e) => setQ(e.target.value)} />
           <DeptBase deptId={deptId} />
           {canEdit && <DelayedToggle deptId={deptId} />}
           <button type="button" className="bc-btn" onClick={() => download(`bettergov-bicam-2027-${deptId}${annex ? `-${annex.key}` : ''}.csv`, [csvHead(editorView), ...deptCsvRows(dept, values, editorView, focus ?? undefined)])}>CSV</button>
         </div>
-        {tags && !q.trim() ? (() => {
-          const m = annexProjects.filter((p) => tagOk(p, tags) && itemMatches(p, filter, values)).length;
-          return <p className="bc-note">{m.toLocaleString()} {m === 1 ? 'project matches' : 'projects match'}{vis.auto ? '.' : ': open the headings to see them.'}</p>;
-        })() : (filter !== 'all' || q.trim() || tags) && (
-          <p className="bc-note">{vis.count.toLocaleString()} {vis.count === 1 ? 'line or project matches' : 'lines and projects match'}{vis.auto ? '.' : ': open the headings to see them.'}</p>
-        )}
+        {(filter !== 'all' || q.trim() || tags) && (() => {
+          // What matches, added up: the rows it shows (a line's matching projects in place of the line).
+          const m = { lines: 0, projects: 0, n: 0, h: 0, s: 0, b: 0 };
+          const add = (x: BItem) => {
+            m[isProject(x) ? 'projects' : 'lines']++;
+            m.n += x.n; m.h += x.h; m.s += x.s; m.b += editorView ? itemValue(x, values, base) : publicValue(x, values, base);
+          };
+          for (const a of dept.agencies) {
+            for (const { x, parent } of walkItems(a.tree)) {
+              if (parent || !vis.show.has(x)) continue;
+              const ps = !isProject(x) && x.pj?.length ? shownProjects(x) : [];
+              if (ps.length) ps.forEach(add); else add(x);
+            }
+          }
+          const what = [m.lines && `${m.lines.toLocaleString()} ${m.lines === 1 ? 'line' : 'lines'}`,
+            m.projects && `${m.projects.toLocaleString()} ${m.projects === 1 ? 'project' : 'projects'}`].filter(Boolean).join(' and ');
+          return (
+            <div className="bc-match" role="status">
+              <span className="bc-match-n">{what || 'Nothing'} {m.lines + m.projects === 1 ? 'matches' : 'match'}{m.lines + m.projects > 0 && !vis.auto ? ' (open the headings to see them)' : ''}</span>
+              {m.lines + m.projects > 0 && (<>
+                <span><b>NEP</b> {peso(m.n)}</span><span><b>House bill</b> {peso(m.h)}</span><span><b>Senate</b> {peso(m.s)}</span>
+                <span className="bc-dept-bicam"><b>Bicam</b> {peso(m.b)}</span>
+                <span><b>vs House</b> <Diff v={m.b - m.h} /></span><span><b>vs Senate</b> <Diff v={m.b - m.s} /></span>
+              </>)}
+            </div>
+          );
+        })()}
         {canEdit ? (
           <p className="bc-note bc-keys">Every amount starts at the {BASE_LABEL[base]}’s. <b>NEP</b>, <b>House</b> or <b>Senate</b> applies that version’s amount, or type one (pesos, or 1.5B, 250M, +5M; Enter saves and goes to the next line, ↑ ↓ move, Esc puts it back). Then tick <b>Approve</b>: <b>only approved amounts are public</b>; until then a line is a draft. Changing an approved amount takes its approval away until it’s approved again. <b>Carry over</b> on an agency or heading approves every pending line under it at its starting amount, as carried over (not debated).</p>
         ) : !editorView && BICAM_FINAL ? (
@@ -1280,46 +1307,48 @@ function DelayedToggle({ deptId }: { deptId: string }) {
   );
 }
 
-/** An annex's two label filters, each counting what the other leaves. */
-function LabelFilters({ projects, st, mv, onPick }: {
-  projects: BProject[]; st: string | null; mv: string | null; onPick: (key: 'st' | 'mv', v: string) => void;
-}) {
-  const { stCounts, stAll, mvCounts, mvAll } = useMemo(() => {
-    const stCounts = new Map<string, number>();
-    const mvCounts = new Map<string, number>();
-    let stAll = 0;
-    let mvAll = 0;
-    for (const p of projects) {
-      const m = bicamMove(p);
-      if (!mv || m === mv) { stAll++; if (p.st) stCounts.set(p.st, (stCounts.get(p.st) ?? 0) + 1); }
-      if (!st || p.st === st) { mvAll++; if (m) mvCounts.set(m, (mvCounts.get(m) ?? 0) + 1); }
-    }
-    return { stCounts, stAll, mvCounts, mvAll };
-  }, [projects, st, mv]);
-  const n = (v = 0) => v.toLocaleString();
+/** The bicam labels, grouped as the filter lists them. */
+const MOVE_GROUPS: { title: string; keys: BicamMove[] }[] = [
+  { title: 'Removed by the Senate', keys: ['put_back', 'stays_removed'] },
+  { title: 'In the Senate’s version', keys: ['removed', 'kept_insertion', 'insertion_new_amount'] },
+  { title: 'The House bill and the Senate differ', keys: ['senate_amount', 'house_amount', 'new_amount'] },
+  { title: 'Neither the House bill nor the Senate', keys: ['put_back_nep', 'added'] },
+];
+
+/** An annex's bicam labels, the reviewer's multiple-choice dropdown (ReviewFilterBar.tsx): any checked label. */
+function LabelFilter({ projects, on, onChange }: { projects: BProject[]; on?: Tags; onChange: (mv: string[]) => void }) {
+  const counts = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const p of projects) { const m = bicamMove(p); if (m) c.set(m, (c.get(m) ?? 0) + 1); }
+    return c;
+  }, [projects]);
+  const checked = (Object.keys(MOVE_LABEL) as BicamMove[]).filter((k) => on?.has(k));
+  const toggle = (k: BicamMove) => onChange(checked.includes(k) ? checked.filter((x) => x !== k) : [...checked, k]);
+  const max = Math.max(1, projects.length);
   return (
-    <span className="bc-labels" role="group" aria-label="Labels">
-      <label className="bc-base" title="What the Senate did with the project, against the House bill">
-        <span>Senate</span>
-        <select value={st ?? ''} onChange={(e) => onPick('st', e.target.value)}>
-          <option value="">Any label ({n(stAll)})</option>
-          {ST_ORDER.filter((k) => stCounts.get(k) || st === k).map((k) => (
-            <option key={k} value={k}>{STATUS_LABEL[k]} ({n(stCounts.get(k))})</option>
-          ))}
-        </select>
-      </label>
-      {BICAM_FINAL && (
-        <label className="bc-base" title="What the bicam report did with the project, against the House bill and the Senate’s version">
-          <span>Bicam</span>
-          <select value={mv ?? ''} onChange={(e) => onPick('mv', e.target.value)}>
-            <option value="">Any label ({n(mvAll)})</option>
-            {(Object.keys(MOVE_LABEL) as BicamMove[]).filter((k) => mvCounts.get(k) || mv === k).map((k) => (
-              <option key={k} value={k} title={MOVE_TITLE[k]}>{MOVE_LABEL[k]} ({n(mvCounts.get(k))})</option>
-            ))}
-          </select>
-        </label>
-      )}
-    </span>
+    <div className="bc-rv">
+      <Dropdown label="Bicam label" count={checked.length} active={checked.length > 0} wide>
+        <p className="rv-dd-note">What the bicam report did with each project, against the House bill and the Senate’s version.</p>
+        <div className="rv-dd-cols">
+          {MOVE_GROUPS.map((g) => {
+            const keys = g.keys.filter((k) => counts.get(k) || on?.has(k));
+            return keys.length > 0 && (
+              <div key={g.title} className="rv-dd-group">
+                <h3>{g.title}</h3>
+                {keys.map((k) => (
+                  <Check key={k} checked={!!on?.has(k)} onChange={() => toggle(k)} label={MOVE_LABEL[k]} note={MOVE_TITLE[k]}
+                    k={counts.get(k) ?? 0} max={max} />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+        <PanelFoot>
+          <span>Projects with any checked label.</span>
+          {checked.length > 0 && <button type="button" onClick={() => onChange([])}>Clear</button>}
+        </PanelFoot>
+      </Dropdown>
+    </div>
   );
 }
 
@@ -1356,6 +1385,14 @@ function AnnexView({ annexKey }: { annexKey: string }) {
 // --------------------------------------------------------------------------------------------------------------------
 // One line or project
 
+/** The committee report (the GAA as enrolled) by volume, on R2 at bicam/2027/pdf/. */
+const GAA_DOC: Record<string, string> = {
+  'gaa2027-vol-ia': 'Bicam report (GAA as enrolled), Volume I-A',
+  'gaa2027-vol-ib': 'Bicam report (GAA as enrolled), Volume I-B',
+  'gaa2027-vol-ic': 'Bicam report (GAA as enrolled), Volume I-C',
+  'gaa2027-vol-ii': 'Bicam report (GAA as enrolled), Volume II',
+};
+
 function Pages({ x }: { x: BItem }) {
   const { overview } = useLive();
   const links: ReactNode[] = [];
@@ -1369,6 +1406,7 @@ function Pages({ x }: { x: BItem }) {
     const annexA = overview ? overview.senate.documents.find((d) => d.role === 'annex_a')?.key : null;
     if (x.sp && annexA) links.push(<a key="s" href={pdfHref(annexA, x.sp)} target="_blank" rel="noopener noreferrer">Senate Annex A p.{x.sp}</a>);
   }
+  if (x.gp) links.push(<a key="b" href={pdfHref(x.gp[0], x.gp[1])} target="_blank" rel="noopener noreferrer" title={`${GAA_DOC[x.gp[0]] ?? 'The bicameral conference committee report'}, PDF page ${x.gp[1]}`}>Bicam report p.{x.gp[1]}</a>);
   if (!links.length) return null;
   return <span className="bc-pages">{links.map((l, i) => <Fragment key={i}>{i > 0 && ' · '}{l}</Fragment>)}</span>;
 }

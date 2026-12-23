@@ -362,4 +362,14 @@
 .bc-mv { background: #fff1d6; color: #7a4a00; box-shadow: inset 2px 0 0 #d99a00; }
 .bc-mv-removed, .bc-mv-stays_removed { background: #fdecea; color: var(--negative); box-shadow: inset 2px 0 0 var(--negative); }
 .bc-mv-put_back, .bc-mv-put_back_nep, .bc-mv-kept_insertion { background: #e6f4ea; color: var(--positive); box-shadow: inset 2px 0 0 var(--positive); }
-.bc-labels { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; }
+/* An annex's bicam labels: the reviewer's checkbox dropdown (FilterDropdown.tsx, hgab-review.css), its accent here. */
+.bc-rv { --rv-flag: var(--negative); display: inline-flex; }
+.bc-rv .rv-dd-btn { height: 28px; font-size: 0.8rem; }
+/* What a filter, a search or labels match, added up (2026-12-23: "Filtered result should have some total somewhere"). */
+.bc-match {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1.1rem; margin: 0.35rem 0 0.2rem; padding: 0.45rem 0.7rem;
+  border: 1px solid var(--rule); border-left: 3px solid var(--ink); border-radius: 6px; background: var(--paper-2, #f7f7f5);
+  font-size: 0.85rem; font-variant-numeric: tabular-nums;
+}
+.bc-match b { font-family: var(--font-mono); font-size: 0.66rem; text-transform: uppercase; color: var(--ink-3); font-weight: 500; margin-right: 0.2rem; }
+.bc-match-n { font-weight: 600; color: var(--ink); }
