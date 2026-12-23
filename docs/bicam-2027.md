@@ -251,3 +251,47 @@ overview's (`StageNotice` in `Nep2027Story.tsx`) and the public Bicam page's (`O
 "Report pending", no dot). The public bar reads "Up to date" without the pulse (the editor keeps "Live"). The API's
 `meta.notice` (`BICAM_NOTICE`) and the MCP tool descriptions say the conference is done and the report pending. When the
 report is out: move `current` to the GAA, rewrite the three notices, and add the bicam to the landing page's chapter 5.
+
+## The committee report (2026-12-23)
+
+Jason: "Here's the drive for the bicam report. We need to update our numbers based on this. This includes the annexes as
+well. Backup first the live bicam values and give me a report of what was changed." The report is the GAA as enrolled
+(Volumes I-A, I-B, I-C and II, the General Summary, the Joint Explanation and the provisions matrix), "BICAM Report
+(H.B. No. 10858)". Every bicam amount now follows it, as log entries (signed by an admin, note "Bicameral conference committee
+report …"): approved 1 (decided) where the report's amount differs from the House bill's, 2 (carried over) where it's
+the same. The "Decided, posting delayed" flags went off.
+
+How it was read (scripts outside the repo, `/data/bicam-report-2027/`):
+- **Lines**: Volumes I-A and I-B parsed with `scripts/hgab-lines/parse_hb.py` (the enrolled print has no line
+  numbers: they're synthesised from the row spacing, and each page's margin from the amount column's right edge), then
+  matched to the House bill's line items by agency name and full path. Lines the report has and the House doesn't go on
+  the Senate's or the NEP's line where one matches (same agency and class, near-identical title, same amount), else they
+  are new lines. A House line with no exact match is paired with a leftover report line in the same agency, place and
+  expense class when the titles agree in any word order, or one contains the other at the House's or the Senate's
+  amount (the report renames some: NIA's eight new national irrigation projects, DA's "Agri-Transport Support and
+  Infrastructure Project", DOTr's "Active Transport Program"). A pairing with a Senate line needs a word that tells
+  them apart in common (the Senate's print labels several DOTr airports "Borongan Airport"). Every department adds up to
+  the report's General Summary exactly.
+- **DepEd's non-implementing schools list**: `parse_annex_deped.py` on the enrolled Volume I-B.
+- **DPWH**: Volume I-C (17,446 projects, ₱609,078,158,000) matched to the House and Senate projects by title within
+  office, region and activity; a low-confidence match is kept only if its place names and numbers agree, else the
+  House/Senate project goes to 0 and the report's is a new project. DPWH's Operations lines in Volume I-B are 0 (the
+  project tree carries them), as are the `u:` not-yet-itemized lines (DPWH's and DOTr's).
+- **Farm-to-market roads, HFEP, NIA**: the enrolled lists (Volume I-B annexes) matched the same way.
+
+**Corrections.** The first pass (55,861 entries) missed the renamed House lines (it set them to 0 and added them again
+as new) and paired six Senate lines by a loose title match; a re-check added 56 entries (renamed House lines back at
+the report's amounts, the 21 copies cleared with a NULL entry, the airports and the LTFRB building on lines of their
+own, Sorsogon State University's ₱60M on the Senate's dormitories line). No department total changed.
+
+**Change report**: `/data/bicam-report-2027/report/bicam-report-changes.md` (department totals before and after,
+decisions the report overrode, new and dropped items, DPWH and annexes, caveats) and two CSVs (every item; changed items
+only). The scripts that read and matched the report and wrote the log entries are in `scripts/bicam/report-2027/`
+(paths point at `/data/bicam-report-2027/`; the parsed report and the maps are there, not in the repo).
+
+Data (`scripts/bicam/add_gaa.py`, run by `run.sh` after `add_unitemized.py`): every id a department file held more
+than once (DepEd's schools list, printed without line numbers, and six House lines sharing a page and line) gets `:` and
+six hex digits of its place; and the lines, projects and agencies the report itemizes that no version has, from
+`scripts/bicam/gaa-2027.json`, with `o: "gaa"` and `gp` (the report's page). The page and the API mark them "Bicam
+report only" (`only_in: "gaa"`). The notices (landing, NEP overview, Bicam page, API, MCP, /docs) say the report is out;
+the stages still mark Ratification current until both chambers have ratified it.

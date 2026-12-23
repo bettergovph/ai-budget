@@ -369,6 +369,13 @@ the log (public reads edge-cached 5 s). Static data `npm run build:bicam` → R2
 Bicameral done and Ratification current, and the landing page, the NEP overview and the Bicam page carry a notice that
 we're waiting for the report while the team reconciles the conference's work (`docs/bicam-2027.md`, "The conference is
 done"). When the report is out, rewrite those three notices and move `current` in `src/lib/budget-stage.ts`.
+**Since 2026-12-23 every amount follows the committee report** (the GAA as enrolled, "BICAM Report (H.B. No. 10858)"):
+55,917 log entries signed by an admin (backup of the log first, `/data/bicam-report-2027/backup/`), every item approved,
+all 43 departments equal to the report's General Summary (₱4,606,066,495,000). Lines, projects and agencies only the
+report has come from `scripts/bicam/gaa-2027.json` via `scripts/bicam/add_gaa.py` (`o: "gaa"`, "Bicam report only"),
+which also gives DepEd's shared school-list ids their own. How the report was read and matched, the corrections and the
+change report: `docs/bicam-2027.md`, "The committee report"; the matching scripts are in `scripts/bicam/report-2027/`
+(they read `/data/bicam-report-2027/`). Ratification stays current until the R.A. number is out.
 
 ### Citizen Reports (`/citizen-reports`, #53)
 
