@@ -1,0 +1,471 @@
+/**
+ * `/bicam/2027/leaderboard` and `/bicam/2027/leaderboard/:board`: the bicam leaderboards, in the House bill and Senate
+ * leaderboards' design (their tiles, place cells and styles, src/components/HgabLeaderboardBits.tsx), with the bicam's
+ * boards (src/lib/bicam-leaderboard.ts) and tables that show the House bill, the Senate and the bicam side by side.
+ * Jason, 2026-12-23: "Merge 162. Then let's work on the leaderboards".
+ * Each board opens as an image to download or share, in four shapes, drawn by the House leaderboards' renderer
+ * (HgabShareCard, hgab-share-render.ts) with the bicam's source line, link, file names and four amounts per row.
+ */
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import SiteFooter from '../components/SiteFooter';
+import {
+  BoardLinks, BoardPager, BoardTile, CardBoundary, EmptyRow, PlaceCell, ResidualNote, TableFoot, ValueCell,
+} from '../components/HgabLeaderboardBits';
+import type { ShareCardApi } from '../components/HgabShareCard';
+import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice } from '../components/BicamBits';
+import { copyText, downloadBlob, shareImage } from '../lib/hgab-share';
+import { pageMeta } from '../lib/seo';
+import { REGION_LABELS, REGION_ORDER, type RegionKey } from '../lib/hgab';
+import {
+  DEO_MEANING, SHARE_FORMATS, SHARE_FORMAT_ORDER, asOfText, formatPesoFull, formatValue, isShareFormat, rankEntries, rankLines,
+  rankRegions, changeTone, valueTone, type BoardDef, type LeaderboardData, type ShareFormat,
+} from '../lib/hgab-leaderboard';
+import { LeaderboardSiteContext, type LeaderboardSite } from '../lib/leaderboard-site';
+import {
+  BICAM_BOARDS, BICAM_BOARD_SECTIONS, BICAM_DOC, bicamBoardById, bicamLeaderboardPath, loadBicamLeaderboard,
+  type BicamLeaderEntry, type BicamLeaderRegion, type BicamLeaderboardData,
+} from '../lib/bicam-leaderboard';
+import { BICAM_ROOT, pdfHref } from '../lib/bicam';
+import '../nep2027.css';
+import '../hgab-leaderboard.css';
+
+const HgabShareCard = lazy(() => import('../components/HgabShareCard'));
+const SITE_ORIGIN = 'https://budget.bettergov.ph';
+const FIRST = 20;
+const regionName = (k: string | null) => (k ? REGION_LABELS[k as RegionKey]?.name ?? k : 'All regions');
+const isRegionKey = (v: string | null): v is RegionKey => !!v && (REGION_ORDER as readonly string[]).includes(v);
+const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamLeaderboardPath(id, opts) };
+const NOTE = `Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress. The bicam report does not say why it puts back, removes or changes a project, or who asked for it. ${DEO_MEANING}`;
+
+export default function BicamLeaderboard() {
+  const { board: boardId } = useParams<{ board?: string }>();
+  const [params, setParams] = useSearchParams();
+  const [s, setS] = useState<{ data: BicamLeaderboardData | null; err: string | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadBicamLeaderboard()
+      .then((data) => { if (live) setS({ data, err: null }); })
+      .catch((e) => { if (live) setS({ data: null, err: String(e?.message || e) }); });
+    return () => { live = false; };
+  }, []);
+  const data = s?.data ?? null;
+  const board = bicamBoardById(boardId);
+  const raw = params.get('region');
+  const region = isRegionKey(raw) && (!board || board.regionFilter) ? raw : null;
+  const rawFormat = params.get('format');
+  const format: ShareFormat = isShareFormat(rawFormat) ? rawFormat : 'portrait';
+  useEffect(() => {
+    const base = pageMeta(bicamLeaderboardPath()).title;
+    document.title = board ? `${board.title} · ${base}` : base;
+    window.scrollTo(0, 0);
+  }, [board]);
+  const regions = useMemo(() => (data ? REGION_ORDER.filter((k) => data.entries.some((e) => e.region === k)) : []), [data]);
+  const onRegion = (r: string | null) => {
+    const n = new URLSearchParams(params);
+    if (r) n.set('region', r); else n.delete('region');
+    setParams(n, { replace: true });
+  };
+  const onFormat = (f: ShareFormat) => {
+    const n = new URLSearchParams(params);
+    if (f === 'portrait') n.delete('format'); else n.set('format', f);
+    setParams(n, { replace: true });
+  };
+
+  if (boardId && !board) {
+    return (
+      <LeaderboardSiteContext.Provider value={SITE}>
+        <BicamHeader crumb="Leaderboards" compiledMeta={BICAM_DOC} />
+        <BicamHero compact crumb="Leaderboards" title="Board not found" dek={`No bicam leaderboard is called “${boardId}”. These are the ${BICAM_BOARDS.length} boards.`} />
+        <main className="nep-main hgab-lb-main"><BoardLinks /></main>
+        <SiteFooter />
+      </LeaderboardSiteContext.Provider>
+    );
+  }
+  if (s?.err) return <BicamError message={s.err} />;
+  if (!data) return <BicamLoading what="the bicam leaderboards" />;
+  return (
+    <LeaderboardSiteContext.Provider value={SITE}>
+      {board
+        ? <BoardPage data={data} board={board} region={region} regions={regions} format={format} onRegion={onRegion} onFormat={onFormat} />
+        : <Gallery data={data} region={region} regions={regions} onRegion={onRegion} />}
+    </LeaderboardSiteContext.Provider>
+  );
+}
+
+function RegionSelect({ value, regions, onChange }: { value: string | null; regions: readonly RegionKey[]; onChange: (r: string | null) => void }) {
+  return (
+    <label className="hgab-lb-select">
+      <span>Region</span>
+      <select className="select-input" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+        <option value="">All regions</option>
+        {regions.map((k) => <option key={k} value={k}>{regionName(k)}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function Gallery({ data, region, regions, onRegion }: {
+  data: BicamLeaderboardData; region: string | null; regions: readonly RegionKey[]; onRegion: (r: string | null) => void;
+}) {
+  const t = data.totals.bicam.all;
+  return (
+    <>
+      <BicamHeader crumb="Leaderboards" compiledMeta={`${BICAM_BOARDS.length} boards · ${data.entries.length.toLocaleString()} DPWH offices`} />
+      <BicamHero
+        compact
+        crumb="Leaderboards"
+        title="Bicam leaderboards"
+        note={NOTE}
+        dek={<>
+          What the bicam report changes from the House bill, ranked: DPWH district engineering offices (DEOs) by the budget
+          the bicam puts back, leaves out or adds, then departments, agencies and budget items across the whole bill. The
+          bicam puts back {t.put_back_rows.toLocaleString()} DPWH projects worth {formatValue(t.put_back_php, 'php')} that
+          the Senate removed, and leaves out {t.left_out_rows.toLocaleString()} House bill projects worth {formatValue(t.left_out_php, 'php')}.
+          Each board opens as an image to download and share.
+        </>}
+      />
+      <main className="nep-main hgab-lb-main">
+        <div className="hgab-lb-toolbar">
+          <RegionSelect value={region} regions={regions} onChange={onRegion} />
+          <p>{region ? `Boards that rank DPWH offices show ${regionName(region)} only.` : 'Pick a region to rank only its DPWH offices.'}</p>
+        </div>
+        {BICAM_BOARD_SECTIONS.map((sec) => {
+          const boards = BICAM_BOARDS.filter((b) => b.section === sec.key);
+          return (
+            <section key={sec.key} className="hgab-lb-section" aria-labelledby={`blb-${sec.key}`}>
+              <header className="hgab-lb-section-head">
+                <h2 id={`blb-${sec.key}`}>{sec.label} <small>{boards.length} {boards.length === 1 ? 'board' : 'boards'}</small></h2>
+                <p>{sec.blurb}</p>
+              </header>
+              <div className="hgab-lb-grid">
+                {boards.map((b) => <BoardTile key={b.id} data={data as LeaderboardData} board={b} region={region} />)}
+              </div>
+            </section>
+          );
+        })}
+        <aside className="hgab-lb-notes" aria-labelledby="blb-notes">
+          <h2 id="blb-notes">Before you share a board</h2>
+          <ul>{data.notes.map((x) => <li key={x}>{x}</li>)}</ul>
+        </aside>
+        <p className="hgab-lb-credit">
+          {data.credits.portraits} {data.credits.representatives}{' '}
+          <Link to={`${BICAM_ROOT}/methodology`}>How the figures are built</Link> · <Link to={`${BICAM_ROOT}/data`}>The bicam dataset</Link>
+        </p>
+        <BicamNotice />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
+/** Whether this browser can hand an image file to the system share sheet (as the House board page checks). */
+function canShareFiles(): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false;
+  try {
+    return navigator.canShare({ files: [new File([new Blob([''], { type: 'image/png' })], 'board.png', { type: 'image/png' })] });
+  } catch {
+    return false;
+  }
+}
+
+function BoardPage({ data, board, region, regions, format, onRegion, onFormat }: {
+  data: BicamLeaderboardData; board: BoardDef; region: string | null; regions: readonly RegionKey[]; format: ShareFormat;
+  onRegion: (r: string | null) => void; onFormat: (f: ShareFormat) => void;
+}) {
+  const fmtDef = SHARE_FORMATS[format];
+  const cardKey = `${board.id}|${format}|${region ?? ''}`;
+  // The renderer reports when the image is drawn; an api from an earlier format or region never downloads the wrong picture.
+  const [ready, setReady] = useState<{ key: string; api: ShareCardApi } | null>(null);
+  const api = ready && ready.key === cardKey ? ready.api : null;
+  const onReady = useCallback((a: ShareCardApi) => setReady({ key: cardKey, api: a }), [cardKey]);
+  const [busy, setBusy] = useState<'download' | 'share' | null>(null);
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null);
+  const [shareable, setShareable] = useState(canShareFiles);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // The masthead is sticky; the image's height limit subtracts it so the whole image fits on screen.
+  const boardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const head = document.querySelector<HTMLElement>('.masthead');
+    const root = boardRef.current;
+    if (!head || !root || typeof ResizeObserver === 'undefined') return;
+    const set = () => root.style.setProperty('--hgab-lb-top', `${Math.round(head.getBoundingClientRect().height)}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(head);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(null), 2000);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+
+  const titled = region ? `${board.title}: ${regionName(region)}` : board.title;
+  const link = SITE_ORIGIN + bicamLeaderboardPath(board.id, { region, format });
+  const download = async () => {
+    if (!api) return;
+    setBusy('download');
+    setProblem(null);
+    try {
+      await downloadBlob(await api.toBlob(), api.fileName);
+    } catch {
+      setProblem('The image could not be saved. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const share = async () => {
+    if (!api) return;
+    setBusy('share');
+    setProblem(null);
+    try {
+      const res = await shareImage({ blob: await api.toBlob(), fileName: api.fileName, title: titled, text: board.subtitle, url: link });
+      if (res === 'unsupported') {
+        setShareable(false);
+        setProblem('This browser cannot share images. Download the image instead.');
+      }
+    } catch {
+      setProblem('The image could not be shared. Download it instead.');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const copy = async () => setCopied((await copyText(link)) ? 'ok' : 'fail');
+  const stageStyle = { '--hgab-lb-ratio': `${fmtDef.width} / ${fmtDef.height}`, '--hgab-lb-aspect': fmtDef.width / fmtDef.height } as CSSProperties;
+  const crumb = <><Link to={bicamLeaderboardPath(undefined, { region })}>Leaderboards</Link> › {board.title}</>;
+
+  return (
+    <>
+      <BicamHeader crumb="Leaderboards" compiledMeta={BICAM_DOC} />
+      <BicamHero compact crumb={crumb} title={titled} dek={board.subtitle} />
+      <main className="nep-main hgab-lb-main">
+        <div className="hgab-lb-board" ref={boardRef}>
+          <figure className={`hgab-lb-stage is-${format}`} style={stageStyle}>
+            <div className="hgab-lb-frame">
+              <CardBoundary resetKey={cardKey}>
+                <Suspense fallback={<div className="hgab-lb-card-wait" aria-hidden="true" />}>
+                  <HgabShareCard data={data as LeaderboardData} board={board} format={format} region={region} className="hgab-lb-card" onReady={onReady} />
+                </Suspense>
+              </CardBoundary>
+            </div>
+            <figcaption className="visually-hidden">Image preview of this board, {fmtDef.label}. The table below lists the same figures.</figcaption>
+          </figure>
+
+          <aside className="hgab-lb-panel" aria-label="Image and sharing">
+            <fieldset className="hgab-lb-formats">
+              <legend>Image shape</legend>
+              <div className="hgab-lb-format-grid">
+                {SHARE_FORMAT_ORDER.map((f) => (
+                  <label key={f} className={`hgab-lb-format is-${f}`}>
+                    <input type="radio" name="blb-format" value={f} checked={f === format} onChange={() => onFormat(f)} />
+                    <span>
+                      <i aria-hidden="true" style={{ aspectRatio: `${SHARE_FORMATS[f].width} / ${SHARE_FORMATS[f].height}` }} />
+                      <strong>{SHARE_FORMATS[f].label}</strong>
+                      <small>{SHARE_FORMATS[f].use}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            {board.regionFilter && <RegionSelect value={region} regions={regions} onChange={onRegion} />}
+
+            <div className="hgab-lb-actions">
+              <button type="button" className="hgab-lb-btn is-primary" onClick={download} disabled={!api || busy != null}>
+                {busy === 'download' ? 'Preparing…' : 'Download image'}
+              </button>
+              {shareable && (
+                <button type="button" className="hgab-lb-btn" onClick={share} disabled={!api || busy != null}>
+                  {busy === 'share' ? 'Preparing…' : 'Share…'}
+                </button>
+              )}
+              <button type="button" className={`hgab-lb-btn ${copied === 'ok' ? 'is-done' : ''}`.trim()} onClick={copy}>
+                {copied === 'ok' ? 'Copied' : copied === 'fail' ? 'Could not copy' : 'Copy link'}
+              </button>
+            </div>
+            <p className="hgab-lb-status" role="status">
+              {problem ?? (api ? `PNG, ${api.width.toLocaleString()} × ${api.height.toLocaleString()} pixels · ${asOfText(data)}` : 'Drawing the image…')}
+            </p>
+
+            <section className="hgab-lb-about" aria-labelledby="blb-about-h">
+              <h2 id="blb-about-h">Before you share</h2>
+              <ul>{data.notes.map((x) => <li key={x}>{x}</li>)}</ul>
+              <h2>About this board</h2>
+              <ul>{board.notes.map((x) => <li key={x}>{x}</li>)}</ul>
+              <p className="hgab-lb-about-credits">
+                {board.kind === 'ranking' && <>{data.credits.portraits} {data.credits.representatives} </>}
+                <Link to={`${BICAM_ROOT}/methodology`}>Methodology</Link> · <Link to={`${BICAM_ROOT}/data`}>The bicam dataset</Link>
+              </p>
+            </section>
+          </aside>
+        </div>
+
+        {board.kind === 'ranking' && <RankingTable data={data} board={board} region={region} />}
+        {board.kind === 'lines' && <LinesTable data={data} board={board} />}
+        {board.kind === 'regions' && <RegionsTable data={data} board={board} />}
+        <ResidualNote data={data as LeaderboardData} board={board} />
+        <BoardPager board={board} region={region} format={format} />
+        <BicamNotice />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
+function valueHeading(board: BoardDef): string {
+  return board.value === 'count' ? 'Projects' : board.value === 'share' || board.value === 'pct' ? 'Percent' : board.value === 'signed_php' ? 'Change' : 'Amount';
+}
+
+/** The House bill, Senate and bicam amounts, the bicam's coloured by its change from the House bill. */
+function StageCells({ house, senate, bicam, houseDash = false, senateDash = false }: {
+  house: number; senate: number; bicam: number; houseDash?: boolean; senateDash?: boolean;
+}) {
+  const change = bicam - house;
+  return (
+    <>
+      <td className="num hgab-lb-col-wide" title={houseDash ? 'No House bill amount' : formatPesoFull(house)}>{houseDash ? '—' : formatValue(house, 'php')}</td>
+      <td className="num hgab-lb-col-wide" title={senateDash ? 'Not in the Senate’s version' : formatPesoFull(senate)}>{senateDash ? '—' : formatValue(senate, 'php')}</td>
+      <td className={`num hgab-lb-col-wide hgab-lb-senate ${changeTone(change)}`.trim()} title={formatPesoFull(bicam)}>{formatValue(bicam, 'php')}</td>
+    </>
+  );
+}
+
+function RankingTable({ data, board, region }: { data: BicamLeaderboardData; board: BoardDef; region: string | null }) {
+  const [open, setOpen] = useState(false);
+  const { rows, eligible } = rankEntries(data as LeaderboardData, board, { region });
+  const shown = open ? rows : rows.slice(0, FIRST);
+  const cols = region ? 7 : 8;
+  return (
+    <>
+      <div className="nep-table-wrap">
+        <table className="nep-table hgab-lb-table">
+          <caption className="visually-hidden">{board.title}: {eligible.toLocaleString()} ranked</caption>
+          <thead>
+            <tr>
+              <th className="num hgab-lb-rank">Rank</th>
+              <th className="is-wrap">Legislative district or DPWH office · representative</th>
+              {!region && <th className="hgab-lb-col-wide">Region</th>}
+              <th className="num">{valueHeading(board)}</th>
+              <th className="num hgab-lb-col-wide">House bill</th>
+              <th className="num hgab-lb-col-wide">Senate</th>
+              <th className="num hgab-lb-col-wide">Bicam</th>
+              <th className="hgab-lb-col-wide">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 && <EmptyRow cols={cols}>No DPWH office {region ? `in ${regionName(region)} ` : ''}is on this board.</EmptyRow>}
+            {shown.map((r) => {
+              const b = (r.entry as BicamLeaderEntry).bicam;
+              return (
+                <tr key={r.entry.key} className={r.entry.tier === 'B' ? 'is-shared' : undefined}>
+                  <td className="num hgab-lb-rank">{r.rank}</td>
+                  <PlaceCell entry={r.entry} />
+                  {!region && <td className="hgab-lb-region hgab-lb-col-wide">{regionName(r.entry.region)}</td>}
+                  <ValueCell value={r.value} kind={board.value} sub={board.detail?.(r.entry)} tone={valueTone(board, r.value, b.change_php)} />
+                  <StageCells house={b.house_php} senate={b.senate_php} bicam={b.bicam_php} />
+                  <td className="hgab-lb-detail hgab-lb-col-wide">{board.detail?.(r.entry) ?? '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <TableFoot shown={shown.length} total={eligible} open={open} onOpen={() => setOpen(true)} />
+    </>
+  );
+}
+
+function LinesTable({ data, board }: { data: BicamLeaderboardData; board: BoardDef }) {
+  const [open, setOpen] = useState(false);
+  const { rows, eligible } = rankLines(data as LeaderboardData, board);
+  const shown = open ? rows : rows.slice(0, FIRST);
+  const what = board.rowSet === 'departments' ? 'Department or fund' : board.rowSet === 'agencies' ? 'Agency' : 'Budget item';
+  return (
+    <>
+      <div className="nep-table-wrap">
+        <table className="nep-table hgab-lb-table">
+          <caption className="visually-hidden">{board.title}: {eligible.toLocaleString()} ranked</caption>
+          <thead>
+            <tr>
+              <th className="num hgab-lb-rank">Rank</th>
+              <th className="is-wrap">{what}</th>
+              <th className="num">{valueHeading(board)}</th>
+              <th className="num hgab-lb-col-wide">House bill</th>
+              <th className="num hgab-lb-col-wide">Senate</th>
+              <th className="num hgab-lb-col-wide">Bicam</th>
+              <th><span className="visually-hidden">Where to read it</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 && <EmptyRow cols={7}>Nothing is on this board.</EmptyRow>}
+            {shown.map((r, i) => {
+              const isNew = r.row.status === 'bicam_new';
+              const bicam = r.row.bicam_php ?? 0;
+              return (
+                <tr key={`${r.row.label}|${r.row.sub}|${r.row.href}|${i}`}>
+                  <td className="num hgab-lb-rank">{r.rank}</td>
+                  <td className="nep-td-name">
+                    <strong>{r.row.label}</strong>
+                    <span className="hgab-lb-line-sub">{r.row.sub}{r.row.lines && r.row.lines > 1 ? ` · ${r.row.lines} places` : ''}</span>
+                  </td>
+                  <ValueCell value={r.value} kind={board.value} sub={board.rowDetail?.(r.row) ?? null} tone={valueTone(board, r.value, bicam - r.row.hgab3_php)} />
+                  <StageCells house={r.row.hgab3_php} senate={r.row.senate_php ?? 0} bicam={bicam} houseDash={isNew} senateDash={isNew && !r.row.senate_php} />
+                  <td className="hgab-lb-go">
+                    {r.row.page && r.row.doc
+                      ? <a href={pdfHref(r.row.doc, r.row.page)} target="_blank" rel="noreferrer" title="The page of the bicam report that prints it">Report p.{r.row.page}</a>
+                      : <Link to={r.row.href}>Lines →</Link>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <TableFoot shown={shown.length} total={eligible} open={open} onOpen={() => setOpen(true)} />
+    </>
+  );
+}
+
+function RegionsTable({ data, board }: { data: BicamLeaderboardData; board: BoardDef }) {
+  const rows = rankRegions(data as LeaderboardData, board);
+  return (
+    <div className="nep-table-wrap">
+      <table className="nep-table hgab-lb-table">
+        <caption className="visually-hidden">{board.title}</caption>
+        <thead>
+          <tr>
+            <th className="num hgab-lb-rank">Rank</th>
+            <th>Region</th>
+            <th className="num">{valueHeading(board)}</th>
+            <th className="num hgab-lb-col-wide">House bill</th>
+            <th className="num hgab-lb-col-wide">Senate</th>
+            <th className="num hgab-lb-col-wide">Bicam</th>
+            <th className="num hgab-lb-col-wide">Projects put back</th>
+            <th className="num hgab-lb-col-wide">Projects left out</th>
+            <th><span className="visually-hidden">DPWH offices in the region</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const b = (r.region as BicamLeaderRegion).bicam;
+            return (
+              <tr key={r.region.region}>
+                <td className="num hgab-lb-rank">{r.rank}</td>
+                <td className="nep-td-name"><strong>{regionName(r.region.region)}</strong></td>
+                <ValueCell value={r.value} kind={board.value} tone={valueTone(board, r.value, b?.change_php ?? null)} />
+                {b
+                  ? <StageCells house={b.house_php} senate={b.senate_php} bicam={b.bicam_php} />
+                  : <><td className="num hgab-lb-col-wide">—</td><td className="num hgab-lb-col-wide">—</td><td className="num hgab-lb-col-wide">—</td></>}
+                <td className="num hgab-lb-col-wide" title={b ? formatPesoFull(b.put_back_php) : undefined}>{b?.put_back_rows.toLocaleString() ?? '—'}</td>
+                <td className="num hgab-lb-col-wide" title={b ? formatPesoFull(b.left_out_php) : undefined}>{b?.left_out_rows.toLocaleString() ?? '—'}</td>
+                <td className="hgab-lb-go"><Link to={bicamLeaderboardPath('bicam-largest', { region: r.region.region })}>Offices →</Link></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

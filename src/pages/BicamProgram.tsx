@@ -297,7 +297,8 @@ function ProjectsView({ k }: { k: BicamProgramKey }) {
     if (regionsOn.length && skip !== 'region') w.push(`coalesce(region, 'Not recorded') IN (${regionsOn.map(sqlStr).join(', ')})`);
     if (program) w.push(`coalesce(program, 'Not recorded') = ${sqlStr(program)}`);
     if (pap) w.push(`coalesce(pap, 'Not recorded') = ${sqlStr(pap)}`);
-    if (office) w.push(`coalesce(office, 'Not recorded') = ${sqlStr(office)}`);
+    // Several offices joined with '|' (the leaderboards link an office group serving shared districts).
+    if (office) w.push(`coalesce(office, 'Not recorded') IN (${office.split('|').map(sqlStr).join(', ')})`);
     return w.length ? `WHERE ${w.join(' AND ')}` : '';
   }, [bicamOnly, q, moves, regionsOn, program, pap, office]);
   const where = useMemo(() => whereOf(), [whereOf]);
@@ -403,7 +404,7 @@ function ProjectsView({ k }: { k: BicamProgramKey }) {
           </Dropdown>
           {(program || pap || office) && (
             <button type="button" className="rv-clear" onClick={() => set({ program: null, pap: null, office: null })}>
-              {program || pap || office} ✕
+              {program || pap || office.split('|').join(' + ')} ✕
             </button>
           )}
           <form className="rv-filter-search" onSubmit={(e) => { e.preventDefault(); set({ q: (new FormData(e.currentTarget).get('q') as string) ?? '' }); }}>

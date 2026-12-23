@@ -1011,6 +1011,18 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>Bicam districts</b>: <a href="${SITE}/bicam/2027/districts">the bicam report by DPWH office and legislative
+      district</a>, in the House bill's district pages' design: every district's card with House bill → Bicam, the
+      projects the bicam puts back, leaves out and adds, a page per district, and the projects placed in each district.
+      Both lists have the district sidebar and show as cards or as one table with each representative's face, sortable
+      by any column. Each district's placed projects are split between its district office and the Central Office,
+      then added up. The bicam leaderboards now link each office to
+      its district page. Data: <code>bicam/2027/districts.json</code>.</li>
+  <li><b>Bicam leaderboards</b>: <a href="${SITE}/bicam/2027/leaderboard">22 boards</a> of what the bicameral conference
+      committee report changes from the House bill: DPWH budgets by region; DPWH offices by the budget the bicam puts back,
+      leaves out, adds or keeps; and departments, agencies and budget items across the whole bill. Each board is an image
+      to download, with the NEP, House bill, Senate and bicam amounts on every row. Data:
+      <code>bicam/2027/leaderboard.json</code>.</li>
   <li><b>The Bicam's Browser has its own menu</b>: the General Summary, Volume I-A and Volume I-B (the summary's two
       volumes), the four annexes (A-1 farm-to-market roads, A-3 HFEP, A-4 NIA, A-5 DPWH) and Changed in the bicam report.</li>
   <li><b>Congress has ratified the 2027 budget.</b> The House and the Senate ratified the bicameral conference committee

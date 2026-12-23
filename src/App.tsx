@@ -86,6 +86,9 @@ const BicamOverview = lazy(() => import('./pages/BicamOverview'));
 const BicamFap = lazy(() => import('./pages/BicamFap'));
 const BicamAbout = lazy(() => import('./pages/BicamAbout'));
 const BicamProgram = lazy(() => import('./pages/BicamProgram'));
+const BicamLeaderboard = lazy(() => import('./pages/BicamLeaderboard'));
+const BicamDistricts = lazy(() => import('./pages/BicamDistricts'));
+const BicamDistrict = lazy(() => import('./pages/BicamDistrict'));
 const HgabReviewReport = lazy(() => import('./pages/HgabReviewReport'));
 const HgabReviewHowto = lazy(() => import('./pages/HgabReviewHowto'));
 const HgabFap = lazy(() => import('./pages/HgabFap'));
@@ -259,6 +262,10 @@ export default function App() {
           {/* The section's pages beside the Browser (BicamBits.tsx's sub-nav), before the Browser's catch-all. */}
           <Route path="/bicam/2027/overview" element={<BicamOverview />} />
           <Route path="/bicam/2027/foreign-assisted" element={<BicamFap />} />
+          <Route path="/bicam/2027/leaderboard" element={<BicamLeaderboard />} />
+          <Route path="/bicam/2027/leaderboard/:board" element={<BicamLeaderboard />} />
+          <Route path="/bicam/2027/districts" element={<BicamDistricts />} />
+          <Route path="/bicam/2027/districts/:id" element={<BicamDistrict />} />
           {/* The four project lists, one page each (Overview, Projects), as the Senate's; not `:program`, which would
               take the Browser's own pages (/approved, /changes). */}
           <Route path="/bicam/2027/dpwh" element={<BicamProgram k="dpwh" />} />

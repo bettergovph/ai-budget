@@ -715,6 +715,7 @@ export function DistrictsCardsList({ index }: { index: HgabDistrictIndex }) {
                 <span>Group by region</span>
               </label>
             </div>
+            {copy.controlsFoot}
 
             <div className="hgab-dx-results" id="hgab-dx-results">
               {chips.length > 0 && (

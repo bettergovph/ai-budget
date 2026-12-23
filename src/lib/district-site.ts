@@ -32,6 +32,8 @@ export interface DistrictSite {
   groupMetric?: (group: OfficeGroup, key: DistrictSortKey) => number | null | undefined;
   /** The sidebar's figures in words ("2027 Senate committee report"; unset: "2027 House bill"). */
   amountLabel?: string;
+  /** The placed list's sidebar figure in words ("2027 Bicam"; unset: "2027 House bill"). */
+  placedAmountLabel?: string;
   /** The sidebar's figure for an office group, by its office ids (the Senate's), else the House bill's. */
   officeAmount?: (officeIds: string[]) => number | null;
   /** The sidebar's figure for a district (the Senate's), else the House bill's. */
@@ -47,6 +49,8 @@ export interface DistrictSite {
     heroNote?: ReactNode;
     /** A notice under the hero (the Senate's "under review" banner). */
     banner?: ReactNode;
+    /** Just under the list's controls (the bicam's "Show as: Cards · Table"). */
+    controlsFoot?: ReactNode;
     /** The line on the money on no card, above the cards. */
     offCard?: ReactNode;
     asOf?: ReactNode;

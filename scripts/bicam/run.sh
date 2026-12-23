@@ -25,3 +25,10 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
 # The section's program pages (/bicam/2027/{dpwh,fmr,hfep,nia}): each annex's projects with the Senate list's region,
 # office and program line (programs/<program>/projects.parquet + summary.json).
 "$PY" scripts/bicam/build_programs.py --out data/bicam/2027 --senate "${SENATE:-data/senate/2027}"
+# The district pages (/bicam/2027/districts): each DPWH office of the House district index with its House bill, Senate
+# and bicam amounts and what the report did with its projects, the budget on no card, regions, and projects placed in
+# each legislative district (districts.json). Checks every figure against the House index and report.json.
+"$PY" scripts/bicam/build_districts.py --out data/bicam/2027 --hgab "${HGAB:-data/hgab/2027}" --senate "${SENATE:-data/senate/2027}"
+# The leaderboards (/bicam/2027/leaderboard): DPWH offices as the House leaderboard groups them, regions, and the whole
+# bill's departments, agencies and budget items (leaderboard.json). Reads report.json for the DPWH totals check.
+"$PY" scripts/bicam/build_leaderboard.py --out data/bicam/2027 --hgab "${HGAB:-data/hgab/2027}"

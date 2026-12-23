@@ -367,7 +367,7 @@ export default function DistrictSidebar(props: DistrictSidebarProps) {
       </label>
       {figure === 'placed' ? (
         <p className="hgab-dsb-key">
-          Beside each legislative district: the 2027 House bill amount of the DPWH projects placed in it.
+          Beside each legislative district: the {site.placedAmountLabel ?? '2027 House bill'} amount of the DPWH projects placed in it.
         </p>
       ) : byOffice ? (
         <p className="hgab-dsb-key">
@@ -582,7 +582,7 @@ function Amount({ d }: { d: SidebarDistrict }) {
       <span className="hgab-dsb-amt">
         {d.hgab3_php == null
           ? <span className="is-none" title="No 2027 DPWH project is placed in this district">none placed</span>
-          : <span title={`2027 House bill, the DPWH projects placed here: ${fmt.php(d.hgab3_php, { unit: 'full' })}`}>{fmt.php(d.hgab3_php)}</span>}
+          : <span title={`${site.placedAmountLabel ?? '2027 House bill'}, the DPWH projects placed here: ${fmt.php(d.hgab3_php, { unit: 'full' })}`}>{fmt.php(d.hgab3_php)}</span>}
       </span>
     );
   }
