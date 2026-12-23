@@ -13,12 +13,17 @@
  *   - a total is the whole amount as it stands: decided lines at their decisions, the rest at their starting amounts;
  *   - only approved amounts are public: encoders' drafts, names and notes never are.
  * Static amounts come from R2 (`bicam/2027/overview.json`, `d/<dept>.json`, scripts/bicam/build_bicam.py); decisions
- * from D1 (`bicam_log`, src/worker/bicam.ts). Answers are cached for 15 seconds: the conference moves while you read.
+ * came from D1 (`bicam_log`, src/worker/bicam.ts) while the conference sat.
+ *
+ * **Since 2026-12-23 the bicam is final** (BICAM_FINAL): every amount is the committee report's, in the static data like
+ * the House bill's and the Senate's (`b`, `bicam`; scripts/bicam/add_final.py); status is decided where it differs from
+ * the House bill's, carried_over where it's the same, never pending. Only /changes still reads the log: the history of
+ * how the amounts were encoded.
  */
 import { ApiError } from "./public-api";
 import {
-  CLASS_LABEL, DELAYED_TEXT, STATUS_LABEL, UNPROGRAMMED, applyEntries, delayedOf, approvalCounts, baseFor, deptTotal, isProject, itemDecided,
-  publicValue, walkItems,
+  BICAM_FINAL, CLASS_LABEL, DELAYED_TEXT, STATUS_LABEL, UNPROGRAMMED, applyEntries, delayedOf, approvalCounts, baseFor, deptTotal, finalAt,
+  isProject, itemDecided, publicValue, staticValues, walkItems,
   type BDept, type BItem, type BOverview, type BValue, type Values,
 } from "../lib/bicam";
 
@@ -32,14 +37,21 @@ const DEPT_ID_RE = /^[a-z0-9-]{1,100}$/;
 // Since 2026-12-15 the conference is done; since 2026-12-23 its committee report is out and every amount follows it
 // (it read "still in session", then "report not out yet", before).
 export const BICAM_NOTICE =
-  "The bicameral conference committee report is out, and every bicam amount follows it (the General Appropriations " +
-  "Act as enrolled, set 2026-12-23): decided where the conference changed the starting amount, carried over where it " +
-  "kept it. Lines and projects with only_in 'gaa' are in the report but in neither the House bill nor the Senate's version as " +
+  "The bicam is final: every bicam amount is the bicameral conference committee report's (the General Appropriations " +
+  "Act as enrolled, set 2026-12-23), fixed like the House bill's and the Senate's. Status is decided where it differs " +
+  "from the House bill's amount, carried_over where it's the same. Lines and projects with only_in 'gaa' are in the report but in neither the House bill nor the Senate's version as " +
   "BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may veto items. Amounts are " +
   "integer pesos; the NEP, the House bill, the Senate's version and the bicam are versions of one budget: compare them, " +
   "never add them.";
 
-const RULES = [
+const RULES = BICAM_FINAL ? [
+  "Amounts are integer pesos.",
+  "bicam: the amount in the bicameral conference committee report (the GAA as enrolled); status decided where it differs from the House bill's amount, carried_over where it's the same.",
+  "A total adds up its lines and projects; every department equals the report's General Summary.",
+  "/changes is the history of how BetterGov's encoders entered the amounts (the edit log); the amounts no longer change.",
+  "Congress can't appropriate more than the NEP's programmed total: ceiling compares the bicam's programmed total with it.",
+  "The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.",
+] : [
   "Amounts are integer pesos.",
   "bicam: the conference's decision once approved (status decided), the starting amount approved unchanged where the conference didn't debate the line (status carried_over), else the starting amount pending (status pending).",
   "A total is the whole amount as it stands: decided lines at their decisions, the rest at their starting amounts.",
@@ -70,8 +82,13 @@ async function overviewJson(env: BicamApiEnv): Promise<BOverview> {
   return data;
 }
 
-/** Every item's newest public entry: approved amounts and the starting-version settings. */
+/** Every item's newest public entry: approved amounts and the starting-version settings. Since the bicam is final, none:
+ *  the amounts are the static data's (department rows count themselves; a department's items, staticValues). */
 async function decisions(env: BicamApiEnv): Promise<{ values: Values; last: string | null; seq: number }> {
+  if (BICAM_FINAL) {
+    const o = await overviewJson(env);
+    return { values: new Map(), last: finalAt(o), seq: o.final?.log.seq ?? 0 };
+  }
   try {
     const [items, top] = await env.DB.batch([
       env.DB.prepare(
@@ -105,6 +122,8 @@ function meta(o: BOverview, last: string | null, values: Values) {
     starting_version: base === "house" ? "house_bill" : "senate",
     amounts_built_at: o.built_at,
     last_decision_at: last,
+    final: BICAM_FINAL,
+    source: BICAM_FINAL ? o.final?.source ?? null : null,
     notice: BICAM_NOTICE,
   };
 }
@@ -132,8 +151,8 @@ export async function bicamOverview(env: BicamApiEnv) {
       bicam_php: bicam,
       bicam_minus_house_php: bicam - d.house,
       bicam_minus_senate_php: bicam - d.senate,
-      decided: approvalCounts(d.id, values).decided,
-      carried_over: approvalCounts(d.id, values).carried,
+      decided: approvalCounts(d, values).decided,
+      carried_over: approvalCounts(d, values).carried,
       starting_version: startingName(baseFor(values, d.id)),
       // Decided by the conference, but the encoders are still reconciling it before posting (Jason, 2026-12-13).
       posting_delayed: !!delayedOf(values, d.id),
@@ -148,11 +167,14 @@ export async function bicamOverview(env: BicamApiEnv) {
   return {
     meta: meta(o, last, values),
     data: {
-      title: "FY2027 budget in the bicameral conference, live",
-      summary:
-        "The House and the Senate passed different versions of the FY2027 budget (House Bill 10858). Their bicameral " +
-        "conference settles them into one. Every line and project has its NEP, House bill and Senate amount, and its " +
-        "bicameral amount as it stands: the conference's decision once encoded and approved, else its starting amount.",
+      title: BICAM_FINAL ? "FY2027 budget: the bicameral conference committee report" : "FY2027 budget in the bicameral conference, live",
+      summary: BICAM_FINAL
+        ? "The House and the Senate passed different versions of the FY2027 budget (House Bill 10858). Their bicameral " +
+          "conference settled them into one, in its committee report (the General Appropriations Act as enrolled). Every line " +
+          "and project has its NEP, House bill, Senate and bicameral amount, the last the report's."
+        : "The House and the Senate passed different versions of the FY2027 budget (House Bill 10858). Their bicameral " +
+          "conference settles them into one. Every line and project has its NEP, House bill and Senate amount, and its " +
+          "bicameral amount as it stands: the conference's decision once encoded and approved, else its starting amount.",
       rules: RULES,
       totals: {
         programmed: {
@@ -172,7 +194,7 @@ export async function bicamOverview(env: BicamApiEnv) {
       departments: depts,
       annexes: o.annexes.map((a) => ({
         key: a.key, title: a.title, department_id: a.dept, senate_document: a.senate_doc, house_document: a.house_doc,
-        projects: a.projects, nep_php: a.nep, house_php: a.house, senate_php: a.senate,
+        projects: a.projects, nep_php: a.nep, house_php: a.house, senate_php: a.senate, bicam_php: a.bicam ?? null,
         url: `${SITE}/bicam/${FY}/annex/${a.key}`,
       })),
       links: {
@@ -211,7 +233,9 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
   const o = await overviewJson(env);
   const row = o.depts.find((d) => d.id === id);
   if (!row) throw new ApiError(404, "not_found", `No department ${id}; the ids are in GET /api/v1/bicam/${FY}`);
-  const [dept, { values, last }] = await Promise.all([staticJson<BDept>(env, `bicam/${FY}/d/${id}.json`), decisions(env)]);
+  const [dept, logState] = await Promise.all([staticJson<BDept>(env, `bicam/${FY}/d/${id}.json`), decisions(env)]);
+  const { last } = logState;
+  const values = BICAM_FINAL ? staticValues(dept, finalAt(o)) : logState.values;
   const base = baseFor(values, id);
   const q = opts.query?.trim().toLowerCase() ?? "";
   const annexA = o.senate.documents.find((doc) => doc.role === "annex_a")?.key ?? null;
@@ -230,7 +254,8 @@ export async function bicamDepartment(env: BicamApiEnv, id: string, opts: BicamD
       const status = !approvedAll ? "pending" : d.k > 0 ? "decided" : "carried_over";
       const decided = status !== "pending";
       if (!setByProjects) { decidedHere += d.k; carriedHere += d.c; }
-      if (opts.decided != null && decided !== opts.decided) continue;
+      // Final: decided means changed from the House bill (every line is settled); live, it meant approved.
+      if (opts.decided != null && (BICAM_FINAL ? status === "decided" : decided) !== opts.decided) continue;
       if (opts.differ === "nep-house" && x.n === x.h) continue;
       if (opts.differ === "house-senate" && x.h === x.s) continue;
       const headings = path.map((n) => n.l);

@@ -21,7 +21,7 @@ import SiteHeader from './SiteHeader';
 import SiteFooter from './SiteFooter';
 import { useMember } from '../lib/hgab-review-member';
 import {
-  BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_ROOT, BICAM_TITLE, BicamApiError, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
+  BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_FINAL, BICAM_ROOT, BICAM_TITLE, BicamApiError, finalAt, staticValues, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
   applyEntries, baseFor, deptDecided, deptTotal, editedCount, itemDecided, nodeDecided, sumDecided, fetchLog, fetchLogSince, fetchMe, fetchState, globalBase, isEditable,
   isApproved, isCarried, isDecided, isEdited, isProject, itemLabel, approvalCounts, postBulk, nodePublic, publicValue, itemValue, loadDept, loadOverview, nodeSums, parseAmount, pdfHref, peso, postEdit,
   postSetting, postUndo, short, signedShort, startOf, walkItems,
@@ -61,6 +61,8 @@ interface Live {
   /** A setting: `base…` (admins), `delayed:<dept>` (any encoder). */
   setBase: (key: string, value: Base | 'on' | null) => Promise<void>;
   toast: (msg: string, kind?: 'ok' | 'error') => void;
+  /** A department's file; with the bicam final, its static amounts join `values`. */
+  loadDept: (id: string) => Promise<BDept>;
 }
 const LiveContext = createContext<Live | null>(null);
 const useLive = () => useContext(LiveContext)!;
@@ -73,7 +75,8 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
   const [values, setValues] = useState<Values>(new Map());
   const [pending, setPending] = useState<Map<string, { value: number | null; approved: 0 | 1 }>>(new Map());
   const [recent, setRecent] = useState<BEntry[]>([]);
-  const [online, setOnline] = useState(false);
+  // The bicam is final: nothing to connect to, so it starts online.
+  const [online, setOnline] = useState(BICAM_FINAL);
   const [me, setMe] = useState<BMe | null>(null);
   const [flashes, setFlashes] = useState<Map<string, number>>(new Map());
   const [toasts, setToasts] = useState<{ id: number; msg: string; kind: string }[]>([]);
@@ -81,6 +84,7 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
   const seqRef = useRef(0);
   const mine = useRef(new Set<number>());
   const [seq, setSeq] = useState(0);
+  const overviewRef = useRef<BOverview | null>(null);
 
   // The editor's session token (locally without Clerk, "dev"); the public sends none.
   const token = useCallback(async (): Promise<string | null> => {
@@ -110,7 +114,9 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
 
   useEffect(() => {
     let off = false;
-    loadOverview().then((o) => { if (!off) setOverview(o); }).catch((e) => { if (!off) setError(String(e.message ?? e)); });
+    loadOverview().then((o) => { if (!off) { overviewRef.current = o; setOverview(o); } }).catch((e) => { if (!off) setError(String(e.message ?? e)); });
+    // The bicam is final: its amounts are in the static data; the log isn't read.
+    if (BICAM_FINAL) return () => { off = true; };
     (async () => {
       try {
         const s = await fetchState(await token());
@@ -129,6 +135,7 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
 
   // Live: new entries every few seconds (the public's less often, and through the edge cache; less in a background tab).
   useEffect(() => {
+    if (BICAM_FINAL) return;
     let stop = false;
     let timer = 0;
     const every = editorView ? 4000 : 10000;
@@ -254,6 +261,15 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
     }
   }, [values, take, toast, token]);
 
+  const loadDeptLive = useCallback(async (id: string) => {
+    const d = await loadDept(id);
+    if (BICAM_FINAL) {
+      const sv = staticValues(d, finalAt(overviewRef.current));
+      setValues((v) => { const n = new Map(v); for (const [k, e] of sv) n.set(k, e); return n; });
+    }
+    return d;
+  }, []);
+
   const paths = useMemo<Paths>(() => {
     const root = editorView ? BICAM_EDITOR_ROOT : BICAM_ROOT;
     return { root, dept: (id) => `${root}/d/${id}`, annex: (key) => `${root}/annex/${key}`, log: `${root}/${editorView ? 'log' : 'changes'}` };
@@ -261,7 +277,7 @@ function useBicamLive(mode: BicamMode): Live & { toasts: { id: number; msg: stri
 
   return {
     mode, editorView, paths, overview, error, values: effective, recent, seq, entries, online, me,
-    canEdit: editorView && !!me?.editor, flashes, token, edit, undo, carry, setBase, toast, toasts,
+    canEdit: !BICAM_FINAL && editorView && !!me?.editor, flashes, token, edit, undo, carry, setBase, toast, toasts, loadDept: loadDeptLive,
   };
 }
 
@@ -325,7 +341,9 @@ function Ongoing() {
         <b>The bicameral conference committee report is out, and every amount here follows it</b>: the General
         Appropriations Act as enrolled, line by line and project by project (set on 23 December). Lines and projects marked
         “Bicam report only” are in the report but not in the House bill or the Senate’s version as we read them. Both
-        chambers ratify the report; the President then signs the budget into law and may veto items.{last && <> Last change {ago(last.at)}.</>}
+        chambers ratify the report; the President then signs the budget into law and may veto items.{BICAM_FINAL
+          ? <> The amounts are fixed, like the House bill’s and the Senate’s; how the team encoded them is in <Link to={`${BICAM_ROOT}/changes`}>every change</Link>.</>
+          : last && <> Last change {ago(last.at)}.</>}
       </p>
     </div>
   );
@@ -392,12 +410,14 @@ function approvalCaption(k: number, c: number, of?: number): string | null {
   if (!a) return null;
   const decided = k ? ` · ${k.toLocaleString()} decided` : '';
   if (of == null) return `${k.toLocaleString()} decided${c ? ` · ${c.toLocaleString()} carried over` : ''}`;
+  // Final: every line is settled, so only the changes are worth a caption.
+  if (BICAM_FINAL) return k ? `${k.toLocaleString()} decided` : null;
   return a >= of ? `✓ all approved${decided}` : `${a.toLocaleString()} of ${of.toLocaleString()} approved${decided}`;
 }
 
 /** The editor's progress under a heading: how many of its lines are approved (decided or carried over). */
 function Progress({ d }: { d: Decided }) {
-  if (!d.t) return null;
+  if (!d.t || (BICAM_FINAL && !d.k)) return null;
   const all = d.k + d.c >= d.t;
   return <span className={`bc-who bc-progress ${all ? 'all' : ''}`}>{approvalCaption(d.k, d.c, d.t) ?? `0 of ${d.t.toLocaleString()} approved`}</span>;
 }
@@ -444,7 +464,7 @@ function TopBar() {
           // the ceiling, and how many lines are decided.
           const pub = prog.reduce((a, d) => a + deptTotal(d, values, true), 0);
           const left = overview.cap - pub;
-          const k = sumDecided(overview.depts.map((x) => deptDecided(x.id, values))).k;
+          const k = overview.depts.reduce((a, x) => a + approvalCounts(x, values).decided, 0);
           return (
             <>
               <div className="bc-total bc-total-bicam">
@@ -455,14 +475,14 @@ function TopBar() {
                 <span className="bc-total-k">{left < 0 ? 'Over the ceiling' : left === 0 ? 'At the ceiling' : 'Under the ceiling'}</span>
                 <span className="bc-total-v" title={`₱${peso(Math.abs(left))}`}>{left === 0 ? '₱0' : short(Math.abs(left))}</span>
               </div>
-              <div className="bc-total">
-                <span className="bc-total-k">Decided so far</span>
+              <div className="bc-total" title={BICAM_FINAL ? 'Lines and projects where the committee report’s amount differs from the House bill’s' : undefined}>
+                <span className="bc-total-k">{BICAM_FINAL ? 'Changed by the conference' : 'Decided so far'}</span>
                 <span className="bc-total-v">{k.toLocaleString()} {k === 1 ? 'line' : 'lines'}</span>
               </div>
               {(() => {
-                const c = sumDecided(overview.depts.map((x) => deptDecided(x.id, values))).c;
+                const c = overview.depts.reduce((a, x) => a + approvalCounts(x, values).carried, 0);
                 return c ? (
-                  <div className="bc-total" title="Lines approved unchanged from where they start: not debated by the conference">
+                  <div className="bc-total" title={BICAM_FINAL ? 'Lines and projects at the House bill’s amount in the committee report' : 'Lines approved unchanged from where they start: not debated by the conference'}>
                     <span className="bc-total-k">Carried over</span>
                     <span className="bc-total-v">{c.toLocaleString()} {c === 1 ? 'line' : 'lines'}</span>
                   </div>
@@ -520,11 +540,18 @@ function TopBar() {
             Starts from the <b>{BASE_LABEL[base]}</b><span className="bc-base-note">(admins switch this)</span>
           </span>
         )}
-        {/* The editor's "Live" pulses; since the conference ended (2026-12-15) the public's says "Up to date", still. */}
-        <span className={`bc-live bc-pulse ${online ? 'on' : 'off'} ${editorView ? '' : 'bc-still'}`}
-          title={online ? `${editorView ? 'Live' : 'Up to date'}: entry #${seq}` : 'Offline: retrying'}>
-          <span className="bc-dot" />{online ? (editorView ? 'Live' : 'Up to date') : 'Offline'}
-        </span>
+        {/* The editor's "Live" pulses; since the conference ended (2026-12-15) the public's said "Up to date"; since the
+            report (2026-12-23) the amounts are fixed: "Final". */}
+        {BICAM_FINAL ? (
+          <span className="bc-live bc-still on" title={`The committee report’s amounts, set on ${overview.final?.set_on ?? '2026-12-23'}`}>
+            <span className="bc-dot" />Final
+          </span>
+        ) : (
+          <span className={`bc-live bc-pulse ${online ? 'on' : 'off'} ${editorView ? '' : 'bc-still'}`}
+            title={online ? `${editorView ? 'Live' : 'Up to date'}: entry #${seq}` : 'Offline: retrying'}>
+            <span className="bc-dot" />{online ? (editorView ? 'Live' : 'Up to date') : 'Offline'}
+          </span>
+        )}
         {!editorView && last && <span className="bc-me">Last change {ago(last.at)}</span>}
         {editorView && me && (
           <span className="bc-me">
@@ -551,12 +578,12 @@ function Files({ onPick }: { onPick?: () => void }) {
           <div className="bc-vol-h">{v.name}</div>
           {v.depts.map((id) => {
             const d = rows.get(id)!;
-            const n = editedCount(id, values, true);
+            const n = BICAM_FINAL ? approvalCounts(d, values).decided : editedCount(id, values, true);
             return (
               <Link key={id} to={paths.dept(id)} className={`bc-file ${on(paths.dept(id))}`} onClick={onPick}>
                 <span className="bc-roman">{d.roman}</span>
                 <span className="bc-file-name">{titleCase(d.name)}{delayedOf(values, id) && <span className="bc-delayed-dot" title={DELAYED_LABEL} aria-label={DELAYED_LABEL} />}</span>
-                {n > 0 && <span className="bc-count" title={`${n} ${editorView ? 'approved' : 'decided'}`}>{n}</span>}
+                {n > 0 && <span className="bc-count" title={`${n} ${BICAM_FINAL ? 'changed by the conference' : editorView ? 'approved' : 'decided'}`}>{n}</span>}
               </Link>
             );
           })}
@@ -571,7 +598,7 @@ function Files({ onPick }: { onPick?: () => void }) {
           </Link>
         ))}
       </div>
-      <Link to={`${paths.root}/approved`} className={`bc-file ${on(`${paths.root}/approved`)}`} onClick={onPick}>Approved so far</Link>
+      <Link to={`${paths.root}/approved`} className={`bc-file ${on(`${paths.root}/approved`)}`} onClick={onPick}>{BICAM_FINAL ? 'Changed by the conference' : 'Approved so far'}</Link>
       <Link to={paths.log} className={`bc-file ${on(paths.log)}`} onClick={onPick}>{editorView ? 'Edit log' : 'Every change'}</Link>
       {recent.length > 0 && (
         <div className="bc-recent">
@@ -675,7 +702,8 @@ function Summary() {
       const lines: string[][] = [csvHead(editorView)];
       for (const [i, d] of o.depts.entries()) {
         setExporting(`${i + 1} of ${o.depts.length}: ${titleCase(d.name)}`);
-        lines.push(...deptCsvRows(await loadDept(d.id), values, editorView));
+        const dd = await loadDept(d.id);
+        lines.push(...deptCsvRows(dd, BICAM_FINAL ? staticValues(dd, finalAt(o)) : values, editorView));
       }
       download(`bettergov-bicam-2027-all-lines.csv`, lines);
     } finally {
@@ -701,7 +729,7 @@ function Summary() {
               “carried over” where it kept it. A total is the whole budget. Congress can’t appropriate more than the NEP’s
               programmed total.
             </p>
-            {sumDecided(o.depts.map((d) => deptDecided(d.id, values))).k === 0 && <p className="bc-notice">No decisions from the bicameral conference yet: every line carries over the {base}’s amount.</p>}
+            {o.depts.reduce((a, d) => a + approvalCounts(d, values).decided, 0) === 0 && <p className="bc-notice">No decisions from the bicameral conference yet: every line carries over the {base}’s amount.</p>}
           </>
         )}
         <div className="bc-actions">
@@ -721,7 +749,7 @@ function Summary() {
               {v.depts.map((id) => {
                 const d = rows.get(id)!;
                 const b = deptTotal(d, values);
-                const n = editedCount(id, values, true);
+                const n = BICAM_FINAL ? approvalCounts(d, values).decided : editedCount(id, values, true);
                 const own = baseFor(values, id);
                 return (
                   <tr key={id} className={id === UNPROGRAMMED ? 'bc-sum-ua' : ''}>
@@ -735,7 +763,7 @@ function Summary() {
                       <td className={`num bc-col-bicam ${n ? '' : 'bc-unset'}`}>{peso(b)}</td>
                       <td className="num"><Diff v={b - d.house} /></td>
                       <td className="num"><Diff v={b - d.senate} /></td>
-                    </>) : (() => { const ac = approvalCounts(id, values); return <PublicCells b={deptTotal(d, values, true)} h={d.house} s={d.senate} k={ac.decided} c={ac.carried} />; })()}
+                    </>) : (() => { const ac = approvalCounts(d, values); return <PublicCells b={deptTotal(d, values, true)} h={d.house} s={d.senate} k={ac.decided} c={ac.carried} />; })()}
                     <td className="num">{n || ''}</td>
                   </tr>
                 );
@@ -754,7 +782,7 @@ function Summary() {
               <td className="num"><Diff v={bicamProg - o.totals.programmed.house} /></td>
               <td className="num"><Diff v={bicamProg - o.totals.programmed.senate} /></td>
             </>) : <PublicCells b={pubProg} h={o.totals.programmed.house} s={o.totals.programmed.senate}
-              k={prog.reduce((a, d) => a + approvalCounts(d.id, values).decided, 0)} c={prog.reduce((a, d) => a + approvalCounts(d.id, values).carried, 0)} bold />}
+              k={prog.reduce((a, d) => a + approvalCounts(d, values).decided, 0)} c={prog.reduce((a, d) => a + approvalCounts(d, values).carried, 0)} bold />}
             <td />
           </tr>
           {(() => {
@@ -771,13 +799,14 @@ function Summary() {
       </table>
       <h3 className="bc-h3">Annexes: the projects</h3>
       <table className="bc-table">
-        <thead><tr><th>Annex</th><th className="num">Projects</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th></tr></thead>
+        <thead><tr><th>Annex</th><th className="num">Projects</th><th className="num">NEP</th><th className="num">House bill</th><th className="num">Senate</th>{BICAM_FINAL && <th className="num bc-col-bicam">Bicam</th>}</tr></thead>
         <tbody>
           {o.annexes.map((a: BAnnex) => (
             <tr key={a.key}>
               <td><Link to={paths.annex(a.key)}>{a.title}</Link> <span className="bc-muted">Senate {a.senate_doc} · House {a.house_doc}</span></td>
               <td className="num">{a.projects.toLocaleString()}</td>
               <td className="num">{peso(a.nep)}</td><td className="num">{peso(a.house)}</td><td className="num">{peso(a.senate)}</td>
+              {BICAM_FINAL && <td className="num bc-col-bicam">{peso(a.bicam)}</td>}
             </tr>
           ))}
         </tbody>
@@ -844,7 +873,7 @@ function visibility(d: BDept, o: ViewOpts, values: Values) {
       }
       return seen;
     };
-    if (walk(a.tree, [{ k: 'agency', l: a.name, n: 0, h: 0, s: 0 }])) show.add(a);
+    if (walk(a.tree, [{ k: 'agency', l: a.name, n: 0, h: 0, s: 0, b: 0 }])) show.add(a);
   }
   // Opening everything that matches: a filter or a search, when that's few enough rows to draw.
   return { show, active, count, auto: (o.filter !== 'all' || !!q) && count <= 1500 };
@@ -867,7 +896,7 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
   /** The Approved page's sections: a filter of their own, and no header or toolbar. */
   fixedFilter?: Filter; embedded?: boolean;
 }) {
-  const { overview, values, paths, editorView, canEdit } = useLive();
+  const { overview, values, paths, editorView, canEdit, loadDept: loadDeptLive } = useLive();
   const [loaded, setLoaded] = useState<{ id: string; dept?: BDept; err?: string } | null>(null);
   const [params, setParams] = useSearchParams();
   const filter = fixedFilter ?? asFilter(params.get('f'));
@@ -879,10 +908,10 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
 
   useEffect(() => {
     let off = false;
-    loadDept(deptId).then((d) => { if (!off) setLoaded({ id: deptId, dept: d }); })
+    loadDeptLive(deptId).then((d) => { if (!off) setLoaded({ id: deptId, dept: d }); })
       .catch((e) => { if (!off) setLoaded({ id: deptId, err: String(e.message ?? e) }); });
     return () => { off = true; };
-  }, [deptId]);
+  }, [deptId, loadDeptLive]);
   const dept = loaded?.id === deptId ? loaded.dept ?? null : null;
   const err = loaded?.id === deptId ? loaded.err ?? null : null;
 
@@ -1047,7 +1076,7 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
             const d = focus ? annexPublic(dept, focus, values, base)
               : dept.agencies.flatMap((a) => a.tree).reduce((acc, n) => { const x = nodePublic(n, values, base, pcache); return { b: acc.b + x.b, k: acc.k + x.k, c: acc.c + x.c, t: acc.t + x.t }; }, { b: 0, k: 0, c: 0, t: 0 });
             return (<>
-              <span className="bc-dept-bicam"><b>Bicam</b> {peso(d.b)} <span className="bc-muted">({approvalCaption(d.k, d.c, d.t) ?? 'none approved yet'})</span></span>
+              <span className="bc-dept-bicam"><b>Bicam</b> {peso(d.b)} <span className="bc-muted">({approvalCaption(d.k, d.c, d.t) ?? (BICAM_FINAL ? 'unchanged from the House bill' : 'none approved yet')})</span></span>
               <span><b>vs House</b> <Diff v={d.b - totals.h} /></span><span><b>vs Senate</b> <Diff v={d.b - totals.s} /></span>
             </>);
           })()}
@@ -1069,6 +1098,8 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
         )}
         {canEdit ? (
           <p className="bc-note bc-keys">Every amount starts at the {BASE_LABEL[base]}’s. <b>NEP</b>, <b>House</b> or <b>Senate</b> applies that version’s amount, or type one (pesos, or 1.5B, 250M, +5M; Enter saves and goes to the next line, ↑ ↓ move, Esc puts it back). Then tick <b>Approve</b>: <b>only approved amounts are public</b>; until then a line is a draft. Changing an approved amount takes its approval away until it’s approved again. <b>Carry over</b> on an agency or heading approves every pending line under it at its starting amount, as carried over (not debated).</p>
+        ) : !editorView && BICAM_FINAL ? (
+          <p className="bc-note bc-keys">Every bicam amount is the bicameral conference committee report’s: <span className="bc-decided-key">highlighted</span> where the conference changed the {BASE_LABEL[base]}’s amount; the rest it carried over unchanged. A total adds up its lines.</p>
         ) : !editorView && (
           <p className="bc-note bc-keys">A bicam amount in <span className="bc-unset">grey</span> is pending: it carries over the {BASE_LABEL[base]}’s amount until the conference acts on it. In black, it’s approved: <span className="bc-decided-key">highlighted</span> where the bicameral conference decided it, “carried over” where it was approved unchanged. A total is the whole amount as it stands.</p>
         )}
@@ -1100,24 +1131,31 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
  */
 function ApprovedView() {
   const { overview, values, paths, editorView } = useLive();
-  const [mode, setMode] = useState<'approved' | 'decided' | 'carried'>('approved');
+  // Since the bicam is final every item is approved: the page opens on what the conference changed.
+  const [mode, setMode] = useState<'approved' | 'decided' | 'carried'>(BICAM_FINAL ? 'decided' : 'approved');
   const o = overview!;
   const rows = o.depts
-    .map((d) => ({ d, ...approvalCounts(d.id, values) }))
+    .map((d) => ({ d, ...approvalCounts(d, values) }))
     .filter((r) => (mode === 'decided' ? r.decided : mode === 'carried' ? r.carried : r.decided + r.carried) > 0);
   const tot = rows.reduce((a, r) => ({ decided: a.decided + r.decided, carried: a.carried + r.carried }), { decided: 0, carried: 0 });
   return (
     <div className="bc-approved">
       <div className="bc-view-head">
-        <div className="bc-crumbs"><Link to={paths.root}>General Summary</Link> › Approved so far</div>
-        <h2>Approved so far</h2>
-        <p className="bc-note">
+        <div className="bc-crumbs"><Link to={paths.root}>General Summary</Link> › {BICAM_FINAL ? 'Changed by the conference' : 'Approved so far'}</div>
+        <h2>{BICAM_FINAL ? 'Changed by the conference' : 'Approved so far'}</h2>
+        {BICAM_FINAL ? (
+          <p className="bc-note">
+            Every line and project where the committee report’s amount differs from the House bill’s, department by department,
+            in the bill’s grouping: {tot.decided.toLocaleString()} <b>decided</b>; the other {tot.carried.toLocaleString()} are <b>carried over</b> at
+            the House bill’s amount.
+          </p>
+        ) : <p className="bc-note">
           Every line {editorView ? 'the encoders approved' : 'BetterGov’s encoders approved'}, department by department, in the bill’s grouping:
           <b> decided</b> by the bicameral conference, or <b>carried over</b> unchanged where the conference didn’t debate it.
           {' '}{tot.decided.toLocaleString()} decided and {tot.carried.toLocaleString()} carried over so far.
-        </p>
+        </p>}
         <div className="bc-filters" role="group" aria-label="Show">
-          {([['approved', 'All approved'], ['decided', 'Decided'], ['carried', 'Carried over']] as const).map(([k, l]) => (
+          {(BICAM_FINAL ? [['decided', 'Decided'], ['carried', 'Carried over']] as const : [['approved', 'All approved'], ['decided', 'Decided'], ['carried', 'Carried over']] as const).map(([k, l]) => (
             <button key={k} type="button" className={`bc-filter ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)}>{l}</button>
           ))}
         </div>
@@ -1431,10 +1469,15 @@ function ItemPanel({ x, label, dept, base, onClose }: { x: BItem; label: string;
           <div><dt>NEP</dt><dd>{peso(x.n)}</dd></div>
           <div><dt>House bill</dt><dd>{peso(x.h)}</dd></div>
           <div><dt>Senate</dt><dd>{peso(x.s)}</dd></div>
-          <div className="bc-dept-bicam"><dt>Bicam</dt><dd>{editorView || entry?.value != null ? peso(v) : '— pending'}</dd></div>
+          <div className="bc-dept-bicam"><dt>Bicam</dt><dd>{BICAM_FINAL || editorView || entry?.value != null ? peso(v) : '— pending'}</dd></div>
         </dl>
         <p className="bc-muted">
-          {entry?.value != null
+          {BICAM_FINAL
+            ? (v !== x.h
+              ? (x.h ? <>The committee report’s amount: the conference changed the House bill’s ({peso(x.h)}).</>
+                : <>The committee report’s amount; the House bill didn’t have it.</>)
+              : <>The committee report’s amount: the House bill’s, carried over unchanged.</>)
+            : entry?.value != null
             ? <>{entry.name ? `Set by ${entry.name}` : 'Changed in the bicameral conference'}, {new Date(entry.at).toLocaleString('en-PH')}.</>
             : editorView ? <>Unchanged so far: the {BASE_LABEL[base]}’s amount ({peso(startOf(x, base))}).</>
               : <>Pending: the bicameral conference hasn’t decided it yet.</>}

@@ -30,8 +30,13 @@
  *     in `bicam_editors` reads everything (names, notes; never cached) and writes.
  * Emails and member ids are never returned. Locally, BICAM_DEV_EDITOR in .dev.vars (a name) makes a request with
  * `Authorization: Bearer dev` an admin with that name, for trying the editor without Clerk; never set it on the Worker.
+ *
+ * **Since 2026-12-23 the bicam is final** (BICAM_FINAL, src/lib/bicam.ts): its amounts are static data, like the House
+ * bill's and the Senate's (scripts/bicam/final-2027.json, frozen from this log). The log stays readable, as the history
+ * of how the amounts were encoded; writes answer 410. A correction now goes into final-2027.json and the static files.
  */
 import { fail, login, memberFor, message, missingTable, reply, type ReviewEnv } from "./hgab-reviews";
+import { BICAM_FINAL } from "../lib/bicam";
 
 export type BicamEnv = ReviewEnv & { BICAM_DEV_EDITOR?: string };
 
@@ -349,6 +354,9 @@ export async function handleBicam(request: Request, env: BicamEnv, url: URL, ctx
       return reply({ editor: true, admin: ed.admin, name: ed.name });
     }
     if (method !== "POST" || !["edit", "undo", "settings", "bulk"].includes(route)) return fail(404, "not_found", "No such bicam route.");
+    if (BICAM_FINAL) {
+      return fail(410, "bicam_final", "The bicam is final: its amounts are the committee report's, fixed in the static data like the House bill's and the Senate's. The log is kept as history; it takes no more entries.");
+    }
     const ed = await editor(request, env, url);
     if (ed instanceof Response) return ed;
     if (route === "edit") return await edit(request, env, fy, ed);

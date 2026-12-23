@@ -1,11 +1,14 @@
 /**
- * The bicameral conference encoder (`/bicam/2027`): every line of the FY2027 budget with its NEP, House bill and Senate
- * amounts, and the bicameral amount the team encodes, live, line by line and project by project.
+ * The bicameral conference (`/bicam/2027`): every line of the FY2027 budget with its NEP, House bill, Senate and
+ * bicameral amounts, line by line and project by project.
  *
  * Static data (R2 `bicam/2027/`, scripts/bicam/build_bicam.py): `overview.json` (the files: volumes, departments,
- * annexes, totals) and `d/<dept>.json` (one department's tree). Live data (D1, src/worker/bicam.ts): the edit log; an
- * item's bicameral amount is its newest entry's, else the starting version's amount (the House bill's or the Senate's,
- * a setting). Integer pesos throughout.
+ * annexes, totals) and `d/<dept>.json` (one department's tree). **Since 2026-12-23 the bicam is final** (`BICAM_FINAL`):
+ * every amount is the committee report's, in the static data like the House bill's and the Senate's (`b` on every line,
+ * project and heading, `bicam` on agencies, departments and annexes; scripts/bicam/add_final.py). Before, the team
+ * encoded it live: D1's edit log (src/worker/bicam.ts), an item's amount its newest entry's, else the starting
+ * version's. The log stays as the history of how it was encoded; `staticValues` gives the page and the API the same
+ * shape from the static amounts. Integer pesos throughout.
  */
 import { dataUrl } from './data-url';
 
@@ -16,6 +19,12 @@ export const BICAM_EDITOR_ROOT = `${BICAM_ROOT}/editor`;
 /** "Live Bicam" while the conference sat; "Bicam" since it ended (Jason, 2026-12-15). */
 export const BICAM_TITLE = 'Bicam';
 export const BICAM_API = `/api/bicam/${BICAM_FY}`;
+/**
+ * The bicam is final (2026-12-23; Jason: "instead of edit entries it can now be hardcoded the same way with our house,
+ * senate, versions ... This makes our bicam static from now on instead of relying on bicam_logs"): amounts come from
+ * the static data, the pages don't poll the log, and the editor doesn't write.
+ */
+export const BICAM_FINAL = true;
 const BASE = `bicam/${BICAM_FY}`;
 
 export type Base = 'house' | 'senate';
@@ -37,6 +46,8 @@ export interface BLine {
   n: number;
   h: number;
   s: number;
+  /** The bicameral amount: the committee report's (scripts/bicam/add_final.py). */
+  b: number;
   /** House bill page: [document, PDF page, printed page, line]. */
   p?: [string, number, number, number];
   /** NEP page: [document, PDF page, printed page]. */
@@ -70,6 +81,7 @@ export interface BProject {
   n: number;
   h: number;
   s: number;
+  b: number;
   /** In the Senate's version: unchanged, renamed, raised, reduced, cut, added, restored (from the NEP), nep_only. */
   st?: string;
   r?: string;
@@ -93,6 +105,7 @@ export interface BNode {
   n: number;
   h: number;
   s: number;
+  b: number;
   c?: BNode[];
   x?: BItem[];
   new?: 1;
@@ -100,15 +113,17 @@ export interface BNode {
   pj?: 1;
 }
 
-export interface BAgency { id: string; no: string | null; name: string; nep: number; house: number; senate: number; new?: 1 }
+export interface BAgency { id: string; no: string | null; name: string; nep: number; house: number; senate: number; bicam: number; new?: 1 }
 export interface BDept {
   id: string; roman: string; name: string; volume: string; nep: number; house: number; senate: number;
+  /** The committee report's total; `decided` items whose amount differs from the House bill's, `carried` the rest. */
+  bicam: number; decided: number; carried: number;
   lines: number; projects: number; agencies: (BAgency & { tree: BNode[] })[];
 }
 export interface BDeptRow extends Omit<BDept, 'agencies'> { bytes: number; agencies: BAgency[] }
 export interface BAnnex {
   key: string; title: string; dept: string; senate_doc: string; house_doc: string; projects: number;
-  nep: number; house: number; senate: number; status: Record<string, number>;
+  nep: number; house: number; senate: number; bicam: number; status: Record<string, number>;
 }
 export interface BOverview {
   schema: 1;
@@ -117,7 +132,9 @@ export interface BOverview {
   senate: { key: string; label: string; date: string; documents: { key: string; role: string; title: string }[] };
   /** The NEP's programmed total: Congress can't appropriate more than the President proposes. */
   cap: number;
-  totals: { programmed: Record<'nep' | 'house' | 'senate', number>; unprogrammed: Record<'nep' | 'house' | 'senate', number> };
+  totals: { programmed: Record<'nep' | 'house' | 'senate' | 'bicam', number>; unprogrammed: Record<'nep' | 'house' | 'senate' | 'bicam', number> };
+  /** Since the bicam is final: where its amounts come from, and the edit log they were frozen from. */
+  final?: { source: string; set_on: string; log: { seq: number; at: string } };
   volumes: { key: string; name: string; depts: string[] }[];
   annexes: BAnnex[];
   depts: BDeptRow[];
@@ -136,6 +153,24 @@ async function getJson<T>(path: string): Promise<T> {
 }
 export const loadOverview = () => getJson<BOverview>('overview.json');
 export const loadDept = (id: string) => getJson<BDept>(`d/${id}.json`);
+
+/** When the bicam's amounts were set: the last entry of the edit log they were frozen from. */
+export const finalAt = (o: BOverview | null | undefined) => o?.final?.log.at ?? '2026-12-23T06:12:28.000Z';
+/**
+ * A department's static amounts in the shape the page and the API read (an item's "newest entry"): every line and
+ * project at the committee report's amount, decided where it differs from the House bill's, carried over where it's the
+ * same. A line its projects set has none of its own: it follows them, as it did in the log.
+ */
+export function staticValues(dept: BDept, at: string): Values {
+  const m: Values = new Map();
+  for (const a of dept.agencies) {
+    for (const { x } of walkItems(a.tree)) {
+      if (!isProject(x) && x.pj?.length) continue;
+      m.set(x.id, { seq: 0, item: x.id, dept: dept.id, value: x.b, approved: x.b !== x.h ? 1 : 2, text: null, nep: x.n, house: x.h, senate: x.s, at });
+    }
+  }
+  return m;
+}
 
 export const UNPROGRAMMED = 'unprogrammed-appropriations';
 
@@ -377,7 +412,10 @@ export function nodePublic(node: BNode, values: Values, base: Base, cache: WeakM
  * carries its item's House and Senate amounts, so any starting version works.
  */
 /** A department's approvals from the log alone: decided by the conference, and carried over. */
-export function approvalCounts(dept: string, values: Values): { decided: number; carried: number } {
+export function approvalCounts(d: string | { id: string; decided?: number; carried?: number }, values: Values): { decided: number; carried: number } {
+  // A department row of the static data counts them itself (the bicam is final).
+  if (typeof d !== 'string' && d.decided != null) return { decided: d.decided, carried: d.carried ?? 0 };
+  const dept = typeof d === 'string' ? d : d.id;
   let decided = 0; let carried = 0;
   for (const v of values.values()) {
     if (v.dept !== dept || v.value == null || v.item.startsWith('set:')) continue;
@@ -386,7 +424,9 @@ export function approvalCounts(dept: string, values: Values): { decided: number;
   return { decided, carried };
 }
 
-export function deptTotal(d: { id: string; house: number; senate: number }, values: Values, approvedOnly = false): number {
+export function deptTotal(d: { id: string; house: number; senate: number; bicam?: number }, values: Values, approvedOnly = false): number {
+  // The static data's (the bicam is final).
+  if (BICAM_FINAL && d.bicam != null) return d.bicam;
   const base = baseFor(values, d.id);
   let t = base === 'house' ? d.house : d.senate;
   for (const v of values.values()) {

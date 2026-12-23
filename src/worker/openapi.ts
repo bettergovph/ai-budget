@@ -893,9 +893,9 @@ const BICAM_PATHS = {
       operationId: "getBicam2027Overview",
       summary: "Bicam overview",
       description:
-        "The FY2027 budget in the bicameral conference as it stands: programmed and unprogrammed totals for the NEP, the " +
-        "House bill, the Senate's version and the bicam; the bicam against the NEP's ceiling; how many lines are decided; " +
-        "every department's totals and id; the project annexes.",
+        "The FY2027 budget as the bicameral conference settled it (the committee report, final): programmed and " +
+        "unprogrammed totals for the NEP, the House bill, the Senate's version and the bicam; the bicam against the NEP's " +
+        "ceiling; how many lines the conference changed; every department's totals and id; the project annexes.",
       responses: { "200": bicamOk("OK"), "503": errorResponse },
     },
   },
@@ -905,11 +905,11 @@ const BICAM_PATHS = {
       operationId: "getBicam2027Department",
       summary: "One department, line by line",
       description:
-        "Every line and project of one department with its NEP, House bill, Senate and bicam amounts, whether the " +
-        "conference decided it, its headings and PDF pages.",
+        "Every line and project of one department with its NEP, House bill, Senate and bicam (committee report) amounts, " +
+        "whether the conference changed it from the House bill (decided), its headings and PDF pages.",
       parameters: [
         { name: "id", in: "path", required: true, schema: { type: "string" }, description: "Department id, e.g. department-of-health" },
-        { name: "decided", in: "query", schema: { type: "boolean" }, description: "Only decided (true) or undecided (false) lines" },
+        { name: "decided", in: "query", schema: { type: "boolean" }, description: "Only lines the conference changed from the House bill (true, decided) or carried over (false)" },
         { name: "differ", in: "query", schema: { type: "string", enum: ["nep-house", "house-senate"] }, description: "Only lines where these two versions differ" },
         { name: "q", in: "query", schema: { type: "string" }, description: "Words in the headings, a project's title, office or region" },
         { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 5000, default: 500 } },
@@ -922,8 +922,8 @@ const BICAM_PATHS = {
     get: {
       tags: ["bicam-2027"],
       operationId: "listBicam2027Changes",
-      summary: "The conference's decisions, newest first",
-      description: "Every decision as approved (and every withdrawn one), newest first.",
+      summary: "How the decisions were encoded (history), newest first",
+      description: "History: every decision as BetterGov's encoders approved it (and every withdrawn one), newest first, ending with the committee report's amounts on 2026-12-23. The amounts are final.",
       parameters: [
         { name: "department", in: "query", schema: { type: "string" }, description: "Department id" },
         { name: "since", in: "query", schema: { type: "integer", minimum: 0 }, description: "Only changes after this seq" },
