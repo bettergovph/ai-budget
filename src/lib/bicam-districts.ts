@@ -99,7 +99,19 @@ export interface BicamPlaced extends BicamTally {
   put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number;
   /** One tally per status (files built before 2026-12-23 evening have none). */
   status?: Record<HouseStatus, BicamTally>;
+  /**
+   * Who carries them out: the district office (any DEO) or the DPWH Central Office. A project is placed by the place its
+   * title names, so a Central Office project can be placed in a district. The two add up to the district's figures.
+   */
+  by_office?: Record<PlacedOffice, BicamTally>;
 }
+/** A placed project's office: a district engineering office, or the Central Office. */
+export const PLACED_OFFICES = ['deo', 'central'] as const;
+export type PlacedOffice = (typeof PLACED_OFFICES)[number];
+export const PLACED_OFFICE_WORDS: Record<PlacedOffice, { label: string; plain: string }> = {
+  deo: { label: 'District office', plain: 'Carried out by a DPWH district engineering office' },
+  central: { label: 'Central Office', plain: 'Carried out by the DPWH Central Office; placed here by the place its title names' },
+};
 
 export interface BicamDistrictsFile {
   schema: 1;
@@ -194,10 +206,10 @@ export const layoutOf = (params: URLSearchParams): BicamLayout => (params.get('l
 
 /** What a list is ordered by: region (then name), name, or a figure. `tsort`/`tdir` in the address, apart from the
  * District Engineering Offices cards' own `sort`. */
-export type ListSortKey = 'region' | 'name' | 'rows' | 'house' | 'senate' | 'bicam' | 'change' | 'put_back' | 'left_out' | 'added';
+export type ListSortKey = 'region' | 'name' | 'rows' | 'house' | 'senate' | 'bicam' | 'change' | 'put_back' | 'left_out' | 'added' | 'deo' | 'central';
 export type ListDir = 'asc' | 'desc';
 export interface ListSort { key: ListSortKey; dir: ListDir }
-const SORT_KEYS: readonly ListSortKey[] = ['region', 'name', 'rows', 'house', 'senate', 'bicam', 'change', 'put_back', 'left_out', 'added'];
+const SORT_KEYS: readonly ListSortKey[] = ['region', 'name', 'rows', 'house', 'senate', 'bicam', 'change', 'put_back', 'left_out', 'added', 'deo', 'central'];
 export const DEFAULT_LIST_SORT: ListSort = { key: 'region', dir: 'asc' };
 /** A column's first click: names A to Z, figures largest first. */
 export const firstDir = (key: ListSortKey): ListDir => (key === 'region' || key === 'name' ? 'asc' : 'desc');
@@ -207,7 +219,8 @@ export function listSortOf(params: URLSearchParams): ListSort {
   return { key, dir };
 }
 /** The sort menu: the orders a reader asks for most. A column header can set any other. */
-export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; offices?: boolean }> = [
+/** `offices`: the District Engineering Offices list only; `placed`: the Legislative Districts list only. */
+export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; offices?: boolean; placed?: boolean }> = [
   { key: 'region', dir: 'asc', label: 'Region' },
   { key: 'bicam', dir: 'desc', label: 'Largest bicam amount' },
   { key: 'change', dir: 'desc', label: 'Biggest increase from the House bill' },
@@ -215,15 +228,17 @@ export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; office
   { key: 'put_back', dir: 'desc', label: 'Most budget put back' },
   { key: 'left_out', dir: 'desc', label: 'Most budget left out' },
   { key: 'added', dir: 'desc', label: 'Most budget not in the House bill', offices: true },
+  { key: 'deo', dir: 'desc', label: 'Largest district office amount (bicam)', placed: true },
+  { key: 'central', dir: 'desc', label: 'Largest Central Office amount (bicam)', placed: true },
   { key: 'name', dir: 'asc', label: 'Name' },
 ];
 export const LIST_SORT_COLUMNS: Record<ListSortKey, string> = {
   region: 'Region', name: 'Name', rows: 'Projects', house: 'House bill', senate: 'Senate', bicam: 'Bicam', change: 'Change',
-  put_back: 'Put back', left_out: 'Left out', added: 'Not in the House bill',
+  put_back: 'Put back', left_out: 'Left out', added: 'Not in the House bill', deo: 'District office (bicam)', central: 'Central Office (bicam)',
 };
 
 /** A list row's figures: a district's placed projects, or an office group's projects. */
-export interface ListFigures extends BicamTally { put_back_php: number; left_out_php: number; added_php?: number }
+export interface ListFigures extends BicamTally { put_back_php: number; left_out_php: number; added_php?: number; by_office?: Record<PlacedOffice, BicamTally> }
 export function listMetric(f: ListFigures | null, key: ListSortKey): number | null {
   if (!f) return null;
   switch (key) {
@@ -235,6 +250,8 @@ export function listMetric(f: ListFigures | null, key: ListSortKey): number | nu
     case 'put_back': return f.put_back_php;
     case 'left_out': return f.left_out_php;
     case 'added': return f.added_php ?? null;
+    case 'deo': return f.by_office?.deo.bicam_php ?? null;
+    case 'central': return f.by_office?.central.bicam_php ?? null;
     default: return null;
   }
 }

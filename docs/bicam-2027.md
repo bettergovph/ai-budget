@@ -599,7 +599,11 @@ bill; no office) are held out here too, so each office's House figure equals the
 
 Also `deo`, `residual` (Central Office, regional offices, unmatched, office change, no office), `total`, `regions` and
 `placed` (projects placed in each legislative district by `locations.json`, House bill rows only, with a `status` tally
-per House bill status, checked to add up to the district's totals). Checks: each office's
+per House bill status and a `by_office` tally, `deo` (any district engineering office) and `central` (the Central
+Office), both checked to add up to the district's totals; the build stops if a regional office project is ever placed).
+A project is placed by the place its title names, whoever carries it out, so Central Office projects are placed too:
+12,235 district office projects (₱161.6B in the bicam report) and 2,887 Central Office projects (₱287.2B) of the 15,122
+placed. Checks: each office's
 House bill figure = the index's `fy2027.hgab3_php`; each residual = the index's; offices + residual = the program =
 `report.json` (House and bicam). Totals: on cards House ₱174.83B → Senate ₱151.67B → bicam ₱192.15B; 2,741 put back
 (₱35.40B), 340 left out (₱5.43B), 1,233 not in the House bill (₱22.37B).
@@ -636,3 +640,8 @@ initials when there is no portrait).
   card or a row (a link to one district draws every card), `#region-<key>` on a region's heading when the list is by
   region. The Legislative list's sidebar gives each district's placed projects' bicam amount (`figure="placed"`, worded
   by the site's `placedAmountLabel`, "2027 Bicam").
+- The Legislative list splits each district's projects by office (Jason: "Our list-legislative has the district and the
+  central office combined, can we separate their columns and just add the total for both"): the table's "By office,
+  bicam" columns (District office, Central Office: the bicam amount and the projects under it, each sortable, `tsort=deo`
+  / `central`) before "Both offices" (the old columns, the two added); a card's "By office, bicam" line under House bill
+  → Bicam; the line above the list and the district page's placed section give the split too.

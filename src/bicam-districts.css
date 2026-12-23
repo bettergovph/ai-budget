@@ -46,7 +46,7 @@
 .bdx-dt .bdx-dt-districts { margin: 0; padding: 0; list-style: none; }
 .bdx-dt .bdx-dt-districts li + li { margin-top: 2px; }
 /* A row's districts one per line: the representative's face, the district, and the representative under it. */
-.bdx-who { display: flex; align-items: center; gap: 8px; min-width: 180px; }
+.bdx-who { display: flex; align-items: center; gap: 8px; min-width: 164px; }
 .bdx-who-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .bdx-dt th[scope='row'] .bdx-who-body small { display: block; font-size: 11.5px; font-weight: 400; }
 .bdx-dt .bdx-face { width: 28px; height: 28px; }
@@ -64,6 +64,15 @@
 .bdx-dt thead th.num button { justify-content: flex-end; }
 .bdx-dt thead th:last-child button { max-width: 72px; }
 .bdx-dt .hgab-dt-none, .bdx-dt .bdx-none { color: var(--ink-3, #6b7385); }
+/* The Legislative table's two header rows: "By office, bicam" (district office, Central Office) and "Both offices". */
+.bdx-dt thead tr.bdx-dt-groups th { padding-bottom: 2px; }
+.bdx-dt thead th.bdx-dt-group { text-align: center; border-bottom: 1px solid var(--rule); font-size: 10px; letter-spacing: 0.08em; }
+.bdx-dt td.bdx-dt-by { background: color-mix(in srgb, var(--paper-3, #eef0f4) 55%, transparent); }
+/* A placed card's split by office, under its project count. */
+.bdx-card-split { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.bdx-card-split .bdx-card-split-k { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3, #6b7385); }
+.bdx-card-split strong { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bdx-card-split small { margin-left: 5px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3, #6b7385); }
 .bdx-card-count { margin: 0 0 2px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3, #6b7385); }
 .bdx-region-head { margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
 .bdx-region-head small { margin-left: 8px; letter-spacing: 0; text-transform: none; color: var(--ink-3, #6b7385); }

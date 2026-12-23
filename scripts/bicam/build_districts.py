@@ -18,7 +18,8 @@ office:
 - `residual`: the budget on no district card, as the House index splits it (Central Office, regional offices, offices we
   could not place, office change, no office); it ties out to the program and the program to report.json.
 - `regions`: each region's offices counted once. `placed`: House bill projects placed in a legislative district
-  (data/hgab/2027/locations.json).
+  (data/hgab/2027/locations.json), each district's split by who carries them out (`by_office`: its district office or
+  the Central Office; the two add up to the district's figures).
 
 Integer pesos; the build stops on any check that fails.
 
@@ -193,7 +194,9 @@ def main():
     ensure(sum(v["house_php"] for v in regions.values()) == deo["house_php"], "regions do not add up to the offices")
     ensure(sum(v["bicam_php"] for v in regions.values()) == deo["bicam_php"], "regions do not add up to the offices (bicam)")
 
-    # House bill projects placed in a legislative district (locations.json), for the Legislative Districts view.
+    # House bill projects placed in a legislative district (locations.json), for the Legislative Districts view. A project
+    # is placed by the place its title names, whoever carries it out, so a district's projects split by office: its district
+    # office (any DEO, `deo`) or the Central Office (`central`). No regional office project is placed (checked below).
     L = json.load(open(f"{hgab}/locations.json"))
     dist_of = {x["id"]: x["district"] for x in L["lines"] if x.get("district")}
     placed = {}
@@ -202,9 +205,12 @@ def main():
         if not d:
             continue
         p = placed.setdefault(d, {"rows": 0, "house_php": 0, "senate_php": 0, "bicam_php": 0, "put_back_rows": 0, "put_back_php": 0,
-                                  "left_out_rows": 0, "left_out_php": 0, "status": {s: tally() for s in HOUSE_STATUSES}})
+                                  "left_out_rows": 0, "left_out_php": 0, "status": {s: tally() for s in HOUSE_STATUSES},
+                                  "by_office": {"deo": tally(), "central": tally()}})
+        ensure(not (r["office"] and "Regional Office" in r["office"]), f"a regional office project is placed in {d}: give it its own column")
         add(p, r)
         add(p["status"][r["st"]], r)
+        add(p["by_office"]["central" if r["office"] == "Central Office" else "deo"], r)
         if r["st"] == "put_back":
             p["put_back_rows"] += 1
             p["put_back_php"] += int(r["bicam_php"])
@@ -216,6 +222,7 @@ def main():
     for d, p in placed.items():
         for k in ("rows", "house_php", "senate_php", "bicam_php"):
             ensure(sum(t[k] for t in p["status"].values()) == p[k], f"{d}: placed statuses do not add up ({k})")
+            ensure(sum(t[k] for t in p["by_office"].values()) == p[k], f"{d}: placed district office + Central Office do not add up ({k})")
 
     try:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -246,7 +253,9 @@ def main():
     b = lambda v: f"₱{v / 1e9:.1f}B"  # noqa: E731
     print(f"districts: {len(by_office)} offices, House {b(deo['house_php'])} → bicam {b(deo['bicam_php'])} on cards; "
           f"on no card House {b(total['house_php'] - deo['house_php'])} → bicam {b(total['bicam_php'] - deo['bicam_php'])}; "
-          f"{len(placed)} districts with placed projects", file=sys.stderr)
+          f"{len(placed)} districts with placed projects ("
+          + ", ".join(f"{k} {sum(p['by_office'][k]['rows'] for p in placed.values()):,} projects ₱{sum(p['by_office'][k]['bicam_php'] for p in placed.values()) / 1e9:.1f}B bicam"
+                      for k in ("deo", "central")) + ")", file=sys.stderr)
 
 
 if __name__ == "__main__":
