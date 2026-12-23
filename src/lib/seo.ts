@@ -230,13 +230,13 @@ export function pageMeta(pathname: string): PageMeta {
     };
   }
 
-  // The landing page (BudgetOverview.tsx, 2026-12-10): the 2027 budget's story so far.
+  // The landing page (BudgetOverview.tsx): the People's Budget Portal, built on the bicam report since 2026-12-23.
   if (p === "/" || p === "/overview") {
     return {
-      title: `The 2027 Philippine Budget So Far — from the NEP to the Bicameral Conference · ${SITE}`,
+      title: `The People's Budget Portal — the 2027 Philippine Budget as Congress Ratified It · ${SITE}`,
       description:
-        "The FY 2027 national budget, stage by stage: the President's ₱7.20 trillion proposal, the House hearings, the House bill, " +
-        "the Senate's versions through third reading, and what the bicameral conference settled in its committee report, department by department and project by project.",
+        "Where the FY 2027 national budget goes, as the bicameral conference committee report Congress ratified has it: its total, " +
+        "its largest departments, what the conference decided, and how it got there from the President's proposal, the House bill and the Senate's version.",
     };
   }
   if (p === "/2027" || p === "/2027/overview") {

@@ -146,26 +146,41 @@ Newest work is listed last within each area. PR numbers are on [bettergovph/ai-b
 - Multi-purpose buildings (`/gaa/multi-purpose`: budget by year, `/map`, `/nep-vs-house-bill`, `/per-person`, `/documents`) and flood control (`/gaa/flood-control`) moved here from `/hgab/2027/…` on 2026-11-23 (Jason: "Next is we move the MPBs as well, Flood Control there as well"), same branch. They are a dropdown and a tab in the Infrastructure tabs (the GAA tabs until 2026-12-01) and left the House bill nav. The old addresses, which posters print, answer 301 from the Worker and redirect in the app (`src/lib/moved-pages.ts`, `npm run test:moved-pages`); add any further move there. The pages keep their files, data paths (`hgab/2027/mpb-years/`, `flood-compare/`, …) and look; only the masthead and the breadcrumb (`HgabHero section="gaa"`) changed.
 - Known quirk: the department extract files special purpose funds under department 01. So `/d/01` shows Congress at about ₱294B (FY2020), while the Explorer shows ₱27B. The chart carries a note; this is not fixed upstream.
 
-### The landing page: the 2027 budget's story so far (`/`, 2026-12-10)
+### The landing page: the People's Budget Portal (`/`, 2026-12-10; rebuilt on the bicam 2026-12-23)
 
-Jason: "Let's create a new landing page "Overview" as we prepare for the Bicam. Make it a storytelling page to go
-through the highlights and progress of the budget. Then reverse the order of the menu to Overview | Senate 2027 | House
-2027 | NEP 2027. Make it very thorough." `src/pages/BudgetOverview.tsx` (styles `src/budget-overview.css`) at `/`
-(`/overview` redirects there; the NEP's own overview stays at `/2027/overview`, its canonical no longer `/`). Six
-chapters: the NEP, the House hearings, the House bill, the Senate's versions, what the bicameral conference has to
-settle (departments that differ, DPWH projects in one version only, foreign-assisted, aid programs, provisions), and
-where to follow it. No data of its own: it reads the NEP index and hearings index (Worker API), the House bill's
-`explorer/summary.json`, `overview.json` (`candidate_changes`) and `fap.json`, `hgab-redflags.ts`, and the Senate's
-`versions.json`, current `overview.json` and `departments.json`, `compare/fap.json` and `compare/redflags.json`; each
-chapter renders when its files are in. Top nav (SiteHeader.tsx, and the drawer): Overview, Senate 2027, House Bill 2027,
-NEP 2027, then the rest; ten tabs keep one row down to 1,100px. When the bicameral conference reports, add it as a
-chapter and move the stage strip (budget-stage.ts). Since the committee report (2026-12-23, Jason: "The overview needs
-updating as well to include the bicam"), chapter 5 reads `bicam/2027/report.json`: "The conference settles one budget,
-and keeps the President's total" (the NEP's new appropriations to the peso; the lede says most of the rest of the NEP's
-₱7.20T is automatic appropriations, outside the bill), whose amount the report took where the chambers differ, the
-departments changed from the NEP, DPWH in all four versions, and the twelve departments furthest from the NEP with the
-House bill and Senate columns beside them. The NEP's unprogrammed is `NEP_UNPROGRAMMED` (₱111,984,494,000, the NEP's
-printed amount; our NEP data has none).
+`src/pages/BudgetOverview.tsx` (styles `src/budget-overview.css`) at `/` (`/overview` redirects there; the NEP's own
+overview stays at `/2027/overview`). It began as a six-chapter story, NEP to bicam (Jason, 2026-12-10: "Make it a
+storytelling page ... Make it very thorough"). Since 2026-12-23 it is built on the version Congress ratified (Jason:
+"having old sections and their numbers may find it confusing for 1st time visitors ... We want them to focus on the bicam
+version. Perhaps just write the story and just have the old versions expand. So we can compress it and just make it
+graphical"):
+
+- **Hero:** a one-row notice strip (where the budget is: ratified, with the President to sign; rewrite it when
+  `current` moves in `budget-stage.ts`), the title "The People's Budget Portal" (was "National Budget 2027"; the social
+  card `public/og.png` says the same), one subtitle line, and the call to action "See the Bicam version" (the Browser,
+  `/bicam/2027`). No paragraph and no chapter chips ("no one reads those anymore").
+- **Where the 2027 budget goes:** the report's total (₱4.61 trillion in new appropriations, programmed and unprogrammed;
+  the NEP's ₱7.20T also counts automatic appropriations, outside the bill) and its ten largest departments and funds as
+  bars.
+- **What the conference decided:** whose amount the report took where the House bill and the Senate differed (one bar
+  split in three), DPWH and foreign-assisted projects in the four versions (columns), the departments changed from the
+  NEP, and the DPWH projects neither chamber had (links to `?view=projects&mv=added`).
+- **How it got here:** the stages as one timeline (`<details>` rows). The NEP, hearings, House bill and Senate rows open to
+  what their chapters showed; the bicam row opens to the four-version table (the table view behind the charts); "The
+  President signs" closes it.
+- **Go deeper** (eight cards; the earlier versions are linked from the timeline and the top tabs) and the sources.
+
+No data of its own: `bicam/2027/report.json`, the NEP index and hearings index (Worker API; on a local preview they 500,
+so the NEP row falls back to the report's figure), the House bill's `explorer/summary.json`, `hgab-redflags.ts`, and the
+Senate's `versions.json`, `overview.json` and red-flag file. Each part renders when its files are in. Chart colours: the
+bicam amber (`--bco-bicam`), earlier versions grey; where the House and Senate are told apart, Senate purple and House a
+light blue (the site blue and the purple fail the dataviz palette validator together). The NEP's unprogrammed is
+`NEP_UNPROGRAMMED` (₱111,984,494,000; our NEP data has none).
+
+Top nav (SiteHeader.tsx, and the drawer): Overview, Bicam 2027 (renamed from "Bicam", 2026-12-23), Senate 2027, House
+Bill 2027, NEP 2027, then the rest; the tabs keep one row down to 1,100px. The red "We are not ignorant" strip above the
+masthead was removed on 2026-12-23 (Jason: "We can now also remove the "We are not ignorant" red strip"); the page stays
+at `/hgab/2027/we-are-not-ignorant`.
 
 ### FY2027 NEP microsite (`/2027`)
 

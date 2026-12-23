@@ -1011,13 +1011,18 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>23 December 2026</h3>
 <ul>
-  <li><b>The landing page and the Bicam overview follow the budget from the NEP to the bicam report</b>. The landing
-      page's fifth chapter now has what the bicameral conference settled: the report keeps the NEP's new appropriations to
-      the peso, takes the Senate's amount on 1,256 lines where the chambers differ and the House bill's on 258, and ends 37
-      of 43 departments and funds with another total than the NEP's, with the House bill and the Senate beside each. The
+  <li><b>The landing page is the People's Budget Portal, built on the version Congress ratified</b>. It opens with
+      where the 2027 budget goes in the bicam report (its total and largest departments), then what the conference
+      decided, as charts: whose amount it took where the House bill and the Senate differed, DPWH and foreign-assisted
+      projects in all four versions. The NEP, the House hearings, the House bill and the Senate are one timeline, each
+      stage opening to what it changed. A shorter hero with a "See the Bicam version" button, and the top tab now reads
+      "Bicam 2027".</li>
+  <li><b>The Bicam overview follows the budget from the NEP to the bicam report</b>. The
       <a href="${SITE}/bicam/2027/overview">Bicam overview</a> is a summary of the budget as the report has it, with the NEP,
       the House bill and the Senate beside every figure, a new "From the NEP to the bicam report" table, and a "Compare
-      with" switch (NEP, House bill, Senate) for the departments. The NEP's unprogrammed appropriations are its printed
+      with" switch (NEP, House bill, Senate) for the departments. The report keeps the NEP's new appropriations to the peso,
+      takes the Senate's amount on 1,256 lines where the chambers differ and the House bill's on 258, and ends 37 of 43
+      departments and funds with another total than the NEP's. The NEP's unprogrammed appropriations are its printed
       ₱111,984,494,000, the same as the House bill's and the report's.</li>
   <li><b>Correction: bicam projects the report rewords or splits</b>. 51 DPWH lines in the bicam report (₱2.86B) were
       counted as projects only the report has, and the project they reprint showed as removed. Each is a NEP, House bill

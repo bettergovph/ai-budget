@@ -253,7 +253,7 @@ the same thing: the landing page's (`StageNotice` in `BudgetOverview.tsx`, top o
 overview's (`StageNotice` in `Nep2027Story.tsx`) and the public Bicam page's (`Ongoing` in `BicamApp.tsx`: amber,
 "Report pending", no dot). The public bar reads "Up to date" without the pulse (the editor keeps "Live"). The API's
 `meta.notice` (`BICAM_NOTICE`) and the MCP tool descriptions say the conference is done and the report pending. When the
-report is out: move `current` to the GAA, rewrite the three notices, and add the bicam to the landing page's chapter 5.
+report is out: move `current` to the GAA, rewrite the three notices, and add the bicam to the landing page (done 2026-12-23: the landing page is now built on the report).
 
 ## The committee report (2026-12-23)
 
@@ -483,7 +483,7 @@ Jason: "btw it has been ratified just today our overview is wrong". The House an
 conference committee report on 23 December 2026, the day it came out; it goes to the President, who signs it into law
 and may veto items. `src/lib/budget-stage.ts`: Ratification done ("Dec 23, 2026"), a new Signing stage current (the
 House bill section's timeline, `.hgab-timeline-track`, now has 8 columns; the NEP notice's timeline sizes itself). The
-landing page's notice, hero and chapter 5, the NEP overview's notice, the Bicam disclaimer (`BicamNotice`: "ratified, not
+landing page's notice and hero (and its bicam sections), the NEP overview's notice, the Bicam disclaimer (`BicamNotice`: "ratified, not
 yet law"), the Bicam Overview, the Browser's General Summary note, the hidden report, the API's `meta.notice`
 (`BICAM_NOTICE`), the MCP tool and OpenAPI descriptions and /docs say so; /docs What's new has the entry. When the
 President signs it: Signing done, the GAA stage next, and these notices again.
@@ -537,7 +537,8 @@ NEP (the President's proposal) as the default comparison:
   (11,741 of 67,792 differ), but the House explorer's ₱219.8B is counted on its own lines and the two don't compare
   (grouping DPWH projects by office gives the House ₱242.2B, not ₱219.8B).
 
-The landing page's chapter 5 (`BudgetOverview.tsx`) reads the same report.json (see AGENTS.md).
+The landing page (`BudgetOverview.tsx`) is built on the same report.json since 2026-12-23: where the budget goes, what the
+conference decided, and the earlier versions as a timeline that opens (see AGENTS.md).
 
 ### Program pages
 
