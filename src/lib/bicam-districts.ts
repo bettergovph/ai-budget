@@ -120,7 +120,7 @@ export interface BicamPlaced extends BicamTally {
 export const PLACED_OFFICES = ['own', 'other_deo', 'central', 'regional'] as const;
 export type PlacedOffice = (typeof PLACED_OFFICES)[number];
 export const PLACED_OFFICE_WORDS: Record<PlacedOffice, { label: string; short: string; plain: string }> = {
-  own: { label: 'Own office', short: 'its own DPWH office', plain: 'Listed under the district’s own DPWH office (in the House bill; in the bicam report for a project the House bill doesn’t have)' },
+  own: { label: 'Own district', short: 'its own DPWH office', plain: 'Listed under the district’s own DPWH office (in the House bill; in the bicam report for a project the House bill doesn’t have)' },
   other_deo: { label: 'Another district office', short: 'another district office', plain: 'Listed in the House bill under a DPWH district office that does not serve this district, or whose line changed office or has none' },
   central: { label: 'Central Office', short: 'the DPWH Central Office', plain: 'Listed in the House bill under the DPWH Central Office; placed here by the place its title names' },
   regional: { label: 'Regional office', short: 'a DPWH regional office', plain: 'Listed in the House bill under a DPWH regional office' },
@@ -252,14 +252,14 @@ export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; office
   { key: 'put_back', dir: 'desc', label: 'Most budget put back' },
   { key: 'left_out', dir: 'desc', label: 'Most budget left out' },
   { key: 'added', dir: 'desc', label: 'Most budget not in the House bill' },
-  { key: 'own', dir: 'desc', label: 'Largest own office amount (bicam)', placed: true },
+  { key: 'own', dir: 'desc', label: 'Largest own district amount (bicam)', placed: true },
   { key: 'central', dir: 'desc', label: 'Largest Central Office amount (bicam)', placed: true },
   { key: 'name', dir: 'asc', label: 'Name' },
 ];
 export const LIST_SORT_COLUMNS: Record<ListSortKey, string> = {
   region: 'Region', name: 'Name', rows: 'Projects', house: 'House bill', senate: 'Senate', bicam: 'Bicam', change: 'Change',
   put_back: 'Put back', left_out: 'Left out', added: 'Not in the House bill',
-  own: 'Own office (bicam)', other_deo: 'Another district office (bicam)', central: 'Central Office (bicam)', regional: 'Regional office (bicam)',
+  own: 'Own district (bicam)', other_deo: 'Another district office (bicam)', central: 'Central Office (bicam)', regional: 'Regional office (bicam)',
 };
 
 /** A list row's figures: a district's placed projects, or an office group's projects. */

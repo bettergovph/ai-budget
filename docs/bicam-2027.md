@@ -709,7 +709,7 @@ initials when there is no portrait).
 - The Legislative list splits each district's projects by office (Jason: "Our list-legislative has the district and the
   central office combined, can we separate their columns and just add the total for both"; then "We haven't broken them
   down similar to what we did with the house"): the House bill cards' split, with the bicam's amounts. The table's "By
-  office, bicam · projects" columns (Own office, Another district office, Central Office; a regional office column only
+  office, bicam · projects" columns (Own district, Another district office, Central Office; a regional office column only
   if one ever has a project; each sortable, `tsort=own` / `other_deo` / `central`) come before "All offices" (the old
   columns). A card ends with the House card's "Placed by" and "Listed under" lists (`.hgab-dp-how`, bicam amounts); the
   line above the list and the district page's placed section give the split too.
@@ -730,3 +730,8 @@ initials when there is no portrait).
   we do. The office's 11 subtotals in Volume I-C add up to our ₱4,894,932,000 exactly, section by section, so no
   project is missing. The office's routine maintenance and preliminary engineering shares in Volume I-C (₱78.37M,
   pages 7–92) and its General Administration share are not projects and are on no district page.
+- "Own office" reads "Own district" (Jason, 2026-12-23: "In the list-legislative instead of "own office" should it be
+  "own district""): the table column and the sort entries (`PLACED_OFFICE_WORDS.own.label`, `LIST_SORT_PRESETS`,
+  `LIST_SORT_COLUMNS.own` in `src/lib/bicam-districts.ts`). The card's "Listed under" list and the explanations keep
+  "its own DPWH office": what the column holds is the projects listed under the district's own district engineering
+  office.

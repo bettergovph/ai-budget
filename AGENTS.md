@@ -438,7 +438,7 @@ Cards · Table", `layout=table`, `src/components/BicamDistrictLists.tsx`); table
 card's statuses are one compact table (`StatusTable`). The Legislative list holds the bicam report's projects: House bill
 projects where the House bill's cards place them, the projects the House bill doesn't have by their office when it serves
 only one district (shared and Central Office ones are `not_placed`); it splits each district as the House bill's cards
-do (own office, another district office, Central Office; how placed), checked against the House split
+do (own district, another district office, Central Office; how placed), checked against the House split
 (`placed[*].by_office`, `by_basis`), and a lone office's district matches the office's bicam amount less what the House
 places elsewhere.
 **Reworded and split report lines** (2026-12-23): 51 Volume I-C lines (₱2.86B) the report matching left as report-only
