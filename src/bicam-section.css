@@ -60,3 +60,15 @@ th.bco-col-bicam { background: #fff3c4; }
 .bco-changes h2 { margin: 0 0 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .bco-changes ul { margin: 0; padding: 0; list-style: none; }
 .bco-changes li { font-family: var(--font-body); font-size: 12.5px; line-height: 1.55; color: var(--ink-3); }
+/* The overview's "Compare with: NEP · House bill · Senate" (the districts lists' segmented buttons). */
+.bco-vs { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.bco-vs-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.bco-vs-seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 3px; overflow: hidden; }
+.bco-vs-seg button { all: unset; box-sizing: border-box; min-height: 28px; min-width: 84px; padding: 4px 12px; text-align: center; cursor: pointer; font-family: var(--font-body); font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--paper); }
+.bco-vs-seg button + button { border-left: 1px solid var(--ink); }
+.bco-vs-seg button:hover { background: var(--paper-2); color: var(--ink); }
+.bco-vs-seg button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.bco-vs-seg button:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: -2px; }
+/* The overview's whole-flow table: totals, then the two parts indented. */
+.bco-flow { max-width: 900px; }
+.bco-flow .bco-flow-sub .nep-td-name { padding-left: 1.4rem; color: var(--ink-2); font-size: 0.92em; }

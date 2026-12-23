@@ -106,6 +106,28 @@ export interface BicamFigures {
     bicam_only: { by_kind: ByKind; nep_put_back: ByKind };
   };
 }
+/**
+ * The NEP's unprogrammed appropriations. Our NEP data has none (its fund-101 lines leave them out), so report.json's NEP
+ * side reads 0 there; the NEP prints ₱111,984,494,000 (Volume III, "XLV. Unprogrammed Appropriations"; Volume I, Table
+ * II), the same as the House bill's and the report's (RED_FLAG_UNPROGRAMMED.exact in hgab-redflags.ts). Never a House
+ * addition.
+ */
+export const NEP_UNPROGRAMMED = 111_984_494_000;
+export const UNPROGRAMMED_ID = 'unprogrammed-appropriations';
+/** A department's NEP total, unprogrammed appropriations included. */
+export const deptNep = (d: { id: string; nep: number }) => (d.id === UNPROGRAMMED_ID ? NEP_UNPROGRAMMED : d.nep);
+/** The NEP's totals, unprogrammed appropriations included: the same ₱4.61 trillion as the House bill. */
+export const nepTotals = (T: BicamFigures['totals']): Record<'total' | 'programmed' | 'unprogrammed', number> => ({
+  programmed: T.programmed.nep, unprogrammed: NEP_UNPROGRAMMED, total: T.programmed.nep + NEP_UNPROGRAMMED,
+});
+/** The version a bicam figure is set against (the overview's "Compare with"; Jason, 2026-12-23: the bicam summary
+ *  compares across the other versions, the NEP first). */
+export type BicamVs = 'nep' | 'house' | 'senate';
+export const BICAM_VS: readonly BicamVs[] = ['nep', 'house', 'senate'];
+export const BICAM_VS_LABEL: Record<BicamVs, string> = { nep: 'NEP', house: 'House bill', senate: 'Senate' };
+/** A department's total in the version compared with (the NEP's with its unprogrammed appropriations). */
+export const deptIn = (d: Versions & { id: string }, vs: BicamVs) => (vs === 'nep' ? deptNep(d) : d[vs]);
+
 // The same cache key as the executive report's loader: one fetch for both.
 export const loadBicamFigures = () => cached('bicam:2027:report', () => getJson<BicamFigures>(dataUrl('bicam/2027/report.json'), 'Could not load the bicam figures'));
 

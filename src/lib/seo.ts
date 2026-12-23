@@ -173,8 +173,9 @@ export function pageMeta(pathname: string): PageMeta {
     return {
       title: `Bicam 2027: what the bicameral conference committee report settled · ${SITE}`,
       description:
-        "The FY 2027 bicameral conference committee report against the House bill and the Senate's version: whose amounts it took, " +
-        "the departments that change most, DPWH, farm-to-market roads, health facilities and irrigation project by project, and the report's documents.",
+        "The FY 2027 budget as the bicameral conference committee report has it, with the NEP, the House bill and the Senate's version beside " +
+        "each figure: whose amounts it took, the departments that change most from the NEP, DPWH, farm-to-market roads, health facilities and " +
+        "irrigation project by project, and the report's documents.",
     };
   }
   const bp = /^\/bicam\/2027\/(dpwh|fmr|hfep|nia)$/.exec(p);

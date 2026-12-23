@@ -500,7 +500,7 @@ pages that exist:
 
 | Menu | Address | Page |
 |---|---|---|
-| Overview | `/bicam/2027/overview` | `src/pages/BicamOverview.tsx`: the lede, six findings (whose amount where the chambers differ, the departments that move most, DPWH, the other three lists, foreign-assisted, put back), the totals, the stage strip, the four project lists as House bill → bicam bars, departments (all 43 with NEP, House, Senate, bicam and whose total the report follows), the documents |
+| Overview | `/bicam/2027/overview` | `src/pages/BicamOverview.tsx`: the bicam report as the budget, the NEP, House bill and Senate beside each figure (see "The overview: the whole flow" below): the lede, the totals, the stage strip, From the NEP to the bicam report (totals, the four lists, foreign-assisted), six findings (the departments that move most from the NEP, whose amount where the chambers differ, DPWH, the other three lists, foreign-assisted, put back), the four project lists (NEP → bicam, then the House bill → bicam bars), departments ("Compare with" NEP / House bill / Senate; all 43 and whose total the report follows), the documents |
 | Browser ▾ | `/bicam/2027` (and `/d/*`, `/annex/*`, `/approved`, `/changes`) | BicamApp, without its title row and "Report out" notice (below). A dropdown (`BICAM_BROWSER`, below): General Summary, Volume I-A, Volume I-B, Annex A-1 (FMR), A-3 (HFEP), A-4 (NIA), A-5 (DPWH), Changed in the bicam report |
 | DPWH, Farm to Market, Health, Irrigation | `/bicam/2027/{dpwh,fmr,hfep,nia}` (`?view=overview` or `projects`) | `src/pages/BicamProgram.tsx`, the Senate's program pages for the bicam (below); each a dropdown in the menu |
 | Foreign-assisted | `/bicam/2027/foreign-assisted` | `src/pages/BicamFap.tsx`: totals, the 12 largest changes on one scale, by department, every line (search, CSV), each linking to its Browser row |
@@ -510,6 +510,34 @@ The Overview and Foreign-assisted read `bicam/2027/report.json` (`loadBicamFigur
 `build_report.py` now writes `foreign_assisted.projects`, all 109 lines, largest first; older files have only `largest`
 (the page falls back to it). The figures leave out the NEP's unprogrammed appropriations (our NEP data has none): the
 Overview's tables show "—" for its NEP.
+
+### The overview: the whole flow (2026-12-23)
+
+Jason: "For the bicam overview, it keeps referring to the house bill project when it's now the full flow from nep to
+bicam. Should we be comparing house to bicam or just have a bicam summary overall with references/comparison across
+other versions that way we're fixed with the latest version". The overview now reads as a summary of the budget as the
+report has it, the version Congress ratified, with the NEP, the House bill and the Senate beside every figure, and the
+NEP (the President's proposal) as the default comparison:
+
+- Lede and KPIs: the report keeps the NEP's total to the peso (₱4.49T programmed, the NEP's ceiling; ₱112.0B
+  unprogrammed, the NEP's amount); 37 of 43 departments and funds end with another total than the NEP's, ₱117.7B moved
+  between them (department totals, so smaller than a line-by-line count).
+- **From the NEP to the bicam report** (`Flow`): total, programmed, unprogrammed, the four project lists and
+  foreign-assisted projects (programmed) in all four versions, bicam vs NEP.
+- The findings put the departments against the NEP first; DPWH, the other lists and foreign-assisted quote all four
+  versions. "Where the chambers differ" (whose amount) and "Put back" stay: they are what the conference decided.
+- Program cards: NEP → bicam with the change, then the House bill → bicam bars (where the bicam's projects come from),
+  House bill and Senate under them.
+- Departments: **Compare with NEP · House bill · Senate** (`vs=house`, `vs=senate`; NEP by default, no parameter);
+  the two lists, the headline and the table's change column follow it; all four versions are always shown.
+- The NEP's unprogrammed appropriations: report.json's NEP side has 0 (our NEP data leaves them out); the pages use
+  `NEP_UNPROGRAMMED` (₱111,984,494,000, NEP Volume III and Volume I Table II, `src/lib/bicam-section.ts`: `deptNep`,
+  `nepTotals`, `deptIn`), so the NEP's total is ₱4,606,066,495,000, the House bill's and the report's.
+- A line-by-line "moved from the NEP" was tried and left out: at lines plus DPWH projects the report moves ₱498.8B
+  (11,741 of 67,792 differ), but the House explorer's ₱219.8B is counted on its own lines and the two don't compare
+  (grouping DPWH projects by office gives the House ₱242.2B, not ₱219.8B).
+
+The landing page's chapter 5 (`BudgetOverview.tsx`) reads the same report.json (see AGENTS.md).
 
 ### Program pages
 
