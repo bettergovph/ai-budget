@@ -29,12 +29,13 @@ const SITE = "https://budget.bettergov.ph";
 const ASSETS = "https://budget-assets.bettergov.ph";
 const DEPT_ID_RE = /^[a-z0-9-]{1,100}$/;
 
-// Since 2026-12-15 the conference is done and its committee report pending (it read "still in session" before).
+// Since 2026-12-15 the conference is done; since 2026-12-23 its committee report is out and every amount follows it
+// (it read "still in session", then "report not out yet", before).
 export const BICAM_NOTICE =
-  "The bicameral conference is done, and its committee report is not out yet. BetterGov's team is still reconciling " +
-  "the conference's work: a line's bicam amount is the conference's decision once BetterGov's encoders approve it " +
-  "(decided: true); until then it carries over its starting amount. Any amount may still change until the report is " +
-  "out and both chambers ratify it. Amounts are " +
+  "The bicameral conference committee report is out, and every bicam amount follows it (the General Appropriations " +
+  "Act as enrolled, set 2026-12-23): decided where the conference changed the starting amount, carried over where it " +
+  "kept it. Lines and projects with only_in 'gaa' are in the report but in neither the House bill nor the Senate's version as " +
+  "BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may veto items. Amounts are " +
   "integer pesos; the NEP, the House bill, the Senate's version and the bicam are versions of one budget: compare them, " +
   "never add them.";
 
@@ -286,7 +287,7 @@ function itemRow(x: BItem, c: {
       id: x.id, kind: "project", parent_id: c.parent, agency: c.agency, headings: c.headings,
       title: x.t, house_title: x.ht ?? null, region: x.r ?? null, office: x.of ?? null,
       senate_status: x.st ?? null, senate_status_label: x.st ? STATUS_LABEL[x.st] ?? x.st : null,
-      senate_documents_pending: x.u === 1,
+      senate_documents_pending: x.u === 1, only_in: x.o ?? null,
       nep_php: x.n, house_php: x.h, senate_php: x.s, bicam_php: c.bicam,
       status: c.status, approved: c.decided, approved_at: c.decidedAt, pdf_pages: pages,
     };

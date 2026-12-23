@@ -49,8 +49,12 @@ export interface BLine {
   a?: 1;
   /** Only in: the NEP (the House dropped it), the House bill, the Senate (it inserts it); `rest`: the Senate's total
    *  less its lines; `projects`: a line made for projects the House bill has no line for; `bicam`: the bicameral
-   *  matrix's change to a heading it gives only a total for, until its line items are out (scripts/bicam/unitemized-2027.json). */
-  o?: 'nep' | 'house' | 'senate' | 'rest' | 'projects' | 'bicam';
+   *  matrix's change to a heading it gives only a total for, until its line items are out (scripts/bicam/unitemized-2027.json);
+   *  `gaa`: a line the bicameral conference committee report (the GAA as enrolled) itemizes and no version here has
+   *  (scripts/bicam/gaa-2027.json, 2026-12-23). */
+  o?: 'nep' | 'house' | 'senate' | 'rest' | 'projects' | 'bicam' | 'gaa';
+  /** The committee report's page: [document, PDF page]. */
+  gp?: [string, number];
   /** A `bicam` line's matrix row, as printed. */
   m?: string;
   /** The projects the line breaks down into (farm-to-market roads, NIA, HFEP): its bicameral amount follows theirs. */
@@ -75,6 +79,9 @@ export interface BProject {
   sp?: [string, number];
   /** A Senate insertion whose documents are pending. */
   u?: 1;
+  /** `gaa`: in the bicameral conference committee report only (2026-12-23). */
+  o?: 'gaa';
+  gp?: [string, number];
 }
 
 export type BItem = BLine | BProject;

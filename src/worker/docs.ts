@@ -780,8 +780,10 @@ amounts.
 (4)&nbsp;Only approved decisions are public; encoders' drafts, names and notes are not.
 (4a)&nbsp;<code>posting_delayed: true</code> on a department: the conference decided its budget, but BetterGov is still
 reconciling the figures before posting them; its lines may still read as pending or carried over.
-(5)&nbsp;The conference is done, but its committee report is not out yet and BetterGov is still reconciling its
-work: any amount may change until the report is out and both chambers ratify it. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
+(5)&nbsp;The conference's committee report is out (2026-12-23) and every amount follows it, the General Appropriations
+Act as enrolled. <code>only_in: "gaa"</code> on a line or project: in the report, but in neither the House bill nor the
+Senate's version as BetterGov reads them. Both chambers ratify the report; the President then signs it into law and may
+veto items. Every response's <code>meta.notice</code> says so; keep it with any figure you republish.
 (6)&nbsp;The NEP, the House bill, the Senate and the bicam are versions of one budget: compare them, never add them.</div>
 
 <div class="ep" id="bicam-overview"><span class="method">GET</span><code>/api/v1/bicam/2027</code></div>
@@ -793,7 +795,7 @@ annexes.</p>
 <pre><code>{
   "meta": { "dataset": "bicam", "fiscal_year": 2027, "starting_version": "house_bill",
             "senate_version": { "key": "r3", "label": "Third reading", "date": "2026-12-10" },
-            "last_decision_at": "…", "notice": "The bicameral conference is done, and its committee report is not out yet. …" },
+            "last_decision_at": "…", "notice": "The bicameral conference committee report is out, and every bicam amount follows it …" },
   "data": {
     "totals": { "programmed": { "nep_php": 4494082001000, "house_php": 4494082001000,
                                 "senate_php": 4494082001000, "bicam_php": … },
@@ -999,6 +1001,16 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <h2 id="changelog">What's new</h2>
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
+
+<h3>23 December 2026</h3>
+<ul>
+  <li><b>The bicameral conference committee report is out, and the <a href="${SITE}/bicam/2027">Bicam</a> follows it.</b>
+      Every bicam amount, line by line and project by project (DPWH, farm-to-market roads, HFEP and NIA included), is now
+      the report's: the General Appropriations Act as enrolled. Lines and projects the report itemizes that neither the
+      House bill nor the Senate's version has are added, marked "Bicam report only" (<code>only_in: "gaa"</code> in
+      <code>/api/v1/bicam/2027</code>); DepEd's non-implementing schools list now has an id per line. The Overview, the
+      NEP overview and the API's <code>meta.notice</code> say the report is out.</li>
+</ul>
 
 <h3>15 December 2026</h3>
 <ul>

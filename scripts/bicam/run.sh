@@ -14,3 +14,6 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
   --out data/bicam/2027
 # Matrix rows the conference gives only as totals (DPWH's programs): a "not yet itemized" line each.
 "$PY" scripts/bicam/add_unitemized.py --out data/bicam/2027
+# The bicameral conference committee report (2026-12-23): unique ids, and the lines and projects it itemizes that no
+# version here has (scripts/bicam/gaa-2027.json).
+"$PY" scripts/bicam/add_gaa.py --out data/bicam/2027

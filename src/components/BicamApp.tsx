@@ -313,18 +313,19 @@ function PublicCells({ b, h, s, k, c = 0, of, item = false, bold = false }: {
  * The public's notice. While the conference sat (Jason, 2026-12-12: "add an info about that it's ongoing and changes are
  * in progress"), "Ongoing" with a flashing dot. Since it ended (2026-12-15: "say that the team is still reconciling the
  * work and waiting for the report"), the same words as the landing page's notice: done, waiting for the committee report.
+ * Since 2026-12-23 the report is out and every amount follows it (Jason: "We need to update our numbers based on this").
  */
 function Ongoing() {
   const { recent } = useLive();
   const last = recent.find((e) => !e.item.startsWith('set:'));
   return (
     <div className="bc-ongoing" role="status">
-      <span className="bc-ongoing-tag">Report pending</span>
+      <span className="bc-ongoing-tag">Report out</span>
       <p>
-        <b>The bicameral conference is done, and we’re waiting for its committee report.</b> BetterGov’s team is still
-        reconciling the conference’s work line by line and posts each decision as it’s approved; until then a line carries
-        over its starting amount, in grey. Any amount here may still change until the report is out and both chambers
-        ratify it.{last && <> Last change {ago(last.at)}.</>}
+        <b>The bicameral conference committee report is out, and every amount here follows it</b>: the General
+        Appropriations Act as enrolled, line by line and project by project (set on 23 December). Lines and projects marked
+        “Bicam report only” are in the report but not in the House bill or the Senate’s version as we read them. Both
+        chambers ratify the report; the President then signs the budget into law and may veto items.{last && <> Last change {ago(last.at)}.</>}
       </p>
     </div>
   );
@@ -695,10 +696,10 @@ function Summary() {
           <>
             <p className="bc-note">
               The House and the Senate passed different versions of the 2027 budget. Their bicameral conference has
-              settled them into one, the bill both chambers ratify once its committee report is out. BetterGov’s team is
-              still reconciling what the conference decided, and posts it here line by line and project by project. A line
-              not posted yet carries over the {base}’s amount, in grey; a decided one is in black. A total is the whole
-              budget as it stands. Congress can’t appropriate more than the NEP’s programmed total.
+              settled them into one, in its committee report: the bill both chambers ratify. Every amount here follows the
+              report, line by line and project by project; highlighted where the conference changed the {base}’s amount,
+              “carried over” where it kept it. A total is the whole budget. Congress can’t appropriate more than the NEP’s
+              programmed total.
             </p>
             {sumDecided(o.depts.map((d) => deptDecided(d.id, values))).k === 0 && <p className="bc-notice">No decisions from the bicameral conference yet: every line carries over the {base}’s amount.</p>}
           </>
@@ -1247,11 +1248,14 @@ function Pages({ x }: { x: BItem }) {
   return <span className="bc-pages">{links.map((l, i) => <Fragment key={i}>{i > 0 && ' · '}{l}</Fragment>)}</span>;
 }
 
+const GAA_ONLY = 'In the bicameral conference committee report (the GAA as enrolled), but not a line or project in the House bill or the Senate’s version as we read them: the conference added it, or renamed or moved one of theirs.';
+
 function ItemTags({ x }: { x: BItem }) {
   const tags: ReactNode[] = [];
   if (isProject(x)) {
     if (x.st && x.st !== 'unchanged' && x.st !== 'renamed') tags.push(<span key="st" className={`bc-chip bc-st-${x.st}`}>{STATUS_LABEL[x.st] ?? x.st}</span>);
     if (x.u) tags.push(<span key="u" className="bc-chip" title="The Senate’s documents for this project are pending submission to its official portals.">Pending documents</span>);
+    if (x.o === 'gaa') tags.push(<span key="o" className="bc-chip bc-chip-bicam" title={GAA_ONLY}>Bicam report only</span>);
   } else {
     if (x.o === 'senate') tags.push(<span key="o" className="bc-chip bc-chip-senate">Senate insertion</span>);
     if (x.o === 'nep') tags.push(<span key="o" className="bc-chip bc-st-nep_only">NEP only</span>);
@@ -1259,6 +1263,7 @@ function ItemTags({ x }: { x: BItem }) {
     if (x.o === 'rest') tags.push(<span key="o" className="bc-chip" title="What the Senate’s printed total for this agency differs from its lines by: rows Annex A prints that we couldn’t place on a line.">Reconciling line</span>);
     if (x.o === 'projects') tags.push(<span key="o" className="bc-chip">projects only</span>);
     if (x.o === 'bicam') tags.push(<span key="o" className="bc-chip bc-chip-bicam" title={`The bicameral conference’s matrix gives “${x.m ?? 'this heading'}” only as a total. Until its line items are out, this line carries the difference between that total and the lines and projects under this heading (pending ones at their starting amounts); it goes back to 0 as they’re itemized.`}>Not yet itemized</span>);
+    if (x.o === 'gaa') tags.push(<span key="o" className="bc-chip bc-chip-bicam" title={GAA_ONLY}>Bicam report only</span>);
     if (x.a) tags.push(<span key="a" className="bc-chip">school list</span>);
   }
   return <>{tags}</>;

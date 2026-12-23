@@ -752,8 +752,8 @@ const TOOLS: Tool[] = [
       "the House bill, the Senate's version and the bicam; the bicam's programmed total against the NEP's ceiling " +
       "(Congress can't appropriate more); how many lines the conference has decided and when last; and every " +
       "department's totals with its id. A line's bicam amount is the conference's decision once approved (decided), " +
-      "else its starting amount (the House bill's unless the meta says otherwise). The conference is done but its " +
-      "committee report is pending and BetterGov is still reconciling its work: say so when you report a figure. Start here for any bicameral conference question.",
+      "else its starting amount (the House bill's unless the meta says otherwise). The conference's committee report is " +
+      "out (2026-12-23) and every amount follows it; it still needs both chambers' ratification and the President's signature (who may veto items): say so when you report a figure. Start here for any bicameral conference question.",
     inputSchema: { type: "object", properties: {} },
     handler: (env) => bicamOverview(env),
   },
