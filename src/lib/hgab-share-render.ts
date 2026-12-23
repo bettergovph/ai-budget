@@ -24,6 +24,7 @@ import {
   displayName,
   entryDeoBadges,
   formatValue,
+  isPlacedBoard,
   leaderboardPath,
   officeLabel,
   officeName,
@@ -1716,7 +1717,7 @@ function countLine(board: BoardDef, shown: number, eligible: number): string | n
   if (!eligible) return null;
   const unit = board.kind === 'members' ? ['representative', 'representatives']
     : board.kind === 'lines' || board.kind === 'mpb' ? [listUnit(board, 1), listUnit(board, 2)]
-      : ['DPWH office', 'DPWH offices'];
+      : isPlacedBoard(board) ? ['legislative district', 'legislative districts'] : ['DPWH office', 'DPWH offices'];
   const u = eligible === 1 ? unit[0] : unit[1];
   return shown < eligible ? `Top ${shown} of ${eligible.toLocaleString('en-US')} ${u}` : `${eligible.toLocaleString('en-US')} ${u}`;
 }
@@ -2019,7 +2020,7 @@ function rowsBody(ctx: Ctx, s: Spec, board: BoardDef, items: Item[], images: Rea
 function emptyMessage(board: BoardDef, region: string | null): string {
   if (board.kind === 'lines') return board.rowSet && !region ? `No ${listUnit(board, 1)} fits this board` : 'Nothing fits this board';
   if (board.kind === 'mpb') return `No ${mpbUnit(board, 1)}${region ? ` in ${regionName(region) ?? 'this region'}` : ''} fits this board`;
-  const who = board.kind === 'members' ? 'representative' : 'DPWH office';
+  const who = board.kind === 'members' ? 'representative' : isPlacedBoard(board) ? 'legislative district' : 'DPWH office';
   return `No ${who} in ${regionName(region) ?? 'this region'} fits this board`;
 }
 
@@ -2059,7 +2060,8 @@ function drawRankingVertical(ctx: Ctx, s: Spec, format: ShareFormat, input: Shar
     layoutVertical(ctx, s, input, heroText(board, region, null), () => ({ extra: null, body: emptyBody(ctx, s, board, region) }), NO_PEOPLE);
     return;
   }
-  const tierMarks = board.kind === 'ranking';
+  // A district board's rows are legislative districts, not offices: no Lone/Shared marks.
+  const tierMarks = board.kind === 'ranking' && !isPlacedBoard(board);
   const attempt = (k: number, useBlock: boolean, deo: DeoNote, dry: boolean) => {
     const people: CardPeople = { photos: true, amounts: board.kind === 'ranking' || board.kind === 'mpb', deo };
     const items = all.slice(0, k);
@@ -3094,7 +3096,7 @@ export function shareCardAlt(data: LeaderboardData, board: BoardDef, format: Sha
   const where = r ? ` ${regionName(r)}.` : '';
   const asOf = asOfText(data);
   const head = `${board.title}.${where}${asOf ? ` ${asOf}.` : ''} ${board.subtitle}`;
-  const tiers = board.kind === 'ranking' || board.kind === 'congress';
+  const tiers = (board.kind === 'ranking' && !isPlacedBoard(board)) || board.kind === 'congress';
   let top: string[] = [];
   let people = false;
   if (board.kind === 'ranking' || board.kind === 'members' || mpbPeople(board)) {

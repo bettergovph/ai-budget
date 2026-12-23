@@ -555,22 +555,41 @@ and share renderer, as the Senate's; no versions.
   dropped, report only, House insertions (no NEP line) kept / left out, raised / reduced.
 - `totals.bicam` {all, deo, central, other}; Central Office and regional offices are never ranked, each board footnotes
   them. The build checks entries + outside = the whole program, and the program = `report.json`'s DPWH totals.
+- `placed_entries` (Jason, 2026-12-23: "update our leaderboard. And create a leaderboard for the legislative list"): one
+  row per legislative district with projects placed in it (250), placed exactly as the Legislative Districts list places
+  them: `build_leaderboard.py` imports `build_districts.py`'s `load_rows`, `placement_context` and `place`, so the two
+  can't drift. A row has only the place fields (`key` = district id, `tier` 'A', `region`, `people` = its
+  representative, `offices` [], `href` = the bicam district page), a `bicam` block over its placed rows (with NEP, for
+  the images' stage line) and `placed`, the list's own figures copied from `districts.json` (rows, put back = House bill
+  projects the Senate removed and the bicam put back, left out, added = not in the House bill, `by_office`). The build
+  stops unless each district's House, Senate and bicam amounts, put back, left out and added equal `districts.json`'s, to
+  the peso, and unless `districts.json` was built from the same placement. Districts no ranked office serves (five, in
+  Lanao del Sur, Maguindanao and Tawi-Tawi) get their seat holder from the House index (`person_of`, a copy of
+  `personOf`). `totals.bicam.placed` / `not_placed` sum the list's figures; placed + not placed = the program.
 - `regions`: the same blocks per region.
 - `whole_bill`: departments and agencies from `overview.json` (agencies with no budget in either version skipped);
   budget items = lines outside DPWH added up across their places (the executive report's activities, names by its
   `line_name`), only those the bicam changed; checked to add up to each department's change. Each item links its report
   page (`gp`) or its Browser row.
 
-**Boards** (22): regions (DPWH budgets per region = the change, Put back, Left out); DPWH offices (Biggest DPWH budgets,
+**Boards** (29): regions (DPWH budgets per region = the change, Put back, Left out); DPWH offices (Biggest DPWH budgets,
 increases, cuts, amounts put back, projects put back, amounts left out, Senate-added projects kept, Biggest new projects =
-report only, House-added projects kept, Biggest increases over the NEP); whole bill (department increases / cuts / in %,
+report only, House-added projects kept, Biggest increases over the NEP); legislative districts (section
+`bicam-districts`, `entrySet: 'placed'`: Biggest DPWH budgets by district, Biggest district increases / cuts, Most put
+back / left out by district, Most budget not in the House bill, Central Office projects by district; each footnotes what
+no district holds, `totals.bicam.not_placed`); whole bill (department increases / cuts / in %,
 agency increases / cuts, item increases / cuts, Biggest new items). Titles (Jason: "I want titles simplified. I never
 liked things "how the bicam changed ..." … Make it straight forward"): a few plain words, kicker only "Bicam report";
 the subtitle has the definition.
 
 **Images**: each row prints NEP → House → Senate → Bicam (`StageAmounts.bicam`; the last amount red / green against the
 House bill). Region images drop the NEP column on the narrow shapes when the bars would be under a tenth of the width.
-File names `bettergov-bicam-2027-<board>-<shape>.png`. All 22 boards × 4 shapes render and fit (checked headless).
+File names `bettergov-bicam-2027-<board>-<shape>.png`. All 22 boards × 4 shapes render and fit (checked headless); the
+7 district boards too (2026-12-23). A district board (`isPlacedBoard` in `src/lib/hgab-leaderboard.ts`) ranks
+`placed_entries` (`rankEntries`), and the shared pieces drop what belongs to offices: no Lone / Shared tag or mark
+(`PlaceCell tier={false}`, `tierMarks`), no DEO badge (no offices), "legislative districts" in the count and the empty
+line, and its own image note, disclaimer ("Figures are the DPWH projects placed in each legislative district, not a
+representative's") and source line (`shareOf`).
 
 **Links**: an office row (and its people) opens its bicam district page (`/bicam/2027/districts/<id>`, `bicam_href`
 in the build, as the Senate's `senate_href`). `BicamProgram`'s `office=` still takes several offices joined with `|`.

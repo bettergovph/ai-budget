@@ -2,7 +2,8 @@
  * `/bicam/2027/leaderboard` and `/bicam/2027/leaderboard/:board`: the bicam leaderboards, in the House bill and Senate
  * leaderboards' design (their tiles, place cells and styles, src/components/HgabLeaderboardBits.tsx), with the bicam's
  * boards (src/lib/bicam-leaderboard.ts) and tables that show the House bill, the Senate and the bicam side by side.
- * Jason, 2026-12-23: "Merge 162. Then let's work on the leaderboards".
+ * Jason, 2026-12-23: "Merge 162. Then let's work on the leaderboards"; then "create a leaderboard for the legislative
+ * list": a section ranking legislative districts by the projects placed in each (`entrySet: 'placed'`).
  * Each board opens as an image to download or share, in four shapes, drawn by the House leaderboards' renderer
  * (HgabShareCard, hgab-share-render.ts) with the bicam's source line, link, file names and four amounts per row.
  */
@@ -18,7 +19,7 @@ import { copyText, downloadBlob, shareImage } from '../lib/hgab-share';
 import { pageMeta } from '../lib/seo';
 import { REGION_LABELS, REGION_ORDER, type RegionKey } from '../lib/hgab';
 import {
-  DEO_MEANING, SHARE_FORMATS, SHARE_FORMAT_ORDER, asOfText, formatPesoFull, formatValue, isShareFormat, rankEntries, rankLines,
+  DEO_MEANING, SHARE_FORMATS, SHARE_FORMAT_ORDER, asOfText, formatPesoFull, formatValue, isPlacedBoard, isShareFormat, rankEntries, rankLines,
   rankRegions, changeTone, valueTone, type BoardDef, type LeaderboardData, type ShareFormat,
 } from '../lib/hgab-leaderboard';
 import { LeaderboardSiteContext, type LeaderboardSite } from '../lib/leaderboard-site';
@@ -60,7 +61,7 @@ export default function BicamLeaderboard() {
     document.title = board ? `${board.title} · ${base}` : base;
     window.scrollTo(0, 0);
   }, [board]);
-  const regions = useMemo(() => (data ? REGION_ORDER.filter((k) => data.entries.some((e) => e.region === k)) : []), [data]);
+  const regions = useMemo(() => (data ? REGION_ORDER.filter((k) => [...data.entries, ...(data.placed_entries ?? [])].some((e) => e.region === k)) : []), [data]);
   const onRegion = (r: string | null) => {
     const n = new URLSearchParams(params);
     if (r) n.set('region', r); else n.delete('region');
@@ -111,7 +112,10 @@ function Gallery({ data, region, regions, onRegion }: {
   const t = data.totals.bicam.all;
   return (
     <>
-      <BicamHeader crumb="Leaderboards" compiledMeta={`${BICAM_BOARDS.length} boards · ${data.entries.length.toLocaleString()} DPWH offices`} />
+      <BicamHeader
+        crumb="Leaderboards"
+        compiledMeta={`${BICAM_BOARDS.length} boards · ${data.entries.length.toLocaleString()} DPWH offices${data.placed_entries ? ` · ${data.placed_entries.length.toLocaleString()} legislative districts` : ''}`}
+      />
       <BicamHero
         compact
         crumb="Leaderboards"
@@ -119,7 +123,8 @@ function Gallery({ data, region, regions, onRegion }: {
         note={NOTE}
         dek={<>
           What the bicam report changes from the House bill, ranked: DPWH district engineering offices (DEOs) by the budget
-          the bicam puts back, leaves out or adds, then departments, agencies and budget items across the whole bill. The
+          the bicam puts back, leaves out or adds; legislative districts by the projects placed in each, as in the
+          Legislative Districts list; then departments, agencies and budget items across the whole bill. The
           bicam puts back {t.put_back_rows.toLocaleString()} DPWH projects worth {formatValue(t.put_back_php, 'php')} that
           the Senate removed, and leaves out {t.left_out_rows.toLocaleString()} House bill projects worth {formatValue(t.left_out_php, 'php')}.
           Each board opens as an image to download and share.
@@ -128,7 +133,7 @@ function Gallery({ data, region, regions, onRegion }: {
       <main className="nep-main hgab-lb-main">
         <div className="hgab-lb-toolbar">
           <RegionSelect value={region} regions={regions} onChange={onRegion} />
-          <p>{region ? `Boards that rank DPWH offices show ${regionName(region)} only.` : 'Pick a region to rank only its DPWH offices.'}</p>
+          <p>{region ? `Boards that rank DPWH offices or legislative districts show ${regionName(region)} only.` : 'Pick a region to rank only its DPWH offices and legislative districts.'}</p>
         </div>
         {BICAM_BOARD_SECTIONS.map((sec) => {
           const boards = BICAM_BOARDS.filter((b) => b.section === sec.key);
@@ -337,6 +342,8 @@ function RankingTable({ data, board, region }: { data: BicamLeaderboardData; boa
   const { rows, eligible } = rankEntries(data as LeaderboardData, board, { region });
   const shown = open ? rows : rows.slice(0, FIRST);
   const cols = region ? 7 : 8;
+  // A district board's rows are legislative districts (the projects placed in each): no office, no Lone/Shared tag.
+  const districts = isPlacedBoard(board);
   return (
     <>
       <div className="nep-table-wrap">
@@ -345,7 +352,7 @@ function RankingTable({ data, board, region }: { data: BicamLeaderboardData; boa
           <thead>
             <tr>
               <th className="num hgab-lb-rank">Rank</th>
-              <th className="is-wrap">Legislative district or DPWH office · representative</th>
+              <th className="is-wrap">{districts ? 'Legislative district · representative' : 'Legislative district or DPWH office · representative'}</th>
               {!region && <th className="hgab-lb-col-wide">Region</th>}
               <th className="num">{valueHeading(board)}</th>
               <th className="num hgab-lb-col-wide">House bill</th>
@@ -355,13 +362,13 @@ function RankingTable({ data, board, region }: { data: BicamLeaderboardData; boa
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && <EmptyRow cols={cols}>No DPWH office {region ? `in ${regionName(region)} ` : ''}is on this board.</EmptyRow>}
+            {shown.length === 0 && <EmptyRow cols={cols}>No {districts ? 'legislative district' : 'DPWH office'} {region ? `in ${regionName(region)} ` : ''}is on this board.</EmptyRow>}
             {shown.map((r) => {
               const b = (r.entry as BicamLeaderEntry).bicam;
               return (
                 <tr key={r.entry.key} className={r.entry.tier === 'B' ? 'is-shared' : undefined}>
                   <td className="num hgab-lb-rank">{r.rank}</td>
-                  <PlaceCell entry={r.entry} />
+                  <PlaceCell entry={r.entry} tier={!districts} />
                   {!region && <td className="hgab-lb-region hgab-lb-col-wide">{regionName(r.entry.region)}</td>}
                   <ValueCell value={r.value} kind={board.value} sub={board.detail?.(r.entry)} tone={valueTone(board, r.value, b.change_php)} />
                   <StageCells house={b.house_php} senate={b.senate_php} bicam={b.bicam_php} />

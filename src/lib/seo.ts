@@ -191,8 +191,8 @@ export function pageMeta(pathname: string): PageMeta {
     return {
       title: `Bicam leaderboards 2027 — what the bicam changed, ranked · ${SITE}`,
       description:
-        "DPWH offices ranked by the budget the FY 2027 bicameral conference committee report puts back, leaves out or adds against the House bill, " +
-        "and departments, agencies and budget items by the bicam's change. Each board is an image to download and share.",
+        "DPWH offices and legislative districts ranked by the budget the FY 2027 bicameral conference committee report puts back, leaves out or adds " +
+        "against the House bill, and departments, agencies and budget items by the bicam's change. Each board is an image to download and share.",
     };
   }
   // The district pages (BicamDistricts.tsx, BicamDistrict.tsx); a district page puts its name before this title.

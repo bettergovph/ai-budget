@@ -412,9 +412,11 @@ notice any more (Jason: "remove the bicam browser header and "report out" notice
 Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
 yet). Docs: `docs/bicam-2027.md`, "Section menu".
 **Leaderboards** (2026-12-23, after Browser in the menu): `/bicam/2027/leaderboard[/:board]` (`src/pages/BicamLeaderboard.tsx`,
-boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 22 boards: regions
+boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 29 boards: regions
 (change, put back, left out), DPWH offices as the House leaderboard groups them (biggest budgets, increases, cuts, put back
-amount and count, left out, Senate-added kept, new in the report, House-added kept, over the NEP), whole bill (departments,
+amount and count, left out, Senate-added kept, new in the report, House-added kept, over the NEP), legislative districts
+(7 boards over `placed_entries`, the Legislative Districts list's placed projects via `build_districts.place`, checked
+against `districts.json`; `entrySet: 'placed'`, no office or tier on their rows), whole bill (departments,
 agencies, budget items = lines added up across places, outside DPWH). Data `leaderboard.json` from
 `scripts/bicam/build_leaderboard.py` (last step of `run.sh`; ties entries + Central/regional offices to the program and the
 program to `report.json`). Share images print NEP → House → Senate → Bicam (`StageAmounts.bicam`, optional; region images
