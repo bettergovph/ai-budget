@@ -54,6 +54,10 @@ const PAGE_CHANGES: Partial<Record<BicamProgramKey, readonly PageChange[]>> = {
   dpwh: [
     {
       date: '2026-12-24',
+      text: 'A project in Bacolod City (₱302.1M, drainage along Luzuriaga, Palanca and Burgos Streets) was named “Oriental”: the Senate’s 2nd and 3rd reading lists carried that word over from the next line. It now has the report’s name, as printed. No amount changes.',
+    },
+    {
+      date: '2026-12-24',
       text: 'Two House bill projects that our House data shows as one row are two lines in the report as well, and now keep their House amounts. Banga Pantar, Marantao (₱150M, printed as two ₱75M lines on one page) was shown cut to ₱75M, with its second line among the projects only the report has. Poblacion West, Taysan (₱25M, printed as ₱15M and ₱10M) was shown cut to ₱15M, with the ₱10M as the NEP’s line put back. Only in the report: 475 projects (₱15.90B), was 476 (₱15.97B); NEP lines put back: 38, was 39. The report page on the 475 projects only the report has, and on 49 projects that take the page of a report line printed in other words, opened the page after the one that prints them; they now open the right page. The DPWH total doesn’t change.',
     },
     {

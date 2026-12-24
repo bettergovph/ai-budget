@@ -826,3 +826,50 @@ Jason: "Fix the items you discovered first. Then upload and merge".
   line). No count changes.
 - Logged: "Changes to this page" on the DPWH, FMR, HFEP and NIA program pages, Leaderboards, Districts and the Senate
   double page; /docs What's new (24 December).
+
+## Quality checks (2026-12-24)
+
+Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what we used to do before. Let's
+introduce those so we can verify our numbers before I announce this today."
+
+`scripts/bicam/verify_bicam.py --out data/bicam/2027` (last step of `run.sh`) reads the report's PDFs again with
+`pdftotext -layout` and the built files, never the build's configs or sums, and writes `checks.json` and `checks.csv`
+(every check: ours, what it should equal, where that is printed), `page-misses.csv` and `sample-misses.csv`. It exits 1
+when a total or consistency check fails. The site shows it on `/bicam/2027/data#checks`.
+
+| Group | What | Result (2026-12-24) |
+|---|---|---|
+| Sources | each PDF read = the published file (SHA-256 in `BICAM_DOCS`) | 4 of 4 |
+| General Summary adds up | row arithmetic (449 rows), department = agencies, group = members, Departments / SPF / Programmed / Total | 110 of 110 |
+| Every department | our lines per department vs the General Summary, bicam and House bill | 90 of 90 |
+| Every agency | per agency (or per printed member of a group, such as a SUC system), bicam and House bill | 747 of 747 |
+| Project lists | DPWH OPERATIONS and each printed program (projects placed by their printed page and line), FMR total, HFEP GRAND TOTAL, NIA sub-programs; every by-program difference below explained | 19 of 19 |
+| Page links | every funded line and project with a page: the amount printed on it | 67,955 of 67,955 |
+| Samples | seed 2027: 1,000 of ours (amount and name on the page), 1,000 printed project lines (in ours at that amount, page and name) | 1,000 and 1,000 |
+| Files | overview, department files, parquet and summary per list, districts, leaderboard, report, double entries | 24 of 24 |
+| DPWH by program (shown, not counted) | the DPWH page's "By program line" (the Senate list's grouping) vs the printed programs | differs: foreign-assisted projects sit under their program on our page (NDP ₱113.75B vs ₱100.98B printed); projects the report moved keep the House heading. Each row's difference is broken down (`why`: signed budget, project count, where the report prints them and where our page has them) and must add up to it to the peso (`explained`; a check in Project lists) |
+
+Reading notes:
+- General Summary departments are the next Roman numeral in sequence (an agency lettered I, V, X or L isn't one); agencies
+  run A.–Z. then AA.–AD. (Other Executive Offices). Our rows with nothing in them (the Senate's "rest of" rows, a
+  misspelled BJMP row) print nowhere and are skipped.
+- The reverse sample leaves out headings that print a total (organizational outcomes, programs, activities with their
+  descriptions, regions, offices, table headers, a heading with no place in it that a region or activity follows) and
+  Volume I-C p. 402, which is printed twice over itself (its district office totals read onto the wrong rows). Larger
+  draws (5,000, seeds 5, 11, 23, 77, 99) found only activity totals beyond these.
+
+Found and fixed on the first run:
+- **Page links on Senate lines.** `report-2027/pages.py` matched a line with no House match by its heading path and
+  expense class without the agency, so 16 Senate lines the bicam kept (capital outlay or MOOE under an agency's "General
+  Management and Supervision" or "Central Office") took another agency's page (mostly Volume I-B p. 457, the Presidential
+  Broadcast Staff), and 17 lines with no bicam budget (16 NEP-only PDEA regional lines, the Agricultural Credit Policy Council's Senate line) had a stray page. The key
+  now has the agency (a path in two matches gets no page); the 16 kept lines' pages are hand fixes in `PAGE_FIX`, each on
+  its agency's row with the bicam amount (e.g. Office of Civil Defense, Volume I-B p. 84, CO ₱302,700,000). `PAGE_FIX` and
+  `PAGE_DROP` also keep the two hand edits of the morning's corrections (National Privacy Commission, Taysan's second line).
+- **"Oriental".** DPWH `house-reading:3781` (₱302.1M, drainage along Luzuriaga, Palanca and Burgos Streets, Bacolod City)
+  was named "Oriental": the Senate 2R/3R parse took the next line's last word as a rename. `relink-2027.json` `titles` gives
+  it the report's name (as printed, "inlcuding" included); `add_pages.py` applies it. The Senate 2R/3R data still has it.
+- Not fixed: 371 funded lines and projects (₱20.4B, 263 of them Senate lines for state universities) have no page link;
+  their amounts are in the agency totals, which equal the General Summary.
+
+Backup of the data before these fixes: `/data/bicam-report-2027/backup/bicam-data-before-checks-20261224/`.
