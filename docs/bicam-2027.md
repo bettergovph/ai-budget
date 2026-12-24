@@ -874,6 +874,39 @@ Found and fixed on the first run:
 
 Backup of the data before these fixes: `/data/bicam-report-2027/backup/bicam-data-before-checks-20261224/`.
 
+### Restored from House, left out, removed in the bicam (2026-12-24)
+
+Jason: "Let's change "put back" to "restored from house" if it was restored from house. This applies to the leaderboard
+and other areas. Add legislative district to "district"", with the district boards he wants: biggest DPWH budgets,
+increases and cuts against the House bill, "Most amounts restored by legislative district (cut by Senate from House but put
+back by Bicam)", "Most amounts left out by legislative district (cut by Senate from House, not restored in Bicam)", "Most
+DPWH budgets not in House bill", and Central Office projects. All seven existed; they now carry his titles. His
+definition of left out is narrower than ours was: of the 422 House bill projects with no bicam amount (₱16.62B), 207
+(₱8.05B, move `stays_removed`) are the Senate's cuts the bicam doesn't restore, and 215 (₱8.57B, move `removed` with a
+House line) are projects the Senate kept and the bicam removes. Now:
+
+- `build_districts.py`: statuses `left_out` (stays_removed) and `bicam_removed`; `top_bicam_removed`; region and placed
+  `bicam_removed_*`. House insertions "not kept" (was "left out") counts both.
+- `build_leaderboard.py`: `block()`'s `put_back_*` is House bill projects only, `nep_put_back_*` the NEP's, `left_out_*`
+  stays_removed, `bicam_removed_*` the rest; every key still ties out to the program. New board
+  `districts-bicam-removed` ("Most amounts removed in the bicam by legislative district"). Ilocos Norte 1st district's
+  ₱900M, first on left out before, is all removed in the bicam; Cagayan 3rd district (₱405M) now leads left out.
+- Reader labels: Restored from House, Restored from NEP, Left out, Removed in the bicam (`MOVE_LABEL`,
+  `BICAM_STATUS_WORDS`, `PROGRAM_MOVE_SHORT`, the hidden report's "Insertions and restored projects"). Data keys and API
+  enums keep `put_back` / `put_back_nep`.
+- "Biggest DPWH budgets" (Jason: "it's per deo and does not include the central office, perhaps let's add a subtext per
+  line to include deo and central then the big number is the total"): each office group's `central` block is the House
+  bill's Central Office projects placed (by the place their titles name) in the districts it serves; the board ranks
+  DEO + Central, shows "DEO ₱… · Central Office ₱…" under each amount, and the House/Senate/Bicam columns and image
+  stages add both. ₱285.34B of Central Office projects are counted in its rows; ₱130.4B (Central Office projects the
+  House bill doesn't have, those naming no single district, regional offices) is in none. Each district is in one group
+  and every counted project is under the Central Office in the bicam report, so nothing is counted twice (checked).
+- Share images (Jason: "reduce and tighten the disclaimer, it eats too much space so we can make room for more entries"):
+  one disclaimer sentence, no extra note (`note: ''`; "Biggest DPWH budgets" says what its two parts are), a one-line
+  source, shorter "Not in any district" lines. Portrait "Biggest DPWH budgets" fits 6 rows, was 5.
+
+verify_bicam.py: 1,000 of 1,000. Backup: `/data/bicam-report-2027/backup/bicam-data-before-restored-20261224/`.
+
 ### DPWH programs as the report prints them (2026-12-24)
 
 Jason, on the DPWH page's Network Development reading ₱113.75B against the report's ₱100.98B: "Why can't we correct it?"
