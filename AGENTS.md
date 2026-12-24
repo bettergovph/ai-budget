@@ -472,10 +472,10 @@ keyed by agency, with hand fixes in `PAGE_FIX`), and DPWH `house-reading:3781` n
 (`relink-2027.json` `titles`, applied by `add_pages.py`; the Senate 2R/3R data still has it). 371 funded lines (₱20.4B,
 mostly Senate SUC lines) have no page link yet. Docs: `docs/bicam-2027.md`, "Quality checks".
 **Leaderboards** (2026-12-23, after Browser in the menu): `/bicam/2027/leaderboard[/:board]` (`src/pages/BicamLeaderboard.tsx`,
-boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 29 boards: regions
-(change, put back, left out), DPWH offices as the House leaderboard groups them (biggest budgets, increases, cuts, put back
+boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 30 boards: regions
+(change, restored from House, left out), DPWH offices as the House leaderboard groups them (biggest budgets, increases, cuts, restored
 amount and count, left out, Senate-added kept, new in the report, House-added kept, over the NEP), legislative districts
-(7 boards over `placed_entries`, the Legislative Districts list's placed projects via `build_districts.place`, checked
+(8 boards over `placed_entries`, the Legislative Districts list's placed projects via `build_districts.place`, checked
 against `districts.json`; `entrySet: 'placed'`, no office or tier on their rows), whole bill (departments,
 agencies, budget items = lines added up across places, outside DPWH). Data `leaderboard.json` from
 `scripts/bicam/build_leaderboard.py` (last step of `run.sh`; ties entries + Central/regional offices to the program and the
@@ -483,6 +483,20 @@ program to `report.json`). Share images print NEP → House → Senate → Bicam
 drop the NEP column when the bars get too thin). Titles short and plain, kicker "Bicam report" (Jason: "I want titles
 simplified"). Office rows link to the bicam district pages (until 2026-12-23 districts: the DPWH project list filtered by
 office; `office=` takes several, `|`-joined).
+Restored and left out (2026-12-24, Jason: "Let's change "put back" to "restored from house" if it was restored from
+house", and left out is "cut by Senate from House, not restored in Bicam"): reader copy says "restored from House"
+(`put_back`, House bill projects only) and "restored from NEP" (`nep_put_back`, apart from `put_back` since then); "left
+out" is `stays_removed` only, and House bill projects the Senate kept that the bicam removes are `bicam_removed` ("removed
+in the bicam": a status in `districts.json`, `bicam_removed_*` in both files, its own district board). Data keys and API
+enums keep `put_back`. District boards' titles say "legislative district" (Jason's list). Every DEO and region board
+ranks DEO + its districts' Central Office projects (`entries[].central`, the placed `slot == 'central'` rows of the
+districts the group serves; `regions[].central`; Jason: "add a subtext per line to include deo and central then the big
+number is the total", then "We have bicam leaderboards that still use deo numbers without central office"), and every
+row shows "DEO ₱… + Central ₱…" under its amount (`parts()` in `bicam-leaderboard.ts`; regions: `BoardDef.regionDetail`).
+A placed (legislative district) entry's `bicam` already holds both; its `central` block is the Central Office part.
+Senate-inserted, report-only and districts-added stay DEO only (Central Office projects not in the House bill are placed
+nowhere). Bicam share images: a short disclaimer, one line on DEO/Central, a short source and `BoardShare.compact` (footer
+type 3px smaller; Jason: "make the disclaimer smaller still and make things more compact"); the page keeps every note.
 **Districts** (2026-12-23, after Leaderboards, a menu of Overview / District Engineering Offices / Legislative Districts):
 `/bicam/2027/districts` and `/districts/:id` (`src/pages/BicamDistricts.tsx`, `BicamDistrict.tsx`, data and words in
 `src/lib/bicam-districts.ts`), the House district cards, list, sidebar and page layout through `DistrictSiteContext`, as

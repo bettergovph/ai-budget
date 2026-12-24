@@ -71,8 +71,8 @@ function originText(p: BicamDoublePair): string {
 /** How a line the bicam funds got there, from its amounts in the versions before. */
 function pathText(l: BicamDoubleLine): string {
   if ((l.senate_php ?? 0) > 0) return (l.house_php ?? 0) > 0 ? 'kept from the Senate version' : 'a Senate insertion';
-  if ((l.house_php ?? 0) > 0) return 'a House line the Senate cut, put back';
-  if ((l.nep_php ?? 0) > 0) return 'a NEP line put back';
+  if ((l.house_php ?? 0) > 0) return 'a House line the Senate cut, restored from House';
+  if ((l.nep_php ?? 0) > 0) return 'a NEP line, restored from NEP';
   return 'only in the bicam report';
 }
 
@@ -151,7 +151,7 @@ function PairRows({ p, data }: { p: BicamDoublePair; data: BicamDoubleData }) {
         const tags = [
           l.senate_status === 'added' ? 'inserted by the Senate' : null,
           l.bicam_move === 'added' ? 'only in the bicam report' : null,
-          l.senate_status === 'nep_only' ? (l.bicam_move === 'put_back_nep' ? 'dropped by the House, put back by the bicam' : 'dropped by the House') : null,
+          l.senate_status === 'nep_only' ? (l.bicam_move === 'put_back_nep' ? 'dropped by the House, restored from NEP by the bicam' : 'dropped by the House') : null,
         ].filter(Boolean);
         const line = (
           <td className="sda-line" data-label={i === 0 ? 'Lines' : undefined}>

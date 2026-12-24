@@ -483,7 +483,7 @@ export function parseAmount(raw: string, from: number): number | null {
 export const CLASS_LABEL: Record<string, string> = { '0': '', '1': 'PS', '2': 'MOOE', '3': 'FinEx', '6': 'CO' };
 export const STATUS_LABEL: Record<string, string> = {
   unchanged: 'Same in both', renamed: 'Wording edited by the Senate (same amount)', raised: 'Raised by the Senate', reduced: 'Reduced by the Senate',
-  cut: 'Removed by the Senate', added: 'Inserted by the Senate', restored: 'Put back by the Senate (NEP)', nep_only: 'NEP only',
+  cut: 'Removed by the Senate', added: 'Inserted by the Senate', restored: 'Restored from NEP by the Senate', nep_only: 'NEP only',
 };
 
 /**
@@ -508,7 +508,7 @@ export function bicamMove(x: { n: number; h: number; s: number; b: number }, b =
 }
 /** In the order the filter lists them. */
 export const MOVE_LABEL: Record<BicamMove, string> = {
-  put_back: 'Put back in the bicam',
+  put_back: 'Restored from House',
   stays_removed: 'Stays removed in the bicam',
   removed: 'Removed in the bicam',
   kept_insertion: 'Kept in the bicam',
@@ -516,7 +516,7 @@ export const MOVE_LABEL: Record<BicamMove, string> = {
   senate_amount: 'Senate amount in the bicam',
   house_amount: 'House amount in the bicam',
   new_amount: 'New amount in the bicam',
-  put_back_nep: 'Put back in the bicam (NEP)',
+  put_back_nep: 'Restored from NEP',
   added: 'Bicam report only',
 };
 /** The labels, grouped as the filters list them (the annexes; the report's Insertions page). */
@@ -527,15 +527,15 @@ export const MOVE_GROUPS: ReadonlyArray<{ title: string; keys: BicamMove[] }> = 
   { title: 'Neither the House bill nor the Senate', keys: ['put_back_nep', 'added'] },
 ];
 export const MOVE_TITLE: Record<BicamMove, string> = {
-  put_back: 'The Senate removed it; the bicam report has it.',
+  put_back: 'The House bill had it and the Senate removed it; the bicam report restores it.',
   stays_removed: 'The Senate removed it, and the bicam report doesn’t have it either.',
   removed: 'In the Senate’s version, but not in the bicam report.',
-  kept_insertion: 'In the Senate’s version but not the House bill (inserted or put back by the Senate); the bicam report keeps it at the Senate’s amount.',
-  insertion_new_amount: 'In the Senate’s version but not the House bill (inserted or put back by the Senate); the bicam report keeps it at another amount.',
+  kept_insertion: 'In the Senate’s version but not the House bill (inserted, or restored from the NEP, by the Senate); the bicam report keeps it at the Senate’s amount.',
+  insertion_new_amount: 'In the Senate’s version but not the House bill (inserted, or restored from the NEP, by the Senate); the bicam report keeps it at another amount.',
   senate_amount: 'The House bill and the Senate differ; the bicam report takes the Senate’s amount.',
   house_amount: 'The House bill and the Senate differ; the bicam report takes the House bill’s amount.',
   new_amount: 'The bicam report’s amount is neither the House bill’s nor the Senate’s.',
-  put_back_nep: 'In the NEP only (neither the House bill nor the Senate had it); the bicam report has it.',
+  put_back_nep: 'In the NEP only (neither the House bill nor the Senate had it); the bicam report restores it.',
   added: 'In the bicameral conference committee report (the GAA as enrolled), but not a project in the NEP, the House bill or the Senate’s version as we read them: the conference added it, or renamed or moved one of theirs.',
 };
 

@@ -763,7 +763,7 @@ const TOOLS: Tool[] = [
     description:
       "One department's lines and projects (DPWH's projects one by one) with the NEP, House bill, Senate and bicam " +
       "amounts (the bicam's the committee report's), whether the report changed each from the House bill (status changed " +
-      "or unchanged), each project's Senate label and what the bicam did with it (bicam_move: put back after the Senate " +
+      "or unchanged), each project's Senate label and what the bicam did with it (bicam_move: restored from House after the Senate " +
       "removed it, kept, removed, the House's, the Senate's or a new amount), its headings and PDF pages (the bicam report's too). Filter to changed lines, to " +
       "lines where two versions differ, by those labels, or by words; page with cursor. " +
       "Department ids come from get_bicam_2027_overview.",
@@ -774,7 +774,7 @@ const TOOLS: Tool[] = [
         changed: { type: "boolean", description: "true: only lines the bicam report changed from the House bill; false: only those it left unchanged" },
         differ: { type: "string", enum: ["nep-house", "house-senate"], description: "Only lines where these two versions differ" },
         senate_status: { type: "string", enum: ["unchanged", "renamed", "raised", "reduced", "cut", "added", "restored", "nep_only"], description: "Only projects with this Senate label (cut = removed by the Senate)" },
-        bicam_move: { type: "string", enum: ["put_back", "stays_removed", "removed", "kept_insertion", "insertion_new_amount", "senate_amount", "house_amount", "new_amount", "put_back_nep", "added"], description: "Only projects the bicam treated so (put_back = removed by the Senate, back in the bicam report)" },
+        bicam_move: { type: "string", enum: ["put_back", "stays_removed", "removed", "kept_insertion", "insertion_new_amount", "senate_amount", "house_amount", "new_amount", "put_back_nep", "added"], description: "Only projects the bicam treated so (put_back = restored from House: removed by the Senate, back in the bicam report; put_back_nep = restored from NEP)" },
         query: { type: "string", description: "Words in the headings, a project's title, office or region" },
         limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
         cursor: { type: "string", description: "next_cursor from the previous page" },

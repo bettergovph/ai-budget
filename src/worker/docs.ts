@@ -1011,6 +1011,21 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>24 December 2026</h3>
 <ul>
+  <li><b>Bicam: “restored from House”, and “left out” as the Senate's cuts not restored</b>: on the
+      <a href="${SITE}/bicam/2027/leaderboard">leaderboards</a>, the <a href="${SITE}/bicam/2027/districts">district
+      pages</a> and the project labels, “put back” is now “restored from House” (House bill projects the Senate removed that
+      the bicam report restores: 3,333, ₱94.08B) and the NEP projects the report restores are “restored from NEP” (38,
+      ₱1.90B; they were counted with the others on the DPWH office boards). “Left out” now counts only House bill projects
+      the Senate removed that the report does not restore (207, ₱8.05B, was 422, ₱16.62B); the 215 House bill projects the
+      Senate kept that the report removes (₱8.57B) are “removed in the bicam”, a status, a column and a legislative district
+      board of their own. The district boards say “legislative district”. Every DPWH office and region board adds to each
+      DEO the Central Office projects placed in the districts it serves, and every row, on the page and in the images,
+      shows the DEO and Central parts under its amount (the legislative district boards' amounts don't change; the
+      Senate-inserted and report-only boards stay DEO only). The share images' notes and source are shorter, so more rows
+      fit. In <code>leaderboard.json</code> and <code>districts.json</code>: <code>put_back</code> is House bill projects
+      only, new <code>nep_put_back_*</code>, <code>bicam_removed_*</code> (and status <code>bicam_removed</code>), and a
+      <code>central</code> block on each office group, legislative district and region. The DPWH total doesn't
+      change.</li>
   <li><b>Bicam DPWH programs follow the report</b>: the <a href="${SITE}/bicam/2027/dpwh">DPWH page</a>'s By program line and
       the <code>program</code> column of <code>bicam/2027/programs/dpwh/projects.parquet</code> group each project under the
       heading the report prints it under: its five programs, then Locally-Funded Projects and Foreign-Assisted Projects.

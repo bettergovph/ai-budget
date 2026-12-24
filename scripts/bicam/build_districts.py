@@ -11,16 +11,17 @@ office:
   pages hold out of every district (office changed between the NEP and the House bill; no office) are held out here too,
   so each office's House figure equals the House index's `fy2027.hgab3_php` to the peso (checked).
 - Per office: House bill, Senate and bicam amounts; what the bicam did with each project, against the House bill
-  (`STATUSES`: unchanged, put back after the Senate removed it, raised, reduced, left out; and the projects the House bill
-  doesn't have: Senate insertions kept or dropped, new in the report, NEP projects put back); the House insertions (the
-  House index's rule: comparison traces house_only_candidate, fuzzy_candidate, ambiguous) kept and left out; its largest
-  projects put back, left out and new.
+  (`STATUSES`: unchanged, restored from House (put_back: the Senate removed it, the bicam restores it), raised, reduced,
+  left out (the Senate removed it, the bicam doesn't restore it), removed by the bicam (bicam_removed: the Senate kept it);
+  and the projects the House bill doesn't have: Senate insertions kept or dropped, new in the report, NEP projects
+  restored); the House insertions (the House index's rule: comparison traces house_only_candidate, fuzzy_candidate,
+  ambiguous) kept and not kept; its largest projects restored, left out, removed by the bicam and new.
 - `residual`: the budget on no district card, as the House index splits it (Central Office, regional offices, offices we
   could not place, office change, no office); it ties out to the program and the program to report.json.
 - `regions`: each region's offices counted once. `placed`: the bicam report's projects placed in a legislative district.
   A House bill project sits where the House bill's cards place it (data/hgab/2027/locations.json: the place its title
   names, or an office that serves only that district); a project the House bill doesn't have (Senate-added, new in the
-  report, NEP put back, and the Senate's dropped insertions) is placed when its office serves only one district. Each
+  report, NEP restored, and the Senate's dropped insertions) is placed when its office serves only one district. Each
   district splits as the House bill's cards split it: by the office that lists the project (`by_office`: own, other_deo,
   central, regional) and by how it was placed (`by_basis`: title_psgc, deo_to_leg); each adds up to the district's
   figures, and the House bill amounts match the House split's.
@@ -38,10 +39,14 @@ from datetime import datetime, timezone
 import duckdb
 
 HELD_TRACES = ("house_only_candidate", "fuzzy_candidate", "ambiguous")
-# Against the House bill: its projects (unchanged, put_back, raised, reduced, left_out), then the projects it doesn't have.
-STATUSES = ("unchanged", "put_back", "raised", "reduced", "left_out", "senate_kept", "report_only", "nep_put_back", "senate_dropped")
+# Against the House bill: its projects (unchanged, put_back, raised, reduced, left_out, bicam_removed), then the projects it
+# doesn't have. Jason, 2026-12-24: "Let's change "put back" to "restored from house" if it was restored from house", and
+# left out is "cut by Senate from House, not restored in Bicam"; the House bill projects the Senate kept and the bicam
+# removes are their own status (bicam_removed).
+STATUSES = ("unchanged", "put_back", "raised", "reduced", "left_out", "bicam_removed", "senate_kept", "report_only", "nep_put_back",
+            "senate_dropped")
 # The House bill's own projects (locations.json places them); the rest are the projects the House bill doesn't have.
-HOUSE_STATUSES = STATUSES[:5]
+HOUSE_STATUSES = STATUSES[:6]
 ADDED_STATUSES = ("senate_kept", "report_only", "nep_put_back")
 TOP = 8
 
@@ -65,7 +70,8 @@ def status_of(r):
     """What the bicam did with a project, against the House bill."""
     if r["has_house"]:
         if not r["has_bicam"]:
-            return "left_out"
+            # Left out: the Senate removed it and the bicam doesn't restore it; bicam_removed: the Senate kept it.
+            return {"stays_removed": "left_out", "removed": "bicam_removed"}.get(r["move"])
         if r["move"] == "put_back":
             return "put_back"
         return "raised" if r["bicam_php"] > r["house_php"] else "reduced" if r["bicam_php"] < r["house_php"] else "unchanged"
@@ -77,9 +83,9 @@ def office_block():
     return {
         "rows": 0, "house_php": 0, "senate_php": 0, "bicam_php": 0,
         "status": {s: tally() for s in STATUSES},
-        # House insertions: left out (at House amounts) and kept (at the bicam's).
+        # House insertions: not kept (left out or removed by the bicam, at House amounts) and kept (at the bicam's).
         "inserted": {"rows": 0, "house_php": 0, "left_rows": 0, "left_php": 0, "kept_rows": 0, "kept_php": 0},
-        "top_put_back": [], "top_left_out": [], "top_new": [],
+        "top_put_back": [], "top_left_out": [], "top_bicam_removed": [], "top_new": [],
     }
 
 
@@ -90,7 +96,7 @@ def put(b, r, inserted):
         i = b["inserted"]
         i["rows"] += 1
         i["house_php"] += int(r["house_php"])
-        if r["st"] == "left_out":
+        if r["st"] in ("left_out", "bicam_removed"):
             i["left_rows"] += 1
             i["left_php"] += int(r["house_php"])
         else:
@@ -245,7 +251,7 @@ def main():
     rows = load_rows(data, hgab, args.senate)
 
     by_office = {oid: office_block() for oid in offices}
-    kept = {oid: {"put_back": [], "left_out": [], "new": []} for oid in offices}
+    kept = {oid: {"put_back": [], "left_out": [], "bicam_removed": [], "new": []} for oid in offices}
     residual = {k: tally() for k in ("central_office", "regional_offices", "unmatched", "office_change", "no_office")}
     unmatched_labels = set()
     for r in rows.to_dict("records"):
@@ -259,7 +265,7 @@ def main():
         oid = office_of_label.get(r["office"] or "")
         if oid:
             put(by_office[oid], r, r["trace"] in HELD_TRACES)
-            if r["st"] in ("put_back", "left_out"):
+            if r["st"] in ("put_back", "left_out", "bicam_removed"):
                 kept[oid][r["st"]].append(r)
             elif r["st"] in ("senate_kept", "report_only", "nep_put_back"):
                 kept[oid]["new"].append(r)
@@ -274,6 +280,7 @@ def main():
         b = by_office[oid]
         b["top_put_back"] = top(k["put_back"], "bicam_php")
         b["top_left_out"] = top(k["left_out"], "house_php")
+        b["top_bicam_removed"] = top(k["bicam_removed"], "house_php")
         b["top_new"] = top(k["new"], "bicam_php")
 
     # Each office's House figure is the House index's, to the peso.
@@ -293,7 +300,8 @@ def main():
     regions = {}
     for oid, o in offices.items():
         reg = regions.setdefault(o["region"], {"offices": 0, "districts": set(), "rows": 0, "house_php": 0, "senate_php": 0, "bicam_php": 0,
-                                               "put_back_rows": 0, "put_back_php": 0, "left_out_rows": 0, "left_out_php": 0})
+                                               "put_back_rows": 0, "put_back_php": 0, "left_out_rows": 0, "left_out_php": 0,
+                                               "bicam_removed_rows": 0, "bicam_removed_php": 0})
         b = by_office[oid]
         reg["offices"] += 1
         reg["districts"].update(o.get("district_ids", []))
@@ -303,6 +311,8 @@ def main():
         reg["put_back_php"] += b["status"]["put_back"]["bicam_php"]
         reg["left_out_rows"] += b["status"]["left_out"]["rows"]
         reg["left_out_php"] += b["status"]["left_out"]["house_php"]
+        reg["bicam_removed_rows"] += b["status"]["bicam_removed"]["rows"]
+        reg["bicam_removed_php"] += b["status"]["bicam_removed"]["house_php"]
     regions = {k: {**v, "districts": len(v["districts"])} for k, v in regions.items()}
     ensure(sum(v["house_php"] for v in regions.values()) == deo["house_php"], "regions do not add up to the offices")
     ensure(sum(v["bicam_php"] for v in regions.values()) == deo["bicam_php"], "regions do not add up to the offices (bicam)")
@@ -321,7 +331,8 @@ def main():
             continue
         d, basis, slot = where[r["id"]]
         p = placed.setdefault(d, {"rows": 0, "house_php": 0, "senate_php": 0, "bicam_php": 0, "put_back_rows": 0, "put_back_php": 0,
-                                  "left_out_rows": 0, "left_out_php": 0, "added_rows": 0, "added_php": 0,
+                                  "left_out_rows": 0, "left_out_php": 0, "bicam_removed_rows": 0, "bicam_removed_php": 0,
+                                  "added_rows": 0, "added_php": 0,
                                   "status": {s: tally() for s in STATUSES},
                                   "by_office": {k: tally() for k in PLACED_OFFICES}, "by_basis": {k: tally() for k in PLACED_BASES}})
         add(p, r)
@@ -334,6 +345,9 @@ def main():
         elif r["st"] == "left_out":
             p["left_out_rows"] += 1
             p["left_out_php"] += int(r["house_php"])
+        elif r["st"] == "bicam_removed":
+            p["bicam_removed_rows"] += 1
+            p["bicam_removed_php"] += int(r["house_php"])
         elif r["st"] in ADDED_STATUSES:
             p["added_rows"] += 1
             p["added_php"] += int(r["bicam_php"])

@@ -55,7 +55,7 @@ export const PROGRAM_MOVE_TITLE: Record<ProgramMove, string> = {
 /** The label as one or two words, under the bicam amount in the project list (the full label is its tooltip); the
  * amounts' gaps say the rest (Jason, 2026-12-23: "new amount in the bicam" can be just "New"). None for "same" / "NEP only". */
 export const PROGRAM_MOVE_SHORT: Partial<Record<ProgramMove, string>> = {
-  put_back: 'Put back', put_back_nep: 'Put back', stays_removed: 'Stays removed', removed: 'Removed',
+  put_back: 'Restored from House', put_back_nep: 'Restored from NEP', stays_removed: 'Stays removed', removed: 'Removed',
   kept_insertion: 'Kept', insertion_new_amount: 'New', new_amount: 'New',
   senate_amount: 'Senate’s', house_amount: 'House’s', added: 'Report only',
 };

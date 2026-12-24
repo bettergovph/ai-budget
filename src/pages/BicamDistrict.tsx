@@ -2,8 +2,8 @@
  * `/bicam/2027/districts/:id`: one legislative district in the bicam report, in the House bill and Senate district
  * pages' design and layout (Jason, 2026-12-23: "Let's add the districts pages"): the sidebar of regions and districts,
  * the representative, whose budget it is, then each DPWH office that serves the district: what the bicam report does
- * with its House bill projects (unchanged, put back, raised, reduced, left out) and the projects it adds, the House
- * insertions it keeps, its largest projects put back, left out and new, and its budget since 2020; then the projects
+ * with its House bill projects (unchanged, restored from House, raised, reduced, left out, removed in the bicam) and the
+ * projects it adds, the House insertions it keeps, its largest projects restored, left out, removed and new, and its budget since 2020; then the projects
  * placed in the district. An office that serves several districts is shown whole, never split. The House district
  * components read the bicam's addresses and figures through `BicamDistrictsProvider` (BicamDistrictBits.tsx).
  */
@@ -200,8 +200,11 @@ function District({ data, card }: { data: BicamDistrictsData; card: DistrictCard
                     label: 'Bicam', value: fmt.php(t.bicam_php), tone: t.bicam_php < t.house_php ? 'down' : 'up',
                     sub: <><SignedPhp value={t.bicam_php - t.house_php} /> {formatPct(pctChange(t.bicam_php, t.house_php))} · {n(t.bicam_rows)} projects</>,
                   },
-                  { label: 'Put back', value: n(t.put_back_rows), sub: `projects the Senate removed, ${fmt.php(t.put_back_php)} in the bicam` },
-                  { label: 'Left out', value: n(t.left_out_rows), sub: `House bill projects, ${fmt.php(t.left_out_php)}${t.added_rows ? ` · ${n(t.added_rows)} added (${fmt.php(t.added_php)})` : ''}` },
+                  { label: 'Restored from House', value: n(t.put_back_rows), sub: `projects the Senate removed, ${fmt.php(t.put_back_php)} in the bicam` },
+                  {
+                    label: 'Left out', value: n(t.left_out_rows),
+                    sub: `the Senate removed them, ${fmt.php(t.left_out_php)}${t.bicam_removed_rows ? ` · ${n(t.bicam_removed_rows)} removed in the bicam (${fmt.php(t.bicam_removed_php)})` : ''}${t.added_rows ? ` · ${n(t.added_rows)} added (${fmt.php(t.added_php)})` : ''}`,
+                  },
                 ]} />
               </div>
             )}
@@ -224,7 +227,7 @@ function District({ data, card }: { data: BicamDistrictsData; card: DistrictCard
                 <SectionHead
                   eyebrow="Projects placed in this district"
                   headline={<span id="bdx-d-placed">{n(placed.rows)} projects placed here: {fmt.php(placed.bicam_php)} in the bicam report, {fmt.php(placed.house_php)} in the House bill</span>}
-                  dek={`A House bill project is placed by the place its title names, or by its office when that office serves only this district, so they include projects listed under the Central Office; a project the House bill doesn’t have is placed by its office when it serves only this district${placed.by_office?.own ? `. ${n(placed.by_office.own.rows)} are listed under the district’s own office (${fmt.php(placed.by_office.own.bicam_php)} in the bicam report)${placed.by_office.other_deo.rows ? `, ${n(placed.by_office.other_deo.rows)} under another district office (${fmt.php(placed.by_office.other_deo.bicam_php)})` : ''} and ${n(placed.by_office.central.rows)} under the Central Office (${fmt.php(placed.by_office.central.bicam_php)})` : ''}. The bicam report puts back ${n(placed.put_back_rows)} of them (${fmt.php(placed.put_back_php)}), leaves out ${n(placed.left_out_rows)} (${fmt.php(placed.left_out_php)})${placed.added_rows ? ` and has ${n(placed.added_rows)} the House bill doesn’t (${fmt.php(placed.added_php ?? 0)})` : ''}. A placement is where the work is, not who asked for it.`}
+                  dek={`A House bill project is placed by the place its title names, or by its office when that office serves only this district, so they include projects listed under the Central Office; a project the House bill doesn’t have is placed by its office when it serves only this district${placed.by_office?.own ? `. ${n(placed.by_office.own.rows)} are listed under the district’s own office (${fmt.php(placed.by_office.own.bicam_php)} in the bicam report)${placed.by_office.other_deo.rows ? `, ${n(placed.by_office.other_deo.rows)} under another district office (${fmt.php(placed.by_office.other_deo.bicam_php)})` : ''} and ${n(placed.by_office.central.rows)} under the Central Office (${fmt.php(placed.by_office.central.bicam_php)})` : ''}. Of the House bill projects the Senate removed, the bicam report restores ${n(placed.put_back_rows)} (${fmt.php(placed.put_back_php)}) and leaves out ${n(placed.left_out_rows)} (${fmt.php(placed.left_out_php)})${placed.bicam_removed_rows ? `; it removes ${n(placed.bicam_removed_rows)} the Senate kept (${fmt.php(placed.bicam_removed_php ?? 0)})` : ''}${placed.added_rows ? ` and has ${n(placed.added_rows)} the House bill doesn’t (${fmt.php(placed.added_php ?? 0)})` : ''}. A placement is where the work is, not who asked for it.`}
                   right={<Link className="hgab-ds-seeall" to={bicamPlacedHref(districtAnchor(card.id))}>Every district’s placed projects →</Link>}
                 />
               </section>
@@ -239,8 +242,8 @@ function District({ data, card }: { data: BicamDistrictsData; card: DistrictCard
                   and its figure is shared, not split.
                 </li>
                 <li>
-                  <strong>The bicam report settles one list from the House bill and the Senate’s version.</strong> It puts back projects
-                  the Senate removed, leaves out some House bill projects, and adds projects the House bill doesn’t have. It does not
+                  <strong>The bicam report settles one list from the House bill and the Senate’s version.</strong> It restores House bill projects
+                  the Senate removed, leaves out others the Senate removed, removes some the Senate kept, and adds projects the House bill doesn’t have. It does not
                   say why, or who asked.
                 </li>
                 <li>
@@ -307,6 +310,7 @@ function OfficeSection({ index, card, office, bicam, position, first }: {
   const ins = bicam.inserted;
   const hb = houseRows(bicam);
   const lo = officeStatus(bicam, 'left_out');
+  const rm = officeStatus(bicam, 'bicam_removed');
   const pb = officeStatus(bicam, 'put_back');
   const adds = bicamAdds(bicam);
   const projects = officeProjectsHref(office);
@@ -339,7 +343,7 @@ function OfficeSection({ index, card, office, bicam, position, first }: {
           size="sm"
           eyebrow="2027 · House bill, Senate and Bicam"
           headline="This office’s projects in the bicam"
-          dek={`The office’s House bill projects, as the bicam report leaves them: unchanged, put back, raised, reduced or left out${adds.rows ? '; and the projects it adds, which the House bill doesn’t have' : ''}.`}
+          dek={`The office’s House bill projects, as the bicam report leaves them: unchanged, restored from House, raised, reduced, left out or removed in the bicam${adds.rows ? '; and the projects it adds, which the House bill doesn’t have' : ''}.`}
         />
         <KpiStrip items={[
           { label: 'House bill, third reading', value: fmt.shortPhp(bicam.house_php), sub: `${n(hb)} projects` },
@@ -347,8 +351,8 @@ function OfficeSection({ index, card, office, bicam, position, first }: {
             label: 'Bicam', value: fmt.shortPhp(bicam.bicam_php), tone: bicam.bicam_php < bicam.house_php ? 'down' : bicam.bicam_php > bicam.house_php ? 'up' : undefined,
             sub: <><SignedPhp value={bicam.bicam_php - bicam.house_php} /> vs the House bill · {formatPct(pctChange(bicam.bicam_php, bicam.house_php))}</>,
           },
-          { label: 'Projects in the bicam', value: n(bicamRows(bicam)), sub: `${n(pb.rows)} put back (${fmt.shortPhp(pb.bicam_php)}) · ${n(lo.rows)} left out (${fmt.shortPhp(lo.house_php)})` },
-          { label: 'House insertions kept', value: `${n(ins.kept_rows)} of ${n(ins.rows)}`, sub: ins.rows ? `not in the NEP · ${fmt.shortPhp(ins.kept_php)} kept, ${fmt.shortPhp(ins.left_php)} left out` : 'none in this office' },
+          { label: 'Projects in the bicam', value: n(bicamRows(bicam)), sub: `${n(pb.rows)} restored from House (${fmt.shortPhp(pb.bicam_php)}) · ${n(lo.rows)} left out (${fmt.shortPhp(lo.house_php)})${rm.rows ? ` · ${n(rm.rows)} removed in the bicam (${fmt.shortPhp(rm.house_php)})` : ''}` },
+          { label: 'House insertions kept', value: `${n(ins.kept_rows)} of ${n(ins.rows)}`, sub: ins.rows ? `not in the NEP · ${fmt.shortPhp(ins.kept_php)} kept, ${fmt.shortPhp(ins.left_php)} not kept` : 'none in this office' },
         ]} />
         <div className="nep-table-wrap">
           <table className="nep-table sdx-table">
@@ -363,7 +367,7 @@ function OfficeSection({ index, card, office, bicam, position, first }: {
               {BICAM_OFFICE_STATUSES.filter((s) => officeStatus(bicam, s).rows).map((s) => {
                 const st = officeStatus(bicam, s);
                 return (
-                  <tr key={s} className={s === 'left_out' ? 'is-cut' : `bdx-row-${s}`}>
+                  <tr key={s} className={s === 'left_out' || s === 'bicam_removed' ? 'is-cut' : `bdx-row-${s}`}>
                     <th scope="row">{BICAM_STATUS_WORDS[s].label}<small>{BICAM_STATUS_WORDS[s].plain}</small></th>
                     <td className="num">{n(st.rows)}</td>
                     <td className="num" title={fmt.php(st.house_php, { unit: 'full' })}>{fmt.php(st.house_php)}</td>
@@ -391,18 +395,19 @@ function OfficeSection({ index, card, office, bicam, position, first }: {
         )}
       </div>
 
-      {(bicam.top_put_back.length > 0 || bicam.top_left_out.length > 0 || bicam.top_new.length > 0) ? (
+      {(bicam.top_put_back.length > 0 || bicam.top_left_out.length > 0 || (bicam.top_bicam_removed?.length ?? 0) > 0 || bicam.top_new.length > 0) ? (
         <div className="hgab-dd-projects">
           <SectionHead
             size="sm"
             eyebrow="Largest projects"
-            headline="Put back, left out and new"
+            headline="Restored, left out, removed and new"
             dek="Each links to its row in the bicam browser."
             right={<Link className="hgab-ds-seeall" to={projects}>See every project for this office →</Link>}
           />
           <div className="bdx-tops">
-            <TopList title="Put back" note="bicam amount" items={bicam.top_put_back} />
+            <TopList title="Restored from House" note="bicam amount" items={bicam.top_put_back} />
             <TopList title="Left out" note="House bill amount" items={bicam.top_left_out} />
+            {bicam.top_bicam_removed?.length ? <TopList title="Removed in the bicam" note="House bill amount" items={bicam.top_bicam_removed} /> : null}
             <TopList title="Not in the House bill" note="bicam amount" items={bicam.top_new} />
           </div>
         </div>

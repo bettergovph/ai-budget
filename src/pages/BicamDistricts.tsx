@@ -40,6 +40,10 @@ const n = (v: number) => v.toLocaleString('en-US');
 const PAGE_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-24',
+    text: '“Put back” is now “restored from House”, and “NEP project put back” is “restored from NEP”. “Left out” now counts only House bill projects the Senate removed that the bicam report does not restore; House bill projects the Senate kept that the bicam report removes are their own line, “removed in the bicam”. On district cards: 141 projects left out (₱2.18B) and 167 removed in the bicam (₱2.70B), together the 308 (₱4.88B) shown as left out before. Placed in legislative districts: 191 left out (₱6.57B) and 199 removed in the bicam (₱7.24B), was 390 left out (₱13.82B). The DPWH total doesn’t change.',
+  },
+  {
+    date: '2026-12-24',
     text: 'Poblacion West, Taysan, Batangas (₱25M in the House bill) is two printed lines that our House data shows as one row; the report prints both, so it now keeps its ₱25M. It was shown cut to ₱15M, with the NEP’s ₱10M line put back on the Batangas 4th DEO card: ₱2.29B, was ₱2.30B. Banga Pantar, Marantao (₱150M, Central Office) likewise keeps its House amount; it was shown cut to ₱75M, plus a ₱75M project only the report has. The DPWH total doesn’t change.',
   },
 ];
@@ -122,6 +126,7 @@ function Overview({ data }: { data: BicamDistrictsData }) {
   const offCard = { house: bicam.total.house_php - bicam.deo.house_php, bicam: bicam.total.bicam_php - bicam.deo.bicam_php };
   const putBack = statusOnCards(bicam, 'put_back');
   const leftOut = statusOnCards(bicam, 'left_out');
+  const removed = statusOnCards(bicam, 'bicam_removed');
   const added = addsOnCards(bicam);
   const up = bicam.deo.bicam_php >= bicam.deo.house_php;
   const R = bicam.residual;
@@ -142,7 +147,7 @@ function Overview({ data }: { data: BicamDistrictsData }) {
           { label: 'Shared or mixed', value: n(shared), sub: `the office is shared with other districts; the figure is not split${none ? ` · ${n(none)} have no office found` : ''}` },
           {
             label: 'On district cards · Bicam', value: fmt.php(bicam.deo.bicam_php), tone: up ? 'up' : 'down',
-            sub: `${fmt.php(Math.abs(bicam.deo.bicam_php - bicam.deo.house_php))} ${up ? 'more' : 'less'} than the House bill’s ${fmt.php(bicam.deo.house_php)}; ${n(putBack.rows)} projects put back (${fmt.php(putBack.bicam_php)}), ${n(leftOut.rows)} left out (${fmt.php(leftOut.house_php)}), ${n(added.rows)} not in the House bill (${fmt.php(added.bicam_php)})`,
+            sub: `${fmt.php(Math.abs(bicam.deo.bicam_php - bicam.deo.house_php))} ${up ? 'more' : 'less'} than the House bill’s ${fmt.php(bicam.deo.house_php)}; ${n(putBack.rows)} projects restored from House (${fmt.php(putBack.bicam_php)}), ${n(leftOut.rows)} left out (${fmt.php(leftOut.house_php)}), ${n(removed.rows)} removed in the bicam (${fmt.php(removed.house_php)}), ${n(added.rows)} not in the House bill (${fmt.php(added.bicam_php)})`,
           },
         ]} />
       </div>
@@ -176,7 +181,7 @@ function Overview({ data }: { data: BicamDistrictsData }) {
         <SectionHead
           eyebrow="By region · each office counted once"
           headline={<span id="bdx-regions">DPWH office budgets per region</span>}
-          dek="Each row adds up the DEOs serving that region’s legislative districts. An office that serves several districts is counted once. Put back: projects the Senate removed and the bicam report has, at the bicam amount. Left out: House bill projects the report doesn’t have, at the House bill amount."
+          dek="Each row adds up the DEOs serving that region’s legislative districts. An office that serves several districts is counted once. Restored from House: House bill projects the Senate removed that the bicam report restores, at the bicam amount. Left out: those it does not restore; removed in the bicam: House bill projects the Senate kept that the report removes; both at the House bill amount."
           right={<Link className="hgab-ds-seeall" to={bicamDistrictsHref('list')}>Browse all {n(all.length)} districts →</Link>}
         />
         <RegionTable data={data} />
@@ -194,7 +199,11 @@ function RegionTable({ data }: { data: BicamDistrictsData }) {
     house_php: a.house_php + r.house_php, senate_php: a.senate_php + r.senate_php, bicam_php: a.bicam_php + r.bicam_php,
     put_back_rows: a.put_back_rows + r.put_back_rows, put_back_php: a.put_back_php + r.put_back_php,
     left_out_rows: a.left_out_rows + r.left_out_rows, left_out_php: a.left_out_php + r.left_out_php,
-  }), { offices: 0, districts: 0, rows: 0, house_php: 0, senate_php: 0, bicam_php: 0, put_back_rows: 0, put_back_php: 0, left_out_rows: 0, left_out_php: 0 });
+    bicam_removed_rows: a.bicam_removed_rows + (r.bicam_removed_rows ?? 0), bicam_removed_php: a.bicam_removed_php + (r.bicam_removed_php ?? 0),
+  }), {
+    offices: 0, districts: 0, rows: 0, house_php: 0, senate_php: 0, bicam_php: 0, put_back_rows: 0, put_back_php: 0, left_out_rows: 0, left_out_php: 0,
+    bicam_removed_rows: 0, bicam_removed_php: 0,
+  });
   const list = bicamDistrictsHref('list');
   return (
     <div className="nep-table-wrap">
@@ -203,7 +212,8 @@ function RegionTable({ data }: { data: BicamDistrictsData }) {
           <tr>
             <th scope="col">Region</th><th scope="col" className="num">Districts</th><th scope="col" className="num">Offices</th>
             {STAGE_HEADS}
-            <th scope="col" className="num">Put back</th><th scope="col" className="num">Left out</th><th scope="col"><span className="visually-hidden">Districts</span></th>
+            <th scope="col" className="num">Restored from House</th><th scope="col" className="num">Left out</th><th scope="col" className="num">Removed in the bicam</th>
+            <th scope="col"><span className="visually-hidden">Districts</span></th>
           </tr>
         </thead>
         <tbody>
@@ -217,6 +227,7 @@ function RegionTable({ data }: { data: BicamDistrictsData }) {
                 <Stages t={r} />
                 <Count rows={r.put_back_rows} php={r.put_back_php} />
                 <Count rows={r.left_out_rows} php={r.left_out_php} />
+                <Count rows={r.bicam_removed_rows ?? 0} php={r.bicam_removed_php ?? 0} />
                 <td><Link to={`${list}&region=${encodeURIComponent(r.key ?? r.raw)}`}>See districts →</Link></td>
               </tr>
             );
@@ -226,7 +237,8 @@ function RegionTable({ data }: { data: BicamDistrictsData }) {
           <tr>
             <th scope="row">All regions</th><td className="num">{n(t.districts)}</td><td className="num">{n(t.offices)}</td>
             <Stages t={t} />
-            <Count rows={t.put_back_rows} php={t.put_back_php} /><Count rows={t.left_out_rows} php={t.left_out_php} /><td />
+            <Count rows={t.put_back_rows} php={t.put_back_php} /><Count rows={t.left_out_rows} php={t.left_out_php} />
+            <Count rows={t.bicam_removed_rows} php={t.bicam_removed_php} /><td />
           </tr>
         </tfoot>
       </table>

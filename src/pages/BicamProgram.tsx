@@ -102,11 +102,11 @@ export default function BicamProgram({ k }: { k: BicamProgramKey }) {
   const c = (x: ProgramMove) => m[x]?.count ?? 0;
   // [label, one, many]: "1 stays removed", "204 stay removed".
   const facts = ([
-    ['put_back', 'put back after the Senate removed it', 'put back after the Senate removed them'],
+    ['put_back', 'restored from House after the Senate removed it', 'restored from House after the Senate removed them'],
     ['kept_insertion', 'Senate insertion kept', 'Senate insertions kept'],
     ['added', 'only in the report', 'only in the report'],
     ['stays_removed', 'stays removed', 'stay removed'],
-    ['removed', 'Senate project left out', 'Senate projects left out'],
+    ['removed', 'Senate project removed in the bicam', 'Senate projects removed in the bicam'],
   ] as Array<[ProgramMove, string, string]>).filter(([x]) => c(x)).map(([x, one, many]) => `${n(c(x))} ${c(x) === 1 ? one : many}`);
   return (
     <>
