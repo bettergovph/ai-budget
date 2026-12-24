@@ -119,7 +119,7 @@ export default function BicamProgram({ k }: { k: BicamProgramKey }) {
         }
       />
       <main className="nep-main hgab-ex-main">
-        {view === 'overview' ? <OverviewView k={k} sum={sum} /> : <ProjectsView k={k} />}
+        {view === 'overview' ? <OverviewView k={k} sum={sum} /> : <ProjectsView k={k} v={sum.built_at} />}
         <PageChanges changes={PAGE_CHANGES[k] ?? []} className="bco-changes" />
         <p className="nep-provenance">
           From the bicam report’s <a href={bicamDocUrl(REPORT_DOC[k])} target="_blank" rel="noreferrer">{REPORT_DOC_NAME[k]}</a>, matched to the
@@ -289,7 +289,7 @@ const row = (r: Record<string, unknown>): Row => ({
   report_lines: num(r.report_lines),
 });
 
-function ProjectsView({ k }: { k: BicamProgramKey }) {
+function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   // Several values each, as the reviewer's filters: `region=Region I|Region II`, `mv=put_back,stays_removed` (the Browser's).
@@ -310,7 +310,7 @@ function ProjectsView({ k }: { k: BicamProgramKey }) {
     if (!('page' in kv)) nx.delete('page');
     setParams(nx, { replace: true });
   };
-  const url = bicamProgramParquet(k);
+  const url = bicamProgramParquet(k, v);
   // Every filter but `skip`: a filter's options are counted against the others, as in the reviewer.
   const whereOf = useCallback((skip?: 'region' | 'mv' | 'bicam') => {
     const w: string[] = [];
