@@ -100,7 +100,7 @@ def main(site):
                 "senate_title": None if own or not r["renamed"] else r["title"],
                 "office": r["office"],
                 "nep_php": spec["nep_php"] if own else r["nep_php"],
-                "nep_page": None if own else r["nep_page"],
+                "nep_page": spec.get("nep_pdf_page") if own else r["nep_page"],
                 "house_php": spec["house_php"] if own else r["house_php"],
                 "house_page": spec["house_pdf_page"] if own else r["house_page"],
                 "senate_php": None if status == "nep_only" else (spec["senate_php"] if own else r["senate_php"]),

@@ -208,7 +208,7 @@ export default function SenateDouble() {
         <SenateReviewBanner compact />
         <p className="hgab-fa-asof">
           {v.label} ({versionDate(v)}) against House Bill 10858 and the FY2027 NEP. {S.by_source.cnb.n} pairs from “{data.source.title}”, pp.{' '}
-          {data.source.pages}, by the {data.source.by}; {S.by_source.bettergov.n} found by BetterGov. Updated 14 December 2026.
+          {data.source.pages}, by the {data.source.by}; {S.by_source.bettergov.n} found by BetterGov. Updated 24 December 2026.
         </p>
 
         <ul className="hgab-fa-tiles sda-tiles" aria-label="Where the pairs end">
@@ -332,6 +332,10 @@ export default function SenateDouble() {
           </ul>
           <h3 className="sda-h3">Changes to this page</h3>
           <ul className="sda-how">
+            <li>
+              <b>24 December 2026.</b> Pair #30 (Taysan) now shows the NEP’s ₱10M on its second line, NEP Volume II-B p. 608. The note
+              already said the NEP had that line; no count changes.
+            </li>
             <li>
               <b>14 December 2026.</b> Added {S.by_source.bettergov.n} pairs we found in our own data. A pair that the NEP made double and the House
               left with one line now counts as fixed by the House, even when the Senate later cut that line. One CNB pair moved: the Caubian Island
