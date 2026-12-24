@@ -104,7 +104,7 @@ const PAGES: ReadonlyArray<{ slug: string; label: string; note: string }> = [
   { slug: 'programs', label: 'Infrastructure programs', note: 'DPWH, farm-to-market roads, health facilities and irrigation, project by project.' },
   { slug: 'dpwh', label: 'DPWH', note: 'DPWH by program and region, and the projects raised, removed and added.' },
   { slug: 'foreign-assisted', label: 'Foreign-assisted projects', note: 'Less programmed budget for loan-funded projects, more in Unprogrammed Appropriations.' },
-  { slug: 'insertions', label: 'Insertions and put backs', note: 'Projects each chamber inserted, the ones the Senate removed that the report puts back, and the report’s own.' },
+  { slug: 'insertions', label: 'Insertions and restored projects', note: 'Projects each chamber inserted, the ones the Senate removed that the report restores, and the report’s own.' },
   { slug: 'new-and-dropped', label: 'New and dropped', note: 'What the report has that neither chamber had, and the House items it doesn’t fund.' },
   { slug: 'update', label: 'Our update', note: 'What changed on the Bicam page on 23 December, and the encoders’ decisions the report overrode.' },
   { slug: 'about', label: 'About this report', note: 'Where every figure comes from, and what it does not say.' },
@@ -342,9 +342,9 @@ function Overview({ r }: { r: Report }) {
           </Finding>
           {r.insertions && (
             <Finding head="Most projects the Senate removed are back.">
-              The report puts back {n(r.insertions.put_back.by_kind.all.n)} projects the Senate removed ({php(r.insertions.put_back.by_kind.all.bicam)}; {n(r.insertions.put_back.by_kind.dpwh.n)} of them DPWH’s),
+              The report restores {n(r.insertions.put_back.by_kind.all.n)} projects the Senate removed ({php(r.insertions.put_back.by_kind.all.bicam)}; {n(r.insertions.put_back.by_kind.dpwh.n)} of them DPWH’s),
               {' '}{n(r.insertions.put_back.house_inserted.all.n)} of them House insertions; {n(r.insertions.put_back.stays_removed.all.n)} stay removed.
-              {' '}<Link to={reportPath('insertions')}>Insertions and put backs</Link>
+              {' '}<Link to={reportPath('insertions')}>Insertions and restored projects</Link>
             </Finding>
           )}
           <Finding head="Less programmed budget for foreign-assisted projects, more on standby.">
@@ -725,7 +725,7 @@ function ForeignAssistedPage({ r }: { r: Report }) {
   );
 }
 
-// --- Insertions and put backs ------------------------------------------------------------------------------------------
+// --- Insertions and restored projects--------------------------------------------------------------------------------------
 
 const KINDS = ['dpwh', 'fmr', 'hfep', 'nia'] as const;
 /** The Bicam page's annex, filtered by the labels. */
@@ -748,7 +748,7 @@ const loadList = () => cached('bicam:2027:report-insertions', () => getJson<List
 const LIST_GROUPS = [
   { bit: 1, key: 'senate_removed', label: 'Removed by the Senate', note: 'The House bill funds it; the Senate’s version doesn’t.' },
   { bit: 2, key: 'house', label: 'House insertions', note: 'In the House bill, with no NEP amount.' },
-  { bit: 4, key: 'senate', label: 'Senate insertions', note: 'In the Senate’s version, not the House bill (inserted or put back by the Senate).' },
+  { bit: 4, key: 'senate', label: 'Senate insertions', note: 'In the Senate’s version, not the House bill (inserted, or restored from the NEP, by the Senate).' },
   { bit: 8, key: 'report_only', label: 'In the report only', note: 'In neither the House bill nor the Senate’s version as we read them (some were in the NEP).' },
 ] as const;
 /** The Bicam page's label groups, and one for a project all three versions agree on (a House insertion both kept). */
@@ -967,7 +967,7 @@ function KindRow({ label, c, which = 'bicam', links }: { label: ReactNode; c: By
 
 function InsertionsPage({ r }: { r: Report }) {
   const i = r.insertions;
-  if (!i) return <PageHead title="Insertions and put backs"><p>This page needs the report’s newer data; reload in a few minutes.</p></PageHead>;
+  if (!i) return <PageHead title="Insertions and restored projects"><p>This page needs the report’s newer data; reload in a few minutes.</p></PageHead>;
   const pb = i.put_back;
   const removedBySenate = pb.by_kind.all.n + pb.stays_removed.all.n;
   const sKept = i.senate.kept.all.n + i.senate.new_amount.all.n;
@@ -977,15 +977,15 @@ function InsertionsPage({ r }: { r: Report }) {
   );
   return (
     <>
-      <PageHead title="Insertions and put backs">
+      <PageHead title="Insertions and restored projects">
         <p>
           The four project lists (DPWH, farm-to-market roads, health facilities and irrigation), project by project: what each chamber inserted, what the Senate removed that the
-          report puts back, and what only the report has. The labels are the <Link to={`${BICAM_ROOT}/annex/dpwh`}>Bicam page’s</Link>; every count links to those projects there.
+          report restores, and what only the report has. The labels are the <Link to={`${BICAM_ROOT}/annex/dpwh`}>Bicam page’s</Link>; every count links to those projects there.
         </p>
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
-          <Card label="Removed by the Senate, put back in the bicam" value={n(pb.by_kind.all.n)} note={`${php(pb.by_kind.all.bicam)} in the report; ${n(pb.stays_removed.all.n)} stay removed`} tone="up" to={annexLink('dpwh', 'mv=put_back')} />
+          <Card label="Removed by the Senate, restored from House in the bicam" value={n(pb.by_kind.all.n)} note={`${php(pb.by_kind.all.bicam)} in the report; ${n(pb.stays_removed.all.n)} stay removed`} tone="up" to={annexLink('dpwh', 'mv=put_back')} />
           <Card label="House insertions in the report" value={n(h.kept.all.n + h.changed.all.n)} note={`of ${n(h.all.all.n)} (no NEP amount); ${n(h.removed.all.n)} removed`} />
           <Card label="Senate insertions kept" value={n(sKept)} note={`of ${n(i.senate.all.all.n)}; ${n(i.senate.removed.all.n)} removed (${php(i.senate.removed.all.senate)})`} />
           <Card label="In the report only" value={n(i.bicam_only.by_kind.all.n)} note={`${php(i.bicam_only.by_kind.all.bicam)}; in no version as we read them`} />
@@ -993,9 +993,9 @@ function InsertionsPage({ r }: { r: Report }) {
         <h3 className="rr-h3">Key findings</h3>
         <ul className="sr-findings">
           <Finding head="Most of what the Senate removed is back.">
-            The Senate removed {n(removedBySenate)} projects the House bill funds. The report puts back {n(pb.by_kind.all.n)} of them ({pct(pb.by_kind.all.n, removedBySenate)}), {php(pb.by_kind.all.bicam)},
+            The Senate removed {n(removedBySenate)} projects the House bill funds. The report restores {n(pb.by_kind.all.n)} of them ({pct(pb.by_kind.all.n, removedBySenate)}), {php(pb.by_kind.all.bicam)},
             {' '}{n(pb.at_house.all.n)} at the House bill’s exact amount; {n(pb.stays_removed.all.n)} stay removed ({php(pb.stays_removed.all.house)} in the House bill).
-            {' '}{n(pb.house_inserted.all.n)} of those put back are House insertions, projects with no NEP amount ({php(pb.house_inserted.all.bicam)}). DPWH has {n(pb.by_kind.dpwh.n)} of them.
+            {' '}{n(pb.house_inserted.all.n)} of those restored are House insertions, projects with no NEP amount ({php(pb.house_inserted.all.bicam)}). DPWH has {n(pb.by_kind.dpwh.n)} of them.
           </Finding>
           <Finding head="House insertions survive.">
             Of the {n(h.all.all.n)} projects the House inserted ({php(h.all.all.house)}, no NEP amount), the Senate removed {n(h.senate_removed.all.n)}; the report keeps {n(h.kept.all.n)} at the House
@@ -1018,7 +1018,7 @@ function InsertionsPage({ r }: { r: Report }) {
             {head}
             <tbody>
               <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>Removed by the Senate</th></tr>
-              <KindRow label="Put back in the bicam (report)" c={pb.by_kind} links="mv=put_back" />
+              <KindRow label="Restored from House in the bicam (report)" c={pb.by_kind} links="mv=put_back" />
               <KindRow label="Stays removed in the bicam (House bill)" c={pb.stays_removed} which="house" links="mv=stays_removed" />
               <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>House insertions (no NEP amount)</th></tr>
               <KindRow label="All (House bill)" c={h.all} which="house" />
@@ -1031,14 +1031,14 @@ function InsertionsPage({ r }: { r: Report }) {
               <KindRow label="Kept in the bicam, new amount (report)" c={i.senate.new_amount} links="mv=insertion_new_amount" />
               <KindRow label="Removed in the bicam (Senate)" c={i.senate.removed} which="senate" />
               <tr className="rr-row-group"><th scope="rowgroup" colSpan={6}>In the report only</th></tr>
-              <KindRow label="Bicam report only or put back from the NEP" c={i.bicam_only.by_kind} />
+              <KindRow label="Bicam report only or restored from the NEP" c={i.bicam_only.by_kind} />
             </tbody>
           </table>
         </div>
         <p className="rr-note">The budget under each count is the report’s unless the row says otherwise. A count links to those projects on the Bicam page, filtered by its labels.</p>
       </section>
       <section className="rr-sec">
-        <h3 className="rr-h3 is-first">Put back in the bicam, by region</h3>
+        <h3 className="rr-h3 is-first">Restored from House in the bicam, by region</h3>
         <div className="rr-table-wrap">
           <table className="rr-table">
             <thead><tr><th scope="col">Region</th><th scope="col" className="num">Projects</th><th scope="col" className="num">House bill</th><th scope="col" className="num">Report</th></tr></thead>

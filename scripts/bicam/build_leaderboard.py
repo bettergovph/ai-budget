@@ -78,9 +78,11 @@ def block(rows):
     """The bicam figures of a set of DPWH project rows (the program list's moves, build_programs.py):
 
     - in the bicam: rows with a bicam amount (`projects`, `bicam_php`); change = bicam − House bill.
-    - put_back: projects the Senate removed (or only the NEP had) that the bicam puts back, at the bicam's amount.
-    - left_out: House bill projects with no bicam amount (the Senate removed them and the bicam kept them out, or the
-      bicam removed them), at the House bill's amount.
+    - put_back: House bill projects the Senate removed that the bicam restores ("restored from House"), at the bicam's
+      amount; nep_put_back: projects only the NEP had that the bicam restores ("restored from NEP").
+    - left_out: House bill projects the Senate removed that the bicam doesn't restore (Jason, 2026-12-24: "cut by Senate
+      from House, not restored in Bicam"); bicam_removed: House bill projects the Senate kept that the bicam removes.
+      Both at the House bill's amount; together, every House bill project with no bicam amount.
     - senate_kept / senate_dropped: projects the Senate inserted (no House bill line), kept at the bicam's amount or
       dropped (at the Senate's).
     - report_only: projects only the committee report lists.
@@ -90,8 +92,11 @@ def block(rows):
     h = rows[rows.house_php.notna()]
     b = rows[rows.bicam_php.notna()]
     house, bicam = int(h.house_php.sum()), int(b.bicam_php.sum())
-    pb = rows[rows.move.isin(["put_back", "put_back_nep"])]
-    left = h[h.bicam_php.isna()]
+    pb, nep_pb = rows[rows.move == "put_back"], rows[rows.move == "put_back_nep"]
+    left = h[h.bicam_php.isna() & (h.move == "stays_removed")]
+    gone = h[h.bicam_php.isna() & (h.move == "removed")]
+    if len(left) + len(gone) != int(h.bicam_php.isna().sum()):
+        raise SystemExit("a House bill project with no bicam amount is neither left out nor removed by the bicam")
     sk = rows[rows.house_php.isna() & rows.senate_php.notna() & rows.bicam_php.notna()]
     sd = rows[rows.house_php.isna() & rows.senate_php.notna() & rows.bicam_php.isna()]
     rep = rows[rows.move == "added"]
@@ -105,7 +110,9 @@ def block(rows):
         "house_php": house, "senate_php": int(rows.senate_php.fillna(0).sum()), "bicam_php": bicam,
         "change_php": bicam - house, "change_pct": pct(bicam - house, house),
         "put_back_php": int(pb.bicam_php.sum()), "put_back_rows": len(pb),
+        "nep_put_back_php": int(nep_pb.bicam_php.sum()), "nep_put_back_rows": len(nep_pb),
         "left_out_php": int(left.house_php.sum()), "left_out_rows": len(left),
+        "bicam_removed_php": int(gone.house_php.sum()), "bicam_removed_rows": len(gone),
         "senate_kept_php": int(sk.bicam_php.sum()), "senate_kept_rows": len(sk),
         "senate_dropped_php": int(sd.senate_php.sum()), "senate_dropped_rows": len(sd),
         "report_only_php": int(rep.bicam_php.sum()), "report_only_rows": len(rep),
@@ -248,15 +255,17 @@ def person_of(d):
 
 def list_sums(rows):
     """The Legislative Districts list's figures for a set of rows (build_districts.load_rows, with `st`): put back is the
-    House bill projects the Senate removed and the bicam puts back; not in the House bill, the Senate-added kept, new
-    in the report and NEP put back."""
+    House bill projects the Senate removed and the bicam restores; left out, those it doesn't restore; bicam_removed, the
+    House bill projects the Senate kept and the bicam removes; not in the House bill, the Senate-added kept, new in the
+    report and NEP restored."""
     added = rows[rows.st.isin(build_districts.ADDED_STATUSES)]
-    pb, lo = rows[rows.st == "put_back"], rows[rows.st == "left_out"]
+    pb, lo, gone = rows[rows.st == "put_back"], rows[rows.st == "left_out"], rows[rows.st == "bicam_removed"]
     central = rows[rows.office == "Central Office"]
     return {
         "rows": len(rows), "house_php": int(rows.house_php.sum()), "senate_php": int(rows.senate_php.sum()), "bicam_php": int(rows.bicam_php.sum()),
         "change_php": int(rows.bicam_php.sum() - rows.house_php.sum()),
         "put_back_rows": len(pb), "put_back_php": int(pb.bicam_php.sum()), "left_out_rows": len(lo), "left_out_php": int(lo.house_php.sum()),
+        "bicam_removed_rows": len(gone), "bicam_removed_php": int(gone.house_php.sum()),
         "added_rows": len(added), "added_php": int(added.bicam_php.sum()),
         "central_rows": len(central), "central_php": int(central.bicam_php.sum()),
     }
@@ -296,7 +305,8 @@ def main():
     central, other = outside[outside.office == "Central Office"], outside[outside.office != "Central Office"]
     all_block, out_block = block(rows), block(outside)
     # Every row is in one ranked entry or outside: the figures tie out to the whole program.
-    for k in ("nep_php", "house_php", "senate_php", "bicam_php", "put_back_php", "left_out_php", "senate_kept_php", "report_only_php", "projects"):
+    for k in ("nep_php", "house_php", "senate_php", "bicam_php", "put_back_php", "nep_put_back_php", "left_out_php", "bicam_removed_php",
+              "senate_kept_php", "report_only_php", "projects"):
         tie = sum(x["bicam"][k] or 0 for x in entries) + (out_block[k] or 0)
         if tie != (all_block[k] or 0):
             raise SystemExit(f"{k}: entries + outside {tie:,} != all {all_block[k]:,}")
@@ -323,7 +333,7 @@ def main():
         for k in ("house_php", "senate_php", "bicam_php"):
             if blk[k] != P[k] or sums[k] != P[k]:
                 raise SystemExit(f"{d}: {k} {blk[k]:,} / {sums[k]:,} != districts.json {P[k]:,}")
-        for k in ("put_back_php", "left_out_php", "added_php", "rows"):
+        for k in ("put_back_php", "left_out_php", "bicam_removed_php", "added_php", "rows"):
             if sums[k] != P[k]:
                 raise SystemExit(f"{d}: {k} {sums[k]:,} != districts.json {P[k]:,}")
         who = person.get(d) or person_of(card[d])
@@ -332,10 +342,34 @@ def main():
         placed_entries.append({
             "key": d, "tier": "A", "region": who["region"], "people": [who], "offices": [], "href": who["href"],
             "bicam": blk,
-            "placed": {**{k: P[k] for k in ("rows", "put_back_rows", "put_back_php", "left_out_rows", "left_out_php", "added_rows", "added_php")},
+            "placed": {**{k: P[k] for k in ("rows", "put_back_rows", "put_back_php", "left_out_rows", "left_out_php", "bicam_removed_rows",
+                                            "bicam_removed_php", "added_rows", "added_php")},
                        "by_office": P["by_office"]},
         })
     placed_entries.sort(key=lambda e: e["people"][0]["district"])
+
+    # "Biggest DPWH budgets" adds each office group's Central Office projects placed in a district it serves (Jason,
+    # 2026-12-24: "it's per deo and does not include the central office … add a subtext per line to include deo and
+    # central then the big number is the total"): the House bill's Central Office projects the Legislative Districts list
+    # places by the place their titles name (`slot` central). Each district is in one office group, and every such
+    # project is under the Central Office in the bicam report too, so none is counted twice.
+    group_of_district = {}
+    for e in entries:
+        for p in e["people"]:
+            if p["district_id"] in group_of_district:
+                raise SystemExit(f"{p['district_id']} in two office groups")
+            group_of_district[p["district_id"]] = e["key"]
+    central_ids = {}
+    for i, (d, _basis, slot) in where.items():
+        if slot == "central" and d in group_of_district:
+            central_ids.setdefault(group_of_district[d], []).append(i)
+    counted = rows[rows.id.isin([i for ids in central_ids.values() for i in ids])]
+    if (counted.office != "Central Office").any():
+        raise SystemExit("a Central Office project placed in a district is under another office in the bicam report")
+    for e in entries:
+        e["central"] = block(rows[rows.id.isin(central_ids.get(e["key"], []))])
+    if sum(e["central"]["bicam_php"] for e in entries) != int(counted.bicam_php.sum()):
+        raise SystemExit("office groups' Central Office projects do not add up")
     placed_sums, not_placed_sums = list_sums(prow[prow.district.notna()]), list_sums(prow[prow.district.isna()])
     for k in ("rows", "house_php", "bicam_php"):
         if placed_sums[k] + not_placed_sums[k] != list_sums(prow)[k]:
@@ -430,7 +464,8 @@ def main():
     print(f"leaderboard: {len(entries)} office groups, {len(placed_entries)} legislative districts (placed ₱{placed_sums['bicam_php']:,}, "
           f"not placed ₱{not_placed_sums['bicam_php']:,}), {len(regions)} regions, {len(dep_rows)} departments, {len(agency_rows)} agencies, "
           f"{len(line_rows)} changed items (of {len(acts)}); DPWH bicam {t['bicam_php']:,} vs House {t['house_php']:,}; "
-          f"put back {t['put_back_rows']:,} ({t['put_back_php']:,}), left out {t['left_out_rows']:,} ({t['left_out_php']:,}); "
+          f"restored from House {t['put_back_rows']:,} ({t['put_back_php']:,}), from NEP {t['nep_put_back_rows']:,} ({t['nep_put_back_php']:,}), "
+          f"left out {t['left_out_rows']:,} ({t['left_out_php']:,}), removed by the bicam {t['bicam_removed_rows']:,} ({t['bicam_removed_php']:,}); "
           f"outside bicam {out_block['bicam_php']:,}", file=sys.stderr)
 
 

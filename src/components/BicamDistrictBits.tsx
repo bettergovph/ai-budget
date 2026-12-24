@@ -72,7 +72,7 @@ export function StatusTable({ rows, caption, foot }: { rows: readonly StatusRow[
                 <th scope="row"><i aria-hidden="true" />{r.label}</th>
                 <td className="num">{r.t.rows.toLocaleString()}</td>
                 <td className="num">{cellPhp(r.t.house_php, notInHouse)}</td>
-                <td className="num">{cellPhp(r.t.bicam_php, r.key === 'left_out')}</td>
+                <td className="num">{cellPhp(r.t.bicam_php, r.key === 'left_out' || r.key === 'bicam_removed')}</td>
               </tr>
             );
           })}
@@ -235,8 +235,8 @@ function bicamSite(data: BicamDistrictsData): DistrictSite {
       ),
       lede: (
         <p className="hgab-dx-lede">
-          The bicam report settles one list of DPWH projects from the House bill and the Senate’s version. It puts back most
-          of the projects the Senate removed, leaves out some House bill projects, and has {added.rows.toLocaleString()} projects
+          The bicam report settles one list of DPWH projects from the House bill and the Senate’s version. It restores most
+          of the House bill projects the Senate removed, leaves out the rest, removes some the Senate kept, and has {added.rows.toLocaleString()} projects
           on district cards that the House bill doesn’t have ({fmt.php(added.bicam_php)}). The House bill, the Senate’s version
           and the bicam report are versions of one budget: compare them, never add them.
         </p>

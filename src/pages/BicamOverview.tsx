@@ -123,7 +123,7 @@ export default function BicamOverview() {
           <SectionHead
             eyebrow="Project by project"
             headline="The four project lists in the bicam report"
-            dek="Each list in the bicam report, with the NEP, the House bill and the Senate beside it, and where its projects come from: kept from the House bill, raised, taken from the Senate’s version, added in the report or put back from the NEP. Each list has its own pages: the breakdowns by region and program, and every project in all four versions."
+            dek="Each list in the bicam report, with the NEP, the House bill and the Senate beside it, and where its projects come from: kept from the House bill, raised, taken from the Senate’s version, added in the report or restored from the NEP. Each list has its own pages: the breakdowns by region and program, and every project in all four versions."
           />
           <div className="senate-programs">
             {BICAM_PROGRAMS.map((k) => <ProgramCard key={k} k={k} r={r} />)}
@@ -279,7 +279,7 @@ function WhatHappened({ r, differ }: { r: BicamFigures; differ: number }) {
         The report removes {plural(d.removed.n, 'House project')} ({B(d.removed.house)}) and reduces {n(d.cut.n)}; it keeps{' '}
         {plural(d.senate_added_kept.n, 'Senate insertion')} ({B(d.senate_added_kept.bicam)}) and adds {plural(d.new.n, 'project')} neither
         chamber had ({B(d.new.bicam)}).
-        {ins ? <> Of the House projects the Senate removed, it puts back {n(ins.put_back.by_kind.dpwh.n)} ({B(ins.put_back.by_kind.dpwh.bicam)}).</> : null}
+        {ins ? <> Of the House projects the Senate removed, it restores {n(ins.put_back.by_kind.dpwh.n)} ({B(ins.put_back.by_kind.dpwh.bicam)}).</> : null}
       </>,
       to: bicamProgramPath('dpwh', 'projects'), link: 'Every DPWH project',
     },
@@ -304,12 +304,12 @@ function WhatHappened({ r, differ }: { r: BicamFigures; differ: number }) {
       to: BICAM_FAP_ROOT, link: 'Foreign-assisted projects',
     },
     ...(putBack && stays ? [{
-      head: <>Put back: <b>{n(putBack.n)}</b> House projects the Senate removed</>,
+      head: <>Restored from House: <b>{n(putBack.n)}</b> House projects the Senate removed</>,
       body: <>
         Across the four project lists, the report funds {n(putBack.n)} of the {n(putBack.n + stays.n)} House projects the Senate
         took out ({B(putBack.bicam)}); {n(stays.n)} stay removed.
       </>,
-      to: bicamProgramList('dpwh', 'mv', 'put_back'), link: 'DPWH projects put back',
+      to: bicamProgramList('dpwh', 'mv', 'put_back'), link: 'DPWH projects restored from House',
     }] : []),
   ];
   return (

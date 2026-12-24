@@ -44,10 +44,14 @@ const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamL
 const PAGE_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-24',
+    text: '“Put back” is now “restored from House” and counts only House bill projects the Senate removed that the bicam report restores: 3,333 projects, ₱94.08B, was 3,371 (₱95.98B) with the 38 NEP projects the report restores (₱1.90B), now “restored from NEP”. “Left out” now counts only House bill projects the Senate removed that the bicam report does not restore: 207 projects, ₱8.05B, was 422 (₱16.62B). The other 215 (₱8.57B), which the Senate kept and the bicam report removes, have their own legislative district board, “Most amounts removed in the bicam by legislative district”, and count in the cuts; Ilocos Norte 1st district’s ₱900M, first on “left out” before, is all of this kind. The district boards’ titles say “legislative district”. “Biggest DPWH budgets” now ranks each DEO by its own projects plus the Central Office projects placed in the districts it serves, with the two shown under each amount: Ilocos Norte 1st district ₱7.67B (DEO ₱4.89B, Central Office ₱2.78B), was ₱4.89B. Its rows count ₱285.34B of Central Office projects; ₱130.4B is in no district a DEO serves, was ₱415.7B. The DPWH total doesn’t change.',
+  },
+  {
+    date: '2026-12-24',
     text: 'Two DPWH projects that our House data shows as one row are two lines in the report as well, and now keep their House amounts. Lanao del Sur 1st district: ₱2.32B in the bicam, was ₱2.24B (Banga Pantar, Marantao, ₱150M, was counted as cut to ₱75M, plus a ₱75M project only the report has at the Central Office). Batangas 4th district: ₱1.43B, was ₱1.42B, and the Batangas 4th DEO puts back ₱890.9M, was ₱900.9M (Poblacion West, Taysan, ₱25M, was counted as cut to ₱15M, plus the NEP’s ₱10M line put back). The DPWH total doesn’t change.',
   },
 ];
-const NOTE = `Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress. The bicam report does not say why it puts back, removes or changes a project, or who asked for it. ${DEO_MEANING}`;
+const NOTE = `Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress. The bicam report does not say why it restores, removes or changes a project, or who asked for it. ${DEO_MEANING}`;
 
 export default function BicamLeaderboard() {
   const { board: boardId } = useParams<{ board?: string }>();
@@ -133,10 +137,11 @@ function Gallery({ data, region, regions, onRegion }: {
         note={NOTE}
         dek={<>
           What the bicam report changes from the House bill, ranked: DPWH district engineering offices (DEOs) by the budget
-          the bicam puts back, leaves out or adds; legislative districts by the projects placed in each, as in the
-          Legislative Districts list; then departments, agencies and budget items across the whole bill. The
-          bicam puts back {t.put_back_rows.toLocaleString()} DPWH projects worth {formatValue(t.put_back_php, 'php')} that
-          the Senate removed, and leaves out {t.left_out_rows.toLocaleString()} House bill projects worth {formatValue(t.left_out_php, 'php')}.
+          the bicam restores, leaves out or adds; legislative districts by the projects placed in each, as in the
+          Legislative Districts list; then departments, agencies and budget items across the whole bill. Of the House bill’s
+          DPWH projects the Senate removed, the bicam restores {t.put_back_rows.toLocaleString()} worth {formatValue(t.put_back_php, 'php')} and
+          leaves out {t.left_out_rows.toLocaleString()} worth {formatValue(t.left_out_php, 'php')}
+          {t.bicam_removed_rows ? <>; it also removes {t.bicam_removed_rows.toLocaleString()} House bill projects the Senate kept, worth {formatValue(t.bicam_removed_php ?? 0, 'php')}</> : null}.
           Each board opens as an image to download and share.
         </>}
       />
@@ -377,13 +382,17 @@ function RankingTable({ data, board, region }: { data: BicamLeaderboardData; boa
             {shown.length === 0 && <EmptyRow cols={cols}>No {districts ? 'legislative district' : 'DPWH office'} {region ? `in ${regionName(region)} ` : ''}is on this board.</EmptyRow>}
             {shown.map((r) => {
               const b = (r.entry as BicamLeaderEntry).bicam;
+              // The board's own amounts in each version ("Biggest DPWH budgets" adds the Central Office projects).
+              const st = board.stages?.entry?.(r.entry);
+              const house = st?.house ?? b.house_php;
+              const bicam = st?.bicam ?? b.bicam_php;
               return (
                 <tr key={r.entry.key} className={r.entry.tier === 'B' ? 'is-shared' : undefined}>
                   <td className="num hgab-lb-rank">{r.rank}</td>
                   <PlaceCell entry={r.entry} tier={!districts} />
                   {!region && <td className="hgab-lb-region hgab-lb-col-wide">{regionName(r.entry.region)}</td>}
-                  <ValueCell value={r.value} kind={board.value} sub={board.detail?.(r.entry)} tone={valueTone(board, r.value, b.change_php)} />
-                  <StageCells house={b.house_php} senate={b.senate_php} bicam={b.bicam_php} />
+                  <ValueCell value={r.value} kind={board.value} sub={board.detail?.(r.entry)} tone={valueTone(board, r.value, bicam - house)} />
+                  <StageCells house={house} senate={st?.senate ?? b.senate_php} bicam={bicam} />
                   <td className="hgab-lb-detail hgab-lb-col-wide">{board.detail?.(r.entry) ?? '—'}</td>
                 </tr>
               );
@@ -461,7 +470,7 @@ function RegionsTable({ data, board }: { data: BicamLeaderboardData; board: Boar
             <th className="num hgab-lb-col-wide">House bill</th>
             <th className="num hgab-lb-col-wide">Senate</th>
             <th className="num hgab-lb-col-wide">Bicam</th>
-            <th className="num hgab-lb-col-wide">Projects put back</th>
+            <th className="num hgab-lb-col-wide">Projects restored from House</th>
             <th className="num hgab-lb-col-wide">Projects left out</th>
             <th><span className="visually-hidden">DPWH offices in the region</span></th>
           </tr>

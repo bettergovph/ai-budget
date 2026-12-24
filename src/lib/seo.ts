@@ -192,7 +192,7 @@ export function pageMeta(pathname: string): PageMeta {
     return {
       title: `Bicam leaderboards 2027 — what the bicam changed, ranked · ${SITE}`,
       description:
-        "DPWH offices and legislative districts ranked by the budget the FY 2027 bicameral conference committee report puts back, leaves out or adds " +
+        "DPWH offices and legislative districts ranked by the budget the FY 2027 bicameral conference committee report restores, leaves out or adds " +
         "against the House bill, and departments, agencies and budget items by the bicam's change. Each board is an image to download and share.",
     };
   }
@@ -202,7 +202,7 @@ export function pageMeta(pathname: string): PageMeta {
       title: `Bicam 2027 by district — DPWH budget per office and district · ${SITE}`,
       description:
         "The FY 2027 bicameral conference committee report's DPWH budget for every DPWH district engineering office and the legislative districts it serves, " +
-        "beside the House bill and the Senate's version: projects put back, left out and added, by region and district.",
+        "beside the House bill and the Senate's version: projects restored, left out and added, by region and legislative district.",
     };
   }
   if (p === "/bicam/2027/double-appropriations") {

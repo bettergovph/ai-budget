@@ -4,9 +4,10 @@
  *
  * The pages read the House bill's district index (`hgab/2027/districts.json`: districts, offices, tiers, representatives)
  * beside the bicam layer `bicam/2027/districts.json` (scripts/bicam/build_districts.py): each DPWH office's House bill,
- * Senate and bicam amounts, what the bicam report does with its projects against the House bill (unchanged, put back,
- * raised, reduced, left out) and the projects it has that the House bill doesn't (the Senate's it keeps, its own, NEP
- * projects it puts back), the House insertions it keeps, its largest projects put back, left out and new, the budget on
+ * Senate and bicam amounts, what the bicam report does with its projects against the House bill (unchanged, restored
+ * from House, raised, reduced, left out, removed in the bicam) and the projects it has that the House bill doesn't (the
+ * Senate's it keeps, its own, NEP projects it restores), the House insertions it keeps, its largest projects restored,
+ * left out, removed and new, the budget on
  * no district card, each region, and the projects placed in each legislative district. Office figures follow the House
  * pages' rules (DEO lens; an office that serves several districts is shown whole, never split; office-change and
  * no-office lines held out). Pure.
@@ -37,11 +38,14 @@ export const bicamDistrictSources = (rest: string) =>
 
 /**
  * What the bicam report does with an office's projects, against the House bill. The last four are projects the House
- * bill doesn't have: the Senate's insertions the report keeps, the report's own, NEP projects it puts back, and the
- * Senate's insertions it drops (in neither the House bill nor the report).
+ * bill doesn't have: the Senate's insertions the report keeps, the report's own, NEP projects it restores, and the
+ * Senate's insertions it drops (in neither the House bill nor the report). Jason, 2026-12-24: "put back" is "restored
+ * from House" when the House bill had it, and left out is "cut by Senate from House, not restored in Bicam"; a House bill
+ * project the Senate kept and the bicam removes is `bicam_removed` (files built before 2026-12-24 evening count it as
+ * left out and have no `bicam_removed`).
  */
 export const BICAM_OFFICE_STATUSES = [
-  'unchanged', 'put_back', 'raised', 'reduced', 'left_out', 'senate_kept', 'report_only', 'nep_put_back', 'senate_dropped',
+  'unchanged', 'put_back', 'raised', 'reduced', 'left_out', 'bicam_removed', 'senate_kept', 'report_only', 'nep_put_back', 'senate_dropped',
 ] as const;
 export type BicamOfficeStatus = (typeof BICAM_OFFICE_STATUSES)[number];
 /** The statuses of projects the House bill doesn't have (₱0 there). */
@@ -49,32 +53,33 @@ export const BICAM_ONLY_STATUSES: readonly BicamOfficeStatus[] = ['senate_kept',
 /** The projects the bicam report has that the House bill doesn't (the "Not in House bill" column). */
 export const BICAM_ADDED_STATUSES = ['senate_kept', 'report_only', 'nep_put_back'] as const;
 /** Projects with no amount in the bicam report. */
-export const NOT_IN_BICAM: readonly BicamOfficeStatus[] = ['left_out', 'senate_dropped'];
+export const NOT_IN_BICAM: readonly BicamOfficeStatus[] = ['left_out', 'bicam_removed', 'senate_dropped'];
 export const BICAM_STATUS_WORDS: Record<BicamOfficeStatus, { label: string; plain: string }> = {
   unchanged: { label: 'Unchanged', plain: 'the same amount as in the House bill' },
-  put_back: { label: 'Put back', plain: 'the Senate removed it; the bicam report puts it back' },
+  put_back: { label: 'Restored from House', plain: 'the Senate removed it; the bicam report restores it' },
   raised: { label: 'Raised', plain: 'more than in the House bill' },
   reduced: { label: 'Reduced', plain: 'less than in the House bill' },
-  left_out: { label: 'Left out', plain: 'in the House bill, not in the bicam report' },
+  left_out: { label: 'Left out', plain: 'the Senate removed it; the bicam report does not restore it' },
+  bicam_removed: { label: 'Removed in the bicam', plain: 'the Senate kept it; the bicam report removes it' },
   senate_kept: { label: 'Senate-added, kept', plain: 'not in the House bill; the Senate added it and the bicam report keeps it' },
   report_only: { label: 'New in the bicam', plain: 'in neither the House bill nor the Senate’s version' },
-  nep_put_back: { label: 'NEP project put back', plain: 'in the NEP only; the bicam report puts it back' },
-  senate_dropped: { label: 'Senate-added, dropped', plain: 'the Senate added it; the bicam report leaves it out' },
+  nep_put_back: { label: 'Restored from NEP', plain: 'in the NEP only; the bicam report restores it' },
+  senate_dropped: { label: 'Senate-added, dropped', plain: 'the Senate added it; the bicam report drops it' },
 };
 
 export interface BicamTally { rows: number; house_php: number; senate_php: number; bicam_php: number }
 
 /**
- * Each status's colour on cards and bars, in the House panel's colours (hgab.css `.is-…`): left out reads as a deletion,
- * a reduction as a decrease; put back in the Senate pages' "restored" teal; the Senate's insertions kept in its blue
- * (senate-districts.css); the bicam's own projects and NEP projects it puts back in violet (bicam-districts.css).
+ * Each status's colour on cards and bars, in the House panel's colours (hgab.css `.is-…`): left out and removed in the
+ * bicam read as a deletion, a reduction as a decrease; restored from House in the Senate pages' "restored" teal; the Senate's insertions kept in its blue
+ * (senate-districts.css); the bicam's own projects and NEP projects it restores in violet (bicam-districts.css).
  */
 export const BICAM_STATUS_GROUP: Record<BicamOfficeStatus, string> = {
-  put_back: 'senate_restored', left_out: 'nep_only', reduced: 'decreased', raised: 'increased', senate_kept: 'senate_added',
+  put_back: 'senate_restored', left_out: 'nep_only', bicam_removed: 'nep_only', reduced: 'decreased', raised: 'increased', senate_kept: 'senate_added',
   report_only: 'bicam_new', nep_put_back: 'bicam_new', unchanged: 'unchanged', senate_dropped: 'nep_only',
 };
 /** The order statuses show on a card: what moved first, unchanged last (the Senate's dropped insertions are in neither). */
-export const CARD_STATUSES: readonly BicamOfficeStatus[] = ['put_back', 'left_out', 'reduced', 'raised', 'senate_kept', 'report_only', 'nep_put_back', 'unchanged'];
+export const CARD_STATUSES: readonly BicamOfficeStatus[] = ['put_back', 'left_out', 'bicam_removed', 'reduced', 'raised', 'senate_kept', 'report_only', 'nep_put_back', 'unchanged'];
 /** A card table's row (BicamDistrictBits StatusTable). */
 export interface StatusRow { key: BicamOfficeStatus; group: string; label: string; sub: string; t: BicamTally }
 export const statusRows = (get: (s: BicamOfficeStatus) => BicamTally | undefined, statuses: readonly BicamOfficeStatus[] = CARD_STATUSES): StatusRow[] =>
@@ -82,20 +87,22 @@ export const statusRows = (get: (s: BicamOfficeStatus) => BicamTally | undefined
     key: s, group: BICAM_STATUS_GROUP[s], label: BICAM_STATUS_WORDS[s].label, sub: BICAM_STATUS_WORDS[s].plain,
     t: get(s) ?? { rows: 0, house_php: 0, senate_php: 0, bicam_php: 0 },
   }));
-/** [bicam item id (`dpwh:…`), title, amount]: the bicam amount, or the House bill's for a project left out. */
+/** [bicam item id (`dpwh:…`), title, amount]: the bicam amount, or the House bill's for a project left out or removed. */
 export type BicamTop = [string, string, number];
 export interface BicamOffice extends BicamTally {
   /** Rows and pesos include the projects the House bill doesn't have (BICAM_ONLY_STATUSES). */
   status: Record<BicamOfficeStatus, BicamTally>;
-  /** The House insertions (no matching NEP line): left out (at House bill amounts) and kept (at the bicam's). */
+  /** The House insertions (no matching NEP line): not kept (left out or removed, at House bill amounts) and kept (at the bicam's). */
   inserted: { rows: number; house_php: number; left_rows: number; left_php: number; kept_rows: number; kept_php: number };
   top_put_back: BicamTop[];
   top_left_out: BicamTop[];
-  /** The office's largest projects the House bill doesn't have, in the report (Senate-added kept, new, NEP put back). */
+  /** Removed in the bicam (files built before 2026-12-24 evening have none). */
+  top_bicam_removed?: BicamTop[];
+  /** The office's largest projects the House bill doesn't have, in the report (Senate-added kept, new, NEP restored). */
   top_new: BicamTop[];
 }
 /** The House bill's own projects' statuses (files built before the bicam's additions were placed, 2026-12-23, placed only these). */
-export const HOUSE_STATUSES = ['put_back', 'left_out', 'reduced', 'raised', 'unchanged'] as const;
+export const HOUSE_STATUSES = ['put_back', 'left_out', 'bicam_removed', 'reduced', 'raised', 'unchanged'] as const;
 export type HouseStatus = (typeof HOUSE_STATUSES)[number];
 /**
  * A legislative district's placed projects: the bicam report's. A House bill project sits where the House bill's cards
@@ -103,7 +110,9 @@ export type HouseStatus = (typeof HOUSE_STATUSES)[number];
  */
 export interface BicamPlaced extends BicamTally {
   put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number;
-  /** The projects the House bill doesn't have (Senate-added kept, new in the report, NEP put back); files built before 2026-12-23 night have none. */
+  /** Removed in the bicam (files built before 2026-12-24 evening have none). */
+  bicam_removed_rows?: number; bicam_removed_php?: number;
+  /** The projects the House bill doesn't have (Senate-added kept, new in the report, NEP restored); files built before 2026-12-23 night have none. */
   added_rows?: number; added_php?: number;
   /** One tally per status (files built before 2026-12-23 evening have none; before 2026-12-23 night, the House bill's only). */
   status?: Partial<Record<BicamOfficeStatus, BicamTally>>;
@@ -148,7 +157,10 @@ export interface BicamDistrictsFile {
   unmatched_labels: string[];
   /** The DPWH program: offices plus the budget on no card. */
   total: BicamTally;
-  regions: Record<string, BicamTally & { offices: number; districts: number; put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number }>;
+  regions: Record<string, BicamTally & {
+    offices: number; districts: number; put_back_rows: number; put_back_php: number; left_out_rows: number; left_out_php: number;
+    bicam_removed_rows?: number; bicam_removed_php?: number;
+  }>;
   /** The bicam report's projects placed in each legislative district (see BicamPlaced). */
   placed: Record<string, BicamPlaced>;
   /**
@@ -178,7 +190,7 @@ const plus = (a: BicamTally, b: BicamTally): BicamTally => ({
 });
 /** An office's figures for one status (zero when the file has none). */
 export const officeStatus = (o: BicamOffice, s: BicamOfficeStatus): BicamTally => o.status[s] ?? NO_TALLY;
-/** The projects the bicam report has that the House bill doesn't: the Senate's it keeps, its own, NEP projects put back. */
+/** The projects the bicam report has that the House bill doesn't: the Senate's it keeps, its own, NEP projects restored. */
 export const bicamAdds = (o: BicamOffice): BicamTally => BICAM_ADDED_STATUSES.map((s) => officeStatus(o, s)).reduce(plus, NO_TALLY);
 /** An office's House bill projects: its rows, less the ones the House bill doesn't have. */
 export const houseRows = (o: BicamOffice) => o.rows - BICAM_ONLY_STATUSES.reduce((a, s) => a + officeStatus(o, s).rows, 0);
@@ -199,17 +211,19 @@ export function sumOffices(offices: ReadonlyArray<{ bicam: BicamOffice }>) {
   return offices.reduce((a, { bicam: o }) => {
     const pb = officeStatus(o, 'put_back');
     const lo = officeStatus(o, 'left_out');
+    const rm = officeStatus(o, 'bicam_removed');
     const add = bicamAdds(o);
     return {
       rows: a.rows + o.rows, house_rows: a.house_rows + houseRows(o), bicam_rows: a.bicam_rows + bicamRows(o),
       house_php: a.house_php + o.house_php, senate_php: a.senate_php + o.senate_php, bicam_php: a.bicam_php + o.bicam_php,
       put_back_rows: a.put_back_rows + pb.rows, put_back_php: a.put_back_php + pb.bicam_php,
       left_out_rows: a.left_out_rows + lo.rows, left_out_php: a.left_out_php + lo.house_php,
+      bicam_removed_rows: a.bicam_removed_rows + rm.rows, bicam_removed_php: a.bicam_removed_php + rm.house_php,
       added_rows: a.added_rows + add.rows, added_php: a.added_php + add.bicam_php,
     };
   }, {
     rows: 0, house_rows: 0, bicam_rows: 0, house_php: 0, senate_php: 0, bicam_php: 0,
-    put_back_rows: 0, put_back_php: 0, left_out_rows: 0, left_out_php: 0, added_rows: 0, added_php: 0,
+    put_back_rows: 0, put_back_php: 0, left_out_rows: 0, left_out_php: 0, bicam_removed_rows: 0, bicam_removed_php: 0, added_rows: 0, added_php: 0,
   });
 }
 
@@ -230,10 +244,10 @@ export const layoutOf = (params: URLSearchParams): BicamLayout => (params.get('l
 
 /** What a list is ordered by: region (then name), name, or a figure. `tsort`/`tdir` in the address, apart from the
  * District Engineering Offices cards' own `sort`. */
-export type ListSortKey = 'region' | 'name' | 'rows' | 'house' | 'senate' | 'bicam' | 'change' | 'put_back' | 'left_out' | 'added' | PlacedOffice;
+export type ListSortKey = 'region' | 'name' | 'rows' | 'house' | 'senate' | 'bicam' | 'change' | 'put_back' | 'left_out' | 'bicam_removed' | 'added' | PlacedOffice;
 export type ListDir = 'asc' | 'desc';
 export interface ListSort { key: ListSortKey; dir: ListDir }
-const SORT_KEYS: readonly ListSortKey[] = ['region', 'name', 'rows', 'house', 'senate', 'bicam', 'change', 'put_back', 'left_out', 'added', ...PLACED_OFFICES];
+const SORT_KEYS: readonly ListSortKey[] = ['region', 'name', 'rows', 'house', 'senate', 'bicam', 'change', 'put_back', 'left_out', 'bicam_removed', 'added', ...PLACED_OFFICES];
 export const DEFAULT_LIST_SORT: ListSort = { key: 'region', dir: 'asc' };
 /** A column's first click: names A to Z, figures largest first. */
 export const firstDir = (key: ListSortKey): ListDir => (key === 'region' || key === 'name' ? 'asc' : 'desc');
@@ -249,8 +263,9 @@ export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; office
   { key: 'bicam', dir: 'desc', label: 'Largest bicam amount' },
   { key: 'change', dir: 'desc', label: 'Biggest increase from the House bill' },
   { key: 'change', dir: 'asc', label: 'Biggest cut from the House bill' },
-  { key: 'put_back', dir: 'desc', label: 'Most budget put back' },
+  { key: 'put_back', dir: 'desc', label: 'Most budget restored from House' },
   { key: 'left_out', dir: 'desc', label: 'Most budget left out' },
+  { key: 'bicam_removed', dir: 'desc', label: 'Most budget removed in the bicam' },
   { key: 'added', dir: 'desc', label: 'Most budget not in the House bill' },
   { key: 'own', dir: 'desc', label: 'Largest own district amount (bicam)', placed: true },
   { key: 'central', dir: 'desc', label: 'Largest Central Office amount (bicam)', placed: true },
@@ -258,12 +273,14 @@ export const LIST_SORT_PRESETS: ReadonlyArray<ListSort & { label: string; office
 ];
 export const LIST_SORT_COLUMNS: Record<ListSortKey, string> = {
   region: 'Region', name: 'Name', rows: 'Projects', house: 'House bill', senate: 'Senate', bicam: 'Bicam', change: 'Change',
-  put_back: 'Put back', left_out: 'Left out', added: 'Not in the House bill',
+  put_back: 'Restored from House', left_out: 'Left out', bicam_removed: 'Removed in the bicam', added: 'Not in the House bill',
   own: 'Own district (bicam)', other_deo: 'Another district office (bicam)', central: 'Central Office (bicam)', regional: 'Regional office (bicam)',
 };
 
 /** A list row's figures: a district's placed projects, or an office group's projects. */
-export interface ListFigures extends BicamTally { put_back_php: number; left_out_php: number; added_php?: number; by_office?: Record<PlacedOffice, BicamTally> }
+export interface ListFigures extends BicamTally {
+  put_back_php: number; left_out_php: number; bicam_removed_php?: number; added_php?: number; by_office?: Record<PlacedOffice, BicamTally>;
+}
 export function listMetric(f: ListFigures | null, key: ListSortKey): number | null {
   if (!f) return null;
   switch (key) {
@@ -274,6 +291,7 @@ export function listMetric(f: ListFigures | null, key: ListSortKey): number | nu
     case 'change': return f.bicam_php - f.house_php;
     case 'put_back': return f.put_back_php;
     case 'left_out': return f.left_out_php;
+    case 'bicam_removed': return f.bicam_removed_php ?? null;
     case 'added': return f.added_php ?? null;
     case 'own': case 'other_deo': case 'central': case 'regional': return f.by_office?.[key]?.bicam_php ?? null;
     default: return null;

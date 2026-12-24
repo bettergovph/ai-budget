@@ -172,7 +172,7 @@ export function BicamNotice() {
         never add them.
       </p>
       <p className="hgab-disclaimer-item">
-        <strong>No allegations.</strong> A change, an insertion or a project put back is a difference between two documents,
+        <strong>No allegations.</strong> A change, an insertion or a restored project is a difference between two documents,
         nothing more. The report does not say who asked for a change or why.
       </p>
     </aside>
@@ -227,7 +227,7 @@ export function ProgramBars({ p, nepN }: { p: BarsInput; nepN: number }) {
     { key: 'raised', tone: 'is-raised', show: raised > 0, text: `${plural(p.raised.n, 'project')} raised`, amount: `+${fmt.shortPhp(raised)}` },
     { key: 'senate', tone: 'is-inserted', show: senate > 0, text: `${plural(p.senate_added_kept.n, 'Senate insertion')} kept`, amount: `+${fmt.shortPhp(senate)}` },
     { key: 'own', tone: 'bco-is-own', show: own > 0, text: `${plural(p.new.n, 'project')} only in the report`, amount: `+${fmt.shortPhp(own)}` },
-    { key: 'nep', tone: 'is-restored', show: nep > 0, text: `${plural(nepN, 'NEP project')} neither chamber funded, put back`, amount: `+${fmt.shortPhp(nep)}` },
+    { key: 'nep', tone: 'is-restored', show: nep > 0, text: `${plural(nepN, 'NEP project')} neither chamber funded, restored from NEP`, amount: `+${fmt.shortPhp(nep)}` },
     { key: 'kept', tone: 'is-kept', show: true, text: `${plural(p.kept.n, 'project')} keep the House bill’s amount`, amount: fmt.shortPhp(p.kept.bicam) },
   ];
   return (
