@@ -317,10 +317,9 @@ function Checks() {
             project where the report prints it), the farm-to-market roads’ total, HFEP’s grand total and NIA’s sub-programs.
           </li>
           <li>
-            <strong>Our DPWH page groups programs the Senate’s way, and every difference is explained.</strong> Its “By program line”
-            table keeps foreign-assisted projects under their program and a moved project under the House bill’s heading, so its
-            program figures differ from the report’s. Each difference is broken down below into the projects behind it, and the
-            parts add up to it to the peso.
+            <strong>Our DPWH page’s programs equal the report’s.</strong> Its “By program line” table groups each project under the
+            heading the report prints it under (the five programs, then the locally funded and foreign-assisted projects), and
+            each heading adds up to the report’s printed total. If one ever differs, the projects behind the difference are listed.
           </li>
           <li>
             <strong>Every page link prints its amount.</strong> {s.page_links_ok.toLocaleString()} of {s.page_links.toLocaleString()} page

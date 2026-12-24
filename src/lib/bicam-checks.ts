@@ -22,7 +22,7 @@ export interface BicamCheckRow {
   source: string;
   note?: string;
   difference?: number;
-  /** false: shown, not counted (page links, samples, the DPWH page's program grouping). */
+  /** false: shown, not counted (page links, samples). */
   blocking?: boolean;
   /** A difference broken down: each part's budget (signed, as ours − printed), project count and what it is. */
   why?: { php: number; n: number; text: string }[];

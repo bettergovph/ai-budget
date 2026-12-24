@@ -1011,14 +1011,19 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>24 December 2026</h3>
 <ul>
+  <li><b>Bicam DPWH programs follow the report</b>: the <a href="${SITE}/bicam/2027/dpwh">DPWH page</a>'s By program line and
+      the <code>program</code> column of <code>bicam/2027/programs/dpwh/projects.parquet</code> group each project under the
+      heading the report prints it under: its five programs, then Locally-Funded Projects and Foreign-Assisted Projects.
+      Every program now equals the report's printed total (Network Development ₱100.98B, was ₱113.75B under the House
+      bill's and the Senate's headings, which put foreign-assisted projects under their program). No project's amount
+      changes.</li>
   <li><b>Bicam quality checks</b>, on <a href="${SITE}/bicam/2027/data#checks">Download data</a>: every build reads the
-      report's PDFs again and checks the data against them. 994 of 994 total checks pass: the General Summary's own sums,
+      report's PDFs again and checks the data against them. 1,000 of 1,000 total checks pass: the General Summary's own sums,
       and every department and agency of ours against it (bicam and House bill columns, to the peso); the totals the DPWH,
       farm-to-market road, HFEP and NIA lists print; and the files against each other. 67,955 of 67,955 page links open a
       page that prints the amount, and seeded random samples both ways (1,000 lines and projects of ours, 1,000 printed
-      project lines) all match. The DPWH page's program figures follow the Senate list's grouping (foreign-assisted
-      projects under their program); each difference from the report's printed programs is broken down into its projects,
-      to the peso. <code>bicam/2027/checks.json</code> and <code>checks.csv</code> hold every check.</li>
+      project lines) all match, and the DPWH page's programs equal the report's printed ones.
+      <code>bicam/2027/checks.json</code> and <code>checks.csv</code> hold every check.</li>
   <li><b>Fixes the checks found</b>: 16 Senate lines the bicam kept (a capital outlay or MOOE line under an agency's
       General Management and Supervision or Central Office, such as the Office of Civil Defense's ₱302.7M) linked a page
       of another agency; they now open their own. 17 lines with no bicam budget lost a page link that pointed elsewhere.

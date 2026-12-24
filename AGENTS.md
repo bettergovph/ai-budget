@@ -460,10 +460,11 @@ against it, bicam and House columns; DPWH OPERATIONS and each printed program (e
 and line), FMR's total, HFEP's GRAND TOTAL, NIA's sub-programs; every page link (amount on its page; a `relink-2027.json`
 `printed` entry's `lines` each on theirs); seeded samples both ways (`--seed 2027 --sample 1000`; the reverse draw skips
 headings that print a total, and Volume I-C p. 402, printed twice over itself); the files against each other. Shown, not
-counted: the DPWH page's "By program line" grouping (the Senate list's, foreign-assisted projects under their program) vs
-the printed programs (NDP ₱113.75B on our page vs ₱100.98B printed; the DPWH total is the same), each row's difference
-broken down into its projects (`why`), which must add up to it to the peso (a counted check; Jason: "The differing numbers
-should have an explanation per line"). Writes
+counted at first: the DPWH page's "By program line" grouping vs the printed programs, each row's difference broken down
+into its projects (`why`; Jason: "The differing numbers should have an explanation per line"). Then (Jason: "Why can't we
+correct it?") `scripts/bicam/dpwh_sections.py` groups DPWH projects by the heading the report prints them under (five
+programs, Locally-Funded, Foreign-Assisted; the build stops unless each equals its printed total), used by
+`build_programs.py` (`program`) and `build_report.py` (`dpwh.programs`); those 7 rows now count: 1,000/1,000. Writes
 `checks.json`/`checks.csv` (+ `page-misses.csv`, `sample-misses.csv`), shown on `/bicam/2027/data#checks`
 (`src/lib/bicam-checks.ts`, `Checks()` in `BicamAbout.tsx`). First run found and fixed: `report-2027/pages.py` matched lines
 by heading path without the agency (16 Senate lines linked another agency's page, 17 unfunded lines had a stray page; now

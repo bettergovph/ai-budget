@@ -843,11 +843,11 @@ when a total or consistency check fails. The site shows it on `/bicam/2027/data#
 | General Summary adds up | row arithmetic (449 rows), department = agencies, group = members, Departments / SPF / Programmed / Total | 110 of 110 |
 | Every department | our lines per department vs the General Summary, bicam and House bill | 90 of 90 |
 | Every agency | per agency (or per printed member of a group, such as a SUC system), bicam and House bill | 747 of 747 |
-| Project lists | DPWH OPERATIONS and each printed program (projects placed by their printed page and line), FMR total, HFEP GRAND TOTAL, NIA sub-programs; every by-program difference below explained | 19 of 19 |
+| Project lists | DPWH OPERATIONS and each printed program (projects placed by their printed page and line), FMR total, HFEP GRAND TOTAL, NIA sub-programs | 18 of 18 |
 | Page links | every funded line and project with a page: the amount printed on it | 67,955 of 67,955 |
 | Samples | seed 2027: 1,000 of ours (amount and name on the page), 1,000 printed project lines (in ours at that amount, page and name) | 1,000 and 1,000 |
 | Files | overview, department files, parquet and summary per list, districts, leaderboard, report, double entries | 24 of 24 |
-| DPWH by program (shown, not counted) | the DPWH page's "By program line" (the Senate list's grouping) vs the printed programs | differs: foreign-assisted projects sit under their program on our page (NDP ₱113.75B vs ₱100.98B printed); projects the report moved keep the House heading. Each row's difference is broken down (`why`: signed budget, project count, where the report prints them and where our page has them) and must add up to it to the peso (`explained`; a check in Project lists) |
+| DPWH by program | the DPWH page's “By program line” (projects.parquet `program`) per heading vs the report's printed total; a difference lists the projects behind it (`why`) | 7 of 7 (since the build groups by the report's headings, below) |
 
 Reading notes:
 - General Summary departments are the next Roman numeral in sequence (an agency lettered I, V, X or L isn't one); agencies
@@ -873,3 +873,19 @@ Found and fixed on the first run:
   their amounts are in the agency totals, which equal the General Summary.
 
 Backup of the data before these fixes: `/data/bicam-report-2027/backup/bicam-data-before-checks-20261224/`.
+
+### DPWH programs as the report prints them (2026-12-24)
+
+Jason, on the DPWH page's Network Development reading ₱113.75B against the report's ₱100.98B: "Why can't we correct it?"
+The House bill and the Senate's list print DPWH's foreign-assisted projects under each program (Network Development
+Program > Foreign-assisted projects: ₱11.78B), and a project the report moved keeps its House heading; the report prints
+Operations as five programs, then Locally-Funded Projects (₱8.09B) and Foreign-Assisted Projects (₱15.65B, subdivided
+a.–e. by program). `scripts/bicam/dpwh_sections.py` places every project with a bicam budget under the heading the report
+prints it under (its amount's line on its page; each line of a relinked project), and stops the build unless each
+heading's projects add up to its printed total, whole projects included. `build_programs.py` writes that as DPWH's
+`program`; a project the report doesn't print keeps the House/Senate heading (its foreign-assisted projects under
+Foreign-Assisted Projects; Local Program and National Building Program as Locally-Funded Projects). `build_report.py`'s
+`dpwh.programs` (the hidden exec report) uses the same. The NEP, House and Senate columns move with their projects:
+Foreign-Assisted Projects reads NEP ₱117.7B, House ₱44.7B, Senate ₱70.9B, bicam ₱15.65B, as on the Foreign-assisted page.
+`pap` (activity) and the department files' headings are unchanged. verify_bicam.py's `dpwh-programs` rows now count:
+1,000 of 1,000 checks pass. Backup: `/data/bicam-report-2027/backup/bicam-data-before-programs-20261224/`.

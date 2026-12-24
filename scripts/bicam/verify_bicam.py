@@ -15,8 +15,8 @@ never the build's configs or its own sums.
      projects in d/<dept>.json; the programmed total = the NEP's ceiling.
 3. Project lists against the totals the report prints: DPWH's OPERATIONS (Volume I-C) and each of its programs,
    adding up each project where the report prints it (by page); farm-to-market roads (Volume I-B's list total); HFEP
-   (its GRAND TOTAL); NIA (each sub-program's printed total). Also shown, not failed: the DPWH page's "By program line"
-   grouping (the Senate list's, foreign-assisted projects under their program) beside the report's printed programs.
+   (its GRAND TOTAL); NIA (each sub-program's printed total); the DPWH page's "By program line" table against the same
+   printed programs (a difference lists the projects behind it).
 4. Page links, all of them: every line and project with a bicam amount and a report page has that amount printed on
    that page (a project the report prints as several lines: each line on its page).
 5. Samples, seeded so anyone gets the same draw (--seed): N random lines and projects, the amount AND the name on the
@@ -393,8 +393,8 @@ def main() -> None:
             (r'^\s*Bridge Program\s+([\d,]+)\s*$', 'Bridge Program'),
             (r'^\s*Flood Management Program\s+([\d,]+)\s*$', 'Flood Management Program'),
             (r'^\s*CONVERGENCE AND SPECIAL SUPPORT PROGRAM\s+([\d,]+)\s*$', 'Convergence and Special Support Program'),
-            (r'^\s*LOCALLY-FUNDED PROJECTS\s+([\d,]+)\s*$', 'Locally-funded projects (National Building Program and PPP support)'),
-            (r'^\s*FOREIGN-ASSISTED PROJECTS\s+([\d,]+)\s*$', 'Foreign-assisted projects')]
+            (r'^\s*LOCALLY-FUNDED PROJECTS\s+([\d,]+)\s*$', 'Locally-Funded Projects'),
+            (r'^\s*FOREIGN-ASSISTED PROJECTS\s+([\d,]+)\s*$', 'Foreign-Assisted Projects')]
     for pno, page in enumerate(vc, 1):
         for i, ln in enumerate(page.splitlines()):
             for rx, name in SECT:
@@ -454,24 +454,20 @@ def main() -> None:
         C.row(rows, f'DPWH: {h["name"]}', sect_sum.get(h['name'], 0), h['amount'],
               f'Volume I-C p. {h["page"]}', 'our projects printed in this part of Volume I-C, added up')
     C.row(rows, 'DPWH: the printed programs add up to OPERATIONS', sum(h['amount'] for h in heads), ops, 'Volume I-C')
-    # The DPWH page's "By program line" table groups projects by the Senate list's program line (as the NEP and House
-    # columns beside it), not by where the report prints them: foreign-assisted projects sit under their program, and a
-    # project keeps the House bill's heading where the report moved it. Shown, not failed.
-    LABEL = {'Asset Preservation Program': 'Asset Preservation Program', 'Network Development Program': 'Network Development Program',
-             'Bridge Program': 'Bridge Program', 'Flood Management Program': 'Flood Management Program',
-             'Convergence and Special Support Program': 'Convergence and Special Support Program',
-             'Local Program': 'Locally-funded projects (National Building Program and PPP support)',
-             'National Building Program': 'Locally-funded projects (National Building Program and PPP support)'}
+    # The DPWH page's "By program line" table (projects.parquet's `program`): each heading's bicam amount must be the
+    # report's printed total. Since 2026-12-24 the build groups projects by the heading the report prints them under
+    # (dpwh_sections.py); before, it used the House bill's and the Senate's, where foreign-assisted projects sit under
+    # their program. A difference lists the projects behind it, which must add up to it.
+    LABEL = {'Local Program': 'Locally-Funded Projects', 'National Building Program': 'Locally-Funded Projects'}
     by_label = collections.Counter()
     for r in prog['dpwh']:
         by_label[LABEL.get(r['program'], r['program'] or 'Not recorded')] += r['bicam_php'] or 0
-    grows = C.group('dpwh-programs', 'DPWH by program: our page’s grouping and the report’s',
-                    'The DPWH page’s “By program line” table groups projects as the Senate’s list does, so the NEP, House and '
-                    'Senate columns beside it compare: foreign-assisted projects sit under their program (the report prints '
-                    'them as a list of their own), and a project the report prints under another program keeps the House '
-                    'bill’s heading. Each difference is broken down project by project, and the parts add up to it to the '
-                    'peso. The DPWH total is the same either way. Shown here, not counted as a failed check.')
-    FAP = 'Foreign-assisted projects'
+    grows = C.group('dpwh-programs', 'DPWH by program: our page and the report',
+                    'The DPWH page’s “By program line” table, added up per program, against the totals the report prints '
+                    'for its five programs and its two lists of projects (locally funded and foreign-assisted). A row that '
+                    'differs lists the projects behind the difference: where the report prints them and where our page has '
+                    'them.')
+    FAP = 'Foreign-Assisted Projects'
     moved = collections.Counter()  # (our heading, where the report prints it) → budget, off the diagonal
     moved_n = collections.defaultdict(set)
     for (lab0, sec), v in xt.items():
@@ -492,21 +488,19 @@ def main() -> None:
             elif sec == name:
                 why.append({'php': -v, 'n': n, 'text': f'{what} the report prints here; our page has them under {lab}'})
         r = rows_[-1]
-        r['why'] = why
-        r['explained'] = sum(w['php'] for w in why) == r.get('difference')
+        if why:
+            r['why'] = why
+            r['explained'] = sum(w['php'] for w in why) == r.get('difference')
 
     for h in heads:
         C.row(grows, f'{h["name"]}: our DPWH page and the report', by_label.get(h['name'], 0), h['amount'],
-              f'Volume I-C p. {h["page"]}', blocking=False)
+              f'Volume I-C p. {h["page"]}')
         explain(grows, h['name'])
     for lab, v in by_label.items():
         if lab not in {h['name'] for h in heads}:
             C.row(grows, f'{lab}: our DPWH page and the report', v, 0, 'Volume I-C',
-                  'a heading of ours the report doesn’t print as a program', blocking=False)
+                  'a heading of ours the report doesn’t print as a program')
             explain(grows, lab)
-    unexplained = [r['check'] for r in grows if not r['ok'] and not r.get('explained')]
-    C.row(rows, 'DPWH: every difference between our page’s programs and the report’s is explained', len(unexplained), 0,
-          'Volume I-C', '; '.join(unexplained[:4]))
     vb = text['gaa2027-vol-ib']
     # farm-to-market roads: the list's one total, printed beside its title on its first page
     fmr_total = None

@@ -54,6 +54,10 @@ const PAGE_CHANGES: Partial<Record<BicamProgramKey, readonly PageChange[]>> = {
   dpwh: [
     {
       date: '2026-12-24',
+      text: 'By program line now follows the report: each project sits under the heading the report prints it under, and every program equals the report’s printed total. It followed the House bill’s and the Senate’s headings, which put foreign-assisted projects under their program: Network Development read ₱113.75B, now ₱100.98B as printed. Foreign-assisted projects are their own line (29 projects, ₱15.65B), as are locally funded projects (₱8.09B). The NEP, House bill and Senate columns move with their projects. The DPWH total doesn’t change.',
+    },
+    {
+      date: '2026-12-24',
       text: 'A project in Bacolod City (₱302.1M, drainage along Luzuriaga, Palanca and Burgos Streets) was named “Oriental”: the Senate’s 2nd and 3rd reading lists carried that word over from the next line. It now has the report’s name, as printed. No amount changes.',
     },
     {
