@@ -451,6 +451,25 @@ the PDF (checked on every page). The three merged House rows (pairs 30, 42, 43) 
 the bicam: still / redoubled ("Double again") / bicam_new / named_apart / bicam_cut_one / bicam_merged / bicam_cut_all, else
 the Senate page's result. Output `bicam/2027/double-appropriations.{json,csv}`: 55 of 125 pairs double in the bicam
 (₱2.86B; Senate version 33), 30 of them pairs the Senate had fixed, each cut line put back at its House amount.
+**Quality checks** (2026-12-24, Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what
+we used to do before"): `scripts/bicam/verify_bicam.py` (last step of `run.sh`; fails the build on a total or consistency
+check) reads the report's PDFs again (pdftotext; `--src`, `BICAM_REPORT_SRC`, `/data/bicam-report-2027/src`, else R2; text
+cached in `/tmp/bicam-verify/`) and checks the built files: PDF SHA-256s against `BICAM_DOCS`; the General Summary's own
+sums (449 rows; departments by Roman numeral in sequence, agencies A.–Z., AA.–AD.) and every department and agency of ours
+against it, bicam and House columns; DPWH OPERATIONS and each printed program (each project's printed lines placed by page
+and line), FMR's total, HFEP's GRAND TOTAL, NIA's sub-programs; every page link (amount on its page; a `relink-2027.json`
+`printed` entry's `lines` each on theirs); seeded samples both ways (`--seed 2027 --sample 1000`; the reverse draw skips
+headings that print a total, and Volume I-C p. 402, printed twice over itself); the files against each other. Shown, not
+counted: the DPWH page's "By program line" grouping (the Senate list's, foreign-assisted projects under their program) vs
+the printed programs (NDP ₱113.75B on our page vs ₱100.98B printed; the DPWH total is the same), each row's difference
+broken down into its projects (`why`), which must add up to it to the peso (a counted check; Jason: "The differing numbers
+should have an explanation per line"). Writes
+`checks.json`/`checks.csv` (+ `page-misses.csv`, `sample-misses.csv`), shown on `/bicam/2027/data#checks`
+(`src/lib/bicam-checks.ts`, `Checks()` in `BicamAbout.tsx`). First run found and fixed: `report-2027/pages.py` matched lines
+by heading path without the agency (16 Senate lines linked another agency's page, 17 unfunded lines had a stray page; now
+keyed by agency, with hand fixes in `PAGE_FIX`), and DPWH `house-reading:3781` named "Oriental" from the Senate 2R/3R parse
+(`relink-2027.json` `titles`, applied by `add_pages.py`; the Senate 2R/3R data still has it). 371 funded lines (₱20.4B,
+mostly Senate SUC lines) have no page link yet. Docs: `docs/bicam-2027.md`, "Quality checks".
 **Leaderboards** (2026-12-23, after Browser in the menu): `/bicam/2027/leaderboard[/:board]` (`src/pages/BicamLeaderboard.tsx`,
 boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 29 boards: regions
 (change, put back, left out), DPWH offices as the House leaderboard groups them (biggest budgets, increases, cuts, put back

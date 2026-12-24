@@ -7,7 +7,8 @@ keep the page add_gaa.py gave them from gaa-2027.json. The PDFs are on R2 at bic
 A project a relinked report line is (scripts/bicam/relink-2027.json: the report prints it in other words, or as several
 lines) gets that line's page when the file has none for it, and `gt`: the report's wording of it (one per relinked
 line, with " — under <activity>" when the report prints it under another activity), with `gs`, the number of lines the
-report prints it as, when it is split. relink-2027.json's `printed` sets `gs` on projects whose lines matched another way.
+report prints it as, when it is split. relink-2027.json's `printed` sets `gs` on projects whose lines matched another way,
+and its `titles` set the name (`t`) where ours is wrong and the report prints it right.
 Checks that every id in the file is on an item the data has. Safe to run again.
 
 Run by scripts/bicam/run.sh after add_final.py.
@@ -31,6 +32,7 @@ RL = json.load(open(args.relink)) if os.path.exists(args.relink) else {"lines": 
 for r in RL["lines"]:
     relink.setdefault(r["item"], []).append(r)
 printed: dict[str, int] = {r["item"]: r["gs"] for r in RL.get("printed", [])}
+retitle: dict[str, str] = {r["item"]: r["t"] for r in RL.get("titles", [])}  # the report's name where ours is wrong
 
 P = json.load(open(args.pages))
 page: dict[str, list] = {}
@@ -43,6 +45,7 @@ used: set[str] = set()
 added = kept = dropped = 0
 seen_relink: set[str] = set()
 seen_printed: set[str] = set()
+seen_retitle: set[str] = set()
 
 
 def walk(nodes: list[dict]):
@@ -83,10 +86,15 @@ for path in sorted(glob.glob(os.path.join(args.out, "d", "*.json"))):
             if x["id"] in printed:
                 seen_printed.add(x["id"])
                 x["gs"] = printed[x["id"]]
+            if x["id"] in retitle:
+                seen_retitle.add(x["id"])
+                x["t"] = retitle[x["id"]]
+                if x.get("ht") == x["t"]:
+                    x.pop("ht")
     with open(path, "w") as f:
         f.write(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
 
-lost = sorted((set(relink) - seen_relink) | (set(printed) - seen_printed))
+lost = sorted((set(relink) - seen_relink) | (set(printed) - seen_printed) | (set(retitle) - seen_retitle))
 if lost:
     raise SystemExit(f"add_pages: relinked projects the data doesn't have: {lost[:5]}")
 missing = sorted(set(page) - used)

@@ -72,3 +72,13 @@ th.bco-col-bicam { background: #fff3c4; }
 /* The overview's whole-flow table: totals, then the two parts indented. */
 .bco-flow { max-width: 900px; }
 .bco-flow .bco-flow-sub .nep-td-name { padding-left: 1.4rem; color: var(--ink-2); font-size: 0.92em; }
+
+/* Download data: the quality checks (scripts/bicam/verify_bicam.py), one table per group. */
+.bco-check-group { margin: 18px 0 6px; }
+.bco-check-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 4px; font-size: 1rem; }
+.bco-check-title span { font-size: 0.86rem; }
+.bco-check-group > p { margin: 0 0 8px; max-width: 820px; }
+.bco-check-group details > summary { cursor: pointer; margin: 4px 0 8px; color: var(--ink-2, #444); font-size: 0.9rem; }
+.bco-why { list-style: none; margin: 6px 0 2px; padding: 0; font-size: 0.8rem; color: var(--ink-2, #444); }
+.bco-why li { padding: 2px 0; }
+.bco-why .num { display: inline-block; min-width: 9.5em; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.76rem; }

@@ -1011,6 +1011,19 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>24 December 2026</h3>
 <ul>
+  <li><b>Bicam quality checks</b>, on <a href="${SITE}/bicam/2027/data#checks">Download data</a>: every build reads the
+      report's PDFs again and checks the data against them. 994 of 994 total checks pass: the General Summary's own sums,
+      and every department and agency of ours against it (bicam and House bill columns, to the peso); the totals the DPWH,
+      farm-to-market road, HFEP and NIA lists print; and the files against each other. 67,955 of 67,955 page links open a
+      page that prints the amount, and seeded random samples both ways (1,000 lines and projects of ours, 1,000 printed
+      project lines) all match. The DPWH page's program figures follow the Senate list's grouping (foreign-assisted
+      projects under their program); each difference from the report's printed programs is broken down into its projects,
+      to the peso. <code>bicam/2027/checks.json</code> and <code>checks.csv</code> hold every check.</li>
+  <li><b>Fixes the checks found</b>: 16 Senate lines the bicam kept (a capital outlay or MOOE line under an agency's
+      General Management and Supervision or Central Office, such as the Office of Civil Defense's ₱302.7M) linked a page
+      of another agency; they now open their own. 17 lines with no bicam budget lost a page link that pointed elsewhere.
+      DPWH project 3781 in Bacolod City (₱302.1M) was named "Oriental", a word the Senate's 2nd and 3rd reading lists
+      carried over from the next line; it now has the report's name. No amount changes.</li>
   <li><b>Bicam report pages corrected</b>: every project and line only the bicam report has (475 DPWH, 50 farm-to-market
       roads, 4 HFEP, 71 NIA and 33 other lines), and 49 DPWH projects that take the page of a report line printed in other
       words, opened the page after the one that prints them. They now open the right page.</li>

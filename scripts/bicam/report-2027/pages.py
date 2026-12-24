@@ -44,11 +44,17 @@ by_house = collections.defaultdict(list)
 for o in M:
     for i in o['house_ids']:
         by_house[i].append(o)
-hpath = {}
+hpath = {}  # (agency, path, expense class) → the match; the agency matters: every agency has a "General Management and Supervision"
+two = set()
 for o in M:
     for r in o['house_rows']:
         parts = r['pap_path'].split(' > ') + [r['region'], r['operating_unit'], r['sub_unit']]
-        hpath[(norm(''.join(p for p in parts if p)), r['uacs_exp_cd'])] = o
+        key = (norm(r['agency']), norm(''.join(p for p in parts if p)), r['uacs_exp_cd'])
+        if hpath.get(key, o) is not o:
+            two.add(key)
+        hpath[key] = o
+for key in two:  # one path in two matches: no page rather than a guess
+    del hpath[key]
 placed = {}
 for o in T['left'] + T['left2']:
     if o.get('placed_on') and o['enrolled_rows']:
@@ -92,7 +98,7 @@ for b in R:
             p = placed[i]
             page, k = (VOL[p[0]], p[1]), 'placed'
         elif not os_:
-            o = hpath.get((norm(''.join(b['labels'])), b['e']))
+            o = hpath.get((norm(b['agency']), norm(''.join(b['labels'])), b['e']))
             if o and len(o['house_rows']) == 1:
                 p = first_page(o['enrolled_rows'])
                 if p:
@@ -102,6 +108,39 @@ for b in R:
         why[k] += 1
     else:
         why['none:' + b['kind'] + (':school' if b.get('a') else '')] += 1
+
+# By hand, each checked on its page (scripts/bicam/verify_bicam.py checks every page link):
+#  - Senate-only lines the report prints on their agency's row (no House row to match them by): 2026-12-24;
+#  - Volume I-A's National Privacy Commission line (the report's own item, 1 page earlier) and Taysan's second line,
+#    which is printed under 12949 (relink-2027.json `printed`): 2026-12-24.
+PAGE_FIX = {
+    's:1ab8f71af8': ('gaa2027-vol-ib', 33),    # National Labor Relations Commission, Central Office, CO 200,000,000
+    's:5ba72acc12': ('gaa2027-vol-ia', 1140),  # Human Settlements Adjudication Commission, Central Office, CO 16,000,000
+    's:00dad9e659': ('gaa2027-vol-ia', 816),   # Northern Bukidnon State College, GMS, MOOE 1,000,000
+    's:01eefeb13d': ('gaa2027-vol-ia', 15),    # Senate Electoral Tribunal, GMS, CO 19,906,000
+    's:077a9487e2': ('gaa2027-vol-ib', 309),   # Council for the Welfare of Children, GMS, CO 6,000,000
+    's:2288f5a1a8': ('gaa2027-vol-ib', 546),   # Philippine Competition Commission, GMS, CO 5,000,000
+    's:355e476737': ('gaa2027-vol-ib', 260),   # PCIEERD, GMS, CO 5,000,000
+    's:39cd0a086c': ('gaa2027-vol-ib', 599),   # Career Executive Service Board, GMS, CO 13,251,000
+    's:3b40cb1d2b': ('gaa2027-vol-ib', 276),   # Philippine Textile Research Institute, GMS, CO 20,000,000
+    's:7ac10dd591': ('gaa2027-vol-ib', 504),   # MTRCB, GMS, MOOE 2,361,000
+    's:f5d743fd1b': ('gaa2027-vol-ib', 504),   # MTRCB, GMS, CO 17,394,000
+    's:7f0fce89e2': ('gaa2027-vol-ia', 1124),  # National Nutrition Council, GMS, CO 25,600,000
+    's:8c862c1cfa': ('gaa2027-vol-ia', 488),   # National Museum of the Philippines, GMS, CO 40,218,000
+    's:99da7651aa': ('gaa2027-vol-ib', 518),   # National Library of the Philippines, GMS, CO 54,039,000
+    's:9a59f0d9f0': ('gaa2027-vol-ia', 492),   # Philippine High School for the Arts, GMS, CO 8,295,000
+    's:a85c558f83': ('gaa2027-vol-ib', 84),    # Office of Civil Defense, GMS, CO 302,700,000
+    'g:c2665d9505': ('gaa2027-vol-ia', 1156),
+}
+PAGE_DROP = {'dpwh:stage:17422'}
+for i, (doc, pg) in PAGE_FIX.items():
+    for d in out:
+        out[d].pop(i, None)
+    out[doc][i] = pg
+    why['fix'] += 1
+for i in PAGE_DROP:
+    for d in out:
+        out[d].pop(i, None)
 
 body = {'_': 'The bicameral conference committee report’s (the GAA as enrolled, FY 2027) PDF page for each line and project '
              'matched to it, by GAA document: {item id: PDF page}. Written by scripts/bicam/report-2027/pages.py; '
