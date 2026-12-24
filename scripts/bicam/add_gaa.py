@@ -11,7 +11,8 @@ Two things, both safe to run again:
 2. What the report itemizes and no version here has a line for (scripts/bicam/gaa-2027.json): agencies, lines and
    DPWH projects, each under its headings (matched by label from the agency's tree down, created when missing), and
    annex projects (farm-to-market roads, HFEP, NIA) in the project list of the line they belong to; all with
-   no NEP, House or Senate amount, `o: "gaa"`, and `gp`: its [GAA document, PDF page].
+   no NEP, House or Senate amount, `o: "gaa"`, and `gp`: its [GAA document, PDF page] (rewritten on every run, so a
+   corrected page in the config reaches lines added before).
    Their amounts are log entries, like every other bicameral amount.
 
 3. Report lines that are a project a version already has, printed in other words or as several lines
@@ -104,6 +105,18 @@ def drop_relinked(nodes: list[dict], ids: set[str]) -> int:
     return n
 
 
+def set_page(x: dict, row: dict) -> int:
+    """A report line or project added on an earlier run takes the page gaa-2027.json gives now; 1 if it changed."""
+    gp = row["gp"] if row.get("gp") and row["gp"][1] else None
+    if x.get("gp") == gp:
+        return 0
+    if gp:
+        x["gp"] = gp
+    else:
+        x.pop("gp", None)
+    return 1
+
+
 def no_key(no: str | None) -> tuple:
     return tuple(int(p) if p.isdigit() else p for p in re.split(r"[.]", no or "~"))
 
@@ -156,10 +169,13 @@ def main() -> None:
             ov_list.insert(min(len(ov_list), ids.index(row["id"])), ov_ag)
             new_ag += 1
         removed = sum(drop_relinked(a["tree"], relinked) for a in dept["agencies"]) if relinked else 0
-        have = {x["id"] for a in dept["agencies"] for _, x in walk(a["tree"], [])}
-        added = 0
+        have = {x["id"]: x for a in dept["agencies"] for _, x in walk(a["tree"], [])}
+        added = repaged = 0
         for row in lines_by_dept.get(d["id"], []):
-            if row["id"] in have or row["id"] in relinked:
+            if row["id"] in relinked:
+                continue
+            if row["id"] in have:
+                repaged += set_page(have[row["id"]], row)
                 continue
             agency = next(a for a in dept["agencies"] if a["id"] == row["agency"])
             nodes = agency["tree"]
@@ -192,9 +208,10 @@ def main() -> None:
                 del src["pj"]
             dst.setdefault("pj", []).append(hit[0])
             added += 1
-        have_pj = {p["id"] for x in lines_here.values() for p in x.get("pj") or []}
+        have_pj = {p["id"]: p for x in lines_here.values() for p in x.get("pj") or []}
         for row in projects_by_dept.get(d["id"], []):
             if row["id"] in have_pj:
+                repaged += set_page(have_pj[row["id"]], row)
                 continue
             line = lines_here[row["line"]]
             p = {"id": row["id"], "t": row["t"], "n": 0, "h": 0, "s": 0, "o": "gaa"}
@@ -205,7 +222,7 @@ def main() -> None:
                 p["gp"] = row["gp"]
             line.setdefault("pj", []).append(p)
             added += 1
-        if not (reid or new_ag or added or removed):
+        if not (reid or new_ag or added or removed or repaged):
             continue
         dept["lines"] = sum(count_items(a["tree"]) for a in dept["agencies"])
         body = json.dumps(dept, ensure_ascii=False, separators=(",", ":"))
@@ -213,7 +230,8 @@ def main() -> None:
             f.write(body)
         d["lines"], d["bytes"] = dept["lines"], len(body.encode())
         print(f"{d['id']}: {reid} ids made unique, {new_ag} agencies and {added} lines from the bicam report added"
-              f"{f', {removed} relinked lines taken out' if removed else ''}; {dept['lines']:,} lines")
+              f"{f', {removed} relinked lines taken out' if removed else ''}"
+              f"{f', {repaged} pages corrected' if repaged else ''}; {dept['lines']:,} lines")
 
     with open(ov_path, "w") as f:
         json.dump(overview, f, ensure_ascii=False, separators=(",", ":"))
