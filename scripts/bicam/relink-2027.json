@@ -1,5 +1,5 @@
 {
- "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading, so those program totals differ from the report’s by the moved amount.",
+ "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading, so those program totals differ from the report’s by the moved amount. `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them.",
  "lines": [
   {
    "line": "dpwh:gaa:5947bcb26a",
@@ -666,6 +666,26 @@
    "t": "Construction of Revetment along Zapote River, Barangay Molino III, Sta. 11 + 960 - Sta. 12 + 330, Bacoor City, Cavite",
    "item_t": "Construction of Revetment along Zapote River, Barangay Molino III, Bacoor City, Cavite",
    "why": "One of the lines the report prints this House project as (with its stations); the project was shown at the first line’s amount only."
+  },
+  {
+   "line": "dpwh:gaa:3e0825a21d",
+   "item": "dpwh:house-reading:15005",
+   "kind": "split",
+   "b": 75000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    727
+   ],
+   "t": "Construction of Multi Purpose Building (Socio-Civic Center), Banga Pantar, Marantao, Lanao del Sur (124.2265866667°, 7.9614497222°)",
+   "item_t": "Construction of Multi Purpose Building, Barangay Banga Pantar, Marantao, Lanao Del Sur",
+   "why": "The House bill prints this project as two ₱75,000,000 lines (Barangay Banga Pantar, and Banga Pantar, ~60 m apart) and the House dataset merged them into one ₱150,000,000 line; the report prints both lines again on p.727. Added 2026-12-24: the project was shown cut to ₱75,000,000 and the second line as new in the report."
+  }
+ ],
+ "printed": [
+  {
+   "item": "dpwh:house-reading:12949",
+   "gs": 2,
+   "why": "The House bill prints this project as two lines (₱15,000,000 and ₱10,000,000, the second the NEP's Barangay Hall line, dpwh:stage:17422) and the House dataset merged them into one ₱25,000,000 line; the report prints both again, ₱15,000,000 on p.851 and ₱10,000,000 on p.853. So the ₱10,000,000 is this project's (final-2027.json: ₱25,000,000, the House amount), not the NEP line put back (2026-12-24)."
   }
  ]
 }

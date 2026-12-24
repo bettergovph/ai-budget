@@ -187,8 +187,9 @@ def main():
     rep = Report(report_pages(a))
     checks = []
 
-    def bicam_fields(line_id, row_id, php=None):
-        """A line's bicam amount, page and printed wording, from its bicam row (or a merged row's amount in the config)."""
+    def bicam_fields(line_id, row_id, php=None, page=None):
+        """A line's bicam amount, page and printed wording, from its bicam row (or a merged row's amount, and the page to look
+        on when it isn't the row's, in the config)."""
         r = rows.get(row_id) if row_id else None
         ensure(row_id is None or r is not None, f'{line_id}: no bicam row {row_id}')
         amount = php if php is not None else (r['bicam_php'] if r else 0)
@@ -198,7 +199,7 @@ def main():
         if pos(amount):
             ensure(r['bicam_page'], f'{line_id}: bicam row {row_id} has budget but no report page')
             titles = [t for t in (r['report_title'], r['title'], r['hb_title']) if t]
-            pg, text = rep.find(line_id + '@' + row_id, r['bicam_page'], amount, titles)
+            pg, text = rep.find(line_id + '@' + row_id, page or r['bicam_page'], amount, titles)
             out['bicam_page'] = pg
             out['bicam_title'] = text
         return out
@@ -211,10 +212,7 @@ def main():
         for i, l in enumerate(sp['lines']):
             if merged:
                 ensure(l['merged_row'], f"pair {sp['n']}: config lists merged lines, the Senate page doesn't")
-                b = bicam_fields(f"{sp['n']}.{i}", merged[i]['row'], merged[i]['php'])
-                if merged[i].get('nep_from_row'):
-                    r = rows[merged[i]['row']]
-                    b.update(nep_php=r['nep_php'], nep_page=r['nep_page'])
+                b = bicam_fields(f"{sp['n']}.{i}", merged[i]['row'], merged[i]['php'], merged[i].get('page'))
             else:
                 ensure(not l['merged_row'], f"pair {sp['n']}: merged on the Senate page, missing from double-2027.json `merged`")
                 b = bicam_fields(f"{sp['n']}.{i}", l['id'].replace('senate-r3-', 'senate-r2-'))

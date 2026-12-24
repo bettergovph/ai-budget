@@ -15,6 +15,8 @@ import {
 } from '../components/HgabLeaderboardBits';
 import type { ShareCardApi } from '../components/HgabShareCard';
 import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice } from '../components/BicamBits';
+import { PageChanges } from '../components/PageChanges';
+import type { PageChange } from '../lib/page-changes';
 import { copyText, downloadBlob, shareImage } from '../lib/hgab-share';
 import { pageMeta } from '../lib/seo';
 import { REGION_LABELS, REGION_ORDER, type RegionKey } from '../lib/hgab';
@@ -30,6 +32,7 @@ import {
 import { BICAM_ROOT, pdfHref } from '../lib/bicam';
 import '../nep2027.css';
 import '../hgab-leaderboard.css';
+import '../bicam-section.css';
 
 const HgabShareCard = lazy(() => import('../components/HgabShareCard'));
 const SITE_ORIGIN = 'https://budget.bettergov.ph';
@@ -37,6 +40,13 @@ const FIRST = 20;
 const regionName = (k: string | null) => (k ? REGION_LABELS[k as RegionKey]?.name ?? k : 'All regions');
 const isRegionKey = (v: string | null): v is RegionKey => !!v && (REGION_ORDER as readonly string[]).includes(v);
 const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamLeaderboardPath(id, opts) };
+/** Corrections to figures these boards have shown, newest first. */
+const PAGE_CHANGES: readonly PageChange[] = [
+  {
+    date: '2026-12-24',
+    text: 'Two DPWH projects that our House data shows as one row are two lines in the report as well, and now keep their House amounts. Lanao del Sur 1st district: ₱2.32B in the bicam, was ₱2.24B (Banga Pantar, Marantao, ₱150M, was counted as cut to ₱75M, plus a ₱75M project only the report has at the Central Office). Batangas 4th district: ₱1.43B, was ₱1.42B, and the Batangas 4th DEO puts back ₱890.9M, was ₱900.9M (Poblacion West, Taysan, ₱25M, was counted as cut to ₱15M, plus the NEP’s ₱10M line put back). The DPWH total doesn’t change.',
+  },
+];
 const NOTE = `Amounts belong to DPWH offices, not to people. The representative shown holds the legislative district’s seat in the 20th Congress. The bicam report does not say why it puts back, removes or changes a project, or who asked for it. ${DEO_MEANING}`;
 
 export default function BicamLeaderboard() {
@@ -157,6 +167,7 @@ function Gallery({ data, region, regions, onRegion }: {
           {data.credits.portraits} {data.credits.representatives}{' '}
           <Link to={`${BICAM_ROOT}/methodology`}>How the figures are built</Link> · <Link to={`${BICAM_ROOT}/data`}>The bicam dataset</Link>
         </p>
+        <PageChanges changes={PAGE_CHANGES} className="bco-changes" />
         <BicamNotice />
       </main>
       <SiteFooter />
@@ -312,6 +323,7 @@ function BoardPage({ data, board, region, regions, format, onRegion, onFormat }:
         {board.kind === 'regions' && <RegionsTable data={data} board={board} />}
         <ResidualNote data={data as LeaderboardData} board={board} />
         <BoardPager board={board} region={region} format={format} />
+        <PageChanges changes={PAGE_CHANGES} className="bco-changes" />
         <BicamNotice />
       </main>
       <SiteFooter />
