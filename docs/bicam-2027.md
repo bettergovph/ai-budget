@@ -768,7 +768,8 @@ initials when there is no portrait).
 ## Double Entries (2026-12-23)
 
 Jason: "Let's add the duplicates page like the one we have in the senate but make one for the bicam".
-`/bicam/2027/double-appropriations` (menu: Double Entries, after the Browser) follows the Senate page's pairs into the bicam
+`/bicam/2027/double-appropriations` (menu: Double Entries, after Foreign-assisted since 2026-12-24, Jason: "Move the
+double entries after foreign assisted"; after the Browser before) follows the Senate page's pairs into the bicam
 report and adds the ones that became double in it.
 
 - **Build**: `scripts/bicam/build_double.py --out data/bicam/2027 --senate data/senate/2027` (the last step of `run.sh`)
