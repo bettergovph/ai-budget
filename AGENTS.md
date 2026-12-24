@@ -435,10 +435,11 @@ pages' shape: an Overview of totals, labels, regions, program lines and offices,
 in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
 line). The Bicam tab and the Bicameral stage open the Overview. The public Browser has no title row or "Report out"
 notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Double Entries is in the
-menu (below); Red Flags and Provisions join it when their bicam data is built (no provisions data yet). Docs:
+menu after Foreign-assisted (below; Jason, 2026-12-24: "Move the double entries after foreign assisted"); Red Flags and
+Provisions join it when their bicam data is built (no provisions data yet). Docs:
 `docs/bicam-2027.md`, "Section menu".
 **Double Entries** (2026-12-23, Jason: "Let's add the duplicates page like the one we have in the senate but make one for
-the bicam"; menu item after the Browser): `/bicam/2027/double-appropriations` (`src/pages/BicamDouble.tsx`,
+the bicam"; menu item after Foreign-assisted since 2026-12-24, after the Browser before): `/bicam/2027/double-appropriations` (`src/pages/BicamDouble.tsx`,
 `src/lib/bicam-double.ts`, `src/bicam-double.css` over `senate-double.css`). `scripts/bicam/build_double.py` (last step of
 `run.sh`) follows the Senate page's 116 pairs (`senate/2027/compare/double-appropriations.json`) into the bicam DPWH
 parquet (Senate insertions: `senate-r3-dpwh-N` there is `senate-r2-dpwh-N` here) and adds the pairs that became double in
