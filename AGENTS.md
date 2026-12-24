@@ -488,11 +488,15 @@ house", and left out is "cut by Senate from House, not restored in Bicam"): read
 (`put_back`, House bill projects only) and "restored from NEP" (`nep_put_back`, apart from `put_back` since then); "left
 out" is `stays_removed` only, and House bill projects the Senate kept that the bicam removes are `bicam_removed` ("removed
 in the bicam": a status in `districts.json`, `bicam_removed_*` in both files, its own district board). Data keys and API
-enums keep `put_back`. District boards' titles say "legislative district" (Jason's list). "Biggest DPWH budgets" ranks
-DEO + its districts' Central Office projects (`entries[].central`, the placed `slot == 'central'` rows of the districts
-the group serves; Jason: "add a subtext per line to include deo and central then the big number is the total"). Bicam
-share images print a one-sentence disclaimer, no extra note and a short source (Jason: "reduce and tighten the
-disclaimer … so we can make room for more entries"); the page keeps every note.
+enums keep `put_back`. District boards' titles say "legislative district" (Jason's list). Every DEO and region board
+ranks DEO + its districts' Central Office projects (`entries[].central`, the placed `slot == 'central'` rows of the
+districts the group serves; `regions[].central`; Jason: "add a subtext per line to include deo and central then the big
+number is the total", then "We have bicam leaderboards that still use deo numbers without central office"), and every
+row shows "DEO ₱… + Central ₱…" under its amount (`parts()` in `bicam-leaderboard.ts`; regions: `BoardDef.regionDetail`).
+A placed (legislative district) entry's `bicam` already holds both; its `central` block is the Central Office part.
+Senate-inserted, report-only and districts-added stay DEO only (Central Office projects not in the House bill are placed
+nowhere). Bicam share images: a short disclaimer, one line on DEO/Central, a short source and `BoardShare.compact` (footer
+type 3px smaller; Jason: "make the disclaimer smaller still and make things more compact"); the page keeps every note.
 **Districts** (2026-12-23, after Leaderboards, a menu of Overview / District Engineering Offices / Legislative Districts):
 `/bicam/2027/districts` and `/districts/:id` (`src/pages/BicamDistricts.tsx`, `BicamDistrict.tsx`, data and words in
 `src/lib/bicam-districts.ts`), the House district cards, list, sidebar and page layout through `DistrictSiteContext`, as

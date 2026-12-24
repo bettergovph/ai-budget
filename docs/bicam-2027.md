@@ -904,6 +904,22 @@ House line) are projects the Senate kept and the bicam removes. Now:
 - Share images (Jason: "reduce and tighten the disclaimer, it eats too much space so we can make room for more entries"):
   one disclaimer sentence, no extra note (`note: ''`; "Biggest DPWH budgets" says what its two parts are), a one-line
   source, shorter "Not in any district" lines. Portrait "Biggest DPWH budgets" fits 6 rows, was 5.
+- Central Office on every board (Jason: "We have bicam leaderboards that still use deo numbers without central office.
+  Also, can we add the central and deo or legislative district amounts in the per leaderboard image as well so it's
+  clear? If there's still space so we need to make the disclaimer smaller still and make things more compact"):
+  - `build_leaderboard.py` gives each placed (legislative district) entry a `central` block (its `slot == 'central'`
+    rows; checked against `districts.json` `by_office.central` and the placed figures) and each region one (its groups'
+    central rows; checked to sum to the groups').
+  - Every DEO and region board ranks DEO + Central (`parts()`, `regionTotal()`), with "DEO ₱… + Central ₱…" (a change:
+    "DEO +₱… · Central −₱…") under each amount on the page and in the images (`regionDetail` draws it under a region's
+    name). The House/Senate/Bicam columns and image stages add both. Legislative district boards' amounts don't change;
+    they show the same split. Senate-inserted, report-only and districts-added stay DEO only, with a note why.
+  - `outside()` subtracts the rows' central blocks, so "Not in any district" is the Central Office and regional offices'
+    remainder on every board.
+  - Images: `BoardShare.compact` (footer 3px smaller, tighter padding; bicam boards only), a shorter disclaimer, and one
+    line on what DEO and Central mean. Portrait "Biggest DPWH budgets" fits 7 rows (was 6), districts 8, regions all 17.
+  - Leaders that change: biggest cut Samar 2nd district −₱1.95B (DEO +₱50M, Central −₱2.00B), was Benguet −₱75M; left
+    out Cagayan 3rd district ₱405M, was the Cebu 6th DEO's ₱176.7M; regions: Calabarzon restores ₱17.08B, was ₱6.57B.
 
 verify_bicam.py: 1,000 of 1,000. Backup: `/data/bicam-report-2027/backup/bicam-data-before-restored-20261224/`.
 
