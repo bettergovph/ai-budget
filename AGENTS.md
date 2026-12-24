@@ -330,7 +330,8 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   lines: NEP 22, House 27, Senate 1) and where it ends in the current version (17 still double). The build checks the
   list's three printed column totals (NEP ₱586M, House ₱1,669,133,000, Senate ₱204M). Printed pages = PDF − 4 (NEP Vol.
   II-B), PDF − 8 (House Vol. I-C 3R). Gap: our House DPWH list merges same-name lines in one office (house-reading:8092
-  Guagua 12+12, :15005 Banga Pantar 75+75, :12949 Taysan 15+10); the pairs file carries those lines by hand.
+  Guagua 12+12, :15005 Banga Pantar 75+75, :12949 Taysan 15+10); the pairs file carries those lines by hand
+  (`nep_pdf_page` when the NEP has the line: Taysan's ₱10M, p. 612, added 2026-12-24).
   Found pairs (2026-12-14, branch `senate-double-more`): `scripts/senate-cr/find_double_appropriations.py <root> <out>`
   compares every DPWH line (NEP, House, Senate r3); strict tier (same ordered name after normalizing, same road + exact
   chainage + PAP, or same barangay with coordinates ≤5 m; numbers must agree) → 66 groups reviewed by hand and added to the
@@ -484,7 +485,12 @@ places elsewhere.
 are a NEP / House / Senate project printed in other words or split; `scripts/bicam/relink-2027.json` (hand-checked
 against the PDF) folds each into its project in `add_gaa.py` → `add_final.py` → `add_pages.py` (`gt`, `gs`) →
 `build_programs.py` (`report_title`, `report_lines`) → `build_report.py`; DPWH report-only 527 → 476. Lines the GAA
-prints twice stay as printed.
+prints twice stay as printed. **Corrections** (2026-12-24): `gen_new_lines.py` had added 1 to pages already 1-based, so
+every report-only item and relinked line opened the next page; fixed in it and both configs, `add_gaa.py` now rewrites
+`gp` each run, and `add_pages.py` takes a report-only item's page, else `report-pages-2027.json`, else the relinked line's.
+Banga Pantar's second line relinked (`gaa:3e0825a21d` → `house-reading:15005`); Taysan's ₱10M moved from `stage:17422`
+(NEP-only again) to `house-reading:12949` by taking both out of `final-2027.json` (`relink-2027.json` `printed` → `gs: 2`).
+Report-only 476 → 475. Docs: `docs/bicam-2027.md`, "Corrections (2026-12-24)".
 Docs: `docs/bicam-2027.md`, "Leaderboards", "Reworded and split report lines".
 
 ### Citizen Reports (`/citizen-reports`, #53)

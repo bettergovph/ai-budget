@@ -779,8 +779,7 @@ report and adds the ones that became double in it.
 - **Lines**: a Senate line maps to its bicam row by id (a Senate insertion is `senate-r3-dpwh-N` on the Senate page and
   `senate-r2-dpwh-N` in the bicam). The three pairs our House list merges into one row (30 Taysan, 42 Guagua, 43 Banga
   Pantar) are split by hand in `merged`: each line's bicam row and amount, read from the report.
-- **Every funded line is found in the report**: its amount on its page or one off (report-only rows' pages can be one too
-  high), on a printed line carrying three in four of its distinctive words (place names and numbers, not "construction"
+- **Every funded line is found in the report**: its amount on its page or one off, on a printed line carrying three in four of its distinctive words (place names and numbers, not "construction"
   or "multi-purpose building"), or with coordinates within 2 m. A printed line goes to one project only. That gives the
   page the site links (`bicam_page`, PDF) and the report's wording (`bicam_title`; shown as "Bicam wording" when it
   differs, `bicam_reworded`). Some pages print an amount on its own line above or below the wording (p. 841); the reader
@@ -798,12 +797,32 @@ report and adds the ones that became double in it.
   ₱984.5M on the smaller line; the Senate version had 33. The 30 double again: the Senate cut 29 to one line or none and
   merged one; the bicam put 45 cut lines back, each at its House amount (₱1.35B on those pairs' lines). 12 the Senate
   left double, the bicam fixed (5 one line cut, 7 one line left at a higher amount). 6 worded apart.
-- **Found while building it** (not fixed; the live data has them):
-  - About 216 of the 476 report-only DPWH rows (`gaa:`) and some others carry a `bicam_page` one too high (e.g.
-    `gaa:589f7991fc`, printed on PDF p. 195, linked to p. 196). This page reads the right page from the report.
-  - Banga Pantar's second line (`gaa:3e0825a21d`, ₱75M) is counted among the projects neither chamber had; it is the
-    second of the two House/Senate lines our House list merges (`house-reading:15005`).
-  - `stage:17422` (Taysan, ₱10M) is labelled a NEP line put back; it is the second line of the merged House row
-    `house-reading:12949`, in the House bill and the Senate version at ₱10M. The Senate page shows no NEP amount for it
-    (the NEP has it, ₱10M, PDF p. 612); this page does.
+- **Found while building it**, all fixed 2026-12-24 (next section): report-only rows' pages one too high; Banga Pantar's
+  second line counted as report-only; Taysan's ₱10M labelled a NEP line put back; the Senate page's missing NEP amount on
+  pair 30's second line. Pairs 30 and 43 now read both lines from their House rows (`merged`; pair 30's second line has
+  `page: 853`, printed two pages after the first).
 
+## Corrections (2026-12-24)
+
+Jason: "Fix the items you discovered first. Then upload and merge".
+
+- **Report pages one too high.** `report-2027/gen_new_lines.py` added 1 to pages that were already PDF pages, so every
+  item only the report has (`gaa-2027.json`: 560 lines, 125 annex projects) and every relinked line
+  (`relink-2027.json`, which copied them) opened the next page. Checked on every one against `pdftotext -layout` of the
+  three volumes: all on page − 1. Fixed in the generator and both configs. `add_gaa.py` now rewrites `gp` on report-only
+  items each run (it used to keep the first run's), and `add_pages.py` takes, in order: a report-only item's own page,
+  `report-pages-2027.json`, a relinked line's page; a page with no source is taken off. One `report-pages-2027.json`
+  entry was on the wrong volume (`g:c2665d9505`, National Privacy Commission: Volume I-A p. 1156, not I-B p. 457).
+  Changed: 475 DPWH, 50 FMR, 4 HFEP, 71 NIA and 33 other report-only items; 49 relinked DPWH projects.
+- **Banga Pantar** (`house-reading:15005`, ₱150M in the House bill: two ₱75M lines our House data merges): the report
+  prints both on p. 727. The second (`gaa:3e0825a21d`) is now a `split` entry in `relink-2027.json`, so the project is
+  ₱150M = House = Senate (was "cut to ₱75M" plus a report-only ₱75M). DPWH report-only 476 → 475 (₱15.97B → ₱15.90B).
+- **Taysan** (`house-reading:12949`, ₱25M: ₱15M + the NEP's ₱10M Barangay Hall line, `stage:17422`): the report prints
+  ₱15M (p. 851) and ₱10M (p. 853). `final-2027.json` no longer lists either id, so 12949 is its House ₱25M and 17422 is
+  NEP-only again (its report page removed from `report-pages-2027.json`). `relink-2027.json` `printed` gives 12949
+  `gs: 2` ("printed as 2 lines"). NEP lines put back 39 → 38. The DPWH total doesn't change.
+- **Senate page pair 30**: its second line now carries the NEP's ₱10M (`nep_php`, `nep_pdf_page: 612` in
+  `scripts/senate-cr/double_appropriations_pairs.json`; `build_double_appropriations.py` reads `nep_pdf_page` for a merged
+  line). No count changes.
+- Logged: "Changes to this page" on the DPWH, FMR, HFEP and NIA program pages, Leaderboards, Districts and the Senate
+  double page; /docs What's new (24 December).
