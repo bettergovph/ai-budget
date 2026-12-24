@@ -44,6 +44,10 @@ const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamL
 const PAGE_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-24',
+    text: 'Every DPWH office and region board now counts, as “Biggest DPWH budgets” does, the Central Office projects placed in the districts each office serves, and every row on the page and in the images shows its DEO and Central parts. The legislative district boards’ amounts don’t change; they show the same split. Biggest cut: Samar 2nd district −₱1.95B (DEO +₱50M, Central −₱2.00B), was Benguet −₱75M. Biggest left out: Cagayan 3rd district ₱405M (DEO ₱5M, Central ₱400M), was the Cebu 6th DEO’s ₱176.7M. Restored from House: Ilocos Norte 1st district ₱3.99B, was ₱3.79B. Over the NEP: Ilocos Norte 1st district +₱3.97B, was +₱4.53B. Regions: Northern Mindanao +₱2.34B, was +₱2.86B; Calabarzon restores ₱17.08B, was ₱6.57B; Metro Manila leads left out with ₱1.10B, was Central Visayas with ₱340.7M. The Senate-inserted and report-only boards stay DEO only: Central Office projects not in the House bill are placed in no district. The DPWH total doesn’t change.',
+  },
+  {
+    date: '2026-12-24',
     text: '“Put back” is now “restored from House” and counts only House bill projects the Senate removed that the bicam report restores: 3,333 projects, ₱94.08B, was 3,371 (₱95.98B) with the 38 NEP projects the report restores (₱1.90B), now “restored from NEP”. “Left out” now counts only House bill projects the Senate removed that the bicam report does not restore: 207 projects, ₱8.05B, was 422 (₱16.62B). The other 215 (₱8.57B), which the Senate kept and the bicam report removes, have their own legislative district board, “Most amounts removed in the bicam by legislative district”, and count in the cuts; Ilocos Norte 1st district’s ₱900M, first on “left out” before, is all of this kind. The district boards’ titles say “legislative district”. “Biggest DPWH budgets” now ranks each DEO by its own projects plus the Central Office projects placed in the districts it serves, with the two shown under each amount: Ilocos Norte 1st district ₱7.67B (DEO ₱4.89B, Central Office ₱2.78B), was ₱4.89B. Its rows count ₱285.34B of Central Office projects; ₱130.4B is in no district a DEO serves, was ₱415.7B. The DPWH total doesn’t change.',
   },
   {
@@ -478,16 +482,23 @@ function RegionsTable({ data, board }: { data: BicamLeaderboardData; board: Boar
         <tbody>
           {rows.map((r) => {
             const b = (r.region as BicamLeaderRegion).bicam;
+            // The region's DEOs plus the Central Office projects placed in their districts, in each version.
+            const c = (r.region as BicamLeaderRegion).central ?? null;
+            const st = board.stages?.region?.(r.region) ?? null;
+            const restoredRows = b ? b.put_back_rows + (c?.put_back_rows ?? 0) : null;
+            const restoredPhp = b ? b.put_back_php + (c?.put_back_php ?? 0) : null;
+            const leftRows = b ? b.left_out_rows + (c?.left_out_rows ?? 0) : null;
+            const leftPhp = b ? b.left_out_php + (c?.left_out_php ?? 0) : null;
             return (
               <tr key={r.region.region}>
                 <td className="num hgab-lb-rank">{r.rank}</td>
                 <td className="nep-td-name"><strong>{regionName(r.region.region)}</strong></td>
-                <ValueCell value={r.value} kind={board.value} tone={valueTone(board, r.value, b?.change_php ?? null)} />
-                {b
-                  ? <StageCells house={b.house_php} senate={b.senate_php} bicam={b.bicam_php} />
+                <ValueCell value={r.value} kind={board.value} sub={board.regionDetail?.(r.region)} tone={valueTone(board, r.value, st ? (st.bicam ?? 0) - (st.house ?? 0) : null)} />
+                {st
+                  ? <StageCells house={st.house ?? 0} senate={st.senate ?? 0} bicam={st.bicam ?? 0} />
                   : <><td className="num hgab-lb-col-wide">—</td><td className="num hgab-lb-col-wide">—</td><td className="num hgab-lb-col-wide">—</td></>}
-                <td className="num hgab-lb-col-wide" title={b ? formatPesoFull(b.put_back_php) : undefined}>{b?.put_back_rows.toLocaleString() ?? '—'}</td>
-                <td className="num hgab-lb-col-wide" title={b ? formatPesoFull(b.left_out_php) : undefined}>{b?.left_out_rows.toLocaleString() ?? '—'}</td>
+                <td className="num hgab-lb-col-wide" title={restoredPhp != null ? formatPesoFull(restoredPhp) : undefined}>{restoredRows?.toLocaleString() ?? '—'}</td>
+                <td className="num hgab-lb-col-wide" title={leftPhp != null ? formatPesoFull(leftPhp) : undefined}>{leftRows?.toLocaleString() ?? '—'}</td>
                 <td className="hgab-lb-go"><Link to={bicamLeaderboardPath('bicam-largest', { region: r.region.region })}>Offices →</Link></td>
               </tr>
             );

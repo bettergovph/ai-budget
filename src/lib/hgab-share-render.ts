@@ -2739,10 +2739,13 @@ function drawLinesVertical(ctx: Ctx, s: Spec, format: ShareFormat, input: ShareC
 
 // --- regions -------------------------------------------------------------------
 
-interface RegionRow { rank: number; region: string; value: number; stages: StageAmounts | null }
+interface RegionRow { rank: number; region: string; value: number; stages: StageAmounts | null; detail: string | null }
 
 function regionRows(data: LeaderboardData, board: BoardDef): RegionRow[] {
-  return rankRegions(data, board).map((r) => ({ rank: r.rank, region: r.region.region, value: r.value, stages: board.stages?.region?.(r.region) ?? null }));
+  return rankRegions(data, board).map((r) => ({
+    rank: r.rank, region: r.region.region, value: r.value,
+    stages: board.stages?.region?.(r.region) ?? null, detail: board.regionDetail?.(r.region) ?? null,
+  }));
 }
 
 /**
@@ -2785,15 +2788,22 @@ function regionsBody(ctx: Ctx, board: BoardDef, all: RegionRow[], x: number, w: 
   const stageSize = Math.round(sizes.value * 0.8);
   const allCols = stageColumns(ctx, all, stageSize);
   const head = allCols ? allCols.head : 0;
+  // A second line under the name (BoardDef.regionDetail) needs a taller row.
+  const hasDetail = all.some((r) => r.detail);
+  const dsz = Math.round(sizes.name * 0.64);
+  const rowMin = hasDetail ? Math.max(sizes.rowMin, Math.ceil(sizes.name * 1.1 + dsz * 1.3)) : sizes.rowMin;
   return {
-    minH: n * sizes.rowMin + sizes.name + head,
-    idealH: n * sizes.rowMax + sizes.name + head,
+    minH: n * rowMin + sizes.name + head,
+    idealH: n * Math.max(rowMin, sizes.rowMax) + sizes.name + head,
     draw(y0, hAvail) {
-      const rowH = Math.max(sizes.rowMin, Math.min(sizes.rowMax, (hAvail - sizes.name - head) / n));
+      const rowH = Math.max(rowMin, Math.min(Math.max(rowMin, sizes.rowMax), (hAvail - sizes.name - head) / n));
       const top = y0 + sizes.name * 0.5 + head + Math.max(0, hAvail - sizes.name - head - rowH * n) * 0.4;
       const rankW = sizes.rank * 1.7;
       setFont(ctx, 600, sizes.name, F.body);
-      const nameW = Math.min(w * (allCols ? 0.3 : 0.36), Math.max(...all.map((r) => tw(ctx, regionName(r.region) ?? r.region))) + sizes.name * 0.6);
+      const nameMax = Math.max(...all.map((r) => tw(ctx, regionName(r.region) ?? r.region)));
+      setFont(ctx, 500, dsz, F.body);
+      const detailMax = hasDetail ? Math.max(...all.map((r) => (r.detail ? tw(ctx, r.detail) : 0))) : 0;
+      const nameW = Math.min(w * (allCols ? (hasDetail ? 0.34 : 0.3) : 0.36), Math.max(nameMax, detailMax) + sizes.name * 0.6);
       setFont(ctx, 700, sizes.value, F.display);
       const valW = Math.max(...all.map((r) => tabWidth(ctx, formatValue(r.value, board.value)))) + sizes.value * 0.5;
       // Four versions (the bicam boards) leave the bars too thin on the narrow shapes: the NEP's column goes first.
@@ -2836,7 +2846,12 @@ function regionsBody(ctx: Ctx, board: BoardDef, all: RegionRow[], x: number, w: 
         ctx.textBaseline = 'middle';
         drawTab(ctx, String(r.rank), x + rankW - sizes.rank * 0.6, cy + 1, 'right');
         setFont(ctx, 600, sizes.name, F.body);
-        text(ctx, ellipsize(ctx, regionName(r.region) ?? r.region, nameW - sizes.name * 0.4), x + rankW, cy + 1, C.ink);
+        const nameY = r.detail ? cy - dsz * 0.55 : cy + 1;
+        text(ctx, ellipsize(ctx, regionName(r.region) ?? r.region, nameW - sizes.name * 0.4), x + rankW, nameY, C.ink);
+        if (r.detail) {
+          setFont(ctx, 500, dsz, F.body);
+          text(ctx, ellipsize(ctx, r.detail, nameW - sizes.name * 0.4), x + rankW, cy + sizes.name * 0.52, C.ink3);
+        }
         const len = Math.max(2, Math.abs(r.value) * scale);
         const bh = Math.min(rowH * 0.56, sizes.name * 1.2);
         ctx.fillStyle = th.solid;
@@ -3031,6 +3046,10 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, input: ShareCardInp
   const { board, format } = input;
   const region = board.regionFilter ? input.region ?? null : null;
   const inp: ShareCardInput = { ...input, region };
+  // A board that asks for a compact footer (BoardShare.compact) gets smaller footer type and padding, so more rows fit.
+  const fit = (s: Spec): Spec => (board.share?.compact
+    ? { ...s, foot: s.foot - 3, footMin: Math.min(s.footMin ?? 22, s.foot - 3), footPad: (s.footPad ?? 1) * 0.7 }
+    : s);
   ctx.save();
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
@@ -3038,11 +3057,11 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, input: ShareCardInp
   ctx.imageSmoothingQuality = 'high';
   if (format === 'landscape') {
     if (board.kind === 'congress') drawCongressLandscape(ctx, inp);
-    else if (board.kind === 'ranking' || board.kind === 'members' || mpbPeople(board)) drawRankingVertical(ctx, LAND, format, inp);
-    else if (board.kind === 'lines' || board.kind === 'mpb') drawLinesVertical(ctx, LAND, format, inp);
+    else if (board.kind === 'ranking' || board.kind === 'members' || mpbPeople(board)) drawRankingVertical(ctx, fit(LAND), format, inp);
+    else if (board.kind === 'lines' || board.kind === 'mpb') drawLinesVertical(ctx, fit(LAND), format, inp);
     else drawLandscape(ctx, inp);
   } else {
-    const s = SPECS[format];
+    const s = fit(SPECS[format]);
     if (board.kind === 'shift') drawShiftVertical(ctx, s, format, inp);
     else if (mpbPeople(board)) drawRankingVertical(ctx, s, format, inp);
     else if (board.kind === 'lines' || board.kind === 'mpb') drawLinesVertical(ctx, s, format, inp);

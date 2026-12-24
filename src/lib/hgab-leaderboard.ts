@@ -389,6 +389,8 @@ export interface BoardDef {
   keep?: (e: LeaderEntry) => boolean;
   /** Regions boards: the figure ranked per region. */
   regionMetric?: (r: LeaderRegion) => number | null;
+  /** Regions boards: a short second line under the region's name (the bicam boards' DEO and Central parts). */
+  regionDetail?: (r: LeaderRegion) => string | null;
   /** A short second line under the value ("in 14 projects"). */
   detail?: (e: LeaderEntry) => string | null;
   /** Footnotes, most important first; the first one is printed on the card. */
@@ -489,6 +491,8 @@ export interface BoardShare {
   disclaimer?: string;
   /** The PNG's file name before the board id: "bettergov-senate-cr-2027". */
   filePrefix: string;
+  /** A smaller footer (type and padding), so more rows fit (the bicam boards, 2026-12-24). */
+  compact?: boolean;
 }
 
 const PEOPLE_NOTE = 'Amounts are for the DPWH office serving each legislative district. The documents do not say who asked for any project.';

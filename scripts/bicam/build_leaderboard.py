@@ -324,6 +324,11 @@ def main():
     if set(district_of.values()) != set(listed):
         raise SystemExit("districts.json is not this placement: rebuild it (build_districts.py) first")
     prow["district"] = prow.id.map(district_of)
+    # The House bill's Central Office projects placed in each district, by the place their titles name (`slot` central).
+    central_in = {}
+    for i, (d, _basis, slot) in where.items():
+        if slot == "central":
+            central_in.setdefault(d, set()).add(i)
     person = {p["district_id"]: p for e in entries for p in e["people"]}
     card = {d["id"]: d for d in districts["districts"]}
     placed_entries = []
@@ -336,23 +341,31 @@ def main():
         for k in ("put_back_php", "left_out_php", "bicam_removed_php", "added_php", "rows"):
             if sums[k] != P[k]:
                 raise SystemExit(f"{d}: {k} {sums[k]:,} != districts.json {P[k]:,}")
+        # The boards read the district's figures from its block, split into district offices and the Central Office.
+        added = blk["senate_kept_php"] + blk["report_only_php"] + blk["nep_put_back_php"]
+        if (blk["put_back_php"], blk["left_out_php"], blk["bicam_removed_php"], added) != (P["put_back_php"], P["left_out_php"], P["bicam_removed_php"], P["added_php"]):
+            raise SystemExit(f"{d}: its block's restored / left out / removed / added differ from districts.json")
+        cen = block(sub[sub.id.isin(central_in.get(d, set()))])
+        if cen["bicam_php"] != P["by_office"]["central"]["bicam_php"] or cen["house_php"] != P["by_office"]["central"]["house_php"]:
+            raise SystemExit(f"{d}: Central Office block differs from districts.json's by_office")
         who = person.get(d) or person_of(card[d])
         if not who.get("region"):
             raise SystemExit(f"{d}: no region")
         placed_entries.append({
             "key": d, "tier": "A", "region": who["region"], "people": [who], "offices": [], "href": who["href"],
-            "bicam": blk,
+            "bicam": blk, "central": cen,
             "placed": {**{k: P[k] for k in ("rows", "put_back_rows", "put_back_php", "left_out_rows", "left_out_php", "bicam_removed_rows",
                                             "bicam_removed_php", "added_rows", "added_php")},
                        "by_office": P["by_office"]},
         })
     placed_entries.sort(key=lambda e: e["people"][0]["district"])
 
-    # "Biggest DPWH budgets" adds each office group's Central Office projects placed in a district it serves (Jason,
+    # Every DEO board adds each office group's Central Office projects placed in a district it serves (Jason,
     # 2026-12-24: "it's per deo and does not include the central office … add a subtext per line to include deo and
-    # central then the big number is the total"): the House bill's Central Office projects the Legislative Districts list
-    # places by the place their titles name (`slot` central). Each district is in one office group, and every such
-    # project is under the Central Office in the bicam report too, so none is counted twice.
+    # central then the big number is the total"; then "We have bicam leaderboards that still use deo numbers without
+    # central office"): the House bill's Central Office projects the Legislative Districts list places by the place their
+    # titles name (`slot` central). Each district is in one office group, and every such project is under the Central
+    # Office in the bicam report too, so none is counted twice. Regions add their groups'.
     group_of_district = {}
     for e in entries:
         for p in e["people"]:
@@ -360,9 +373,9 @@ def main():
                 raise SystemExit(f"{p['district_id']} in two office groups")
             group_of_district[p["district_id"]] = e["key"]
     central_ids = {}
-    for i, (d, _basis, slot) in where.items():
-        if slot == "central" and d in group_of_district:
-            central_ids.setdefault(group_of_district[d], []).append(i)
+    for d, ids in central_in.items():
+        if d in group_of_district:
+            central_ids.setdefault(group_of_district[d], []).extend(sorted(ids))
     counted = rows[rows.id.isin([i for ids in central_ids.values() for i in ids])]
     if (counted.office != "Central Office").any():
         raise SystemExit("a Central Office project placed in a district is under another office in the bicam report")
@@ -378,7 +391,10 @@ def main():
     regions = []
     for reg in house_lb["regions"]:
         es = [x for x in house_lb["entries"] if x["region"] == reg["region"]]
-        regions.append({**reg, "bicam": block(pd.concat([subs[x["key"]] for x in es])) if es else None})
+        regions.append({**reg, "bicam": block(pd.concat([subs[x["key"]] for x in es])) if es else None,
+                        "central": block(rows[rows.id.isin([i for x in es for i in central_ids.get(x["key"], [])])]) if es else None})
+    if sum((r["central"] or {}).get("bicam_php", 0) for r in regions) != sum(e["central"]["bicam_php"] for e in entries):
+        raise SystemExit("regions' Central Office projects do not add up to the office groups'")
 
     # ---- whole bill ----
     ov = json.load(open(f"{data}/overview.json"))

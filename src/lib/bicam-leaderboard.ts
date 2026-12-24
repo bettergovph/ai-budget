@@ -81,7 +81,8 @@ export interface BicamBlock {
 }
 /**
  * An office group: its own projects (`bicam`) and the Central Office projects placed in the districts it serves
- * (`central`, by the place their titles name; files built before 2026-12-24 evening have none).
+ * (`central`, by the place their titles name; files built before 2026-12-24 evening have none). On a legislative district
+ * row, `bicam` is every project placed in it and `central` the Central Office ones among them.
  */
 export type BicamLeaderEntry = LeaderEntry & { bicam: BicamBlock; central?: BicamBlock };
 /** A legislative district's figures as the Legislative Districts list shows them (districts.json `placed`). */
@@ -107,7 +108,8 @@ export interface BicamPlacedSums {
   /** Under the DPWH Central Office in the bicam report. */
   central_rows: number; central_php: number;
 }
-export type BicamLeaderRegion = LeaderRegion & { bicam: BicamBlock | null };
+/** A region: its office groups' projects and their districts' Central Office projects (`central`; none in older files). */
+export type BicamLeaderRegion = LeaderRegion & { bicam: BicamBlock | null; central?: BicamBlock | null };
 export type BicamLeaderboardData = LeaderboardData & {
   entries: BicamLeaderEntry[];
   regions: BicamLeaderRegion[];
@@ -141,10 +143,8 @@ export const BICAM_BOARD_SECTIONS: ReadonlyArray<{ key: BoardSection; label: str
 ];
 
 const B = (e: LeaderEntry) => (e as BicamLeaderEntry).bicam;
-/** An office group's Central Office projects placed in the districts it serves (none in older files). */
+/** A row's Central Office projects placed in its districts (none in older files). */
 const C = (e: LeaderEntry) => (e as BicamLeaderEntry).central;
-/** An office group's own projects plus its districts' Central Office projects, in the bicam report. */
-const withCentral = (e: LeaderEntry) => B(e).bicam_php + (C(e)?.bicam_php ?? 0);
 /** A district board row's list figures (zero on a row without them). */
 const P = (e: LeaderEntry): BicamPlacedFigures => (e as BicamPlacedEntry).placed ?? NO_PLACED;
 const NO_PLACED: BicamPlacedFigures = {
@@ -153,9 +153,66 @@ const NO_PLACED: BicamPlacedFigures = {
   by_office: { own: { rows: 0, house_php: 0, senate_php: 0, bicam_php: 0 }, other_deo: { rows: 0, house_php: 0, senate_php: 0, bicam_php: 0 }, central: { rows: 0, house_php: 0, senate_php: 0, bicam_php: 0 }, regional: { rows: 0, house_php: 0, senate_php: 0, bicam_php: 0 } },
 };
 const BR = (r: LeaderRegion) => (r as BicamLeaderRegion).bicam;
+const CR = (r: LeaderRegion) => (r as BicamLeaderRegion).central;
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const php = (v: number | null | undefined) => formatValue(v ?? null, 'php');
 const inProjects = (n: number) => `in ${plural(n, 'project', 'projects')}`;
+
+/**
+ * A row's figure in two parts (Jason, 2026-12-24: "We have bicam leaderboards that still use deo numbers without central
+ * office … add the central and deo or legislative district amounts in the per leaderboard image as well so it's clear"):
+ * the projects its DPWH district offices list (DEO) and the House bill's Central Office projects placed in its districts by
+ * the place their titles name (Central). An office group's `bicam` block is its own projects, so the two add; a
+ * legislative district's `bicam` block already holds both, so its DEO part is the rest.
+ */
+interface Parts { deo: number; central: number; total: number }
+type Figure = (b: BicamBlock) => number;
+function parts(e: LeaderEntry, f: Figure): Parts {
+  const c = C(e);
+  const cv = c ? f(c) : 0;
+  if ((e as BicamPlacedEntry).placed) {
+    const t = f(B(e));
+    return { deo: t - cv, central: cv, total: t };
+  }
+  const d = f(B(e));
+  return { deo: d, central: cv, total: d + cv };
+}
+const total = (e: LeaderEntry, f: Figure) => parts(e, f).total;
+/** A region: its office groups' projects plus their districts' Central Office projects. */
+function regionTotal(r: LeaderRegion, f: Figure): number | null {
+  const b = BR(r);
+  if (!b) return null;
+  const c = CR(r);
+  return f(b) + (c ? f(c) : 0);
+}
+/** "DEO ₱4.89B + Central ₱2.78B" (the parts add up to the row's amount); a change as "DEO +₱1.20B · Central −₱300M". */
+function splitText(p: Parts, kind: 'php' | 'signed_php' | 'count'): string {
+  return `DEO ${formatValue(p.deo, kind)} ${kind === 'signed_php' ? '·' : '+'} Central ${formatValue(p.central, kind)}`;
+}
+const split = (f: Figure, kind: 'php' | 'signed_php' | 'count' = 'php') => (e: LeaderEntry) => splitText(parts(e, f), kind);
+/** A region's DEO and Central parts, for the line under its name. */
+const regionSplit = (f: Figure, kind: 'php' | 'signed_php' = 'php') => (r: LeaderRegion) => {
+  const b = BR(r);
+  if (!b) return null;
+  const c = CR(r);
+  const d = f(b);
+  const cv = c ? f(c) : 0;
+  return splitText({ deo: d, central: cv, total: d + cv }, kind);
+};
+
+// What the boards rank, from a block.
+const bicamOf: Figure = (b) => b.bicam_php;
+const changeOf: Figure = (b) => b.bicam_php - b.house_php;
+const restoredOf: Figure = (b) => b.put_back_php;
+const restoredRowsOf: Figure = (b) => b.put_back_rows;
+const leftOf: Figure = (b) => b.left_out_php;
+const leftRowsOf: Figure = (b) => b.left_out_rows;
+const removedOf: Figure = (b) => b.bicam_removed_php ?? 0;
+const removedRowsOf: Figure = (b) => b.bicam_removed_rows ?? 0;
+const addedOf: Figure = (b) => b.senate_kept_php + b.report_only_php + (b.nep_put_back_php ?? 0);
+const insKeptOf: Figure = (b) => b.inserted_kept_php;
+const insKeptRowsOf: Figure = (b) => b.inserted_kept_rows;
+const overNepOf: Figure = (b) => b.bicam_php - (b.nep_php ?? 0);
 
 const PEOPLE_NOTE = 'Amounts are for the DPWH office serving each legislative district, as the House bill lists it. The bicam report does not say why it restores, removes or changes a project, or who asked for it.';
 const SHARED_NOTE = 'A DPWH office that serves several legislative districts is shown with all of them. Its amount is not split.';
@@ -168,27 +225,30 @@ const SCOPE_NOTE = 'Every DPWH project under the office in the House bill, the S
 const WHOLE_NOTE = 'The General Summary of the bicam report against the House bill, department by department, every line added up.';
 const LINE_NOTE = 'A budget item is a program, activity or project with its expense class, added up across the places it lists (so a move from the Central Office to the regions shows as its net change). DPWH projects have their own boards and are left out.';
 const PCT_FLOOR_NOTE = 'Only departments and funds with ₱1 billion or more in the House bill, so small budgets do not dominate.';
+/** Every DEO board: the DEO's projects and its districts' Central Office projects, the two under each amount. */
+const CENTRAL_NOTE = 'Each amount is the DEO’s own projects plus the DPWH Central Office projects placed in the districts it serves, as in the Legislative Districts list (by the place each title names); each row shows the two parts. Central Office projects the House bill doesn’t have, and those whose titles name no single district, are in neither.';
+const REGION_CENTRAL_NOTE = 'Each region: its DEOs’ projects plus the Central Office projects whose titles name a district they serve.';
+const DISTRICT_SPLIT_NOTE = 'Each row shows two parts: DEO, the projects district offices list for the district; Central, the Central Office projects whose titles name it.';
+/** The boards whose projects the House bill doesn't have: a Central Office one is placed in no district. */
+const UNPLACED_NOTE = 'Central Office projects the House bill doesn’t have are placed in no district (a project the House bill doesn’t have is placed by its office, and the Central Office serves no single district), so these amounts are the district offices’ only.';
 
-/** "Not in any district": what the Central Office and regional offices carry, for a DPWH board's footnote. */
-function outside(d: LeaderboardData, what: (b: BicamBlock) => number, text: (v: string) => string, kind: 'php' | 'signed_php' | 'count' = 'php'): string | null {
-  const t = (d as BicamLeaderboardData).totals.bicam;
-  if (!t) return null;
-  const v = what(t.central) + what(t.other);
-  return v ? text(formatValue(v, kind)) : null;
-}
-const changeOutside = (d: LeaderboardData) =>
-  outside(d, (b) => b.change_php, (v) => `Not in any district: ${v} change under the Central Office and regional offices.`, 'signed_php');
-/** "Biggest DPWH budgets": the Central Office and regional offices' projects, less the Central Office projects its rows count. */
-function centralOutside(d: LeaderboardData): string | null {
+/**
+ * "Not in any district": what the Central Office and regional offices carry, less the Central Office projects the rows
+ * count (placed in a district a DEO serves), for a DPWH board's footnote.
+ */
+function outside(d: LeaderboardData, what: Figure, text: (v: string) => string, kind: 'php' | 'signed_php' | 'count' = 'php'): string | null {
   const x = d as BicamLeaderboardData;
   const t = x.totals.bicam;
   if (!t) return null;
-  const counted = x.entries.reduce((a, e) => a + (C(e)?.bicam_php ?? 0), 0);
-  const v = t.central.bicam_php + t.other.bicam_php - counted;
-  return v ? `Not in any district: ${formatValue(v, 'php')} under the Central Office and regional offices.` : null;
+  const counted = x.entries.reduce((a, e) => {
+    const c = C(e);
+    return a + (c ? what(c) : 0);
+  }, 0);
+  const v = what(t.central) + what(t.other) - counted;
+  return v ? text(formatValue(v, kind)) : null;
 }
-/** Jason, 2026-12-24: the big number is the DEO's and the Central Office's together, the split under it. */
-const CENTRAL_NOTE = 'Each amount is the DEO’s own projects plus the DPWH Central Office projects placed in the districts it serves, as in the Legislative Districts list (by the place each title names). Central Office projects the House bill doesn’t have, and those whose titles name no single district, are in neither.';
+const changeOutside = (d: LeaderboardData) =>
+  outside(d, changeOf, (v) => `Not in any district: ${v} change under the Central Office and regional offices.`, 'signed_php');
 
 const houseToBicam = (r: WholeBillRow) => `${php(r.hgab3_php)} → ${php(r.bicam_php)}`;
 
@@ -209,7 +269,9 @@ function notPlaced(d: LeaderboardData, what: (t: BicamPlacedSums) => number, tex
  * Titles (Jason, 2026-12-23: "I want titles simplified … Make it straight forward", e.g. "BICAM REPORT" over "DPWH
  * budgets per region"): the kicker is only "Bicam report", the title a few plain words, no "How the bicam changed …";
  * the subtitle keeps the exact definition. Jason, 2026-12-24: "put back" is "restored from House" when the House bill had
- * it, and the district boards say "legislative district" ("Biggest DPWH budgets by legislative district", …).
+ * it, and the district boards say "legislative district" ("Biggest DPWH budgets by legislative district", …). Every DEO,
+ * region and legislative district board counts the Central Office projects placed in its districts and shows the DEO and
+ * Central parts (`parts`), except those whose projects the House bill doesn't have, which no Central Office one reaches.
  */
 const BOARDS_DEF: BoardDef[] = [
   // The big picture
@@ -217,27 +279,30 @@ const BOARDS_DEF: BoardDef[] = [
     id: 'regions-change', section: 'bicam-picture', kind: 'regions', value: 'signed_php', order: 'desc',
     kicker: 'Bicam report',
     title: 'DPWH budgets per region',
-    subtitle: 'The bicam report’s DPWH projects minus the House bill’s, by the region of their district office.',
-    regionMetric: (r) => BR(r)?.change_php ?? null,
-    notes: [SCOPE_NOTE], regionFilter: false, residual: changeOutside,
+    subtitle: 'The bicam report’s DPWH projects minus the House bill’s, by region: its DEOs and the Central Office projects placed in their districts.',
+    regionMetric: (r) => regionTotal(r, changeOf),
+    regionDetail: regionSplit(changeOf, 'signed_php'),
+    notes: [REGION_CENTRAL_NOTE, SCOPE_NOTE], regionFilter: false, residual: changeOutside,
   },
   {
     id: 'regions-put-back', section: 'bicam-picture', kind: 'regions', value: 'php', order: 'desc', tone: 'up',
     kicker: 'Bicam report',
     title: 'Restored from House per region',
-    subtitle: 'House bill DPWH projects the Senate removed that the bicam report restores, by the region of their district office.',
-    regionMetric: (r) => BR(r)?.put_back_php ?? null,
-    notes: [RESTORED_NOTE, SCOPE_NOTE], regionFilter: false,
-    residual: (d) => outside(d, (b) => b.put_back_php, (v) => `Not in any district: ${v} restored from House under the Central Office and regional offices.`),
+    subtitle: 'House bill DPWH projects the Senate removed that the bicam report restores, by region: its DEOs and the Central Office projects placed in their districts.',
+    regionMetric: (r) => regionTotal(r, restoredOf),
+    regionDetail: regionSplit(restoredOf),
+    notes: [REGION_CENTRAL_NOTE, RESTORED_NOTE, SCOPE_NOTE], regionFilter: false,
+    residual: (d) => outside(d, restoredOf, (v) => `Not in any district: ${v} restored from House under the Central Office and regional offices.`),
   },
   {
     id: 'regions-left-out', section: 'bicam-picture', kind: 'regions', value: 'php', order: 'desc', tone: 'down',
     kicker: 'Bicam report',
     title: 'Left out per region',
-    subtitle: 'House bill DPWH projects the Senate removed that the bicam report does not restore, by the region of their district office.',
-    regionMetric: (r) => BR(r)?.left_out_php ?? null,
-    notes: [LEFT_OUT_NOTE, SCOPE_NOTE], regionFilter: false,
-    residual: (d) => outside(d, (b) => b.left_out_php, (v) => `Not in any district: ${v} of House bill projects left out under the Central Office and regional offices.`),
+    subtitle: 'House bill DPWH projects the Senate removed that the bicam report does not restore, by region: its DEOs and the Central Office projects placed in their districts.',
+    regionMetric: (r) => regionTotal(r, leftOf),
+    regionDetail: regionSplit(leftOf),
+    notes: [REGION_CENTRAL_NOTE, LEFT_OUT_NOTE, SCOPE_NOTE], regionFilter: false,
+    residual: (d) => outside(d, leftOf, (v) => `Not in any district: ${v} of House bill projects left out under the Central Office and regional offices.`),
   },
 
   // 2027: BICAM DPWH Projects
@@ -246,57 +311,58 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Biggest DPWH budgets',
     subtitle: 'DPWH offices ranked by their projects in the bicam report plus the Central Office projects in the districts they serve.',
-    metric: withCentral, keep: (e) => withCentral(e) > 0,
-    detail: (e) => `DEO ${php(B(e).bicam_php)} · Central Office ${php(C(e)?.bicam_php ?? 0)}`,
-    notes: [CENTRAL_NOTE, PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true, residual: centralOutside,
+    metric: (e) => total(e, bicamOf), keep: (e) => total(e, bicamOf) > 0,
+    detail: split(bicamOf),
+    notes: [CENTRAL_NOTE, PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true,
+    residual: (d) => outside(d, bicamOf, (v) => `Not in any district: ${v} under the Central Office and regional offices.`),
   },
   {
     id: 'increase', section: 'bicam-dpwh', kind: 'ranking', value: 'signed_php', order: 'desc',
     kicker: 'Bicam report',
     title: 'Biggest DPWH increases',
-    subtitle: 'The bicam report’s DPWH total for each office minus the House bill’s.',
-    metric: (e) => B(e).change_php, keep: (e) => B(e).change_php > 0,
-    detail: (e) => `${php(B(e).house_php)} → ${php(B(e).bicam_php)}`,
-    notes: [PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true, residual: changeOutside,
+    subtitle: 'Each office’s DPWH projects in the bicam report minus the House bill’s, with the Central Office projects in the districts it serves.',
+    metric: (e) => total(e, changeOf), keep: (e) => total(e, changeOf) > 0,
+    detail: split(changeOf, 'signed_php'),
+    notes: [CENTRAL_NOTE, PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true, residual: changeOutside,
   },
   {
     id: 'cuts', section: 'bicam-dpwh', kind: 'ranking', value: 'signed_php', order: 'asc',
     kicker: 'Bicam report',
     title: 'Biggest DPWH cuts',
-    subtitle: 'DPWH offices whose project total is lower in the bicam report than in the House bill.',
-    metric: (e) => B(e).change_php, keep: (e) => B(e).change_php < 0,
-    detail: (e) => `${php(B(e).house_php)} → ${php(B(e).bicam_php)}`,
-    notes: [PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true, residual: changeOutside,
+    subtitle: 'DPWH offices whose projects, with the Central Office projects in the districts they serve, add up to less in the bicam report than in the House bill.',
+    metric: (e) => total(e, changeOf), keep: (e) => total(e, changeOf) < 0,
+    detail: split(changeOf, 'signed_php'),
+    notes: [CENTRAL_NOTE, PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true, residual: changeOutside,
   },
   {
     id: 'put-back', section: 'bicam-dpwh', kind: 'ranking', value: 'php', order: 'desc', tone: 'up',
     kicker: 'Bicam report',
     title: 'Biggest amounts restored from House',
-    subtitle: 'House bill DPWH projects the Senate removed that the bicam report restores, by DPWH office.',
-    metric: (e) => B(e).put_back_php, keep: (e) => B(e).put_back_rows > 0,
-    detail: (e) => inProjects(B(e).put_back_rows),
-    notes: [RESTORED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
-    residual: (d) => outside(d, (b) => b.put_back_php, (v) => `Not in any district: ${v} restored from House under the Central Office and regional offices.`),
+    subtitle: 'House bill DPWH projects the Senate removed that the bicam report restores, by DPWH office, with the Central Office projects in the districts it serves.',
+    metric: (e) => total(e, restoredOf), keep: (e) => total(e, restoredRowsOf) > 0,
+    detail: split(restoredOf),
+    notes: [CENTRAL_NOTE, RESTORED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
+    residual: (d) => outside(d, restoredOf, (v) => `Not in any district: ${v} restored from House under the Central Office and regional offices.`),
   },
   {
     id: 'put-back-count', section: 'bicam-dpwh', kind: 'ranking', value: 'count', order: 'desc', tone: 'up',
     kicker: 'Bicam report',
     title: 'Most projects restored from House',
-    subtitle: 'House bill DPWH projects the Senate removed that the bicam report restores, counted by DPWH office.',
-    metric: (e) => B(e).put_back_rows, keep: (e) => B(e).put_back_rows > 0,
-    detail: (e) => php(B(e).put_back_php),
-    notes: [RESTORED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
-    residual: (d) => outside(d, (b) => b.put_back_rows, (v) => `Not in any district: ${v} projects restored from House under the Central Office and regional offices.`, 'count'),
+    subtitle: 'House bill DPWH projects the Senate removed that the bicam report restores, counted by DPWH office, with the Central Office projects in the districts it serves.',
+    metric: (e) => total(e, restoredRowsOf), keep: (e) => total(e, restoredRowsOf) > 0,
+    detail: split(restoredRowsOf, 'count'),
+    notes: [CENTRAL_NOTE, RESTORED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
+    residual: (d) => outside(d, restoredRowsOf, (v) => `Not in any district: ${v} projects restored from House under the Central Office and regional offices.`, 'count'),
   },
   {
     id: 'left-out', section: 'bicam-dpwh', kind: 'ranking', value: 'php', order: 'desc', tone: 'down',
     kicker: 'Bicam report',
     title: 'Biggest amounts left out',
-    subtitle: 'House bill DPWH projects the Senate removed that the bicam report does not restore, by DPWH office.',
-    metric: (e) => B(e).left_out_php, keep: (e) => B(e).left_out_rows > 0,
-    detail: (e) => inProjects(B(e).left_out_rows),
-    notes: [LEFT_OUT_NOTE, PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true,
-    residual: (d) => outside(d, (b) => b.left_out_php, (v) => `Not in any district: ${v} of House bill projects left out under the Central Office and regional offices.`),
+    subtitle: 'House bill DPWH projects the Senate removed that the bicam report does not restore, by DPWH office, with the Central Office projects in the districts it serves.',
+    metric: (e) => total(e, leftOf), keep: (e) => total(e, leftRowsOf) > 0,
+    detail: split(leftOf),
+    notes: [CENTRAL_NOTE, LEFT_OUT_NOTE, PEOPLE_NOTE, SHARED_NOTE, SCOPE_NOTE], regionFilter: true,
+    residual: (d) => outside(d, leftOf, (v) => `Not in any district: ${v} of House bill projects left out under the Central Office and regional offices.`),
   },
   {
     id: 'senate-kept', section: 'bicam-dpwh', kind: 'ranking', value: 'php', order: 'desc', tone: 'up',
@@ -305,7 +371,7 @@ const BOARDS_DEF: BoardDef[] = [
     subtitle: 'DPWH projects the Senate inserted, with no House bill line, that stay in the bicam report, by DPWH office.',
     metric: (e) => B(e).senate_kept_php, keep: (e) => B(e).senate_kept_rows > 0,
     detail: (e) => inProjects(B(e).senate_kept_rows),
-    notes: [PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
+    notes: [UNPLACED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
     residual: (d) => outside(d, (b) => b.senate_kept_php, (v) => `Not in any district: ${v} in Senate insertions kept under the Central Office and regional offices.`),
   },
   {
@@ -315,28 +381,28 @@ const BOARDS_DEF: BoardDef[] = [
     subtitle: 'DPWH projects only the bicam report lists, in neither the House bill nor the Senate’s version, by DPWH office.',
     metric: (e) => B(e).report_only_php, keep: (e) => B(e).report_only_rows > 0,
     detail: (e) => inProjects(B(e).report_only_rows),
-    notes: [PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
+    notes: [UNPLACED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
     residual: (d) => outside(d, (b) => b.report_only_php, (v) => `Not in any district: ${v} in projects new in the bicam report under the Central Office and regional offices.`),
   },
   {
     id: 'insertions-kept', section: 'bicam-dpwh', kind: 'ranking', value: 'php', order: 'desc',
     kicker: 'Bicam report',
     title: 'House-added projects kept',
-    subtitle: 'House bill projects with no matching NEP line that stay in the bicam report, at its amount, by DPWH office.',
-    metric: (e) => B(e).inserted_kept_php, keep: (e) => B(e).inserted_kept_rows > 0,
-    detail: (e) => `${plural(B(e).inserted_kept_rows, 'project', 'projects')} of ${B(e).inserted_rows.toLocaleString('en-US')} added`,
-    notes: [INSERTED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
-    residual: (d) => outside(d, (b) => b.inserted_kept_php, (v) => `Not in any district: ${v} in House insertions kept under the Central Office and regional offices.`),
+    subtitle: 'House bill projects with no matching NEP line that stay in the bicam report, at its amount, by DPWH office, with the Central Office projects in the districts it serves.',
+    metric: (e) => total(e, insKeptOf), keep: (e) => total(e, insKeptRowsOf) > 0,
+    detail: split(insKeptOf),
+    notes: [CENTRAL_NOTE, INSERTED_NOTE, PEOPLE_NOTE, SHARED_NOTE], regionFilter: true,
+    residual: (d) => outside(d, insKeptOf, (v) => `Not in any district: ${v} in House insertions kept under the Central Office and regional offices.`),
   },
   {
     id: 'over-nep', section: 'bicam-dpwh', kind: 'ranking', value: 'signed_php', order: 'desc',
     kicker: 'Bicam report',
     title: 'Biggest increases over the NEP',
-    subtitle: 'The DPWH total for each office in the bicam report minus the NEP’s.',
-    metric: (e) => (B(e).nep_php != null ? B(e).bicam_php - (B(e).nep_php ?? 0) : null),
-    keep: (e) => B(e).nep_php != null && B(e).bicam_php - (B(e).nep_php ?? 0) > 0,
-    detail: (e) => `NEP ${php(B(e).nep_php)} → ${php(B(e).bicam_php)}`,
-    notes: ['The NEP figure is every NEP project under the office, including those the House bill dropped.', PEOPLE_NOTE, SHARED_NOTE],
+    subtitle: 'Each office’s DPWH projects in the bicam report minus the NEP’s, with the Central Office projects in the districts it serves.',
+    metric: (e) => (B(e).nep_php != null ? total(e, overNepOf) : null),
+    keep: (e) => B(e).nep_php != null && total(e, overNepOf) > 0,
+    detail: split(overNepOf, 'signed_php'),
+    notes: [CENTRAL_NOTE, 'The NEP figure is every NEP project under the office, including those the House bill dropped.', PEOPLE_NOTE, SHARED_NOTE],
     regionFilter: true,
   },
 
@@ -346,9 +412,9 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Biggest DPWH budgets by legislative district',
     subtitle: 'Legislative districts ranked by the bicam report’s DPWH projects placed in them.',
-    metric: (e) => B(e).bicam_php, keep: (e) => B(e).bicam_php > 0,
-    detail: (e) => `House bill ${php(B(e).house_php)}`,
-    notes: [PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
+    metric: (e) => total(e, bicamOf), keep: (e) => total(e, bicamOf) > 0,
+    detail: split(bicamOf),
+    notes: [DISTRICT_SPLIT_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
     residual: (d) => notPlaced(d, (t) => t.bicam_php, (v) => `Not in any district: ${v} under the Central Office or a shared office, in no single district.`),
   },
   {
@@ -356,9 +422,9 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Biggest legislative district increases',
     subtitle: 'The bicam report’s DPWH projects placed in each legislative district, over the House bill’s amounts for that district.',
-    metric: (e) => B(e).change_php, keep: (e) => B(e).change_php > 0,
-    detail: (e) => `${php(B(e).house_php)} → ${php(B(e).bicam_php)}`,
-    notes: [PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
+    metric: (e) => total(e, changeOf), keep: (e) => total(e, changeOf) > 0,
+    detail: split(changeOf, 'signed_php'),
+    notes: [DISTRICT_SPLIT_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
     residual: (d) => notPlaced(d, (t) => t.change_php, (v) => `Not in any district: the bicam report changes DPWH projects placed in no district by ${v}.`, 'signed_php'),
   },
   {
@@ -366,9 +432,9 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Biggest legislative district cuts',
     subtitle: 'Legislative districts whose placed DPWH projects add up to less in the bicam report than the House bill’s amounts.',
-    metric: (e) => B(e).change_php, keep: (e) => B(e).change_php < 0,
-    detail: (e) => `${php(B(e).house_php)} → ${php(B(e).bicam_php)}`,
-    notes: [PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
+    metric: (e) => total(e, changeOf), keep: (e) => total(e, changeOf) < 0,
+    detail: split(changeOf, 'signed_php'),
+    notes: [DISTRICT_SPLIT_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
     residual: (d) => notPlaced(d, (t) => t.change_php, (v) => `Not in any district: the bicam report changes DPWH projects placed in no district by ${v}.`, 'signed_php'),
   },
   {
@@ -376,9 +442,9 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Most amounts restored by legislative district',
     subtitle: 'House bill DPWH projects the Senate removed that the bicam report restores (restored from House), by the legislative district they are placed in.',
-    metric: (e) => P(e).put_back_php, keep: (e) => P(e).put_back_rows > 0,
-    detail: (e) => inProjects(P(e).put_back_rows),
-    notes: [RESTORED_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
+    metric: (e) => total(e, restoredOf), keep: (e) => P(e).put_back_rows > 0,
+    detail: split(restoredOf),
+    notes: [DISTRICT_SPLIT_NOTE, RESTORED_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE], regionFilter: true,
     residual: (d) => notPlaced(d, (t) => t.put_back_php, (v) => `Not in any district: ${v} restored from House in projects placed in no district.`),
   },
   {
@@ -386,11 +452,11 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Most amounts left out by legislative district',
     subtitle: 'House bill DPWH projects the Senate removed that the bicam report does not restore, by the legislative district they are placed in.',
-    metric: (e) => P(e).left_out_php, keep: (e) => P(e).left_out_rows > 0,
-    detail: (e) => inProjects(P(e).left_out_rows),
+    metric: (e) => total(e, leftOf), keep: (e) => P(e).left_out_rows > 0,
+    detail: split(leftOf),
     notes: [
       '“Left out” means the House bill had the project, the Senate removed it, and the bicam report does not restore it. House bill projects the Senate kept that the bicam report removes are on “Most amounts removed in the bicam by legislative district”.',
-      PLACED_NOTE, PLACED_PEOPLE_NOTE,
+      DISTRICT_SPLIT_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE,
     ],
     regionFilter: true,
     residual: (d) => notPlaced(d, (t) => t.left_out_php, (v) => `Not in any district: ${v} of House bill projects left out, placed in no district.`),
@@ -400,11 +466,11 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Most amounts removed in the bicam by legislative district',
     subtitle: 'House bill DPWH projects the Senate kept that the bicam report removes, by the legislative district they are placed in.',
-    metric: (e) => P(e).bicam_removed_php ?? 0, keep: (e) => (P(e).bicam_removed_rows ?? 0) > 0,
-    detail: (e) => inProjects(P(e).bicam_removed_rows ?? 0),
+    metric: (e) => total(e, removedOf), keep: (e) => total(e, removedRowsOf) > 0,
+    detail: split(removedOf),
     notes: [
       'Each project is in both the House bill and the Senate’s version; the bicam report has no amount for it. Projects the Senate removed that the bicam report does not restore are on “Most amounts left out by legislative district”.',
-      PLACED_NOTE, PLACED_PEOPLE_NOTE,
+      DISTRICT_SPLIT_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE,
     ],
     regionFilter: true,
     residual: (d) => notPlaced(d, (t) => t.bicam_removed_php ?? 0, (v) => `Not in any district: ${v} of House bill projects removed in the bicam, placed in no district.`),
@@ -414,11 +480,11 @@ const BOARDS_DEF: BoardDef[] = [
     kicker: 'Bicam report',
     title: 'Most DPWH budgets not in the House bill',
     subtitle: 'DPWH projects the House bill doesn’t have, inserted by the Senate or in the bicam report, by the legislative district they are placed in.',
-    metric: (e) => P(e).added_php, keep: (e) => P(e).added_rows > 0,
+    metric: (e) => total(e, addedOf), keep: (e) => P(e).added_rows > 0,
     detail: (e) => inProjects(P(e).added_rows),
     notes: [
       'Projects the House bill doesn’t have: inserted by the Senate (or restored from the NEP by the Senate) and kept, new in the bicam report, or NEP projects the bicam report restores (restored from NEP). Each is placed by its DPWH office when that office serves only one district.',
-      PLACED_NOTE, PLACED_PEOPLE_NOTE,
+      UNPLACED_NOTE, PLACED_NOTE, PLACED_PEOPLE_NOTE,
     ],
     regionFilter: true,
     residual: (d) => notPlaced(d, (t) => t.added_php, (v) => `Not in any district: ${v} not in the House bill, under the Central Office or a shared office.`),
@@ -513,24 +579,30 @@ const BOARDS_DEF: BoardDef[] = [
 
 /**
  * What each board's share image prints (hgab-share-render.ts, BoardShare), kept short so the image has room for more rows
- * (Jason, 2026-12-24: "reduce and tighten the disclaimer, it eats too much space so we can make room for more entries"):
- * one disclaimer sentence, no extra note (an empty `note` prints none), a one-line source. The page keeps every note.
+ * (Jason, 2026-12-24: "reduce and tighten the disclaimer, it eats too much space so we can make room for more entries";
+ * then "make the disclaimer smaller still and make things more compact"): one short disclaimer, one line on what DEO and
+ * Central mean, a one-line source, and the compact footer (`compact`: smaller type). The page keeps every note.
  */
-const SHARE_DISCLAIMER = 'Amounts belong to DPWH offices, not representatives; a change is a document comparison, not proof of wrongdoing.';
+const SHARE_DISCLAIMER = 'Amounts belong to DPWH offices, not representatives; not proof of wrongdoing.';
 
 /** A district board's image: that a placement is not a request. */
-const PLACED_SHARE_DISCLAIMER = 'A placement is where the documents put the work, not who asked for it; a change is a document comparison, not proof of wrongdoing.';
-/** "Biggest DPWH budgets": what the two parts of each amount are. */
-const CENTRAL_SHARE_NOTE = 'Amount = the DEO’s projects + Central Office projects whose titles name a district it serves.';
+const PLACED_SHARE_DISCLAIMER = 'Placed where the documents put the work, not by who asked; not proof of wrongdoing.';
+/** What the two parts under each amount are. */
+const CENTRAL_SHARE_NOTE = 'DEO: the office’s projects. Central: Central Office projects whose titles name a district it serves.';
+const DISTRICT_SHARE_NOTE = 'DEO: district offices’ projects placed here. Central: Central Office projects whose titles name the district.';
+const UNPLACED_SHARE_NOTE = 'District offices only: Central Office projects not in the House bill are placed in no district.';
+/** Boards whose projects the House bill doesn't have: no Central part. */
+const UNPLACED_BOARDS = new Set(['senate-kept', 'report-only', 'districts-added']);
 
 function shareOf(b: BoardDef): BoardShare {
   if (b.entrySet === 'placed') {
     return {
       source: 'Source: Bicam report (Annex A-5), House Bill 10858, Senate version; placed by title and DPWH office',
       path: (region) => bicamLeaderboardPath(b.id, { region: b.regionFilter ? region : null }),
-      note: '',
+      note: UNPLACED_BOARDS.has(b.id) ? UNPLACED_SHARE_NOTE : b.id === 'districts-central' ? '' : DISTRICT_SHARE_NOTE,
       disclaimer: PLACED_SHARE_DISCLAIMER,
       filePrefix: 'bettergov-bicam-2027',
+      compact: true,
     };
   }
   return {
@@ -538,9 +610,10 @@ function shareOf(b: BoardDef): BoardShare {
       ? 'Source: Bicam report (General Summary), House Bill 10858, Senate version'
       : 'Source: Bicam report (Annex A-5), House Bill 10858, Senate version',
     path: (region) => bicamLeaderboardPath(b.id, { region: b.regionFilter ? region : null }),
-    note: b.id === 'bicam-largest' ? CENTRAL_SHARE_NOTE : '',
+    note: b.kind !== 'ranking' ? '' : UNPLACED_BOARDS.has(b.id) ? UNPLACED_SHARE_NOTE : CENTRAL_SHARE_NOTE,
     disclaimer: SHARE_DISCLAIMER,
     filePrefix: 'bettergov-bicam-2027',
+    compact: true,
   };
 }
 
@@ -550,7 +623,7 @@ function shareOf(b: BoardDef): BoardShare {
  * An item with no House bill amount shows a dash there, and one the Senate did not have a dash for the Senate.
  */
 const entryStages = (e: LeaderEntry): StageAmounts => ({ nep: B(e).nep_php, house: B(e).house_php, senate: B(e).senate_php, bicam: B(e).bicam_php });
-/** "Biggest DPWH budgets": the DEO's and its districts' Central Office projects together, in each version. */
+/** A DEO board row: the DEO's and its districts' Central Office projects together, in each version. */
 const withCentralStages = (e: LeaderEntry): StageAmounts => {
   const b = B(e);
   const c = C(e);
@@ -560,22 +633,29 @@ const withCentralStages = (e: LeaderEntry): StageAmounts => {
     house: b.house_php + c.house_php, senate: b.senate_php + c.senate_php, bicam: b.bicam_php + c.bicam_php,
   };
 };
+/** A region: its DEOs' and their districts' Central Office projects together, in each version. */
 const regionStages = (r: LeaderRegion): StageAmounts | null => {
   const s = BR(r);
-  return s ? { nep: s.nep_php, house: s.house_php, senate: s.senate_php, bicam: s.bicam_php } : null;
+  if (!s) return null;
+  const c = CR(r);
+  if (!c) return { nep: s.nep_php, house: s.house_php, senate: s.senate_php, bicam: s.bicam_php };
+  return {
+    nep: s.nep_php == null && c.nep_php == null ? null : (s.nep_php ?? 0) + (c.nep_php ?? 0),
+    house: s.house_php + c.house_php, senate: s.senate_php + c.senate_php, bicam: s.bicam_php + c.bicam_php,
+  };
 };
 const rowStages = (r: WholeBillRow): StageAmounts => {
   const isNew = r.status === 'bicam_new';
   return { nep: r.nep_php, house: isNew ? null : r.hgab3_php, senate: isNew && !r.senate_php ? null : r.senate_php ?? null, bicam: r.bicam_php ?? null };
 };
 const DASH_NOTE = 'A dash (—) means that version has no matching item.';
-/** Boards whose line under the value only repeats the amounts: the image leaves it out. */
-const DETAIL_REPEATS = new Set(['increase', 'cuts', 'over-nep', 'districts-largest', 'districts-increase', 'districts-cuts']);
 
 function stagesOf(b: BoardDef): BoardStages {
   if (b.kind === 'regions') return { region: regionStages };
   if (b.kind === 'lines') return { row: rowStages, dropDetail: true, note: b.rowSet === 'lines' ? DASH_NOTE : undefined };
-  return { entry: b.id === 'bicam-largest' ? withCentralStages : entryStages, dropDetail: DETAIL_REPEATS.has(b.id) };
+  // Every row's line under the value is its DEO and Central parts (or its project count), so the image keeps it. The
+  // amounts in each version match the board: DEO + Central, except where no Central Office project is counted.
+  return { entry: b.entrySet === 'placed' || UNPLACED_BOARDS.has(b.id) ? entryStages : withCentralStages };
 }
 
 /** Made once, so each board stays the same object (the image redraws on a new one). */
