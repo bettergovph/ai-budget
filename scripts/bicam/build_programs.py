@@ -14,10 +14,16 @@ Writes, per program:
                     in other words: scripts/bicam/relink-2027.json), `report_lines` (the lines it prints a split project
                     as), `search_text` for the page's search
   summary.json      totals, by label, by the Senate's status, by region, program line (HFEP: kind of budget) and office
+DPWH's program line is the heading the report prints the project under (dpwh_sections.py: its five programs, then
+Locally-Funded and Foreign-Assisted Projects; each heading's projects add up to its printed total, or the build stops);
+a project the report doesn't print keeps the House bill's and the Senate's. Reads Volume I-C's text (pdftotext).
 Needs duckdb (the Senate pipeline's venv: /tmp/senate-cr-venv/bin/python).
 """
-import argparse, collections, datetime, json, os, re
+import argparse, collections, datetime, json, os, re, sys
 import duckdb
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dpwh_sections
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--out', default='data/bicam/2027')
@@ -105,6 +111,8 @@ for key in PROGRAMS:
         for v in (m['program'], m['pap']):
             if v and (v.lower() not in canon or canon[v.lower()].isupper()): canon[v.lower()] = v
     same_name = lambda v: canon.get(v.lower(), v) if v else v
+    # DPWH: the heading the report prints each project under, not the House bill's and the Senate's (dpwh_sections.py).
+    printed_under = dpwh_sections.place([x for x, _, _ in items]) if key == 'dpwh' else {}
     rows = []
     for x, path, line in items:
         sid = x['id'][len(key) + 1:]
@@ -125,6 +133,8 @@ for key in PROGRAMS:
             else:
                 c = by_line.get(line['id'] if line else '', collections.Counter())
                 program, pap = c.most_common(1)[0][0] if len(c) == 1 else (None, pap)
+        if key == 'dpwh':
+            program = printed_under.get(x['id']) or dpwh_sections.fallback(path, program)
         gp = x.get('gp') or [None, None]
         title = x['t']
         hb = (m or {}).get('hb_title') or x.get('ht')

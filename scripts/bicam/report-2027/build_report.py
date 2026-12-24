@@ -197,10 +197,15 @@ dpwh = {
 }
 # One name per program and region: the Senate's annex prints "CONVERGENCE AND SPECIAL SUPPORT PROGRAM" and "MIMAROPA Region".
 CANON = {'mimaropa region': 'MIMAROPA'}
+# DPWH's programs as the report prints them (build_programs.py's `program`, from scripts/bicam/dpwh_sections.py): its five
+# programs, then Locally-Funded and Foreign-Assisted Projects, not the House bill's and the Senate's headings.
+import pyarrow.parquet as pq
+PROGRAM_OF = {r['id']: r['program'] for r in pq.read_table(os.path.join(args.data, 'programs', 'dpwh', 'projects.parquet'),
+                                                            columns=['id', 'program']).to_pylist()}
 for key, idx in (('programs', 1), ('regions', None)):
     g = collections.defaultdict(list); shown = {}
     for it in D:
-        k = (it['region'] if idx is None else (it['path'][idx] if len(it['path']) > idx else '—')) or '—'
+        k = (it['region'] if idx is None else PROGRAM_OF.get(it['id']) or (it['path'][idx] if len(it['path']) > idx else '—')) or '—'
         c = CANON.get(k.lower(), k); kk = c.lower()
         if kk not in shown or (shown[kk].isupper() and not c.isupper()): shown[kk] = c
         g[kk].append(it)
