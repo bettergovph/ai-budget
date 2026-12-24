@@ -43,7 +43,7 @@ for o in T['left2']:
         if v: path.append([k, v])
     e = r['uacs_exp_cd']
     add({'dept': slug, 'agency': aid, 'path': path, 'id': 'g:' + h10(slug, aid, *[p[1] for p in path], e), 'e': e,
-         'gp': [VOLDOC[r['volume']], int(r['pdf_page']) + 1]}, o['e'])
+         'gp': [VOLDOC[r['volume']], int(r['pdf_page'])]}, o['e'])
 # B. DepEd school list
 S = json.load(open(W + 'map/schools.json'))
 sch = [b for b in B if b.get('a')]
@@ -56,7 +56,7 @@ for n in S['new']:
     path = [['?', l] for l in pre] + [['unit', n['school']]]
     add({'dept': 'department-of-education', 'agency': sib[0]['agency_id'], 'path': path,
          'id': 'g:' + h10('department-of-education', 'school', n['region'], n['division'], n['school'], n['col']), 'e': e,
-         'gp': ['gaa2027-vol-ib', int(n['pdf_page']) + 1], 'a': 1}, n['amount'])
+         'gp': ['gaa2027-vol-ib', int(n['pdf_page'])], 'a': 1}, n['amount'])
 # C. DPWH projects
 PROG = {'CSSP': 'Convergence and Special Support Program', 'FLOOD': 'Flood Management Program', 'AP': 'Asset Preservation Program',
         'NDP': 'Network Development Program', 'BRIDGE': 'Bridge Program', 'LFP': 'Local Program', 'NBP': 'National Building Program'}
@@ -74,7 +74,7 @@ def dpwh_add(labels, agency, title, region, office, amount, page, why):
     key = (tuple(labels), title, amount, page); seen[key] += 1
     pid = 'dpwh:gaa:' + h10(*labels, title, amount, page, seen[key])
     add({'dept': dp, 'agency': agency, 'path': [['?', l] for l in labels], 'id': pid, 't': title, 'r': region, 'of': office,
-         'gp': ['gaa2027-vol-ic', int(page) + 1 if page else None], 'why': why}, amount)
+         'gp': ['gaa2027-vol-ic', int(page) if page else None], 'why': why}, amount)
 rej = [r for r in VM if r['verified'] == 'no']
 for r in rej:
     b = by_id[r['item']]
@@ -106,7 +106,7 @@ def proj_add(z, line, title, amount, region, office, page, why):
     pid = f'{z}:gaa:' + h10(line, title, amount, page, pseen[key])
     assert pid not in targets and pid not in by_id
     projects.append({'dept': ZDEPT[z], 'line': line, 'id': pid, 't': title, 'r': region or None, 'of': office or None,
-                     'gp': ['gaa2027-vol-ib', int(page) + 1 if page not in (None, '') else None], 'why': why})
+                     'gp': ['gaa2027-vol-ib', int(page) if page not in (None, '') else None], 'why': why})
     targets[pid] = amount
 for z in ('fmr', 'hfep'):
     for r in csv.DictReader(open(W + f'annex/new-{z}.csv')):

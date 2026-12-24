@@ -1009,8 +1009,28 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>24 December 2026</h3>
+<ul>
+  <li><b>Bicam report pages corrected</b>: every project and line only the bicam report has (475 DPWH, 50 farm-to-market
+      roads, 4 HFEP, 71 NIA and 33 other lines), and 49 DPWH projects that take the page of a report line printed in other
+      words, opened the page after the one that prints them. They now open the right page.</li>
+  <li><b>Two DPWH projects keep their House bill amounts in the bicam</b>. Each is two printed lines that our House data
+      shows as one row, and the report prints both. Banga Pantar, Marantao (₱150M) was shown cut to ₱75M, plus a ₱75M project
+      only the report has. Poblacion West, Taysan (₱25M) was shown cut to ₱15M, plus the NEP's ₱10M line put back. DPWH
+      projects only in the report: 475 (₱15.90B), was 476 (₱15.97B); NEP lines put back: 38, was 39. The DPWH total doesn't
+      change. Logged on the <a href="${SITE}/bicam/2027/dpwh">DPWH</a>, Leaderboards and Districts pages.</li>
+  <li><b>Senate double appropriations, pair #30</b> (Taysan) shows the NEP's ₱10M on its second line; no count changes.
+      The API did not change.</li>
+</ul>
+
 <h3>23 December 2026</h3>
 <ul>
+  <li><b>Double appropriations in the bicam</b>: <a href="${SITE}/bicam/2027/double-appropriations">a page</a> that follows
+      the Senate page's 116 pairs of DPWH lines funded twice into the bicameral conference committee report, and adds 9
+      pairs that became double in the report. 55 of the 125 pairs are double in the bicam (₱2.86B on their lines; the
+      Senate's version had 33). 30 of them are pairs the Senate had fixed: the bicam put the cut lines back at their House
+      amounts. Every funded line links its printed page in the report, with the report's wording. Data:
+      <code>bicam/2027/double-appropriations.json</code> and <code>.csv</code>. The API did not change.</li>
   <li><b>The landing page is the People's Budget Portal, built on the version Congress ratified</b>. It opens with
       the whole 2027 budget, ₱7.20 trillion: the ₱4.49 trillion of new appropriations in the bicam report and ₱2.71
       trillion of automatic appropriations, which standing laws set (the NEP's amounts), with the largest departments.

@@ -14,6 +14,8 @@ import { SectionHead } from '../components/shared';
 import { KpiStrip } from '../components/Nep2027Bits';
 import { SignedPhp } from '../components/HgabBits';
 import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice } from '../components/BicamBits';
+import { PageChanges } from '../components/PageChanges';
+import type { PageChange } from '../lib/page-changes';
 import { BicamDistrictsProvider } from '../components/BicamDistrictBits';
 import { OfficeTablePage, PlacedView } from '../components/BicamDistrictLists';
 import { DistrictsCardsList } from './HgabDistricts';
@@ -30,9 +32,17 @@ import '../nep2027.css';
 import '../hgab-dataset.css';
 import '../hgab-districts.css';
 import '../senate-districts.css';
+import '../bicam-section.css';
 import '../bicam-districts.css';
 
 const n = (v: number) => v.toLocaleString('en-US');
+/** Corrections to figures this page has shown, newest first. */
+const PAGE_CHANGES: readonly PageChange[] = [
+  {
+    date: '2026-12-24',
+    text: 'Poblacion West, Taysan, Batangas (₱25M in the House bill) is two printed lines that our House data shows as one row; the report prints both, so it now keeps its ₱25M. It was shown cut to ₱15M, with the NEP’s ₱10M line put back on the Batangas 4th DEO card: ₱2.29B, was ₱2.30B. Banga Pantar, Marantao (₱150M, Central Office) likewise keeps its House amount; it was shown cut to ₱75M, plus a ₱75M project only the report has. The DPWH total doesn’t change.',
+  },
+];
 /** The DPWH offices with a project in any of the three (the House index's count; BARMM's grouping has none). */
 const officeCount = (d: BicamDistrictsData) => Object.values(d.bicam.offices).filter((o) => o.rows > 0).length;
 
@@ -76,6 +86,7 @@ export default function BicamDistricts() {
           The bicam report changes amounts and adds projects; it does not say why, or who asked. The House bill, the Senate’s
           version and the bicam report are versions of one budget: compare them, never add them.
         </p>
+        <PageChanges changes={PAGE_CHANGES} className="bco-changes" />
         <BicamNotice />
       </main>
       <SiteFooter source={bicamDistrictSources('DPWH OFFICE-TO-DISTRICT CROSSWALK (DEO2LEG)')} />

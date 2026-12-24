@@ -1,5 +1,5 @@
 {
- "_comment": "The 50 DPWH pairs in the Center for National Budget's list \"Double Appropriations - NEP 2027, GAB 2\" (pp. 53-56), each mapped to our rows in data/senate/2027/<latest>/dpwh/projects.parquet. A line with its own amounts is one of two House lines our project list merges into one row (same name, office and program); its amounts are read from the House bill and Senate Annex A-5 pages given. Read by build_double_appropriations.py. Pairs with source \"bettergov\" were found by scripts/senate-cr/find_double_appropriations.py (strict tier: same name, same road and chainage, or same place and coordinates) and reviewed by hand.",
+ "_comment": "The 50 DPWH pairs in the Center for National Budget's list \"Double Appropriations - NEP 2027, GAB 2\" (pp. 53-56), each mapped to our rows in data/senate/2027/<latest>/dpwh/projects.parquet. A line with its own amounts is one of two House lines our project list merges into one row (same name, office and program); its amounts are read from the House bill and Senate Annex A-5 pages given (and the NEP's, `nep_pdf_page`, when the NEP has it). Read by build_double_appropriations.py. Pairs with source \"bettergov\" were found by scripts/senate-cr/find_double_appropriations.py (strict tier: same name, same road and chainage, or same place and coordinates) and reviewed by hand.",
  "source": {
   "title": "Double Appropriations - NEP 2027, GAB 2 (Department of Public Works & Highways)",
   "pages": "53-56",
@@ -444,7 +444,8 @@
     {
      "id": "house-reading:12949",
      "title": "Construction of Multi-Purpose Building, Barangay Poblacion West, Taysan, Batangas",
-     "nep_php": null,
+     "nep_php": 10000000,
+     "nep_pdf_page": 612,
      "house_php": 10000000,
      "house_pdf_page": 761,
      "senate_php": 10000000,

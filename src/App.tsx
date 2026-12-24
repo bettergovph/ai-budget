@@ -84,6 +84,7 @@ const BicamEditor = lazy(() => import('./pages/BicamEditor'));
 const BicamReport = lazy(() => import('./pages/BicamReport'));
 const BicamOverview = lazy(() => import('./pages/BicamOverview'));
 const BicamFap = lazy(() => import('./pages/BicamFap'));
+const BicamDouble = lazy(() => import('./pages/BicamDouble'));
 const BicamAbout = lazy(() => import('./pages/BicamAbout'));
 const BicamProgram = lazy(() => import('./pages/BicamProgram'));
 const BicamLeaderboard = lazy(() => import('./pages/BicamLeaderboard'));
@@ -262,6 +263,7 @@ export default function App() {
           {/* The section's pages beside the Browser (BicamBits.tsx's sub-nav), before the Browser's catch-all. */}
           <Route path="/bicam/2027/overview" element={<BicamOverview />} />
           <Route path="/bicam/2027/foreign-assisted" element={<BicamFap />} />
+          <Route path="/bicam/2027/double-appropriations" element={<BicamDouble />} />
           <Route path="/bicam/2027/leaderboard" element={<BicamLeaderboard />} />
           <Route path="/bicam/2027/leaderboard/:board" element={<BicamLeaderboard />} />
           <Route path="/bicam/2027/districts" element={<BicamDistricts />} />

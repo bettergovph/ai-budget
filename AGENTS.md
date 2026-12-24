@@ -330,7 +330,8 @@ full Senate version against the House bill; the third reading (`r3`) is expected
   lines: NEP 22, House 27, Senate 1) and where it ends in the current version (17 still double). The build checks the
   list's three printed column totals (NEP ₱586M, House ₱1,669,133,000, Senate ₱204M). Printed pages = PDF − 4 (NEP Vol.
   II-B), PDF − 8 (House Vol. I-C 3R). Gap: our House DPWH list merges same-name lines in one office (house-reading:8092
-  Guagua 12+12, :15005 Banga Pantar 75+75, :12949 Taysan 15+10); the pairs file carries those lines by hand.
+  Guagua 12+12, :15005 Banga Pantar 75+75, :12949 Taysan 15+10); the pairs file carries those lines by hand
+  (`nep_pdf_page` when the NEP has the line: Taysan's ₱10M, p. 612, added 2026-12-24).
   Found pairs (2026-12-14, branch `senate-double-more`): `scripts/senate-cr/find_double_appropriations.py <root> <out>`
   compares every DPWH line (NEP, House, Senate r3); strict tier (same ordered name after normalizing, same road + exact
   chainage + PAP, or same barangay with coordinates ≤5 m; numbers must agree) → 66 groups reviewed by hand and added to the
@@ -433,9 +434,23 @@ pages' shape: an Overview of totals, labels, regions, program lines and offices,
 `BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
 in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
 line). The Bicam tab and the Bicameral stage open the Overview. The public Browser has no title row or "Report out"
-notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Red Flags, Double Entries and
-Provisions join the menu when their bicam data is built (they need the bicam as a Senate-like version; no provisions data
-yet). Docs: `docs/bicam-2027.md`, "Section menu".
+notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Double Entries is in the
+menu (below); Red Flags and Provisions join it when their bicam data is built (no provisions data yet). Docs:
+`docs/bicam-2027.md`, "Section menu".
+**Double Entries** (2026-12-23, Jason: "Let's add the duplicates page like the one we have in the senate but make one for
+the bicam"; menu item after the Browser): `/bicam/2027/double-appropriations` (`src/pages/BicamDouble.tsx`,
+`src/lib/bicam-double.ts`, `src/bicam-double.css` over `senate-double.css`). `scripts/bicam/build_double.py` (last step of
+`run.sh`) follows the Senate page's 116 pairs (`senate/2027/compare/double-appropriations.json`) into the bicam DPWH
+parquet (Senate insertions: `senate-r3-dpwh-N` there is `senate-r2-dpwh-N` here) and adds the pairs that became double in
+the report (`scripts/bicam/double-2027.json`: 9, found by `scripts/bicam/find_double.py`, the Senate finder's strict tier,
+and hand-checked; 5 of them the report words as different works = `named_apart`, "Worded apart", not counted). It reads
+the report PDF (pdftotext; `BICAM_REPORT_PDF`, `/data/bicam-report-2027/src/gaa-vol-1c.pdf`, else R2) and finds every
+funded line's printed line (amount on its page ±1, three in four distinctive words, or coordinates within 2 m; one printed
+line per project; stops on a miss), giving `bicam_page` (PDF) and `bicam_title`; the report prints DPWH pages 6 lower than
+the PDF (checked on every page). The three merged House rows (pairs 30, 42, 43) are split by hand in the config. Status in
+the bicam: still / redoubled ("Double again") / bicam_new / named_apart / bicam_cut_one / bicam_merged / bicam_cut_all, else
+the Senate page's result. Output `bicam/2027/double-appropriations.{json,csv}`: 55 of 125 pairs double in the bicam
+(₱2.86B; Senate version 33), 30 of them pairs the Senate had fixed, each cut line put back at its House amount.
 **Leaderboards** (2026-12-23, after Browser in the menu): `/bicam/2027/leaderboard[/:board]` (`src/pages/BicamLeaderboard.tsx`,
 boards in `src/lib/bicam-leaderboard.ts`, the Senate leaderboards' shape and the House board pieces), 29 boards: regions
 (change, put back, left out), DPWH offices as the House leaderboard groups them (biggest budgets, increases, cuts, put back
@@ -470,7 +485,12 @@ places elsewhere.
 are a NEP / House / Senate project printed in other words or split; `scripts/bicam/relink-2027.json` (hand-checked
 against the PDF) folds each into its project in `add_gaa.py` → `add_final.py` → `add_pages.py` (`gt`, `gs`) →
 `build_programs.py` (`report_title`, `report_lines`) → `build_report.py`; DPWH report-only 527 → 476. Lines the GAA
-prints twice stay as printed.
+prints twice stay as printed. **Corrections** (2026-12-24): `gen_new_lines.py` had added 1 to pages already 1-based, so
+every report-only item and relinked line opened the next page; fixed in it and both configs, `add_gaa.py` now rewrites
+`gp` each run, and `add_pages.py` takes a report-only item's page, else `report-pages-2027.json`, else the relinked line's.
+Banga Pantar's second line relinked (`gaa:3e0825a21d` → `house-reading:15005`); Taysan's ₱10M moved from `stage:17422`
+(NEP-only again) to `house-reading:12949` by taking both out of `final-2027.json` (`relink-2027.json` `printed` → `gs: 2`).
+Report-only 476 → 475. Docs: `docs/bicam-2027.md`, "Corrections (2026-12-24)".
 Docs: `docs/bicam-2027.md`, "Leaderboards", "Reworded and split report lines".
 
 ### Citizen Reports (`/citizen-reports`, #53)

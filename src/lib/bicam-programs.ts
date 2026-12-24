@@ -25,9 +25,11 @@ export function bicamProgramList(key: BicamProgramKey, param: string, value: str
   return `${bicamProgramPath(key, 'projects')}&${param}=${encodeURIComponent(value)}${all}`;
 }
 export const bicamProgramUrl = (key: BicamProgramKey, file: string) => dataUrl(`bicam/2027/programs/${key}/${file}`);
-/** Absolute URL of a program's project parquet, for DuckDB-Wasm (it reads a bare `/data/...` path as a local file and hangs). */
-export const bicamProgramParquet = (key: BicamProgramKey) => {
-  const u = bicamProgramUrl(key, 'projects.parquet');
+/** Absolute URL of a program's project parquet, for DuckDB-Wasm (it reads a bare `/data/...` path as a local file and hangs).
+ *  `v` (the summary's built_at) is added as `?v=`: R2 serves parquet with a day's cache and there is no purge, so a rebuilt
+ *  list would otherwise disagree with its five-minute summary for up to a day (2026-12-24). */
+export const bicamProgramParquet = (key: BicamProgramKey, v?: string) => {
+  const u = bicamProgramUrl(key, 'projects.parquet') + (v ? `?v=${encodeURIComponent(v)}` : '');
   return u.startsWith('http') ? u : `${window.location.origin}${u}`;
 };
 /** The project's row in the Browser (its department's tree), where its headings and history are. */

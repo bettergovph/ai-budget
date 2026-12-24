@@ -53,10 +53,17 @@ function changeKpi(label: string, v: number, base: number, what: string) {
 const PAGE_CHANGES: Partial<Record<BicamProgramKey, readonly PageChange[]>> = {
   dpwh: [
     {
+      date: '2026-12-24',
+      text: 'Two House bill projects that our House data shows as one row are two lines in the report as well, and now keep their House amounts. Banga Pantar, Marantao (₱150M, printed as two ₱75M lines on one page) was shown cut to ₱75M, with its second line among the projects only the report has. Poblacion West, Taysan (₱25M, printed as ₱15M and ₱10M) was shown cut to ₱15M, with the ₱10M as the NEP’s line put back. Only in the report: 475 projects (₱15.90B), was 476 (₱15.97B); NEP lines put back: 38, was 39. The report page on the 475 projects only the report has, and on 49 projects that take the page of a report line printed in other words, opened the page after the one that prints them; they now open the right page. The DPWH total doesn’t change.',
+    },
+    {
       date: '2026-12-23',
       text: '51 bicam report lines (₱2.86B) we had counted as projects only the report has are House bill, Senate or NEP projects the report prints in other words or as several lines (checked against its pages). They now count as that project, which shows the report’s wording, instead of a removed project plus a new one. Only in the report: 476 projects (₱15.97B), was 527 (₱18.83B); for example, Candoni–Sipalay Road K0161 (₱40.6M) reads the same as the House bill, no longer removed. The DPWH total doesn’t change.',
     },
   ],
+  fmr: [{ date: '2026-12-24', text: 'The report page on the 50 farm-to-market roads only the report has opened the page after the one that prints them; they now open the right page. No amount changes.' }],
+  hfep: [{ date: '2026-12-24', text: 'The report page on the 4 projects only the report has opened the page after the one that prints them; they now open the right page. No amount changes.' }],
+  nia: [{ date: '2026-12-24', text: 'The report page on the 71 projects only the report has opened the page after the one that prints them; they now open the right page. No amount changes.' }],
 };
 
 export default function BicamProgram({ k }: { k: BicamProgramKey }) {
@@ -112,7 +119,7 @@ export default function BicamProgram({ k }: { k: BicamProgramKey }) {
         }
       />
       <main className="nep-main hgab-ex-main">
-        {view === 'overview' ? <OverviewView k={k} sum={sum} /> : <ProjectsView k={k} />}
+        {view === 'overview' ? <OverviewView k={k} sum={sum} /> : <ProjectsView k={k} v={sum.built_at} />}
         <PageChanges changes={PAGE_CHANGES[k] ?? []} className="bco-changes" />
         <p className="nep-provenance">
           From the bicam report’s <a href={bicamDocUrl(REPORT_DOC[k])} target="_blank" rel="noreferrer">{REPORT_DOC_NAME[k]}</a>, matched to the
@@ -282,7 +289,7 @@ const row = (r: Record<string, unknown>): Row => ({
   report_lines: num(r.report_lines),
 });
 
-function ProjectsView({ k }: { k: BicamProgramKey }) {
+function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   // Several values each, as the reviewer's filters: `region=Region I|Region II`, `mv=put_back,stays_removed` (the Browser's).
@@ -303,7 +310,7 @@ function ProjectsView({ k }: { k: BicamProgramKey }) {
     if (!('page' in kv)) nx.delete('page');
     setParams(nx, { replace: true });
   };
-  const url = bicamProgramParquet(k);
+  const url = bicamProgramParquet(k, v);
   // Every filter but `skip`: a filter's options are counted against the others, as in the reviewer.
   const whereOf = useCallback((skip?: 'region' | 'mv' | 'bicam') => {
     const w: string[] = [];
