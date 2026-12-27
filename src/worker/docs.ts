@@ -1014,12 +1014,29 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
   <li><b>Insertions</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and line the NEP had no
       amount for that a later version funds, by where it first appeared: the House bill, the Senate's version or the
       bicameral conference committee report, with a filter for each. In the report: 9,655, ₱344.00B (6,897 first in the
-      House bill, 3,267 of them removed by the Senate and restored; 2,125 first in the Senate's version; 633 first in the
-      bicam report); 371 House and 208 Senate insertions aren't in it. An overview (where they came from, by list, by
+      House bill, 3,267 of them removed by the Senate and restored; 2,129 first in the Senate's version; 629 first in the
+      bicam report; see the correction below); 371 House and 207 Senate insertions aren't in it. An overview (where they came from, by list, by
       region, the largest), then a tab each for DPWH, farm-to-market roads, irrigation, health facilities and other budget
       lines. Each opens in the Browser and links its printed page. Projects restored from the NEP, the DPWH page's "New"
       amounts and unprogrammed appropriations are counted apart. Data: <code>bicam/2027/insertions.json</code> and
       <code>.csv</code>. The API did not change.</li>
+  <li><b>Correction: budgetary support to government corporations, Senate and bicam</b>: a reader found the Sugar
+      Regulatory Administration's ₱50M pest control and El Niño response line counted as a bicam insertion although the
+      Senate's version has it (₱350M). Not the “ñ”: our reading of the Senate's Annex A missed the agency headings the
+      Senate renumbered after inserting the National Tobacco Administration (“A.[7]8.”), so four agencies' lines
+      (Philippine Coconut Authority, Philippine Crop Insurance Corporation, Philippine Fisheries Development Authority,
+      Sugar Regulatory Administration) sat under the National Tobacco Administration; and it skipped the annexes with the
+      National Tobacco Administration's ₱300M (Annex A-6) and TIEZA's ₱5M and the Tourism Promotions Board's ₱15M (Annex
+      A-7; A-5 in the committee report). On the <a href="${SITE}/senate/2027">Senate pages</a> these lines are now under
+      their agencies; Senate insertions in Annex A: 1,995 in the second and third readings (was 1,989), 954 in the
+      committee report (was 950). On the <a href="${SITE}/bicam/2027/insertions">insertions page</a> the four lines move
+      from the bicam report to the Senate's version: 2,129 first in the Senate's version (was 2,125), 629 first in the
+      bicam report (₱21.34B, was 633, ₱21.71B), 207 Senate insertions left out (₱22.72B, was 208, ₱23.07B); the total
+      doesn't change. The <a href="${SITE}/bicam/2027/leaderboard">whole-bill boards</a> show the four lines' Senate
+      amounts. The bicam's line is now <code>?item=s:328c4ebf70</code> on the department page. Data:
+      <code>senate/2027/{cr,r2,r3,compare}</code>, <code>bicam/2027</code> (overview, the department, leaderboard,
+      insertions). <code>/api/v1/bicam/2027/departments/budgetary-support-to-government-corporations</code> returns the
+      corrected agency amounts; its shape didn't change.</li>
 </ul>
 
 <h3>24 December 2026</h3>

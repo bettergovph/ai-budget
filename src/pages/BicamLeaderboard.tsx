@@ -43,6 +43,10 @@ const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamL
 /** Corrections to figures these boards have shown, newest first. */
 const PAGE_CHANGES: readonly PageChange[] = [
   {
+    date: '2026-12-27',
+    text: 'On the whole bill’s boards, four lines in budgetary support to government corporations now carry the Senate’s amounts. The Sugar Regulatory Administration’s pest control (red-striped soft scale insect) and El Niño response for sugarcane: ₱350M in the Senate’s version, was ₱0. The National Tobacco Administration’s ₱300M, TIEZA’s ₱5M (Pink Mosque) and the Tourism Promotions Board’s ₱15M were shown as only in the bicam report; the Senate’s version has them at the same amounts. The National Tobacco Administration’s Senate amount: ₱300M, was ₱350M. Bicam amounts and the department’s total don’t change.',
+  },
+  {
     date: '2026-12-24',
     text: 'Every DPWH office and region board now counts, as “Biggest DPWH budgets” does, the Central Office projects placed in the districts each office serves, and every row on the page and in the images shows its DEO and Central parts. The legislative district boards’ amounts don’t change; they show the same split. Biggest cut: Samar 2nd district −₱1.95B (DEO +₱50M, Central −₱2.00B), was Benguet −₱75M. Biggest left out: Cagayan 3rd district ₱405M (DEO ₱5M, Central ₱400M), was the Cebu 6th DEO’s ₱176.7M. Restored from House: Ilocos Norte 1st district ₱3.99B, was ₱3.79B. Over the NEP: Ilocos Norte 1st district +₱3.97B, was +₱4.53B. Regions: Northern Mindanao +₱2.34B, was +₱2.86B; Calabarzon restores ₱17.08B, was ₱6.57B; Metro Manila leads left out with ₱1.10B, was Central Visayas with ₱340.7M. The Senate-inserted and report-only boards stay DEO only: Central Office projects not in the House bill are placed in no district. The DPWH total doesn’t change.',
   },
