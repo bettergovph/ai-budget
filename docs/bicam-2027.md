@@ -1068,6 +1068,16 @@ the House bill's or Senate's.
   2nd DEO, report ₱150M Central Office), Batasan Bata MPB, San Miguel (NEP/House/Senate ₱60M evacuation center at the
   Central Office, report ₱20M at the Bulacan 3rd DEO; coordinates ~350 m apart; an NEP project, so the insertions total
   loses one).
+- **Placed in legislative districts** (`build_districts.py` `place`, shared with `build_leaderboard.py`): a relinked
+  project is a House bill project, so it sits where the House bill's cards (`locations.json`) place it. Four districts
+  gain: Misamis Occidental 2nd +₱150M (Colambutan), Misamis Occidental 1st +₱100M (Oroquieta), Isabela 3rd +₱25M
+  (Antonino), Pasig City +₱5M (East Bank Road); as report-only lines under the Central Office or a shared office
+  (Isabela 3rd DEO serves two districts, Metro Manila 1st DEO seven) they were placed nowhere. The House bill's cards hold
+  Guimbal back for a review (its title names Iloilo 1st, its House office Capiz 2nd doesn't serve it), which briefly on
+  12-27 (the first relink upload) took ₱30M off Iloilo 1st. Rule since: a House bill project the cards hold back (`target` set, `district`
+  null) is placed at its `target` when its relink `office` serves that district (`ctx["by_report"]`, 1 project). It stays
+  in its House office's slot (`other_deo`), like the office cards, and the check against the House split subtracts it,
+  since the House split holds it back. No district changes tier on the "Bicam budget ranking" poster.
 
 **Not relinked**: same office and amount but another barangay or km posts (swaps, e.g. the Cebu 5th DEO's ₱5M road
 concreting lines, Awang–Upi–Lebak and Nueva Ecija–Pangasinan sections); a larger scope (Trigos–Guimad 2.5 km against

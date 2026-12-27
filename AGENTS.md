@@ -472,7 +472,9 @@ Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin 
 has an "in the bicam report / not / every" select. In the report: 9,654, ₱343.98B (House 6,907 ₱215.33B, 3,269 of them
 restored; Senate 2,134 ₱107.78B; bicam 613 ₱20.87B); left out: House 361, Senate 202 (when first published: 9,655, Senate
 2,125, bicam 633, left out 371 and 208; see the Senate annex lines below and docs/bicam-2027.md, "Fuzzy re-check of the
-report-only DPWH projects": 16 more relinks on 2026-12-27, `office` for a line the report prints under another office).
+report-only DPWH projects": 16 more relinks on 2026-12-27, `office` for a line the report prints under another office;
+`build_districts.py` `place` also places a House bill project its cards hold back at its title's district when that
+`office` serves it, e.g. Guimbal in Iloilo 1st).
 The four lists: House 6,971 (= report.json), Senate 1,541 (NEP-less), bicam 584. `scripts/bicam/build_insertions.py` (in `run.sh` before
 `verify_bicam.py`) writes `bicam/2027/insertions.{json,csv}` (rows with a string table, `strs`/`str_cols`, ~2.1 MB, ~400 KB
 gzipped). It stops unless: each list's bicam rows = `summary.json` `parts.new`; its House rows = `report.json`

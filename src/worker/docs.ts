@@ -1047,8 +1047,12 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       the report</a>: 459 DPWH projects (₱15.42B), was 475 (₱15.90B); on the <a href="${SITE}/bicam/2027/insertions">insertions
       page</a>, 613 first in the bicam report (₱20.87B), was 629; 9,654 in the report, was 9,655. The
       <a href="${SITE}/bicam/2027/leaderboard">leaderboards</a> and <a href="${SITE}/bicam/2027/districts">district pages</a>
-      follow (ten office cards; the DPWH total doesn't change). Data: <code>bicam/2027</code> (the DPWH file and program
-      list, districts, leaderboard, insertions). The API's shape didn't change.</li>
+      follow (ten office cards; the DPWH total doesn't change). Placed in legislative districts, four districts gain:
+      Misamis Occidental 2nd +₱150M, Misamis Occidental 1st +₱100M, Isabela 3rd +₱25M, Pasig City +₱5M (as report-only
+      lines under the Central Office or a shared office they were placed nowhere). A House bill project its cards hold back
+      is now placed where its title names when the report prints it under an office that serves that district, so Guimbal's
+      ₱30M stays in Iloilo 1st. Data: <code>bicam/2027</code> (the DPWH file and program list, districts, leaderboard,
+      insertions). The API's shape didn't change.</li>
 </ul>
 
 <h3>24 December 2026</h3>
