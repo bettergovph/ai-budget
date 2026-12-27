@@ -434,8 +434,9 @@ pages' shape: an Overview of totals, labels, regions, program lines and offices,
 `BicamFap.tsx`), About (`/sources`, `/methodology`, `/data`, `BicamAbout.tsx`). Paths and the report's PDFs (with SHA-256)
 in `src/lib/bicam-section.ts`; the Overview and Foreign-assisted read `report.json` (its `foreign_assisted.projects`, every
 line). The Bicam tab and the Bicameral stage open the Overview. The public Browser has no title row or "Report out"
-notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Double Entries is in the
-menu after Foreign-assisted (below; Jason, 2026-12-24: "Move the double entries after foreign assisted"); Red Flags and
+notice any more (Jason: "remove the bicam browser header and "report out" notice to save space"). Insertions, then Double
+Entries, are in the menu after Foreign-assisted (below; Jason, 2026-12-27: "Put the link after foreign-assisted projects";
+2026-12-24: "Move the double entries after foreign assisted"); Red Flags and
 Provisions join it when their bicam data is built (no provisions data yet). Docs:
 `docs/bicam-2027.md`, "Section menu".
 **Double Entries** (2026-12-23, Jason: "Let's add the duplicates page like the one we have in the senate but make one for
@@ -452,6 +453,34 @@ the PDF (checked on every page). The three merged House rows (pairs 30, 42, 43) 
 the bicam: still / redoubled ("Double again") / bicam_new / named_apart / bicam_cut_one / bicam_merged / bicam_cut_all, else
 the Senate page's result. Output `bicam/2027/double-appropriations.{json,csv}`: 55 of 125 pairs double in the bicam
 (₱2.86B; Senate version 33), 30 of them pairs the Senate had fixed, each cut line put back at its House amount.
+**Insertions** (2026-12-27, Jason: "Create a dedicated bicam insertions page not just for DPWH but all the other annexes as
+well (just add tabs to separate them)", then "Can we also include insertions not just in the bicam but also was made in the
+house and senate? We need to know where it originated. So basically a filter for house, senate, bicam against the NEP"; menu
+item after Foreign-assisted): `/bicam/2027/insertions` (`src/pages/BicamInsertions.tsx`, `src/lib/bicam-insertions.ts`,
+`src/bicam-insertions.css`). An insertion is a project of the four lists, or a department line, with no NEP amount that a
+later version funds; it counts once, under the first version with an amount (`from`: House bill, else Senate, else bicam
+report), with what became of it (`status`: kept, restored = a House insertion the Senate removed and the report funds,
+dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
+Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
+has an "in the bicam report / not / every" select. In the report: 9,655, ₱344.00B (House 6,897 ₱214.98B, 3,267 of them
+restored; Senate 2,125 ₱107.30B; bicam 633 ₱21.71B); left out: House 371, Senate 208. The four lists: House 6,971 (=
+report.json), Senate 1,541 (NEP-less), bicam 600. `scripts/bicam/build_insertions.py` (in `run.sh` before
+`verify_bicam.py`) writes `bicam/2027/insertions.{json,csv}` (rows with a string table, `strs`/`str_cols`, ~2.1 MB, ~400 KB
+gzipped). It stops unless: each list's bicam rows = `summary.json` `parts.new`; its House rows = `report.json`
+`insertions.house.all` (and `.removed` for the dropped ones); its Senate rows plus the Senate's restorations of NEP projects
+= `insertions.senate.all`; bicam rows = `new_items` (by department for the other lines). One known lag: report.json still
+gives Taysan's ₱10M (`house-reading:12949`) to the NEP line `stage:17422` (it predates the 2026-12-24 correction), so the
+DPWH House check allows exactly ₱10M (`REPORT_JSON_LAG`). Other lines: `d/*.json` `x` lines with `o` house/senate/gaa; a
+Senate line in a node of its own (`k: senate`) takes its name, office and region from its label, not its position. Not
+counted: unprogrammed appropriations (NEP data doesn't itemize them), `r:` "Rest of the Senate's change", `u:`, the
+Senate's (109) and the bicam's (41, `put_back_nep`) restorations of NEP projects, and `new_amount` (the DPWH page's "New",
+102). Readers took the 102 for the bicam's insertions (2026-12-27); the page says why it isn't. Carousel (2026-12-27, in
+review, not in the gallery or on R2): `npm run build:bicam-poster-insertions` renders slides 2–5 of a planned nine (House,
+Senate, bicam: count and amount by list; the summary, lists × versions) on BetterGov blue, 1080×1350 at 2×, into
+`data/bicam/campaign/` (outside `upload:bicam`), from `insertions.json`. The build stops if the rows disagree with the
+file's tallies, the disclaimer runs into the 60 px bottom margin, or the title, the line under it or the address wraps.
+Still to draw: cover, by region, restored, left out, how to read it. Publish only after the page is live. Docs:
+`docs/bicam-2027.md`, "Insertions".
 **Quality checks** (2026-12-24, Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what
 we used to do before"): `scripts/bicam/verify_bicam.py` (last step of `run.sh`; fails the build on a total or consistency
 check) reads the report's PDFs again (pdftotext; `--src`, `BICAM_REPORT_SRC`, `/data/bicam-report-2027/src`, else R2; text

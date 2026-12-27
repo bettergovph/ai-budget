@@ -36,6 +36,9 @@ SENATE_KEY="$("$PY" -c "import json;print(json.load(open('${SENATE:-data/senate/
 # and the pairs that became double in it (scripts/bicam/double-2027.json), every funded line found on its report page
 # (double-appropriations.json and .csv). Reads the report PDF: BICAM_REPORT_PDF, else the local copy, else the site's.
 "$PY" scripts/bicam/build_double.py --out data/bicam/2027 --senate "${SENATE:-data/senate/2027}"
+# Insertions (/bicam/2027/insertions): every project of the four lists and every other item only the bicam report has,
+# checked against each list's summary.json and report.json's new items (insertions.json and .csv).
+"$PY" scripts/bicam/build_insertions.py --out data/bicam/2027
 # Quality checks (/bicam/2027/data#checks): the General Summary, the printed list totals, every page link and seeded
 # samples both ways, read again from the report's PDFs; the files against each other (checks.json and .csv). Fails the
 # build when a total or consistency check fails.
