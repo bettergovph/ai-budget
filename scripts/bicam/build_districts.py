@@ -21,7 +21,11 @@ office:
 - `regions`: each region's offices counted once. `placed`: the bicam report's projects placed in a legislative district.
   A House bill project sits where the House bill's cards place it (data/hgab/2027/locations.json: the place its title
   names, or an office that serves only that district); a project the House bill doesn't have (Senate-added, new in the
-  report, NEP restored, and the Senate's dropped insertions) is placed when its office serves only one district. Each
+  report, NEP restored, and the Senate's dropped insertions) is placed when its office serves only one district. A House
+  bill project its cards hold back for a review (its title names a district its office doesn't serve) is placed there
+  when the bicam report lists it under an office that serves that district (relink-2027.json `office`, e.g. the Guimbal
+  building the House bill printed under the Capiz 2nd office and the report under Iloilo 1st's); it is split by its House
+  office like the office cards, and left out of the check against the House split, which holds it back. Each
   district splits as the House bill's cards split it: by the office that lists the project (`by_office`: own, other_deo,
   central, regional) and by how it was placed (`by_basis`: title_psgc, deo_to_leg); each adds up to the district's
   figures, and the House bill amounts match the House split's.
@@ -32,6 +36,7 @@ Usage: build_districts.py [--out data/bicam/2027] [--hgab data/hgab/2027] [--sen
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -170,6 +175,11 @@ def load_rows(data, hgab, senate):
         LEFT JOIN '{hgab}/dpwh/projects.parquet' h ON h.id = s.house_id
         WHERE b.move != 'nep_only'""").df()
     rows["st"] = [status_of(r) for r in rows.to_dict("records")]
+    # The office the bicam report lists a relinked House or Senate project under, where it differs (relink-2027.json `office`).
+    relinks = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "relink-2027.json")))["lines"]
+    report_office = {x["item"]: x["office"] for x in relinks if x.get("office")}
+    ensure(set(report_office) <= set(rows.id), f"relink offices on projects not in the program: {sorted(set(report_office) - set(rows.id))[:3]}")
+    rows["report_office"] = rows.id.map(report_office)
     ensure(rows.st.notna().all(), f"rows with no status: {rows[rows.st.isna()].move.unique().tolist()}")
     ensure((rows.has_house == rows.house_id.notna()).all(), "a row with a House bill amount has no House bill id, or the reverse")
     ensure(rows[rows.has_house].trace.notna().all(), "a House bill row is not in the House bill's project list")
@@ -185,6 +195,10 @@ def placement_context(D, L):
         districts_of_group.setdefault(g, []).append(d)
     return {
         "line_of": {x["id"]: x for x in L["lines"] if x.get("district")},
+        # Lines the House bill's cards hold back though their title names a district (`target`), and the rows `place` puts
+        # there because the bicam report lists them under an office that serves it.
+        "held_of": {x["id"]: x for x in L["lines"] if not x.get("district") and x.get("target")},
+        "by_report": set(),
         "group_of_label": group_of_label, "group_of_district": group_of_district, "districts_of_group": districts_of_group,
         "out_of_groups": set(D["office_change"]["row_ids"]) | set(D["no_office"]["row_ids"]),
     }
@@ -200,6 +214,9 @@ def place(rows, ctx):
     (we don't read its title). The slot is the office that lists it, by the House build's rule (its own office group unless
     the line changed office or has none, else the Central Office, a regional office or another district office).
 
+    A House bill project the cards hold back is placed where its title names when the bicam report lists it under an office
+    that serves that district (`report_office`, from relink-2027.json); its id goes in ctx["by_report"].
+
     Returns ({row id: (district, basis, slot)}, {row id: why not placed}), `why` one of NOT_PLACED."""
     line_of, gl, gd, dg = ctx["line_of"], ctx["group_of_label"], ctx["group_of_district"], ctx["districts_of_group"]
     where, why = {}, {}
@@ -208,8 +225,14 @@ def place(rows, ctx):
         if house_id:
             x = line_of.get(house_id)
             if not x:
-                why[r["id"]] = "house"
-                continue
+                y, ro = ctx["held_of"].get(house_id), r.get("report_office")
+                if (isinstance(ro, str) and y and y.get("basis") == "title_psgc" and y["target"] in gd
+                        and gl.get(ro) is not None and gl.get(ro) == gd[y["target"]]):
+                    x = {"district": y["target"], "basis": "title_psgc"}
+                    ctx["by_report"].add(r["id"])
+                else:
+                    why[r["id"]] = "house"
+                    continue
             d, basis = x["district"], x["basis"]
             ho = r["house_office"]
             group = None if (house_id in ctx["out_of_groups"] or not isinstance(ho, str) or not ho) else gl.get(ho)
@@ -381,15 +404,24 @@ def main():
         ensure(own == by_office[oid]["bicam_php"] - house_elsewhere.get(oid, 0),
                f"{ds[0]}: own office {own:,} != {oid} {by_office[oid]['bicam_php']:,} less placed elsewhere {house_elsewhere.get(oid, 0):,}")
         lone_checked += 1
-    # The House bill amounts split exactly as the House bill's cards split them (its rows also count NEP-only lines).
+    # The House bill amounts split exactly as the House bill's cards split them (its rows also count NEP-only lines), less
+    # the projects placed by the bicam report's office, which the House bill's cards hold back.
+    by_report = {}
+    for r in rows.to_dict("records"):
+        if r["id"] in ctx["by_report"]:
+            d, basis, slot = where[r["id"]]
+            a = by_report.setdefault(d, {})
+            a[slot] = a.get(slot, 0) + int(r["house_php"])
+            a[basis] = a.get(basis, 0) + int(r["house_php"])
     house_split = {x["district"]: x for x in L["districts"]}
     for d, p in placed.items():
         h = house_split.get(d)
         ensure(h is not None, f"{d}: placed here but not in the House split")
+        a = by_report.get(d, {})
         for k in PLACED_OFFICES:
-            ensure(p["by_office"][k]["house_php"] == h["by_office"][k]["house_php"], f"{d}: {k} House {p['by_office'][k]['house_php']:,} != the House split {h['by_office'][k]['house_php']:,}")
+            ensure(p["by_office"][k]["house_php"] - a.get(k, 0) == h["by_office"][k]["house_php"], f"{d}: {k} House {p['by_office'][k]['house_php']:,} != the House split {h['by_office'][k]['house_php']:,}")
         for k in PLACED_BASES:
-            ensure(p["by_basis"][k]["house_php"] == h["by_basis"][k]["house_php"], f"{d}: placed by {k} House {p['by_basis'][k]['house_php']:,} != the House split {h['by_basis'][k]['house_php']:,}")
+            ensure(p["by_basis"][k]["house_php"] - a.get(k, 0) == h["by_basis"][k]["house_php"], f"{d}: placed by {k} House {p['by_basis'][k]['house_php']:,} != the House split {h['by_basis'][k]['house_php']:,}")
 
     try:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -414,7 +446,7 @@ def main():
             "The budget on no card splits as the House index splits it for the House bill: Central Office, regional offices, offices not placed, office change, no office.",
             "Offices plus the budget on no card equal the DPWH program in the House bill and in the bicam report (report.json).",
             "Every project has one status against the House bill.",
-            "Placed plus not placed equal the program; the House bill amounts placed in each district equal the House split's.",
+            "Placed plus not placed equal the program; the House bill amounts placed in each district equal the House split's (less the House bill projects the bicam report lists under an office serving the district their title names, which the House split holds back).",
             "A district whose office serves only it has that office's bicam amount under its own office, less the office's House bill projects placed in another district or held back.",
         ],
     }
@@ -428,6 +460,7 @@ def main():
                       for k in PLACED_OFFICES) + "); "
           + f"added and placed {sum(p['added_rows'] for p in placed.values()):,} projects {b(sum(p['added_php'] for p in placed.values()))}; "
           + "not placed: " + ", ".join(f"{k} {t['rows']:,} {b(t['bicam_php'])}" for k, t in not_placed.items())
+          + f"; {len(ctx['by_report'])} held-back House bill projects placed by the report's office"
           + f"; {lone_checked} lone offices checked", file=sys.stderr)
 
 

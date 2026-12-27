@@ -44,6 +44,10 @@ const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamL
 const PAGE_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-27',
+    text: 'Placed in legislative districts, after the same 16 projects: Misamis Occidental 2nd district ₱2.99B, was ₱2.84B (Colambutan–Mitugas–Gala Road, ₱150M); Misamis Occidental 1st ₱2.11B, was ₱2.01B (Oroquieta City diversion road, ₱100M); Isabela 3rd ₱963M, was ₱938M (Antonino, Alicia, ₱25M); Pasig City ₱945.6M, was ₱940.6M (East Bank Road, ₱5M). As lines only in the report, under the Central Office or an office that serves more than one district, they were placed in no district; as House bill projects they sit where the House bill’s cards place them. Iloilo 1st district stays at ₱3.75B: Guimbal’s ₱30M building, which the House bill printed under the Capiz 2nd DEO and its cards hold back, is placed in Iloilo 1st, because the report prints it under the Iloilo 1st DEO.',
+  },
+  {
+    date: '2026-12-27',
     text: '16 DPWH projects counted as only in the bicam report are House bill or Senate projects the report prints in other words, and now count as those projects. “Bicam report only”: 459 projects, ₱15.42B, was 475 (₱15.90B). The Tarlac DEO’s five bridges (₱108M) are Senate insertions kept: its Senate insertions kept ₱285M, was ₱177M. Four keep the House bill’s office although the report prints them under another, so their amounts move: Misamis Occidental 2nd DEO ₱1.99B in the bicam, was ₱1.84B (Colambutan–Mitugas–Gala Road, ₱150M, the report’s Central Office); Capiz 2nd DEO ₱728.3M, was ₱698.3M, and Iloilo 1st DEO ₱1.37B, was ₱1.40B (Guimbal, ₱30M, which the report prints under Iloilo 1st); Bulacan 3rd DEO ₱667.3M, was ₱687.3M; Metro Manila 1st DEO ₱5M less. Restored from House: 3,335, was 3,333; left out: 205, was 207; removed in the bicam: 206, was 215. The DPWH total doesn’t change.',
   },
   {
