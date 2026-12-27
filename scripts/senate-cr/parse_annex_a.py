@@ -24,7 +24,9 @@ CLASS_LABELS = {
     "SUB-TOTAL", "SUBTOTAL", "GRANT PROCEEDS",
 }
 ROMAN = re.compile(r"^[IVXL]+\.$")
-AGENCY = re.compile(r"^[A-Z]{1,2}(\.\d+)?\.?$")
+# An agency heading: "A.3." or, where the Senate inserts an agency and renumbers the ones after it, "A.[3]4."
+# (the House bill's number struck out in brackets, then the Senate's); the record keeps the Senate's number.
+AGENCY = re.compile(r"^[A-Z]{1,2}(\.(\[\d+\])?\d+)?\.?$")
 REF_PAGE = re.compile(r"^\d{1,4}$")
 REF_LINE = re.compile(r"^\d{1,3}(\s*-\s*\d{1,3})?$")
 INSTR = re.compile(
@@ -176,7 +178,7 @@ def main(pdf_path, out_path):
                 recs.append(rec("dept_total", dept, agency, volume, hb_page, None, [], dept["name"], amts, pi, label, None))
                 continue
             if head and AGENCY.match(first):
-                agency = {"no": first.rstrip("."), "name": head[len(first):].strip()}
+                agency = {"no": re.sub(r"\[\d+\]", "", first).rstrip("."), "name": head[len(first):].strip()}
                 buf, item, instruction, instr_open = [], None, None, False
                 recs.append(rec("agency_total", dept, agency, volume, hb_page, None, [], agency["name"], amts, pi, label, None))
                 continue

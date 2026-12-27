@@ -80,6 +80,9 @@ def h10(*parts: object) -> str:
 
 
 ROMAN = r"(XIII|XII|XI|IX|X|VIII|VII|VI|V|IV|III|II|I)"
+# Senate lines that keep the id they had before a re-parse moved their row (senate-ids-2027.json).
+KEEP_IDS: dict[str, str] = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "senate-ids-2027.json")))["ids"]
+SECTION_HEAD = re.compile(r"^(PROJECT\(S\)|PROJECTS|REGULAR PROGRAMS?|REGULAR PROGRAM\(S\))$", re.I)
 
 
 def region_code(label: str | None) -> str:
@@ -257,6 +260,11 @@ def subtotal_rows(rows: list[dict]) -> set[int]:
     return drop
 
 
+def no_key(no: str | None) -> tuple:
+    """An agency number's sort key: "H.2" → ("H", 2)."""
+    return tuple(int(p) if p.isdigit() else p for p in re.split(r"[.]", no or "~"))
+
+
 def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], senate_version: str, gs: dict) -> None:
     """Insert Annex A's new lines into the agencies' trees; then one reconciling line per agency."""
     by_name = {norm(a["name"]): a for a in agencies}
@@ -272,7 +280,12 @@ def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], sena
             return agencies[0]
         a = {"id": re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", name.lower())).strip("-"), "no": r["agency_no"] or None,
              "name": name.upper(), "tree": [], "new": 1}
-        agencies.append(a)
+        # after the last agency of its group with a lower number (H.1 → H.2, as add_gaa.py places the report's), else at the end
+        group, at = (a["no"] or "").split(".")[0], len(agencies)
+        for i, x in enumerate(agencies):
+            if group and (x.get("no") or "").split(".")[0] == group and no_key(x.get("no")) < no_key(a["no"]):
+                at = i + 1
+        agencies.insert(at, a)
         by_name[k] = a
         return a
 
@@ -328,6 +341,9 @@ def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], sena
                 drop = set()
         kept += [r for i, r in enumerate(rs) if i not in drop]
 
+    # Agencies the House bill has no lines for (one the Senate adds, from a government-corporation annex): their lines
+    # go under the section and program headings the annex prints, as the House bill nests them.
+    empty = {id(x) for x in agencies if not x["tree"]}
     for r in kept:
         a = r["agency"]
         if a is None:
@@ -336,7 +352,7 @@ def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], sena
         row, b = r["row"], r["b"]
         ctx = [c.strip() for c in (row["context"] or "").split(" > ") if c.strip()]
         line = {
-            "id": f"s:{h10(dept_id, a['id'], row['context'], row['label'], b.get('senate_page'), r['idx'])}",
+            "id": KEEP_IDS.get(sid := f"s:{h10(dept_id, a['id'], row['context'], row['label'], b.get('senate_page'), r['idx'])}", sid),
             "e": r["e"], "n": 0, "h": 0, "s": r["v"], "o": "senate",
             "sp": b.get("senate_page"),
         }
@@ -378,6 +394,20 @@ def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], sena
                 j += 1
             else:
                 kids.insert(j, node)
+        elif id(a) in empty and len(ctx) >= 3 and SECTION_HEAD.match(ctx[0]):
+            node["l"] = " ".join(ctx[2:])
+            nodes = a["tree"]
+            for k, label in (("section", ctx[0]), ("program", ctx[1])):
+                nd = next((n for n in nodes if n.get("k") == k and n["l"] == label), None)
+                if nd is None:
+                    nd = {"k": k, "l": label, "c": []}
+                    nodes.append(nd)
+                nodes = nd.setdefault("c", [])
+            same = next((n for n in nodes if n.get("k") == "senate" and n["l"] == node["l"]), None)
+            if same is not None:
+                same["x"].append(line)
+            else:
+                nodes.append(node)
         else:
             a["tree"].append(node)
 

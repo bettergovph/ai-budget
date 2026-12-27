@@ -53,6 +53,10 @@ function changeKpi(label: string, v: number, base: number, what: string) {
 const PAGE_CHANGES: Partial<Record<BicamProgramKey, readonly PageChange[]>> = {
   dpwh: [
     {
+      date: '2026-12-27',
+      text: '16 bicam report lines (₱477M) we had counted as projects only the report has are House bill or Senate projects the report prints in other words. A second check found them (fuzzy: typos, abbreviations, every office), and each was checked against the report’s, the House bill’s and the Senate’s pages. They now count as that project, which shows the report’s wording. Five are Senate insertions in Tarlac (the Basil, Balaoang 2, Barang, Cadaoang and Camiling bridges, ₱108M), which the Senate’s list prints in capitals and the report by bridge code: now Senate insertions kept. Four sit under another office in the report and keep the House bill’s: Guimbal’s ₱30M multi-purpose building (the report’s Iloilo 1st DEO, the House bill’s Capiz 2nd), the Colambutan–Mitugas–Gala Road in Tudela (₱150M; the report’s Central Office, the House bill’s Misamis Occidental 2nd DEO), the East Bank Road box culvert in Pasig (₱5M; the report’s Metro Manila 1st DEO) and Batasan Bata, San Miguel (₱20M; the report’s Bulacan 3rd DEO), both the Central Office’s in the House bill. Only in the report: 459 projects (₱15.42B), was 475 (₱15.90B). Projects: 19,138, was 19,154. Restored from House: 3,335, was 3,333. Senate insertions kept: 1,067, was 1,062. The DPWH total doesn’t change.',
+    },
+    {
       date: '2026-12-24',
       text: 'By program line now follows the report: each project sits under the heading the report prints it under, and every program equals the report’s printed total. It followed the House bill’s and the Senate’s headings, which put foreign-assisted projects under their program: Network Development read ₱113.75B, now ₱100.98B as printed. Foreign-assisted projects are their own line (29 projects, ₱15.65B), as are locally funded projects (₱8.09B). The NEP, House bill and Senate columns move with their projects. The DPWH total doesn’t change.',
     },

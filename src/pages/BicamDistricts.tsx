@@ -39,6 +39,10 @@ const n = (v: number) => v.toLocaleString('en-US');
 /** Corrections to figures this page has shown, newest first. */
 const PAGE_CHANGES: readonly PageChange[] = [
   {
+    date: '2026-12-27',
+    text: '16 DPWH projects counted as only in the bicam report are House bill or Senate projects the report prints in other words; ten office cards change. The Tarlac DEO’s five bridges (₱108M) are Senate insertions kept, not report-only; its total doesn’t change. Four keep the House bill’s office although the report prints them under another: Misamis Occidental 2nd DEO ₱1.99B, was ₱1.84B (₱150M road the report puts under the Central Office); Capiz 2nd DEO ₱728.3M, was ₱698.3M, and Iloilo 1st DEO ₱1.37B, was ₱1.40B (Guimbal’s ₱30M multi-purpose building, which the report prints under Iloilo 1st); Bulacan 3rd DEO ₱667.3M, was ₱687.3M; Metro Manila 1st DEO ₱1.97B, ₱5M less. Ifugao 1st, Iloilo 2nd, Isabela 3rd and Zamboanga City 2nd keep their totals; their report-only projects become the House projects they are. The DPWH total doesn’t change.',
+  },
+  {
     date: '2026-12-24',
     text: '“Put back” is now “restored from House”, and “NEP project put back” is “restored from NEP”. “Left out” now counts only House bill projects the Senate removed that the bicam report does not restore; House bill projects the Senate kept that the bicam report removes are their own line, “removed in the bicam”. On district cards: 141 projects left out (₱2.18B) and 167 removed in the bicam (₱2.70B), together the 308 (₱4.88B) shown as left out before. Placed in legislative districts: 191 left out (₱6.57B) and 199 removed in the bicam (₱7.24B), was 390 left out (₱13.82B). The DPWH total doesn’t change.',
   },

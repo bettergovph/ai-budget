@@ -34,4 +34,7 @@ Order:
     the same project printed in other words, or split into several lines, go in `scripts/bicam/relink-2027.json` (by
     hand; `line` → `item`, the report's wording `t`, its activity `pap` when it differs). `add_gaa.py`, `add_final.py`,
     `add_pages.py`, `build_programs.py` and `build_report.py` read it: rerun them from `add_gaa.py` on, then
-    `build_districts.py` and `build_leaderboard.py`. Lines the GAA prints twice stay as printed.
+    `build_districts.py` and `build_leaderboard.py`. Lines the GAA prints twice stay as printed. 2026-12-27, a fuzzy
+    re-check (`work/checks/fuzzy_added.py`, `same_office.py`, `verify_pairs.py` → `dpwh-added-fuzzy-20261227.csv`) against
+    every title version, nationwide: 16 more relinks; `office` when the report prints the line under another office
+    (docs/bicam-2027.md, "Fuzzy re-check of the report-only DPWH projects").

@@ -232,8 +232,8 @@ annexes are renumbered and three are new:
 | HFEP | A-2, 5 pp. | A-3, 6 pp. | page footers ("DOH-HFEP 3") skipped |
 | NIA | A-3, 107 pp. | A-4, 75 pp. | 792-pt pages; the watershed list is A-4B |
 | DPWH | A-4, 210 pp. (projects) | A-5, 301 pp. (the whole department) | 792-pt pages; support to operations and general administration first (kept as `support` rows), then OPERATIONS |
-| National Tobacco Administration | | A-6 | new: ₱300M under budgetary support to government corporations (in Annex A's rows) |
-| TIEZA and TPB | A-5 | A-7 | |
+| National Tobacco Administration | | A-6 | new: ₱300M under budgetary support to government corporations; Annex A gives only the agency's total, the line is A-6's (`parse_gocc_annex.py`) |
+| TIEZA and TPB | A-5 | A-7 | ₱5M (Pink Mosque) and ₱15M; Annex A gives only the agencies' totals, the lines are this annex's (`parse_gocc_annex.py`) |
 | Annex B, provisions | 120 pp., 186 amendments | 184 pp., 274 amendments | |
 
 Results (every program to the peso with its printed totals; the dataset's blocking checks all pass):
@@ -279,18 +279,42 @@ Results (every program to the peso with its printed totals; the dataset's blocki
   +₱5,491,400,000).
 - **Annex A:** a row off by one printed thousand as printed (BIP access roads, p. 178: 23,891,077 + (24,498,939) printed
   as (607,861)) passes the arithmetic check, which names it.
-- **Annex A:** 4,811 rows in the dataset (5,329 parsed with headings and subtotals); 2,690 match a House bill line peso
-  for peso (4 more a page or a few lines off), 66 add an expense class, 1,989 are Senate insertions, 42 unmatched, 11 cite
-  a House amount that differs from the bill.
+- **Annex A:** 4,813 rows in the dataset; 2,690 match a House bill line peso for peso (4 more a page or a few lines
+  off), 66 add an expense class, 1,995 are Senate insertions, 38 unmatched, 11 cite a House amount that differs from the
+  bill (4,811, 1,989 and 42 before 2026-12-27: see "Renumbered agencies and the government corporations' annexes").
 - **Line by line:** `build_explorer_senate.py` reports three agencies whose changed lines don't explain their General
   Summary total (not blocking). DepEd's ₱13.45B is its Office of the Secretary's 330 inserted rows (+₱22.36B net as
   printed, some at more than one level): the check misses them only because the bill names that office after the
-  department; the pages show it as budget "in lines the House bill does not have". The Sugar Regulatory Administration
-  (₱350M; Annex A renumbers it "A.[7]8.") and the DOT Secretary's office (₱60M) are rows the House tables don't place.
+  department; the pages show it as budget "in lines the House bill does not have". The DOT Secretary's office (₱60M) is a
+  row the House tables don't place. (The Sugar Regulatory Administration's ₱350M was the third until 2026-12-27, when
+  the parser learned Annex A's renumbered headings, "A.[7]8.".)
 - **Fixed while reading it (both versions):** a number in a wrapped name ("(Kinder to Grade 6)", "(Grade 7 to") read as an
   amount; Annex A now takes a number only where an amount column ends, which also drops six such rows from the committee
   report (a year in "... Goals by 2030", "Section 35", "OUTPUT 3"): its Annex A has 2,713 dataset rows (was 2,719) and 14
   unmatched (was 19).
+
+### Renumbered agencies and the government corporations' annexes (2026-12-27)
+
+A reader found the bicam's ₱50M Sugar Regulatory Administration line (RSSI pest control and El Niño response) counted
+as a bicam insertion although the Senate had it at ₱350M. Two gaps in reading Budgetary Support to Government
+Corporations (BSGC), neither about the "ñ":
+
+- **Renumbered agency headings.** The Senate inserts the National Tobacco Administration as A.3 and renumbers the
+  agencies after it with the House bill's number struck out in brackets: "A.[3]4. Philippine Coconut Authority",
+  "A.[4]5.", "A.[5]6.", "A.[7]8. Sugar Regulatory Administration". `parse_annex_a.py`'s agency pattern didn't take the
+  brackets, so those four agencies' rows were filed under NTA. It now does, and keeps the Senate's number.
+- **Annexes A-6 (NTA) and A-7 (TIEZA, TPB; A-5 in the committee report)** were downloaded but not read: Annex A gives
+  only these agencies' totals. `parse_gocc_annex.py` (run by `run.sh` after `parse_annex_a.py`, on `PDF_NTA` and
+  `PDF_TIEZA`) reads each agency's "New Appropriations, by Program/Activities/Projects" table with `pdftotext -layout`
+  (pdfplumber splits these letter-spaced pages into single characters) and adds a class row and a TOTAL row under the
+  agency's total in `annex_a.json`, with `source_doc` and `source_page`; it stops unless the lines, the annex's total,
+  its by-object table (thousands) and Annex A's increase agree, and it is safe to run twice. NTA ₱300M (one line, A-6),
+  TIEZA ₱5M and TPB ₱15M (MOOE).
+
+Effect: second and third reading, BSGC has 149 rows (was 147), 1,995 Senate insertions (was 1,989), 38 unmatched (was
+42), and `build_explorer_senate.py` no longer flags the Sugar Regulatory Administration; committee report, 954 Senate
+insertions (was 950, TIEZA and TPB). Pre-existing and not changed: an unmatched "DEPARTMENT OF TOURISM" row in the DSWD
+file (p189) and LRTA and PNR rows (pp. 223–224).
 
 ## The committee report (`cr`)
 
@@ -307,7 +331,7 @@ What follows describes the committee report as first built (2026-11-20); the sec
 | Annex A-2 (5 pp.) | DOH HFEP: the committee's changes by facility (infrastructure, equipment, vehicles) | `parse_hfep.py`, `map_hfep.py` | `annex_a2_hfep*.{json,csv}` |
 | Annex A-3 (107 pp.) | NIA projects, same layout as A-1, plus A-3B (the watershed list, not parsed) | `parse_two_col.py nia`, `map_projects.py` | `annex_a3_nia*.{json,csv}` |
 | Annex A-4 (210 pp.) | DPWH projects (Vol I-C) the Senate changed or renamed: House name, "Revised Project Name", five amounts in pesos | `parse_annex_a4.py`, `map_annex_a4.py` | `annex_a4*.{json,csv}` |
-| Annex A-5 (3 pp.) | TIEZA (₱5M, Pink Mosque) and TPB (₱15M) inserted under BSGC | not parsed; already in Annex A's BSGC rows | |
+| Annex A-5 (3 pp.) | TIEZA (₱5M, Pink Mosque) and TPB (₱15M) inserted under BSGC | `parse_gocc_annex.py` (since 2026-12-27; Annex A has only the agencies' totals) | rows added to `annex_a.json` |
 | Annex B (120 pp.) | Amendments to special and general provisions, by House volume, page and line | `parse_annex_b.py` | `annex_b.json` (186 amendments) |
 
 The deliverable for the four programs is `{dpwh,fmr,nia,hfep}_senate.csv`. It has one row per House bill

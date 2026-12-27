@@ -20,8 +20,19 @@ import argparse
 import glob
 import json
 import os
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def same_words(a: str | None, b: str | None) -> bool | None:
+    """Whether two wordings are the same but for case, punctuation and ñ; None when one is missing."""
+    if not a or not b:
+        return None
+    n = lambda t: re.sub(r"[^a-z0-9]", "", t.lower().replace("ñ", "n"))
+    return n(a) == n(b)
+
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="data/bicam/2027")
 ap.add_argument("--pages", default=os.path.join(HERE, "report-pages-2027.json"))
@@ -75,7 +86,16 @@ for path in sorted(glob.glob(os.path.join(args.out, "d", "*.json"))):
             if x["id"] in relink:
                 rs = relink[x["id"]]
                 seen_relink.add(x["id"])
-                x["gt"] = [r["t"] + (f" — under {r['pap']}" if r.get("pap") else "") for r in rs]
+                # The report's wording, when it is other words than the line's own (a Senate annex line the report
+                # prints the same way gets none).
+                # " — under" the activity (`pap`) and/or the office (`office`) the report prints it under, where they differ.
+                under = lambda r: ", ".join(v for v in (r.get("pap"), r.get("office")) if v)
+                gt = [r["t"] + (f" — under {under(r)}" if under(r) else "") for r in rs
+                      if under(r) or same_words(r["t"], r.get("item_t")) is False]
+                if gt:
+                    x["gt"] = gt
+                else:
+                    x.pop("gt", None)
                 if any(r["kind"] == "split" for r in rs):
                     x["gs"] = len(rs) + 1
                 else:
