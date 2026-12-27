@@ -1011,6 +1011,17 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>27 December 2026</h3>
 <ul>
+  <li><b>The bicam report on the infrastructure pages</b>: <a href="${SITE}/gaa/multi-purpose/nep-vs-house-bill">multi-purpose
+      buildings, NEP to bicam</a> and <a href="${SITE}/gaa/flood-control">flood control</a> add a fourth map and bicam
+      columns in every table; the <a href="${SITE}/gaa/multi-purpose/map">map of every line</a> has a Bicam stage, each
+      line tagged with what the bicam did to it; <a href="${SITE}/gaa/multi-purpose/per-person">per person</a> adds the 2027
+      bicam report (₱898 per person). Multi-purpose buildings: ₱101.20B in 6,271 lines, 577 of them not in the House bill
+      (384 added by the Senate, 193 new in the report), placed the way the map places every line; 133 House bill lines
+      are not in it. Flood control: ₱89.47B in 1,483 lines, the report's Flood Management Program and six House
+      foreign-assisted flood projects it prints under Foreign-Assisted Projects. The Infrastructure menu's DPWH projects now
+      opens with the bicam report's list. New data files: <code>hgab/2027/mpb-years/bicam.json</code> and
+      <code>bicam.csv</code>, <code>hgab/2027/flood-compare/bicam.json</code> and <code>bicam.csv</code>; two budgets in
+      <code>mpb-years/population.json</code>. The API did not change.</li>
   <li><b>Insertions</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and line the NEP had no
       amount for that a later version funds, by where it first appeared: the House bill, the Senate's version or the
       bicameral conference committee report, with a filter for each. In the report: 9,655, ₱344.00B (6,897 first in the

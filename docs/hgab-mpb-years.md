@@ -193,6 +193,27 @@ shows the House bill and the NEP only.
 
 verify:hgab checks the Senate bar and placement row against the sidecar (`verifyMpbSenate`).
 
+## The bicam report (2026-12-27)
+
+The fourth 2027 stage (Jason: "We need our infrastructure pages to now include the bicam values as well"). `loadMpbYears`
+also loads `bicam.json` (`npm run build:infra-bicam`, see `docs/hgab-mpb-compare.md`), applies it (`applyMpbBicam`) and
+adds a bicam budget counted from the lines (`bicamBudgetStat`: 6,271 lines, ₱101.2B; the 133 House bill lines it doesn't
+fund are its "listed at ₱0"). The 577 lines only the bicam has (384 added by the Senate, 193 new in the report) join the
+map with `cls: 'bicam_only'`, placed by the same chain as every line; their titles link to their row in the bicam's DPWH
+list (`lineSource`). Without the file the page shows three stages.
+
+- **2027 stage:** House bill · NEP · Senate · Bicam (`?stage=bicam`). The default stays the House bill. The bicam bar is
+  gold (`--hgab-hy-bicam`, #d9a400).
+- **Tags** (`BicamTag`, beside `SenateTag`, in the bicam's yellow; each opens the line's row in the bicam's DPWH list):
+  on the bicam view every line it funds says what the bicam did ("Same in the bicam", "Restored from House", "New amount
+  in the bicam from ₱…", …, from `MOVE_LABEL`), and a line only it has says where it came from ("Added by the Senate",
+  "New in the bicam report"); on the other views, a line it doesn't fund says "Not in the bicam".
+- On the bicam view a picked place or district lists, under "Not in the bicam", the House bill lines there it doesn't
+  fund (as the Senate view's "Removed by the Senate").
+- The placement table gains a "2027 bicam report" row; the hero leads with the bicam ("…and 6,271 in the 2027 bicam
+  report; the House bill had 5,807, the Senate committee report 4,007"); the CSV of the lines on screen gains `bicam_php`
+  and `bicam_status`. Logged under "Changes to this page" (2026-12-27).
+
 ## Repeats
 
 Jason (2026-11-02): group repeat projects per title and per barangay. Computed in the browser over the lines the
