@@ -1,12 +1,14 @@
 /**
- * `/bicam/2027/insertions` — Insertions in the bicam: every project and item the bicameral conference committee report
- * funds that neither the NEP, the House bill nor the Senate's version has. Jason, 2026-12-27: "Add an overview summary of
- * all insertions. Create a dedicated bicam insertions page not just for DPWH but all the other annexes as well (just add
- * tabs to separate them). Put the link after foreign-assisted projects".
+ * `/bicam/2027/insertions` — Insertions: every project and line the NEP had no amount for that a later version funds, by
+ * where it first appeared (the House bill, the Senate's version, the bicam report) and what became of it in the bicam
+ * report. Jason, 2026-12-27: "Add an overview summary of all insertions. Create a dedicated bicam insertions page not just
+ * for DPWH but all the other annexes as well (just add tabs to separate them). Put the link after foreign-assisted
+ * projects", then "Can we also include insertions not just in the bicam but also was made in the house and senate? We need
+ * to know where it originated. So basically a filter for house, senate, bicam against the NEP".
  *
- * An overview of all of them (by list, by region, the largest, and the two labels counted apart: projects restored from
- * the NEP, and the program pages' "New" amounts), then a tab per project list (DPWH, farm-to-market roads, NIA, HFEP) and
- * one for every other budget item, each with its groups and its project list. The tab is `?view=`.
+ * An overview (where they came from, by list, by region, the largest, and what isn't counted), then a tab per project list
+ * (DPWH, farm-to-market roads, NIA, HFEP) and one for every other budget line, each with its groups and its list. The tab
+ * is `?view=`, the origin filter `?from=` (house, senate, bicam); a tab's "in the report / not / every" choice is its own.
  *
  * Data: `bicam/2027/insertions.json` (scripts/bicam/build_insertions.py, contract in src/lib/bicam-insertions.ts).
  */
@@ -22,9 +24,10 @@ import { pdfHref } from '../lib/bicam';
 import { BICAM_PROGRAM_NAME } from '../lib/bicam-section';
 import { bicamItemPath, bicamProgramList } from '../lib/bicam-programs';
 import {
-  BICAM_INSERTIONS_CSV_NAME, BICAM_INSERTIONS_CSV_PATH, BICAM_INSERTIONS_ROOT, BICAM_INSERTIONS_TITLE, INSERTION_GROUP_LABEL, INSERTION_TABS,
-  INSERTION_TAB_LABEL, loadBicamInsertions,
-  type BicamInsertions as Data, type InsertionRow, type InsertionTab, type InsertionTabSummary, type NamedTally,
+  BICAM_INSERTIONS_CSV_NAME, BICAM_INSERTIONS_CSV_PATH, BICAM_INSERTIONS_ROOT, BICAM_INSERTIONS_TITLE, INSERTION_GROUP_LABEL,
+  INSERTION_ORIGINS, INSERTION_TABS, INSERTION_TAB_LABEL, ORIGIN_LABEL, loadBicamInsertions,
+  type BicamInsertions as Data, type InsertionOrigin, type InsertionTab, type InsertionTabSummary, type OriginTallies, type OriginTally,
+  type Tally,
 } from '../lib/bicam-insertions';
 import '../nep2027.css';
 import '../hgab-fap.css';
@@ -37,114 +40,226 @@ const amt = (n: number) => (n >= 1e9 ? B(n) : M(n));
 const full = (n: number) => `₱${n.toLocaleString('en-PH')}`;
 const count = (n: number) => n.toLocaleString('en-PH');
 const pct = (part: number, whole: number) => `${((part / whole) * 100).toLocaleString('en-PH', { maximumFractionDigits: part / whole < 0.01 ? 2 : 1 })}%`;
-const things = (k: InsertionTab, n: number) => `${count(n)} ${k === 'other' ? 'item' : k === 'hfep' ? 'facilit' : 'project'}${k === 'hfep' ? (n === 1 ? 'y' : 'ies') : n === 1 ? '' : 's'}`;
+const thing = (k: InsertionTab, n: number) => (k === 'other' ? (n === 1 ? 'line' : 'lines') : k === 'hfep' ? (n === 1 ? 'facility' : 'facilities') : n === 1 ? 'project' : 'projects');
+const things = (k: InsertionTab, n: number) => `${count(n)} ${thing(k, n)}`;
 /** What a row's list is called in a sentence. */
-const LIST_NAME: Record<InsertionTab, string> = { ...BICAM_PROGRAM_NAME, other: 'Other budget items' };
+const LIST_NAME: Record<InsertionTab, string> = { ...BICAM_PROGRAM_NAME, other: 'Other budget lines' };
+/** "First in …" as a sentence says it. */
+const FIRST_IN: Record<InsertionOrigin, string> = { house: 'the House bill', senate: 'the Senate’s version', bicam: 'the bicam report' };
 type View = 'overview' | InsertionTab;
+type Show = 'in' | 'out' | 'all';
 
-const field = (r: InsertionRow) => ({
-  id: r[0], tab: r[1], title: r[2], region: r[3], office: r[4], line: r[5], dept: r[6], agency: r[7], bicam: r[8], doc: r[9], page: r[10], exp: r[11],
-});
-type Row = ReturnType<typeof field>;
+type Row = {
+  id: string; tab: InsertionTab; from: InsertionOrigin; status: 'kept' | 'restored' | 'dropped'; title: string; region: string;
+  office: string | null; line: string | null; dept: string; agency: string | null; house: number; senate: number; bicam: number;
+  doc: string; page: number; exp: string | null;
+};
+function decode(d: Data): Row[] {
+  const s = (i: number | null) => (i == null ? null : d.strs[i]);
+  return d.rows.map((r) => ({
+    id: r[0], tab: r[1], from: r[2], status: r[3], title: r[4], region: d.strs[r[5]], office: s(r[6]), line: s(r[7]), dept: d.strs[r[8]],
+    agency: s(r[9]), house: r[10], senate: r[11], bicam: r[12], doc: d.strs[r[13]], page: r[14], exp: r[15],
+  }));
+}
+const inReport = (r: Row) => r.bicam > 0;
+/** A row's amount in a tab's groups: the report's, or for those it leaves out, the version's that inserted them. */
+const valueOf = (show: Show) => (r: Row) => (show === 'out' ? r[r.from] : r.bicam);
+/** An origin's projects the bicam report funds. */
+const funded = (t: OriginTally): Tally => ({ n: t.kept.n + t.restored.n, bicam: t.kept.bicam + t.restored.bicam });
+const fundedAll = (o: OriginTallies, only: InsertionOrigin | null): Tally => (only ? [only] : INSERTION_ORIGINS)
+  .map((k) => funded(o[k])).reduce((a, b) => ({ n: a.n + b.n, bicam: a.bicam + b.bicam }), { n: 0, bicam: 0 });
 
 /** Where a row is, in a line: its office (a DEO, a school division, a campus) or agency, and its region. */
 function where(r: Row, names: Data['dept_names']): string {
   if (r.tab === 'other') {
-    const agency = r.agency && r.agency !== 'Office of the Secretary' ? r.agency : null;
-    return [names[r.dept]?.replace(/^Department of (the )?/, ''), agency, r.office, r.region !== 'Central Office' ? r.region : null].filter(Boolean).join(' · ');
+    const dept = names[r.dept] ?? '';
+    const agency = r.agency && r.agency !== 'Office of the Secretary' && r.agency.toLowerCase() !== dept.toLowerCase() ? r.agency : null;
+    // A regional office names its region already.
+    const region = r.region !== 'Central Office' && r.region !== 'No region given' && !r.office?.startsWith('Regional ') ? r.region : null;
+    return [dept.replace(/^Department of (the )?/, ''), agency, r.office, region].filter(Boolean).join(' · ');
   }
   return [r.office, r.region].filter(Boolean).join(' · ');
 }
 
+const DOC_NAME = (doc: string) => (doc.startsWith('gaa2027-') ? ['Report', 'The bicam report'] : doc.startsWith('hb10858-') ? ['House', 'The House bill'] : ['Senate', 'The Senate’s version']);
 function PageLink({ r }: { r: Row }) {
+  const [short, long] = DOC_NAME(r.doc);
   return (
-    <a className="bci-page" href={pdfHref(r.doc, r.page)} target="_blank" rel="noopener noreferrer" title={`The bicam report, PDF page ${r.page}`}>
-      p.{r.page}
+    <a className="bci-page" href={pdfHref(r.doc, r.page)} target="_blank" rel="noopener noreferrer" title={`${long}, PDF page ${r.page}`}>
+      {short} p.{r.page}
     </a>
   );
 }
 
 /** A bar in a table cell: this row's share of the largest. */
-function Bar({ v, max }: { v: number; max: number }) {
-  return <span className="bci-bar" aria-hidden="true"><i style={{ width: `${Math.max(1.5, (v / max) * 100)}%` }} /></span>;
+function Bar({ v, max, tone }: { v: number; max: number; tone?: InsertionOrigin | null }) {
+  return <span className={`bci-bar${tone ? ` is-${tone}` : ''}`} aria-hidden="true"><i style={{ width: `${Math.max(1.5, (v / max) * 100)}%` }} /></span>;
+}
+/** A bar split by origin: each origin's share of the largest total. */
+function StackBar({ parts, max }: { parts: Partial<Record<InsertionOrigin, number>>; max: number }) {
+  return (
+    <span className="bci-bar bci-stack" aria-hidden="true">
+      {INSERTION_ORIGINS.map((o) => (parts[o] ? <i key={o} className={`is-${o}`} style={{ width: `${(parts[o]! / max) * 100}%` }} /> : null))}
+    </span>
+  );
+}
+function OriginChip({ o }: { o: InsertionOrigin }) {
+  return <span className={`bci-from is-${o}`}>{ORIGIN_LABEL[o]}</span>;
+}
+function Num({ n, v, label }: { n: number; v: number; label: string }) {
+  return n
+    ? <td className="num" data-label={label} title={full(v)}>{count(n)}<small className="bci-cell-amt">{amt(v)}</small></td>
+    : <td className="num" data-label={label}><span className="bci-none">—</span></td>;
+}
+
+/** The origin filter: every insertion, or those first in one version. */
+function OriginFilter({ from, set, counts }: { from: InsertionOrigin | null; set: (o: InsertionOrigin | null) => void; counts: Record<InsertionOrigin | 'all', number> }) {
+  return (
+    <div className="bci-filter" role="group" aria-label="First in">
+      <span className="bci-filter-label">First in</span>
+      <button type="button" aria-pressed={from === null} className={from === null ? 'is-on' : ''} onClick={() => set(null)}>
+        Any version <span className="bci-tab-n">{count(counts.all)}</span>
+      </button>
+      {INSERTION_ORIGINS.map((o) => (
+        <button key={o} type="button" aria-pressed={from === o} className={`is-${o}${from === o ? ' is-on' : ''}`} onClick={() => set(from === o ? null : o)}>
+          <i aria-hidden="true" />{ORIGIN_LABEL[o]} <span className="bci-tab-n">{count(counts[o])}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** A list's row in the overview's "By list" table. */
-function ListRow({ t, max, go }: { t: InsertionTabSummary; max: number; go: (v: View) => void }) {
+function ListRow({ t, origins, max, go }: { t: InsertionTabSummary; origins: readonly InsertionOrigin[]; max: number; go: (v: View) => void }) {
+  const all = fundedAll(t.origins, origins.length === 1 ? origins[0] : null);
   return (
     <tr>
       <td className="name"><button type="button" className="bci-linkbtn" onClick={() => go(t.key)}>{LIST_NAME[t.key]}</button></td>
-      <td className="num" data-label="Projects">{count(t.n)}</td>
-      <td className="num" data-label="Amount" title={full(t.bicam)}>{B(t.bicam, 3)}</td>
-      <td className="bci-bar-td" data-label=""><Bar v={t.bicam} max={max} /></td>
-      <td className="num" data-label="Share of the list">{t.of ? `${pct(t.bicam, t.of.bicam)} of ${B(t.of.bicam)}` : '—'}</td>
+      {origins.map((o) => { const f = funded(t.origins[o]); return <Num key={o} n={f.n} v={f.bicam} label={ORIGIN_LABEL[o]} />; })}
+      {origins.length > 1 && <Num n={all.n} v={all.bicam} label="In the report" />}
+      <td className="bci-bar-td"><StackBar parts={Object.fromEntries(origins.map((o) => [o, funded(t.origins[o]).bicam]))} max={max} /></td>
+      <td className="num" data-label="Share of the list">{t.of ? `${pct(all.bicam, t.of.bicam)} of ${B(t.of.bicam)}` : '—'}</td>
     </tr>
   );
 }
 
-function Overview({ d, rows, go }: { d: Data; rows: Row[]; go: (v: View) => void }) {
+function TotalRow({ name, o, origins }: { name: string; o: OriginTallies; origins: readonly InsertionOrigin[] }) {
+  const all = fundedAll(o, origins.length === 1 ? origins[0] : null);
+  return (
+    <tr className="is-total">
+      <td className="name">{name}</td>
+      {origins.map((k) => { const f = funded(o[k]); return <Num key={k} n={f.n} v={f.bicam} label={ORIGIN_LABEL[k]} />; })}
+      {origins.length > 1 && <Num n={all.n} v={all.bicam} label="In the report" />}
+      <td />
+      <td />
+    </tr>
+  );
+}
+
+function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: InsertionOrigin | null; go: (v: View) => void }) {
+  const origins = from ? [from] : INSERTION_ORIGINS;
   const tab = (k: InsertionTab) => d.tabs.find((t) => t.key === k)!;
   const lists = INSERTION_TABS.filter((k) => k !== 'other').map(tab);
   const other = tab('other');
-  const max = Math.max(...d.tabs.map((t) => t.bicam));
-  const largest = rows.slice().sort((a, b) => b.bicam - a.bicam).slice(0, 15);
+  const max = Math.max(...d.tabs.map((t) => fundedAll(t.origins, from).bicam), 1);
+  const shown = useMemo(() => rows.filter((r) => inReport(r) && (!from || r.from === from)), [rows, from]);
+  const senateRemoved = useMemo(() => rows.filter((r) => r.from === 'house' && r.senate <= 0).length, [rows]);
+  const largest = useMemo(() => shown.slice().sort((a, b) => b.bicam - a.bicam).slice(0, 15), [shown]);
+  const regions = useMemo(() => {
+    const m = new Map<string, { name: string; n: number; bicam: number; tabs: Partial<Record<InsertionTab, Tally>> }>();
+    for (const r of shown) {
+      const g = m.get(r.region) ?? { name: r.region, n: 0, bicam: 0, tabs: {} };
+      g.n += 1; g.bicam += r.bicam;
+      const c = g.tabs[r.tab] ?? { n: 0, bicam: 0 };
+      c.n += 1; c.bicam += r.bicam; g.tabs[r.tab] = c;
+      m.set(r.region, g);
+    }
+    return [...m.values()].sort((a, b) => b.bicam - a.bicam);
+  }, [shown]);
+  const regionMax = Math.max(...regions.map((r) => r.bicam), 1);
   const nb = d.not_counted.put_back_nep;
+  const sn = d.not_counted.senate_nep;
   const na = d.not_counted.new_amount;
-  const dpwh = tab('dpwh');
-  const central = dpwh.groups.find((g) => g.name === 'Central Office');
-  const regionMax = Math.max(...d.regions.map((r) => r.bicam));
+  const ua = d.not_counted.left_out['ua:house'];
+  const listNames = (tabs: Partial<Record<InsertionTab, Tally>>) => INSERTION_TABS.filter((k) => tabs[k]?.n).map((k) => `${INSERTION_TAB_LABEL[k]} ${tabs[k]!.n}`).join(', ');
   return (
     <div role="tabpanel" aria-label="Overview">
-      <ul className="hgab-fa-tiles bco-fa-tiles" aria-label="Key figures">
-        <li className="hgab-fa-tile"><b>{count(d.total.n)}</b><span>Projects and items only in the bicam report</span><small>{B(d.total.bicam)} in all</small></li>
-        <li className="hgab-fa-tile"><b>{count(d.lists.n)}</b><span>In the four project lists</span><small>{B(d.lists.bicam)}: DPWH, farm-to-market roads, NIA, HFEP</small></li>
-        <li className="hgab-fa-tile"><b>{count(dpwh.n)}</b><span>DPWH projects</span><small>{B(dpwh.bicam)}{dpwh.of ? `, ${pct(dpwh.bicam, dpwh.of.bicam)} of DPWH’s ${B(dpwh.of.bicam)}` : ''}</small></li>
-        <li className="hgab-fa-tile"><b>{count(other.n)}</b><span>Other budget items</span><small>{B(other.bicam)} in {other.groups.length} departments</small></li>
-      </ul>
+      <section className="nep-section bci-section" aria-labelledby="bci-origins">
+        <SectionHead
+          headline={<span id="bci-origins">Where they came from</span>}
+          dek={<>
+            Each project or line counts once, in the first version that has an amount for it. The Senate’s version removed {count(senateRemoved)} of the
+            House bill’s; the bicam report restored {count(d.all.house.restored.n)} of them.
+          </>}
+        />
+        <div className="nep-table-wrap">
+          <table className="nep-table bci-table bci-origin-table">
+            <thead>
+              <tr>
+                <th scope="col">First in</th>
+                <th scope="col" className="num">Inserted</th>
+                <th scope="col" className="num">In the bicam report</th>
+                <th scope="col" className="num">Removed by the Senate, restored in the report</th>
+                <th scope="col" className="num">Not in the bicam report</th>
+              </tr>
+            </thead>
+            <tbody>
+              {INSERTION_ORIGINS.map((o) => {
+                const t = d.all[o];
+                const f = funded(t);
+                return (
+                  <tr key={o} className={from && from !== o ? 'is-dim' : ''}>
+                    <td className="name"><OriginChip o={o} /></td>
+                    <td className="num" data-label="Inserted" title={full(t.at)}>{count(t.n)}<small className="bci-cell-amt">{amt(t.at)} in {o === 'bicam' ? 'the report' : 'its version'}</small></td>
+                    <Num n={f.n} v={f.bicam} label="In the bicam report" />
+                    {o === 'house' ? <Num n={t.restored.n} v={t.restored.bicam} label="Removed by the Senate, restored" /> : <td className="num" data-label="Removed by the Senate, restored"><span className="bci-none">—</span></td>}
+                    <td className="num" data-label="Not in the bicam report" title={full(t.dropped.at)}>
+                      {t.dropped.n ? <>{count(t.dropped.n)}<small className="bci-cell-amt">{amt(t.dropped.at)} in its version</small></> : <span className="bci-none">—</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <section className="nep-section bci-section" aria-labelledby="bci-lists">
         <SectionHead
           headline={<span id="bci-lists">By list</span>}
-          dek={<>
-            Each project list’s insertions and their share of that list’s budget in the report.
-            {central && <> {count(central.n)} of the DPWH projects ({B(central.bicam)}, {pct(central.bicam, dpwh.bicam)} of the DPWH amount) are under the Central Office, not a district office.</>}
-          </>}
+          dek={from
+            ? <>First in {FIRST_IN[from]}, in the bicam report: each list’s count and amount, and their share of the list’s budget in the report.</>
+            : <>What the bicam report funds that the NEP didn’t, by where it first appeared, and its share of each list’s budget in the report.</>}
         />
+        <ul className="hgab-fa-key bci-key" aria-hidden="true">
+          {origins.map((o) => <li key={o}><i className={`is-${o}`} />{ORIGIN_LABEL[o]}</li>)}
+        </ul>
         <div className="nep-table-wrap">
           <table className="nep-table bci-table bci-lists">
             <thead>
               <tr>
                 <th scope="col">List</th>
-                <th scope="col" className="num">Projects</th>
-                <th scope="col" className="num">Amount</th>
+                {origins.map((o) => <th key={o} scope="col" className="num">{ORIGIN_LABEL[o]}</th>)}
+                {origins.length > 1 && <th scope="col" className="num">In the report</th>}
                 <th scope="col"><span className="visually-hidden">Bar</span></th>
                 <th scope="col" className="num">Share of the list in the report</th>
               </tr>
             </thead>
             <tbody>
-              {lists.map((t) => <ListRow key={t.key} t={t} max={max} go={go} />)}
-              <tr className="is-total">
-                <td className="name">The four project lists</td>
-                <td className="num" data-label="Projects">{count(d.lists.n)}</td>
-                <td className="num" data-label="Amount" title={full(d.lists.bicam)}>{B(d.lists.bicam, 3)}</td>
-                <td />
-                <td />
-              </tr>
-              <ListRow t={other} max={max} go={go} />
-              <tr className="is-total">
-                <td className="name">All</td>
-                <td className="num" data-label="Items">{count(d.total.n)}</td>
-                <td className="num" data-label="Amount" title={full(d.total.bicam)}>{B(d.total.bicam, 3)}</td>
-                <td />
-                <td />
-              </tr>
+              {lists.map((t) => <ListRow key={t.key} t={t} origins={origins} max={max} go={go} />)}
+              <TotalRow name="The four project lists" o={d.lists} origins={origins} />
+              <ListRow t={other} origins={origins} max={max} go={go} />
+              <TotalRow name="All" o={d.all} origins={origins} />
             </tbody>
           </table>
         </div>
       </section>
 
       <section className="nep-section bci-section" aria-labelledby="bci-regions">
-        <SectionHead headline={<span id="bci-regions">By region</span>} dek="Where the report places them. “Central Office” is budget the report gives the department’s central office, not a region." />
+        <SectionHead
+          headline={<span id="bci-regions">By region</span>}
+          dek={<>{from ? `First in ${FIRST_IN[from]}, in` : 'In'} the bicam report, where the report places them. “Central Office” is budget the report gives a department’s central office, not a region; “No region given” are lines the budget doesn’t place in one, such as state universities’ projects.</>}
+        />
         <div className="nep-table-wrap">
           <table className="nep-table bci-table bci-regions">
             <thead>
@@ -156,15 +271,12 @@ function Overview({ d, rows, go }: { d: Data; rows: Row[]; go: (v: View) => void
               </tr>
             </thead>
             <tbody>
-              {d.regions.map((r) => (
+              {regions.map((r) => (
                 <tr key={r.name}>
                   <td className="name">{r.name}</td>
-                  {INSERTION_TABS.map((k) => {
-                    const c = r.tabs[k];
-                    return <td key={k} className="num" data-label={INSERTION_TAB_LABEL[k]}>{c ? <>{count(c.n)}<small className="bci-cell-amt">{amt(c.bicam)}</small></> : <span className="bci-none">—</span>}</td>;
-                  })}
+                  {INSERTION_TABS.map((k) => { const c = r.tabs[k]; return <Num key={k} n={c?.n ?? 0} v={c?.bicam ?? 0} label={INSERTION_TAB_LABEL[k]} />; })}
                   <td className="num" data-label="All"><b>{count(r.n)}</b><small className="bci-cell-amt">{amt(r.bicam)}</small></td>
-                  <td className="bci-bar-td"><Bar v={r.bicam} max={regionMax} /></td>
+                  <td className="bci-bar-td"><Bar v={r.bicam} max={regionMax} tone={from} /></td>
                 </tr>
               ))}
             </tbody>
@@ -173,20 +285,22 @@ function Overview({ d, rows, go }: { d: Data; rows: Row[]; go: (v: View) => void
       </section>
 
       <section className="nep-section bci-section" aria-labelledby="bci-largest">
-        <SectionHead headline={<span id="bci-largest">The {largest.length} largest</span>} dek="From every list. Each opens in the Browser; each page number opens the report at that page." />
+        <SectionHead
+          headline={<span id="bci-largest">The {largest.length} largest</span>}
+          dek={<>{from ? `First in ${FIRST_IN[from]}, in` : 'In'} the bicam report, from every list. Each opens in the Browser; each page number opens the document at that page.</>}
+        />
         <RowsTable rows={largest} d={d} showList />
       </section>
 
       <section className="nep-section bci-section" aria-labelledby="bci-apart">
-        <SectionHead headline={<span id="bci-apart">Not counted here</span>} dek="Two labels on the program pages that are easy to read as insertions." />
+        <SectionHead headline={<span id="bci-apart">Not counted here</span>} dek="Labels on the program pages that are easy to read as insertions, and what the NEP data can’t be checked against." />
         <div className="bci-apart">
           <div>
-            <h3>Restored from the NEP: {count(nb.n)} projects, {B(nb.bicam)}</h3>
+            <h3>Restored from the NEP: {count(nb.n + sn.n)} projects</h3>
             <p>
-              The NEP had them, the House bill and the Senate’s version didn’t, and the report funds them again
-              ({INSERTION_TABS.filter((k) => k !== 'other' && nb.tabs[k as keyof typeof nb.tabs]?.n).map((k) => `${INSERTION_TAB_LABEL[k]} ${nb.tabs[k as keyof typeof nb.tabs].n}`).join(', ')}).
-              Neither chamber’s version had them; the President’s proposal did.{' '}
-              <Link to={bicamProgramList('dpwh', 'mv', 'put_back_nep')}>The DPWH ones</Link>
+              The NEP had them; the House bill didn’t. The Senate put {count(sn.n)} back ({listNames(sn.tabs)}), and the bicam report funds {count(nb.n)} that
+              neither chamber had ({listNames(nb.tabs)}, {B(nb.bicam)}). The President’s proposal had them, so they aren’t insertions.{' '}
+              <Link to={bicamProgramList('dpwh', 'mv', 'put_back_nep')}>The DPWH ones the bicam restored</Link>
             </p>
           </div>
           <div>
@@ -199,6 +313,15 @@ function Overview({ d, rows, go }: { d: Data; rows: Row[]; go: (v: View) => void
               <Link to={bicamProgramList('dpwh', 'mv', 'new_amount')}>See them</Link>
             </p>
           </div>
+          {ua?.n > 0 && (
+            <div>
+              <h3>Unprogrammed appropriations</h3>
+              <p>
+                Not counted for any version. Our NEP data doesn’t itemize unprogrammed appropriations, so their lines can’t be checked against it.
+                The NEP and the House bill have the same unprogrammed total, {B(ua.house)}.
+              </p>
+            </div>
+          )}
         </div>
       </section>
     </div>
@@ -213,27 +336,37 @@ function RowsTable({ rows, d, showList = false, start = 0 }: { rows: Row[]; d: D
         <thead>
           <tr>
             <th scope="col" className="num">#</th>
-            <th scope="col">{showList ? 'Project or item' : 'Project'}</th>
+            <th scope="col">{showList ? 'Project or line' : 'Name'}</th>
             {showList && <th scope="col">List</th>}
+            <th scope="col">First in</th>
             <th scope="col">Where</th>
             {showLine && <th scope="col">Program line</th>}
+            <th scope="col" className="num">House bill</th>
+            <th scope="col" className="num">Senate</th>
             <th scope="col" className="num bco-col-bicam">Bicam report</th>
             <th scope="col">Page</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.id}>
+            <tr key={r.id} className={r.status === 'dropped' ? 'is-out' : ''}>
               <td className="num bci-n">{start + i + 1}</td>
               <td className="name bci-title">
                 <Link to={bicamItemPath(r.dept, r.id)} title={r.title}>{r.title}</Link>
+                {r.status === 'restored' && <small className="bco-sub bci-status">Removed by the Senate, restored in the report</small>}
+                {r.status === 'dropped' && <small className="bco-sub bci-status">Not in the bicam report</small>}
                 {r.exp && <small className="bco-sub">{r.exp === 'CO' ? 'Capital outlays' : r.exp === 'PS' ? 'Personnel services' : r.exp}</small>}
               </td>
-              {showList && <td data-label="List"><span className={`bci-chip is-${r.tab}`}>{INSERTION_TAB_LABEL[r.tab]}</span></td>}
+              {showList && <td className="bci-list" data-label="List"><span className={`bci-chip is-${r.tab}`}>{INSERTION_TAB_LABEL[r.tab]}</span></td>}
+              <td className="bci-origin" data-label="First in"><OriginChip o={r.from} /></td>
               <td className="bci-where" data-label="Where">{where(r, d.dept_names) || '—'}</td>
               {showLine && <td className="bci-line" data-label="Program line">{r.line ?? '—'}</td>}
-              <td className="num bco-col-bicam" data-label="Bicam report" title={full(r.bicam)}>{amt(r.bicam)}</td>
-              <td data-label="Page"><PageLink r={r} /></td>
+              {(['house', 'senate', 'bicam'] as const).map((c) => (
+                <td key={c} className={`num bci-amt${c === 'bicam' ? ' bco-col-bicam' : ''}`} data-label={ORIGIN_LABEL[c]} title={r[c] ? full(r[c]) : undefined}>
+                  {r[c] ? amt(r[c]) : <span className="bci-none">—</span>}
+                </td>
+              ))}
+              <td className="bci-pg" data-label="Page"><PageLink r={r} /></td>
             </tr>
           ))}
         </tbody>
@@ -242,10 +375,24 @@ function RowsTable({ rows, d, showList = false, start = 0 }: { rows: Row[]; d: D
   );
 }
 
-function GroupTable({ title, unit, rows, total, top = 12 }: { title: string; unit: string; rows: NamedTally[]; total: number; top?: number }) {
+type Group = { name: string; n: number; v: number };
+function groupBy(rows: Row[], key: (r: Row) => string | null, v: (r: Row) => number): Group[] {
+  const m = new Map<string, Group>();
+  for (const r of rows) {
+    const k = key(r);
+    if (!k) continue;
+    const g = m.get(k) ?? { name: k, n: 0, v: 0 };
+    g.n += 1; g.v += v(r);
+    m.set(k, g);
+  }
+  return [...m.values()].sort((a, b) => b.v - a.v || b.n - a.n);
+}
+
+function GroupTable({ title, unit, amount, rows, tone, top = 12 }: { title: string; unit: string; amount: string; rows: Group[]; tone: InsertionOrigin | null; top?: number }) {
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, top);
-  const max = Math.max(...rows.map((r) => r.bicam), 1);
+  const max = Math.max(...rows.map((r) => r.v), 1);
+  const total = rows.reduce((s, r) => s + r.v, 0);
   return (
     <div className="bci-group">
       <table className="nep-table bci-table">
@@ -253,7 +400,7 @@ function GroupTable({ title, unit, rows, total, top = 12 }: { title: string; uni
           <tr>
             <th scope="col">{title}</th>
             <th scope="col" className="num">{unit}</th>
-            <th scope="col" className="num">Amount</th>
+            <th scope="col" className="num">{amount}</th>
             <th scope="col"><span className="visually-hidden">Share</span></th>
           </tr>
         </thead>
@@ -262,8 +409,8 @@ function GroupTable({ title, unit, rows, total, top = 12 }: { title: string; uni
             <tr key={g.name}>
               <td className="name">{g.name}</td>
               <td className="num">{count(g.n)}</td>
-              <td className="num" title={`${full(g.bicam)}, ${pct(g.bicam, total)} of the tab`}>{amt(g.bicam)}</td>
-              <td className="bci-bar-td"><Bar v={g.bicam} max={max} /></td>
+              <td className="num" title={total ? `${full(g.v)}, ${pct(g.v, total)} of the list` : full(g.v)}>{amt(g.v)}</td>
+              <td className="bci-bar-td"><Bar v={g.v} max={max} tone={tone} /></td>
             </tr>
           ))}
         </tbody>
@@ -275,54 +422,117 @@ function GroupTable({ title, unit, rows, total, top = 12 }: { title: string; uni
   );
 }
 
+/** A tab's opening sentence: what the list's insertions are, for the origin filter. */
+function Lede({ t, from }: { t: InsertionTabSummary; from: InsertionOrigin | null }) {
+  const k = t.key;
+  const o = t.origins;
+  const all = fundedAll(o, null);
+  const dropped = INSERTION_ORIGINS.reduce((s, x) => s + o[x].dropped.n, 0);
+  const share = (f: Tally) => (t.of ? <> They are {pct(f.n, t.of.n)} of the {things(k, t.of.n)} the report funds in this list and {pct(f.bicam, t.of.bicam)} of its {B(t.of.bicam)}.</> : null);
+  const caveat = k === 'other' ? <> A line the NEP has no amount for can be budget moved from another heading, not new budget.</> : null;
+  if (!from) {
+    return (
+      <p className="bci-lede">
+        <b>{things(k, all.n)}, {B(all.bicam)},</b> have an amount in the bicam report and none in the NEP: {count(funded(o.house).n)} first in the
+        House bill, {count(funded(o.senate).n)} first in the Senate’s version and {count(o.bicam.n)} first in the bicam report.{share(all)}
+        {dropped > 0 && <> Another {count(dropped)} were in a chamber’s version but aren’t in the report.</>}{caveat}
+      </p>
+    );
+  }
+  const x = o[from];
+  const f = funded(x);
+  if (from === 'bicam') {
+    return (
+      <p className="bci-lede">
+        <b>{things(k, x.n)}, {B(x.at)},</b> are only in the bicam report: neither the NEP, the House bill nor the Senate’s version has them.{share(f)}{caveat}
+        {k !== 'other' && <> <Link to={bicamProgramList(k, 'mv', 'added')}>The same list on the {LIST_NAME[k]} page →</Link></>}
+      </p>
+    );
+  }
+  return (
+    <p className="bci-lede">
+      <b>{things(k, x.n)}</b> were first in {FIRST_IN[from]}, {B(x.at)} there{from === 'senate' ? ': neither the NEP nor the House bill has them' : ', with no NEP amount'}.
+      The bicam report funds {count(f.n)} of them, {B(f.bicam)}{from === 'house' && x.restored.n > 0 && <>, {count(x.restored.n)} of which the Senate had removed</>},
+      and leaves out {count(x.dropped.n)}.{caveat}
+    </p>
+  );
+}
+
 const PAGE = 100;
-function TabView({ t, d, rows }: { t: InsertionTabSummary; d: Data; rows: Row[] }) {
+function TabView({ t, d, rows, from }: { t: InsertionTabSummary; d: Data; rows: Row[]; from: InsertionOrigin | null }) {
   const [q, setQ] = useState('');
   const [region, setRegion] = useState('');
+  const [show, setShow] = useState<Show>('in');
   const [n, setN] = useState(PAGE);
-  const mine = useMemo(() => rows.filter((r) => r.tab === t.key), [rows, t.key]);
+  const mine = useMemo(() => rows.filter((r) => r.tab === t.key && (!from || r.from === from)), [rows, t.key, from]);
+  const byShow = useMemo(() => mine.filter((r) => (show === 'in' ? inReport(r) : show === 'out' ? !inReport(r) : true)), [mine, show]);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return mine.filter((r) => (!region || r.region === region)
+    return byShow.filter((r) => (!region || r.region === region)
       && (!s || `${r.title} ${r.office ?? ''} ${r.region} ${r.line ?? ''} ${r.agency ?? ''} ${d.dept_names[r.dept] ?? ''}`.toLowerCase().includes(s)));
-  }, [mine, q, region, d.dept_names]);
-  const shownTotal = shown.reduce((s, r) => s + r.bicam, 0);
-  // Beside the groups: DPWH's and NIA's program lines; HFEP's regions. Farm-to-market roads are grouped by region already,
-  // and only some other items have a heading above them.
-  const second: { title: string; rows: NamedTally[] } | null = t.key === 'dpwh' || t.key === 'nia'
-    ? { title: 'Program line', rows: t.lines } : t.key === 'hfep' ? { title: 'Region', rows: t.regions } : null;
-  const unit = t.key === 'other' ? 'Items' : t.key === 'hfep' ? 'Facilities' : 'Projects';
-  const isList = t.key !== 'other';
+  }, [byShow, q, region, d.dept_names]);
+  const amountTitle = show === 'out' ? 'In its version' : 'In the report';
+  const shownTotal = shown.reduce((s, r) => s + valueOf(show)(r), 0);
+  const { groups, second } = useMemo(() => {
+    const v = valueOf(show);
+    // Beside the groups: DPWH's and NIA's program lines; HFEP's regions. Farm-to-market roads are grouped by region
+    // already, and only some other lines have a heading above them.
+    return {
+      groups: groupBy(byShow, (r) => (t.key === 'other' ? d.dept_names[r.dept] ?? r.dept : r.office || r.region), v),
+      second: t.key === 'dpwh' || t.key === 'nia'
+        ? { title: 'Program line', rows: groupBy(byShow, (r) => r.line, v) }
+        : t.key === 'hfep' ? { title: 'Region', rows: groupBy(byShow, (r) => r.region, v) } : null,
+    };
+  }, [byShow, show, t.key, d.dept_names]);
+  const regions = useMemo(() => groupBy(mine, (r) => r.region, () => 0).sort((a, b) => b.n - a.n), [mine]);
+  const unit = t.key === 'other' ? 'Lines' : t.key === 'hfep' ? 'Facilities' : 'Projects';
+  const outN = mine.length - mine.filter(inReport).length;
+  const parts = Object.fromEntries(INSERTION_ORIGINS.map((o) => [o, funded(t.origins[o]).bicam]));
+  const partsMax = INSERTION_ORIGINS.reduce((s, o) => s + parts[o], 0) || 1;
   return (
     <div role="tabpanel" aria-label={INSERTION_TAB_LABEL[t.key]}>
-      <p className="bci-lede">
-        <b>{things(t.key, t.n)}, {B(t.bicam)}</b>
-        {t.of
-          ? <> are only in the bicam report: {pct(t.n, t.of.n)} of the {count(t.of.n)} {t.key === 'hfep' ? 'facilities' : 'projects'} the report funds in this list, and {pct(t.bicam, t.of.bicam)} of its {B(t.of.bicam)}.</>
-          : <> in the department budgets outside the four project lists are only in the bicam report: projects, activities and school allocations no version before it had.</>}
-        {isList && <> <Link to={bicamProgramList(t.key as Exclude<InsertionTab, 'other'>, 'mv', 'added')}>The same list on the {LIST_NAME[t.key]} page →</Link></>}
-      </p>
+      <Lede t={t} from={from} />
+      {!from && (
+        <div className="bci-split">
+          <StackBar parts={parts} max={partsMax} />
+          <ul className="hgab-fa-key bci-key">
+            {INSERTION_ORIGINS.map((o) => { const f = funded(t.origins[o]); return f.n ? <li key={o}><i className={`is-${o}`} />{ORIGIN_LABEL[o]}: {count(f.n)}, {B(f.bicam)}</li> : null; })}
+          </ul>
+        </div>
+      )}
 
-      <div className="bci-groups">
-        <GroupTable title={INSERTION_GROUP_LABEL[t.key]} unit={unit} rows={t.groups} total={t.bicam} />
-        {second && second.rows.length > 0 && <GroupTable title={second.title} unit={unit} rows={second.rows} total={t.bicam} />}
-      </div>
+      {groups.length > 0 && (
+        <div className="bci-groups">
+          <GroupTable title={INSERTION_GROUP_LABEL[t.key]} unit={unit} amount={amountTitle} rows={groups} tone={from} />
+          {second && second.rows.length > 0 && <GroupTable title={second.title} unit={unit} amount={amountTitle} rows={second.rows} tone={from} />}
+        </div>
+      )}
 
       <section className="nep-section bci-section" aria-labelledby="bci-list">
-        <SectionHead headline={<span id="bci-list">Every {t.key === 'other' ? 'item' : t.key === 'hfep' ? 'facility' : 'project'}, largest first</span>} dek="Each opens in the Browser, with its headings; each page number opens the report at that page." />
+        <SectionHead
+          headline={<span id="bci-list">Every {thing(t.key, 1)}, largest first</span>}
+          dek="Each opens in the Browser, with its headings; each page number opens the document at that page (the bicam report’s where it funds it)."
+        />
         <div className="bco-fa-tools">
           <input type="search" className="bco-search" placeholder="Search names, offices, places" value={q} onChange={(e) => { setQ(e.target.value); setN(PAGE); }}
             aria-label={`Search the ${INSERTION_TAB_LABEL[t.key]} insertions`} />
-          {t.regions.length > 1 && (
+          {outN > 0 && (
+            <select className="bco-btn" value={show} onChange={(e) => { setShow(e.target.value as Show); setN(PAGE); }} aria-label="In the bicam report">
+              <option value="in">In the bicam report ({count(mine.length - outN)})</option>
+              <option value="out">Not in the bicam report ({count(outN)})</option>
+              <option value="all">Every insertion ({count(mine.length)})</option>
+            </select>
+          )}
+          {regions.length > 1 && (
             <select className="bco-btn" value={region} onChange={(e) => { setRegion(e.target.value); setN(PAGE); }} aria-label="Region">
               <option value="">All regions</option>
-              {t.regions.map((r) => <option key={r.name} value={r.name}>{r.name} ({r.n})</option>)}
+              {regions.map((r) => <option key={r.name} value={r.name}>{r.name} ({r.n})</option>)}
             </select>
           )}
           <a className="bco-btn" href={dataUrl(BICAM_INSERTIONS_CSV_PATH)} download={BICAM_INSERTIONS_CSV_NAME}>Download CSV (every list)</a>
         </div>
         {(q || region) && (
-          <p className="bco-match"><b>{count(shown.length)}</b> of {count(mine.length)} · {amt(shownTotal)}</p>
+          <p className="bco-match"><b>{count(shown.length)}</b> of {count(byShow.length)} · {amt(shownTotal)}</p>
         )}
         {shown.length ? <RowsTable rows={shown.slice(0, n)} d={d} /> : <p className="bci-empty">Nothing matches.</p>}
         {shown.length > n && (
@@ -343,10 +553,16 @@ export default function BicamInsertions() {
     loadBicamInsertions().then((x) => { if (live) setD(x); }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
   }, []);
-  const rows = useMemo(() => (d?.rows ?? []).map(field), [d]);
+  const rows = useMemo(() => (d ? decode(d) : []), [d]);
   const view = (INSERTION_TABS.find((k) => k === params.get('view')) ?? 'overview') as View;
+  const from = INSERTION_ORIGINS.find((o) => o === params.get('from')) ?? null;
+  const set = (patch: Record<string, string | null>) => {
+    const p = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) { if (v) p.set(k, v); else p.delete(k); }
+    setParams(p, { replace: true });
+  };
   const go = (v: View) => {
-    setParams(v === 'overview' ? {} : { view: v }, { replace: true });
+    set({ view: v === 'overview' ? null : v });
     document.getElementById('bci-tabs')?.scrollIntoView({ block: 'nearest' });
   };
 
@@ -354,6 +570,9 @@ export default function BicamInsertions() {
   if (!d) return <BicamLoading what="the insertions" />;
   const crumb = 'Insertions';
   const tab = d.tabs.find((t) => t.key === view);
+  const scope = tab ? tab.origins : d.all;
+  const total = fundedAll(d.all, null);
+  const counts = { all: fundedAll(scope, null).n, house: funded(scope.house).n, senate: funded(scope.senate).n, bicam: funded(scope.bicam).n };
   return (
     <>
       <BicamHeader crumb={crumb} />
@@ -363,17 +582,37 @@ export default function BicamInsertions() {
         title={BICAM_INSERTIONS_TITLE}
         dek={
           <>
-            {count(d.total.n)} projects and items, {B(d.total.bicam)}, are in the bicameral conference committee report but in neither the NEP,
-            the House bill nor the Senate’s version. {count(d.lists.n)} of them, {B(d.lists.bicam)}, are in the four project lists.
+            {count(total.n)} projects and lines in the bicameral conference committee report, {B(total.bicam)}, have no amount in the NEP.{' '}
+            {count(funded(d.all.house).n)} were first in the House bill, {count(funded(d.all.senate).n)} first in the Senate’s version and{' '}
+            {count(d.all.bicam.n)} first in the bicam report.
           </>
         }
-        note={<>An insertion is a difference between two documents, not an accusation and not proof of wrongdoing. Some may be a chamber’s project the report renamed or moved that our matching didn’t find. The report doesn’t say who asked for any of them.</>}
+        note={<>An insertion here is a project or line the NEP has no amount for: a difference between documents, not an accusation and not proof of wrongdoing. A new line can be budget moved from another heading, and some may be a project renamed or moved that our matching didn’t find. None of the documents say who asked for any of them.</>}
       />
       <main className="nep-main hgab-fa-main bci-main">
         <p className="hgab-fa-asof">
           The bicameral conference committee report (ratified 23 December 2026) against the Senate’s third reading, House Bill 10858 and the FY2027
           NEP. Built {d.built_at.slice(0, 10)}.
         </p>
+
+        <ul className="hgab-fa-tiles bco-fa-tiles" aria-label="Key figures">
+          <li className="hgab-fa-tile"><b>{count(total.n)}</b><span>In the bicam report, no NEP amount</span><small>{B(total.bicam)}; {count(fundedAll(d.lists, null).n)} in the four project lists</small></li>
+          {INSERTION_ORIGINS.map((o) => {
+            const t = d.all[o];
+            const f = funded(t);
+            return (
+              <li key={o} className={`hgab-fa-tile bci-tile is-${o}`}>
+                <b>{count(f.n)}</b>
+                <span>First in {FIRST_IN[o]}</span>
+                <small>
+                  {B(f.bicam)} in the report
+                  {o === 'house' && t.restored.n > 0 && <>; {count(t.restored.n)} the Senate had removed</>}
+                  {t.dropped.n > 0 && <>; {count(t.dropped.n)} more left out</>}
+                </small>
+              </li>
+            );
+          })}
+        </ul>
 
         <div className="nep-tabs bci-tabs" role="tablist" aria-label="Insertions by list" id="bci-tabs">
           <button type="button" role="tab" aria-selected={view === 'overview'} className={view === 'overview' ? 'is-active' : ''} onClick={() => go('overview')}>
@@ -383,34 +622,47 @@ export default function BicamInsertions() {
             const t = d.tabs.find((x) => x.key === k)!;
             return (
               <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'is-active' : ''} onClick={() => go(k)}>
-                {INSERTION_TAB_LABEL[k]} <span className="bci-tab-n">{count(t.n)}</span>
+                {INSERTION_TAB_LABEL[k]} <span className="bci-tab-n">{count(fundedAll(t.origins, from).n)}</span>
               </button>
             );
           })}
         </div>
+        <OriginFilter from={from} set={(o) => set({ from: o })} counts={counts} />
 
-        {view === 'overview' || !tab ? <Overview d={d} rows={rows} go={go} /> : <TabView key={tab.key} t={tab} d={d} rows={rows} />}
+        {view === 'overview' || !tab
+          ? <Overview d={d} rows={rows} from={from} go={go} />
+          : <TabView key={`${tab.key}:${from ?? ''}`} t={tab} d={d} rows={rows} from={from} />}
 
         <section className="nep-section bci-section" aria-labelledby="bci-how">
           <SectionHead headline={<span id="bci-how">How we read it</span>} />
           <ul className="sda-how bci-how">
             <li>
-              <b>Only in the bicam report</b> means the report funds it and we found it in neither the NEP, the House bill (third reading) nor the
-              Senate’s version (third reading), by name, office and amount. The program pages label these projects “Bicam report only”.
+              <b>An insertion</b> is a project or line the NEP (the President’s proposal) has no amount for that a later version funds. It counts once,
+              under the first version with an amount for it: the House bill (third reading); else the Senate’s version (third reading); else the bicam
+              report, where the program pages label it “Bicam report only”.
             </li>
             <li>
-              <b>Renamed or moved projects.</b> Where the report prints a chamber’s project in other words, or splits it, we link it to that project,
-              checked against the printed page, and it is not counted here. Some insertions may still be a chamber’s project the report renamed or moved
-              that our matching didn’t find. Each one links its printed page, so it can be checked.
+              <b>In the bicam report</b> means the report funds it. A House insertion the Senate’s version removed and the report funds again is
+              “removed by the Senate, restored in the report”. One the report doesn’t fund is “not in the bicam report”; it shows the amount in its
+              version.
+            </li>
+            <li>
+              <b>Renamed or moved projects.</b> Where a version prints another’s project in other words, or splits it, we link it to that project,
+              checked against the printed page, and it is not counted as an insertion. Some may still be a project renamed or moved that our matching
+              didn’t find. Each one links its printed page, so it can be checked.
             </li>
             <li>
               <b>The four project lists</b> are the ones the report prints project by project: DPWH’s programs and projects (Volume I-C), and the
               farm-to-market roads, the Health Facilities Enhancement Program and the National Irrigation Administration’s projects (Volume I-B).
-              <b> Other items</b> are the rest of the department budgets: lines, projects and allocations (such as a school’s) with no NEP, House or
-              Senate amount.
+              <b> Other lines</b> are the rest of the department budgets: an expense class under a heading (a program, a project, a school’s
+              allocation) with no NEP amount. A new line can be budget moved from another heading, not new budget.
             </li>
             <li>
-              <b>Amounts</b> are the report’s allocations, not spending. Page numbers are the PDF pages of the report’s volumes.
+              <b>Not counted:</b> unprogrammed appropriations (our NEP data doesn’t itemize them), the Senate’s change to an agency’s total that we can’t
+              place on a line, and projects the NEP had that a later version restored.
+            </li>
+            <li>
+              <b>Amounts</b> are allocations, not spending. Page numbers are the PDF pages of each document.
             </li>
           </ul>
           <HgabDetails>
@@ -420,7 +672,8 @@ export default function BicamInsertions() {
             </ul>
             <p>
               <a href={dataUrl(BICAM_INSERTIONS_CSV_PATH)} download={BICAM_INSERTIONS_CSV_NAME}>Download CSV</a>: every insertion, a row each, with its list,
-              place, program line, department and agency, expense class, amount and report page.
+              the version it was first in, whether the bicam report funds it, place, program line, department and agency, expense class, the
+              House, Senate and bicam amounts and a page.
             </p>
           </HgabDetails>
         </section>
