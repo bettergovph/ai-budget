@@ -1,0 +1,9 @@
+{
+ "_": "Senate lines whose id we keep from before a re-parse changed it (build_bicam.py; 2026-12-27). A Senate line's id hashes its Annex A row's place in its department, so when the Senate parse added and moved BSGC rows (the agencies Annex A renumbers \"A.[7]8.\", and the lines of the government-corporation Annexes A-6 and A-7), the National Housing Authority's three lines got new ids; and the Sugar Regulatory Administration's pest-control line, filed until then under the National Tobacco Administration, is the same Senate row. Their ids are in final-2027.json, the edit log and links, so each keeps its old one. `ids`: the id the build computes → the id the line keeps.",
+ "ids": {
+  "s:3d67d9584d": "s:4475f4aa87",
+  "s:529e098c24": "s:95c5e06b39",
+  "s:d2f7f089be": "s:6fd3133bc5",
+  "s:23a3666e1e": "s:328c4ebf70"
+ }
+}

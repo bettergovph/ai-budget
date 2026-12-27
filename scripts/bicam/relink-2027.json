@@ -1,5 +1,5 @@
 {
- "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included.",
+ "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included. `senate_annex` (2026-12-27): report lines the Senate's version has but our Senate parse had missed (an agency renumbered \"A.[7]8.\", and the government-corporation Annexes A-6 and A-7 that Annex A only points to); fixed in scripts/senate-cr (parse_annex_a.py, parse_gocc_annex.py). build_report.py leaves them out: its change report (2026-12-23) predates the Senate lines.",
  "lines": [
   {
    "line": "dpwh:gaa:5947bcb26a",
@@ -679,6 +679,58 @@
    "t": "Construction of Multi Purpose Building (Socio-Civic Center), Banga Pantar, Marantao, Lanao del Sur (124.2265866667°, 7.9614497222°)",
    "item_t": "Construction of Multi Purpose Building, Barangay Banga Pantar, Marantao, Lanao Del Sur",
    "why": "The House bill prints this project as two ₱75,000,000 lines (Barangay Banga Pantar, and Banga Pantar, ~60 m apart) and the House dataset merged them into one ₱150,000,000 line; the report prints both lines again on p.727. Added 2026-12-24: the project was shown cut to ₱75,000,000 and the second line as new in the report."
+  },
+  {
+   "line": "g:be6311da83",
+   "item": "s:328c4ebf70",
+   "kind": "senate_annex",
+   "b": 50000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    649
+   ],
+   "t": "Integrated Pest Control for Red-Striped Soft Scale Insect (RSSI) Infestation and El Nino Mitigation and Response Activities for Sugarcane Industry",
+   "item_t": "Integrated Pest Control for Red-Striped Soft Scale Insect (RSSI) Infestation and El Niño Mitigation and Response Activities for Sugarcane Industry",
+   "why": "The Senate's line (Annex A, 2nd and 3rd reading, page 220: ₱350,000,000 for the Sugar Regulatory Administration, printed \"A.[7]8.\" as the Senate renumbered the agencies after the one it added); our parse had filed it under the National Tobacco Administration, so the bicam's ₱50,000,000 line looked like its own insertion. The report prints \"El Nino\"."
+  },
+  {
+   "line": "g:d54cd89b31",
+   "item": "s:7be7140a7f",
+   "kind": "senate_annex",
+   "b": 300000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    642
+   ],
+   "t": "Construction of National Tobacco Administration Building Brgy. Paligsahan, Quezon City",
+   "item_t": "Construction of National Tobacco Administration Building Brgy. Paligsahan, Quezon City",
+   "why": "The Senate's line: it adds the National Tobacco Administration (Annex A, page 219: ₱300,000,000, \"SEE ANNEX A-6 FOR THE DETAILS\") and Annex A-6 prints this one project; we hadn't read Annex A-6, so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:9a84e4487c",
+   "item": "s:6b8ceb5192",
+   "kind": "senate_annex",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    672
+   ],
+   "t": "Rehabilitation of Pink Mosque, Datu Saudi Ampatuan, Maguindanao del Sur",
+   "item_t": "Rehabilitation of Pink Mosque, Datu Saudi Ampatuan Maguindanao del Sur",
+   "why": "The Senate's line: it adds TIEZA (Annex A, page 223: ₱5,000,000) and Annex A-7 prints this one project; we hadn't read Annex A-7, so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:645ac46ba6",
+   "item": "s:ab11535fd7",
+   "kind": "senate_annex",
+   "b": 15000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    673
+   ],
+   "t": "MARKETING AND PROMOTIONS PROGRAM",
+   "item_t": "MARKETING AND PROMOTIONS PROGRAM",
+   "why": "The Senate's line: it adds the Tourism Promotions Board (Annex A, page 223: ₱15,000,000) and Annex A-7 prints this one program; we hadn't read Annex A-7, so the bicam's line looked like its own insertion."
   }
  ],
  "printed": [

@@ -86,7 +86,10 @@ for x in ITEMS:
                   'new': x['new_in_report'] == 'yes', 'artifact': is_artifact(x)})
 # Report lines that are a project a version already has, in other words or as one of several lines
 # (scripts/bicam/relink-2027.json, 2026-12-23): their amount is that project's, not a new item's (as add_final.py does).
-RELINK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'relink-2027.json')))['lines']
+# `senate_annex` relinks (2026-12-27) are lines our Senate parse had missed; this change report predates them, so their
+# report lines stay new items here.
+RELINK = [r for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'relink-2027.json')))['lines']
+          if r.get('kind') != 'senate_annex']
 by_id = {it['id']: it for it in items}
 for r in RELINK:
     line, orig = by_id.get(r['line']), by_id.get(r['item'])

@@ -953,11 +953,12 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   reading) if it has one (`from: house`), else the Senate's version (third reading, `senate`), else the bicam report
   (`bicam`; the program pages' `added`, "Bicam report only"). `status`: `kept` (the report funds it; for a House
   insertion the Senate had it too), `restored` (a House insertion the Senate removed and the report funds), `dropped`.
-- **Figures** (built 2026-12-27). In the bicam report: 9,655, ₱343,999,173,000 (House 6,897 ₱214,984,396,000, of which
-  3,267 restored; Senate 2,125 ₱107,301,393,000; bicam 633 ₱21,713,384,000). Inserted and left out of the report: House 371
-  (₱9.74B in the House bill), Senate 208 (₱23.07B in the Senate's version). The four lists: House 6,971 (DPWH 6,193, FMR
-  355, NIA 222, HFEP 201: report.json's House insertions), Senate 1,541 (DPWH 1,066, FMR 153, NIA 109, HFEP 213), bicam 600
-  (DPWH 475, FMR 50, NIA 71, HFEP 4). Other lines: House 297, Senate 792 (733 in the report), bicam 33.
+- **Figures** (built 2026-12-27, after "Senate annex lines", below). In the bicam report: 9,655, ₱343,999,173,000 (House
+  6,897 ₱214,984,396,000, of which 3,267 restored; Senate 2,129 ₱107,671,393,000; bicam 629 ₱21,343,384,000). Inserted and
+  left out of the report: House 371 (₱9.74B in the House bill), Senate 207 (₱22.72B in the Senate's version). The four
+  lists: House 6,971 (DPWH 6,193, FMR 355, NIA 222, HFEP 201: report.json's House insertions), Senate 1,541 (DPWH 1,066,
+  FMR 153, NIA 109, HFEP 213), bicam 600 (DPWH 475, FMR 50, NIA 71, HFEP 4). Other lines: House 297, Senate 795 (737 in
+  the report), bicam 29. (First published the same day as Senate 2,125, bicam 633 ₱21,713,384,000, Senate left out 208.)
 - **Senate lines the House bill has no heading for** sit in a node of their own (`k: senate`) after the House line their
   instruction names, labelled with the Senate's heading path run together ("PSS on the National Livestock Program National
   Capital Region (NCR) Central Office"). Their name, office and region come from the label (`LABEL_REGION`,
@@ -1003,3 +1004,33 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   wrongdoing; allocations, not spending; "Others" can be budget moved from another heading. Not in the gallery or on R2;
   publish only after the page is live.
 
+### Senate annex lines (2026-12-27)
+
+A reader: "This item seems to be in the senate record but it got flagged as a bicam insertion. Perhaps because of the ñ
+character?" (`?item=g:be6311da83`, the Sugar Regulatory Administration's ₱50M "Integrated Pest Control for Red-Striped Soft
+Scale Insect (RSSI) Infestation and El Niño Mitigation…"). Not the ñ (`add_gaa.py`'s `norm` folds it): the Senate parse
+had filed the line under the National Tobacco Administration (Annex A's renumbered heading "A.[7]8.") and had never read
+Annexes A-6 and A-7, so four report lines found no Senate line (docs/senate-cr-2027.md, "Renumbered agencies and the
+government corporations' annexes"). After rebuilding the Senate data:
+
+- **`relink-2027.json`**, kind `senate_annex` (4; 56 relinks now): each report line folds into the Senate line it is,
+  with the report's amount, page and wording: `g:be6311da83` → `s:328c4ebf70` (SRA, Senate ₱350M, bicam ₱50M, p. 649),
+  `g:d54cd89b31` → `s:7be7140a7f` (NTA building ₱300M, p. 642), `g:9a84e4487c` → `s:6b8ceb5192` (TIEZA, Pink Mosque ₱5M,
+  p. 672), `g:645ac46ba6` → `s:ab11535fd7` (TPB, Marketing and Promotions ₱15M, p. 673). The old `?item=g:be6311da83`
+  link no longer opens a line; the line is `?item=s:328c4ebf70`.
+- **`senate-ids-2027.json`**: a Senate line's id hashes its row position, so the rows the fix adds shift three National
+  Housing Authority ids; the file maps the new ids back to the published ones (and keeps the RSSI line's).
+- **`build_bicam.py`**: an agency only the Senate has (NTA, TIEZA, TPB) nests its rows section → program → line, as the
+  annexes print them ("PROJECT(S) › Locally-Funded Project(s) › …"), and sits after the last agency of its group with a
+  lower number (NTA after A.2, TIEZA and TPB after H.1), as `add_gaa.py` places the report's; before, at the end.
+- **`add_pages.py`** sets a relinked line's report wording (`gt`) only when it reads differently (case, punctuation and ñ
+  aside).
+- **report.json is not rebuilt** (`report-2027/build_report.py` reads the frozen change report and skips `senate_annex`
+  relinks): it still counts these four as new items (633, ₱21,713,384,000). `build_insertions.py` subtracts them before
+  its check (629, ₱21,343,384,000), by department as well.
+- **Changed**: Budgetary Support to Government Corporations (department total unchanged): NTA's Senate amount ₱300M (was
+  ₱350M), TIEZA ₱5M and TPB ₱15M (were 0), the −₱30M "rest of the Senate's change" line gone; on the insertions page, 4
+  items move from bicam to Senate (Senate 2,129, bicam 629) and one Senate insertion counted as left out (RSSI, ₱350M) is
+  now kept at ₱50M (Senate left out 207, ₱22.72B); the whole-bill leaderboard's SRA line has its Senate ₱350M and the
+  three annex lines are no longer "Bicam report only". Checks: `add_final` 43 departments equal the report, `verify_bicam`
+  1,000/1,000, page links 67,955/67,955.

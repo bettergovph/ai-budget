@@ -245,13 +245,26 @@ other.sort(key=lambda r: -max(r[I['bicam']], r[I['senate']], r[I['house']]))
 
 # The bicam's own: the report summary's new items, in all and (the other lines) by department.
 ni = report['new_items']
+# report.json (2026-12-23) still counts as new the report lines our Senate parse had missed (relink-2027.json
+# `senate_annex`, 2026-12-27): here they are the Senate's lines, so the check takes them out of its counts.
+_here = os.path.dirname(os.path.abspath(__file__))
+_gaa = {x['id']: x for x in json.load(open(os.path.join(_here, 'gaa-2027.json')))['lines']}
+_annex = [r for r in json.load(open(os.path.join(_here, 'relink-2027.json')))['lines'] if r.get('kind') == 'senate_annex']
+ni_n = ni['n'] - len(_annex)
+ni_amount = ni['amount'] - sum(r['b'] for r in _annex)
 bicam_rows = [r for r in rows + other if r[I['from']] == 'bicam']
-assert len(bicam_rows) == ni['n'] and sum(r[I['bicam']] for r in bicam_rows) == ni['amount'], 'bicam against report.json new_items'
+assert len(bicam_rows) == ni_n and sum(r[I['bicam']] for r in bicam_rows) == ni_amount, 'bicam against report.json new_items'
 want_other = defaultdict(lambda: [0, 0])
 for g in ni['groups']:
     if g['type'] == 'line':
         want_other[g['department'].lower()][0] += g['n']
         want_other[g['department'].lower()][1] += g['amount']
+for r in _annex:
+    dname = names[_gaa[r['line']]['dept']].lower()
+    want_other[dname][0] -= 1
+    want_other[dname][1] -= r['b']
+for k in [k for k, v in want_other.items() if v == [0, 0]]:
+    del want_other[k]  # a department whose only new lines in report.json were these
 got_other = defaultdict(lambda: [0, 0])
 for r in other:
     if r[I['from']] == 'bicam':
@@ -261,7 +274,8 @@ assert dict(got_other) == dict(want_other), (dict(got_other), dict(want_other))
 oc = {o: sum(1 for r in other if r[I['from']] == o) for o in ORIGINS}
 checks.append(f'Other lines: {oc["house"]:,} from the House bill, {oc["senate"]:,} from the Senate, {oc["bicam"]} only in the bicam report '
               f'(by department the same as the report summary)')
-checks.append(f'Only in the bicam report, all lists: {ni["n"]:,} items, ₱{ni["amount"]:,} (report.json new_items)')
+checks.append(f'Only in the bicam report, all lists: {ni_n:,} items, ₱{ni_amount:,} (report.json new_items, less the '
+              f'{len(_annex)} Senate annex lines it counted)')
 dept_name = lambda i: title_case(names[i])
 rows += other
 
