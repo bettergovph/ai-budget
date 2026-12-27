@@ -69,6 +69,7 @@
     "build:mpb-population": "tsx scripts/build-mpb-population.ts",
     "build:mpb-documents": "tsx scripts/build-mpb-documents.ts",
     "build:mpb-senate": "tsx scripts/build-mpb-senate.ts",
+    "build:infra-bicam": "bash scripts/infra-bicam/run.sh",
     "build:citizen-reports": "tsx scripts/build-citizen-report-shots.ts",
     "build:og": "tsx scripts/build-og-image.ts",
     "build:hgab-review-howto": "tsx scripts/build-hgab-review-howto.ts",
