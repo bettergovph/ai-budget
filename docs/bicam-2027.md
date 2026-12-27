@@ -939,3 +939,29 @@ Foreign-Assisted Projects; Local Program and National Building Program as Locall
 Foreign-Assisted Projects reads NEP ₱117.7B, House ₱44.7B, Senate ₱70.9B, bicam ₱15.65B, as on the Foreign-assisted page.
 `pap` (activity) and the department files' headings are unchanged. verify_bicam.py's `dpwh-programs` rows now count:
 1,000 of 1,000 checks pass. Backup: `/data/bicam-report-2027/backup/bicam-data-before-programs-20261224/`.
+
+## Insertions (2026-12-27)
+
+`/bicam/2027/insertions` (menu: Insertions, after Foreign-assisted; Jason: "Add an overview summary of all insertions.
+Create a dedicated bicam insertions page not just for DPWH but all the other annexes as well (just add tabs to separate
+them). Put the link after foreign-assisted projects"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam-insertions.ts`,
+`src/bicam-insertions.css`.
+
+- **What counts**: a project or item the bicam report funds that has no NEP, House bill or Senate amount. In the four
+  project lists that is the program pages' `added` ("Bicam report only"); elsewhere, an item in a department's tree
+  (`d/*.json`, `x`, not `u:`/`r:` placeholders) with only a bicam amount.
+- **Figures** (built 2026-12-27): DPWH 475 (₱15,897,453,000; 70 of them, ₱8.80B, under the Central Office), farm-to-market
+  roads 50 (₱1,097,000,000), NIA 71 (₱2,635,800,000), HFEP 4 (₱310,000,000): 600, ₱19,940,253,000. Other items 33
+  (₱1,773,131,000) in 10 departments. All: 633, ₱21,713,384,000, the same as `report.json` `new_items`.
+- **Not counted** (the overview's "Not counted here"): `put_back_nep`, in the NEP only and restored by the bicam (DPWH 38,
+  FMR 1, HFEP 2: 41, ₱1.95B); `new_amount`, projects both chambers had that the bicam gave its own amount. The DPWH page's
+  short label for `new_amount` is "New" (Jason, 2026-12-23), and its 102 DPWH projects (54 below both chambers, 48 above;
+  ₱19.83B against the Senate's ₱76.77B, mostly foreign-assisted cuts) were read as the bicam's insertions.
+- **Caveat on the page**: some insertions may be a chamber's project the report renamed or moved that our matching didn't
+  find (`relink-2027.json` links the ones checked). A rough same-office, same-amount comparison with projects the report
+  dropped suggests a share of the 475 are swaps; not on the page, not relinked.
+- **Build**: `scripts/bicam/build_insertions.py --out data/bicam/2027` (in `run.sh` before `verify_bicam.py`) writes
+  `insertions.json` (totals by list and region, each tab's groups: DEOs, provinces, regions or departments, and program
+  lines; `cols` + `rows`; checks) and `insertions.csv` (a row per item). The build stops if a list's count or amount
+  differs from its `summary.json` `parts.new`, or the total from `report.json` `new_items` (overall and by department for
+  the other items). Upload with `upload:bicam` after the page's code is deployed.

@@ -1009,6 +1009,17 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>27 December 2026</h3>
+<ul>
+  <li><b>Insertions in the bicam</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and item the
+      bicameral conference committee report funds that neither the NEP, the House bill nor the Senate's version has. An
+      overview (by list, by region, the largest), then a tab each for DPWH (475 projects, ₱15.90B), farm-to-market roads
+      (50, ₱1.10B), irrigation (71, ₱2.64B), health facilities (4, ₱0.31B) and other budget items (33, ₱1.77B): 633,
+      ₱21.71B in all. Each item opens in the Browser and links its printed page. Projects restored from the NEP and the
+      DPWH page's "New" amounts (projects both chambers had) are counted apart. Data:
+      <code>bicam/2027/insertions.json</code> and <code>.csv</code>. The API did not change.</li>
+</ul>
+
 <h3>24 December 2026</h3>
 <ul>
   <li><b>Bicam: “restored from House”, and “left out” as the Senate's cuts not restored</b>: on the
