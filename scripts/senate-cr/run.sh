@@ -3,6 +3,8 @@
 # See docs/senate-cr-2027.md. The versions, their PDFs and their printed totals are in versions.py.
 #   run.sh            every version in versions.py, then build_compare.py (versions.json, the multi-version tables)
 #   run.sh r2         one version (its key), then build_compare.py
+# Annex A plus the government-corporation annexes it points to (NTA, TIEZA, TPB; parse_gocc_annex.py) give every
+# line-item amendment outside the project lists.
 # Per version <key>:
 #   WORK/<key>   working outputs (default data/senate-build/2027/<key>, NOT under data/hgab/2027, which upload:hgab publishes)
 #   SITE/<key>   what that version's pages read (default data/senate/2027/<key>; `npm run upload:senate` publishes it)
@@ -31,6 +33,11 @@ build_one() {
   py "$here/parse_summary.py" "$PDF_SUMMARY" "$OUT/general_summary.json"
   echo "== Annex A: line-by-line amendments (Vol I-A, I-B) -> House bill tables"
   py "$here/parse_annex_a.py" "$PDF_ANNEX_A" "$OUT/annex_a.json"
+  # The government-corporation annexes Annex A only points to ("SEE ANNEX A-6 FOR THE DETAILS"): the National Tobacco
+  # Administration's, TIEZA's and the Tourism Promotions Board's lines (parse_gocc_annex.py).
+  gocc=()
+  for f in PDF_NTA PDF_TIEZA; do if [ -n "${!f:-}" ]; then gocc+=("${!f}"); fi; done
+  if [ ${#gocc[@]} -gt 0 ]; then py "$here/parse_gocc_annex.py" "$OUT/annex_a.json" "${gocc[@]}"; fi
   py "$here/check_annex_a.py" "$OUT/annex_a.json" | tail -1
   py "$here/map_annex_a.py" "$OUT/annex_a.json" "$LINES" "$OUT/annex_a_mapped.csv"
   echo "== DPWH projects (Vol I-C)"
