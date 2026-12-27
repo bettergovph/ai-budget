@@ -1,5 +1,5 @@
 {
- "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included. `senate_annex` (2026-12-27): report lines the Senate's version has but our Senate parse had missed (an agency renumbered \"A.[7]8.\", and the government-corporation Annexes A-6 and A-7 that Annex A only points to); fixed in scripts/senate-cr (parse_annex_a.py, parse_gocc_annex.py). build_report.py leaves them out: its change report (2026-12-23) predates the Senate lines.",
+ "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included. `senate_annex` (2026-12-27): report lines the Senate's version has but our Senate parse had missed (an agency renumbered \"A.[7]8.\", and the government-corporation Annexes A-6 and A-7 that Annex A only points to); fixed in scripts/senate-cr (parse_annex_a.py, parse_gocc_annex.py). build_report.py leaves them out: its change report (2026-12-23) predates the Senate lines. 2026-12-27, a fuzzy re-check of the DPWH projects only the report has (Jason: “Fuzzy search to make sure we didn't misclassify”; /data/bicam-report-2027/work/checks/dpwh-added-fuzzy-20261227.csv): 16 more `reworded` lines, 5 of them Senate insertions. `office`, when present, is the office the report prints the line under where it differs from the project's (4 lines); add_pages.py adds it to the wording, and the project keeps its office.",
  "lines": [
   {
    "line": "dpwh:gaa:5947bcb26a",
@@ -731,6 +731,220 @@
    "t": "MARKETING AND PROMOTIONS PROGRAM",
    "item_t": "MARKETING AND PROMOTIONS PROGRAM",
    "why": "The Senate's line: it adds the Tourism Promotions Board (Annex A, page 223: ₱15,000,000) and Annex A-7 prints this one program; we hadn't read Annex A-7, so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "dpwh:gaa:f0a113c193",
+   "item": "dpwh:senate-r2-dpwh-16444",
+   "kind": "reworded",
+   "b": 33000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Basil Br. (B00086LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "BASIL BRIDGE, PANIQUI, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“BASIL BRIDGE, PANIQUI, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:5ff609e259",
+   "item": "dpwh:senate-r2-dpwh-16442",
+   "kind": "reworded",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Balaoang Br. 2 (B00085LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "BALAOANG BRIDGE 2, BALAOANG, PANIQUI, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“BALAOANG BRIDGE 2, BALAOANG, PANIQUI, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:30f8c291d1",
+   "item": "dpwh:senate-r2-dpwh-16443",
+   "kind": "reworded",
+   "b": 22000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Barang Br. (B01369LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "BARANG BRIDGE, PANIQUI, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“BARANG BRIDGE, PANIQUI, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:dbe6e2e7ae",
+   "item": "dpwh:senate-r2-dpwh-16445",
+   "kind": "reworded",
+   "b": 18000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Cadaoang Br. (B01374LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "CADAOANG BRIDGE, CAMILING, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“CADAOANG BRIDGE, CAMILING, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:8f9d7ee9d0",
+   "item": "dpwh:senate-r2-dpwh-16446",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Camiling Br. (B05013LZ) along Romulo H-way",
+   "item_t": "CAMILING BRIDGE, CAMILING, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“CAMILING BRIDGE, CAMILING, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:e6793e6377",
+   "item": "dpwh:house-reading:11935",
+   "kind": "reworded",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    794
+   ],
+   "t": "Rehabilitation of Multi-Purpose Building (Rescue Office Building) at Antonino, Alicia, Isabela (16.787042, 121.698731)",
+   "item_t": "Rehabilitation of Multi-Purpose Building at Antonio, Alicia, Isabela",
+   "why": "The same project in other words (same office and amount; the House bill’s “Antonio” is Barangay Antonino, Alicia); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:14323fe665",
+   "item": "dpwh:house-reading:14223",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    917
+   ],
+   "t": "Construction of Multi-Purpose Building (Learning Center) at Barangay Poblacion, Barotac Nuevo, Iloilo, (10.897961,122.698536)",
+   "item_t": "Construction of Multi-Purpose Building at Barangay Pobloacion, Barotac Nuevo, Iloilo",
+   "why": "The same project in other words (same office and amount; the House bill misspells Poblacion “Pobloacion”); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:71822af646",
+   "item": "dpwh:house-reading:14222",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    917
+   ],
+   "t": "Construction of Multi-Purpose Building (Senior Citizen Center) at Barangay Poblacion, Anilao, Iloilo , (10.979767,122.750666)",
+   "item_t": "Construction of Multi-Purpose Building at Barangay Pobloacion, Anilao, Iloilo",
+   "why": "The same project in other words (same office and amount; the House bill misspells Poblacion “Pobloacion”); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:e93baa03e6",
+   "item": "dpwh:house-reading:5811",
+   "kind": "reworded",
+   "b": 7000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    774
+   ],
+   "t": "Construction of Sitio Dengao Multi-purpose Building, Barangay Ahin, Tinoc, Ifugao, 16.824612, 120.888242",
+   "item_t": "Construction of Sitio Dengao-Barangay Ahin (Tinoc) MPB, Barangay Ahin, Tinoc, Ifugao",
+   "pap": "BIP - Multi-Purpose Buildings/ Facilities to support Social Services",
+   "why": "The same project in other words (same sitio and barangay; the House bill’s “MPB”, ₱5,000,000, under access roads; the report ₱7,000,000 under multi-purpose buildings); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:83aedf2d68",
+   "item": "dpwh:house-reading:5810",
+   "kind": "reworded",
+   "b": 7000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    774
+   ],
+   "t": "Construction of Sitio Cocoy , Barangay Tocucan Multi- Purpose Building, Barangay Tocucan, Tinoc, Ifugao, 16.735878, 120.925457",
+   "item_t": "Construction of Sitio Cocoy-Barangay Tucucan (Tinoc) MPB, Barangay Tucucan, Tinoc, Ifugao",
+   "pap": "BIP - Multi-Purpose Buildings/ Facilities to support Social Services",
+   "why": "The same project in other words (same sitio; the House bill’s “Tucucan” and “MPB”, ₱5,000,000, under access roads; the report ₱7,000,000 under multi-purpose buildings); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:e91de2978c",
+   "item": "dpwh:house-reading:9767",
+   "kind": "reworded",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    461
+   ],
+   "t": "Construction of Road, Diversion Road Sta. 0+000 – Sta. 0+210; Sta. 1+344 – Sta. 1+834, Oroquieta City, Misamis Occidental",
+   "item_t": "Construction of Road, DiversionRoad, Oroquieta City, Misamis Occidental",
+   "why": "The same project in other words (same road, office and amount; the report adds its stations); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:deeb6a80d1",
+   "item": "dpwh:house-reading:8652",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    664
+   ],
+   "t": "Construction of Concrete Road, Logoy Grande, Brgy. Talon-Talon, Zamboanga City, Segment 1: Sta. 0+000 - Sta. 0+160, Segment 2: Sta. 0+000 - Sta. 0+090",
+   "item_t": "Construction of Road at Barangay Talon-Talon Main Rd, Torres Drive, and Logoy Grande, Zamboanga City",
+   "why": "The same project in other words (same office and amount; the House project names Logoy Grande with Talon-Talon Main Rd and Torres Drive, the report Logoy Grande’s two segments; the other Talon-Talon line is kept); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:b1ff8e9b98",
+   "item": "dpwh:house-reading:14129",
+   "kind": "reworded",
+   "b": 30000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    915
+   ],
+   "t": "Construction (Completion) of Multi-Purpose Building, Guimbal Iloilo (10.664527, 122.325960)",
+   "item_t": "Construction (Completion) of Multi-Purpose Building, Guimbal Iloilo (10.673400, 122.314056)",
+   "office": "Iloilo 1st District Engineering Office",
+   "why": "The same project, which the report prints under another office (the same wording and amount; the House bill files it under the Capiz 2nd District Engineering Office, the report under the Iloilo 1st; coordinates about 1.2 km apart). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:c24062bb06",
+   "item": "dpwh:house-reading:3515",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    325
+   ],
+   "t": "Construction of Box Culvert along East Bank Road Open Channel, Pasig City Start: 121.098028, 14.58142143, End: 121.0980888, 14.5812544",
+   "item_t": "Construction of Box Culvert along East Bank Road Open Channel, Pasig City",
+   "office": "Metro Manila 1st District Engineering Office",
+   "why": "The same project, which the report prints under another office (the same wording; the House bill ₱55,000,000 under the Central Office, the report ₱5,000,000 under the Metro Manila 1st District Engineering Office, with coordinates). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:4f3ea1b1d3",
+   "item": "dpwh:house-reading:9858",
+   "kind": "reworded",
+   "b": 150000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    462
+   ],
+   "t": "Construction of Road, (Barangay Colambutan Settlement - Mitugas - Gala Road), Sta. 0+000 - Sta. 1+200 (Section I), Sta. 0+000 - Sta. 0+300 (Section II), Tudela, Misamis Occidental",
+   "item_t": "Construction of Road, (Barangay Mitugas - Gala Road), Sta. 0+000 - Sta. 1+500, Tudela, Misamis Occidental",
+   "office": "Central Office",
+   "why": "The same project, which the report prints under another office (the same road in Tudela, 1.5 km in both; the House bill ₱100,000,000 under the Misamis Occidental 2nd District Engineering Office, the report ₱150,000,000 under the Central Office, from Barangay Colambutan Settlement). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:ca259bb249",
+   "item": "dpwh:house-reading:12420",
+   "kind": "reworded",
+   "b": 20000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    823
+   ],
+   "t": "Construction of Multi-Purpose Building, Barangay Batasan Bata, San Miguel, Bulacan, 15.139207, 120.945125",
+   "item_t": "Construction of Multi-Purpose Building (Evacuation Center), Barangay Batasan Bata, San Miguel, Bulacan, 15.142378, 120.944243",
+   "office": "Bulacan 3rd District Engineering Office",
+   "why": "The same project, which the report prints under another office (Barangay Batasan Bata, San Miguel; the NEP and House bill ₱60,000,000 for an evacuation center under the Central Office, the report ₱20,000,000 under the Bulacan 3rd District Engineering Office; coordinates about 350 m apart). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
   }
  ],
  "printed": [

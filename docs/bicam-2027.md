@@ -953,12 +953,13 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   reading) if it has one (`from: house`), else the Senate's version (third reading, `senate`), else the bicam report
   (`bicam`; the program pages' `added`, "Bicam report only"). `status`: `kept` (the report funds it; for a House
   insertion the Senate had it too), `restored` (a House insertion the Senate removed and the report funds), `dropped`.
-- **Figures** (built 2026-12-27, after "Senate annex lines", below). In the bicam report: 9,655, ₱343,999,173,000 (House
-  6,897 ₱214,984,396,000, of which 3,267 restored; Senate 2,129 ₱107,671,393,000; bicam 629 ₱21,343,384,000). Inserted and
-  left out of the report: House 371 (₱9.74B in the House bill), Senate 207 (₱22.72B in the Senate's version). The four
-  lists: House 6,971 (DPWH 6,193, FMR 355, NIA 222, HFEP 201: report.json's House insertions), Senate 1,541 (DPWH 1,066,
-  FMR 153, NIA 109, HFEP 213), bicam 600 (DPWH 475, FMR 50, NIA 71, HFEP 4). Other lines: House 297, Senate 795 (737 in
-  the report), bicam 29. (First published the same day as Senate 2,125, bicam 633 ₱21,713,384,000, Senate left out 208.)
+- **Figures** (built 2026-12-27, after "Senate annex lines" and "Fuzzy re-check", below). In the bicam report: 9,654,
+  ₱343,979,173,000 (House 6,907 ₱215,333,396,000, of which 3,269 restored; Senate 2,134 ₱107,779,393,000; bicam 613
+  ₱20,866,384,000). Inserted and left out of the report: House 361 (₱9.39B in the House bill), Senate 202 (₱22.61B in the
+  Senate's version). The four lists: House 6,971 (DPWH 6,193, FMR 355, NIA 222, HFEP 201: report.json's House
+  insertions), Senate 1,541 (DPWH 1,066, FMR 153, NIA 109, HFEP 213), bicam 584 (DPWH 459, FMR 50, NIA 71, HFEP 4). Other
+  lines: House 297, Senate 795 (737 in the report), bicam 29. (First published the same day as 9,655: Senate 2,125, bicam
+  633 ₱21,713,384,000, left out House 371 and Senate 208.)
 - **Senate lines the House bill has no heading for** sit in a node of their own (`k: senate`) after the House line their
   instruction names, labelled with the Senate's heading path run together ("PSS on the National Livestock Program National
   Capital Region (NCR) Central Office"). Their name, office and region come from the label (`LABEL_REGION`,
@@ -1025,12 +1026,64 @@ government corporations' annexes"). After rebuilding the Senate data:
   lower number (NTA after A.2, TIEZA and TPB after H.1), as `add_gaa.py` places the report's; before, at the end.
 - **`add_pages.py`** sets a relinked line's report wording (`gt`) only when it reads differently (case, punctuation and ñ
   aside).
-- **report.json is not rebuilt** (`report-2027/build_report.py` reads the frozen change report and skips `senate_annex`
-  relinks): it still counts these four as new items (633, ₱21,713,384,000). `build_insertions.py` subtracts them before
-  its check (629, ₱21,343,384,000), by department as well.
+- **report.json keeps these four as new items**: `report-2027/build_report.py` reads the frozen change report and skips
+  `senate_annex` relinks, so report.json counts them as new (633, ₱21,713,384,000 before the fuzzy re-check; 617 after it,
+  when report.json was rebuilt for those relinks). `build_insertions.py` subtracts them before its check (629,
+  ₱21,343,384,000; 613 after the re-check), by department as well.
 - **Changed**: Budgetary Support to Government Corporations (department total unchanged): NTA's Senate amount ₱300M (was
   ₱350M), TIEZA ₱5M and TPB ₱15M (were 0), the −₱30M "rest of the Senate's change" line gone; on the insertions page, 4
   items move from bicam to Senate (Senate 2,129, bicam 629) and one Senate insertion counted as left out (RSSI, ₱350M) is
   now kept at ₱50M (Senate left out 207, ₱22.72B); the whole-bill leaderboard's SRA line has its Senate ₱350M and the
   three annex lines are no longer "Bicam report only". Checks: `add_final` 43 departments equal the report, `verify_bicam`
   1,000/1,000, page links 67,955/67,955.
+
+### Fuzzy re-check of the report-only DPWH projects (2026-12-27)
+
+Jason: "I want to cross check again the recent bicam additions (bicam only records) here
+/bicam/2027/dpwh?view=projects&mv=added. Fuzzy search to make sure we didn't misclassify", then "okay do them, just log
+them as always". The 12-23 check matched exact words within an office and region. This one (`/data/bicam-report-2027/`
+`work/checks/fuzzy_added.py`, `same_office.py`, `verify_pairs.py` → `dpwh-added-fuzzy-20261227.csv`, top three per line
+in `dpwh-added-fuzzy-top3-20261227.csv`) matched each of the 475 against every NEP, House bill and Senate title (all
+versions: the House parquet's NEP, second and third reading titles, the Senate compare file's CR, 2R and 3R titles),
+nationwide, plus FMR, NIA, HFEP and the other report-only lines: rapidfuzz token-set and token-sort ratios on normalized
+titles (abbreviations expanded: Brgy, Rd, Bldg, MPB, Sta./Sto., ñ), an IDF-weighted share of distinctive words matched at
+ratio ≥ 88 (typos), km posts, stations, coordinates, amount and office. Every candidate was read on the report's page and
+the House bill's or Senate's.
+
+**Relinked** (`relink-2027.json`, `reworded`, 16 lines, ₱477,000,000; 72 relinks now):
+- Five Senate insertions of the Tarlac DEO (Annex A-5 p. 29, in capitals: "CADAOANG BRIDGE, CAMILING, TARLAC"), which
+  the report prints on p. 268 by bridge code ("Cadaoang Br. (B01374LZ) along Paniqui-Camiling-Wawa Rd"): Basil ₱33M,
+  Balaoang 2 ₱25M, Barang ₱22M, Cadaoang ₱18M, Camiling ₱10M (the DEO's ₱108M, all five). Removed → kept.
+- Seven House projects, same office: Rescue Office MPB at Antonino, Alicia (the House bill's "Antonio", ₱25M); Learning
+  Center MPB, Poblacion, Barotac Nuevo and Senior Citizen Center MPB, Poblacion, Anilao (the House bill's "Pobloacion",
+  ₱10M each); Sitio Dengao and Sitio Cocoy MPBs, Tinoc (House "MPB" ₱5M under access roads; the report ₱7M under
+  multi-purpose buildings, `pap`); Oroquieta Diversion Road (₱100M, the report adds stations); Logoy Grande road,
+  Talon-Talon (₱5M; the other Talon-Talon line was already matched).
+- Four the report prints under another office (new field `office`; add_pages.py adds it to the wording, " — under
+  Iloilo 1st District Engineering Office"). The project keeps the House bill's office, so our office figures put the
+  amount where the House bill had it and differ from the report's office lists by these amounts (as the three `pap`
+  lines do for programs): Guimbal MPB completion ₱30M (House Capiz 2nd DEO, report Iloilo 1st; coordinates ~1.2 km
+  apart; Senate removed → restored from House), East Bank Road box culvert, Pasig (House ₱55M Central Office, report ₱5M
+  Metro Manila 1st DEO; restored), Colambutan–Mitugas–Gala Road, Tudela (1.5 km in both; House ₱100M Misamis Occidental
+  2nd DEO, report ₱150M Central Office), Batasan Bata MPB, San Miguel (NEP/House/Senate ₱60M evacuation center at the
+  Central Office, report ₱20M at the Bulacan 3rd DEO; coordinates ~350 m apart; an NEP project, so the insertions total
+  loses one).
+
+**Not relinked**: same office and amount but another barangay or km posts (swaps, e.g. the Cebu 5th DEO's ₱5M road
+concreting lines, Awang–Upi–Lebak and Nueva Ecija–Pangasinan sections); a larger scope (Trigos–Guimad 2.5 km against
+Trigos Purok 3–7, 0.5 km; Mainaga 5 km against the NEP's Mainaga–Sto. Niño section); the 12-23 decisions (Kaybagal,
+Parian–Bucal, Dinalungan, Quezon Eco-Tourism, Oton–Buray). Flagged only: the "intermittent sections" lines along the
+Parañaque River (₱209M) and San Dionisio Creek (₱166.9M), which may combine the House bill's three Parañaque River lines
+(₱109M, ₱97M, ₱95M; the amounts don't add up); the Sitio Cubay covered court, Bingawan (₱4M), printed twice on p. 926
+(one copy is the House project; not on the Double Entries page); the San Andres–Sulpa road, Siruma, a ₱40M DPWH line and
+a ₱20M DA farm-to-market road the bicam restored.
+
+**Effect**: DPWH only in the report 475 → 459 (₱15.90B → ₱15.42B), projects 19,154 → 19,138; moves: removed 225 → 211,
+stays removed 207 → 205, Senate insertions kept 1,062 → 1,067, same 12,410 → 12,415, new amount 102 → 106, restored from
+House 3,333 → 3,335. Insertions page: bicam 629 → 613 (₱21.34B → ₱20.87B), House in the report 6,897 → 6,907 (left out
+371 → 361), Senate 2,129 → 2,134 (left out 207 → 202), in the report 9,655 → 9,654 (₱344.00B → ₱343.98B). Ten district
+office cards: Tarlac, Ifugao 1st, Iloilo 2nd, Isabela 3rd, Zamboanga City 2nd keep their totals (labels only); Misamis
+Occidental 2nd +₱150M, Capiz 2nd +₱30M, Iloilo 1st −₱30M, Bulacan 3rd −₱20M, Metro Manila 1st −₱5M. report.json and
+report-insertions.json were rebuilt (`build_report.py`, which folds the relinks; new items 633 → 617, DPWH 475 → 459;
+before the relinks it reproduced the published file exactly). Built in run.sh's order except `build_report.py` after
+`build_programs.py`. Checks: add_final 43 departments equal; verify_bicam 1,000/1,000; page links 67,955/67,955.

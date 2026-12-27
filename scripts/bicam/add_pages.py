@@ -88,8 +88,10 @@ for path in sorted(glob.glob(os.path.join(args.out, "d", "*.json"))):
                 seen_relink.add(x["id"])
                 # The report's wording, when it is other words than the line's own (a Senate annex line the report
                 # prints the same way gets none).
-                gt = [r["t"] + (f" — under {r['pap']}" if r.get("pap") else "") for r in rs
-                      if r.get("pap") or same_words(r["t"], r.get("item_t")) is False]
+                # " — under" the activity (`pap`) and/or the office (`office`) the report prints it under, where they differ.
+                under = lambda r: ", ".join(v for v in (r.get("pap"), r.get("office")) if v)
+                gt = [r["t"] + (f" — under {under(r)}" if under(r) else "") for r in rs
+                      if under(r) or same_words(r["t"], r.get("item_t")) is False]
                 if gt:
                     x["gt"] = gt
                 else:
