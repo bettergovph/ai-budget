@@ -1013,9 +1013,9 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 <ul>
   <li><b>Insertions</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and line the NEP had no
       amount for that a later version funds, by where it first appeared: the House bill, the Senate's version or the
-      bicameral conference committee report, with a filter for each. In the report: 9,655, ₱344.00B (6,897 first in the
-      House bill, 3,267 of them removed by the Senate and restored; 2,129 first in the Senate's version; 629 first in the
-      bicam report; see the correction below); 371 House and 207 Senate insertions aren't in it. An overview (where they came from, by list, by
+      bicameral conference committee report, with a filter for each. In the report: 9,654, ₱343.98B (6,907 first in the
+      House bill, 3,269 of them removed by the Senate and restored; 2,134 first in the Senate's version; 613 first in the
+      bicam report; see the corrections below); 361 House and 202 Senate insertions aren't in it. An overview (where they came from, by list, by
       region, the largest), then a tab each for DPWH, farm-to-market roads, irrigation, health facilities and other budget
       lines. Each opens in the Browser and links its printed page. Projects restored from the NEP, the DPWH page's "New"
       amounts and unprogrammed appropriations are counted apart. Data: <code>bicam/2027/insertions.json</code> and
@@ -1037,6 +1037,18 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       <code>senate/2027/{cr,r2,r3,compare}</code>, <code>bicam/2027</code> (overview, the department, leaderboard,
       insertions). <code>/api/v1/bicam/2027/departments/budgetary-support-to-government-corporations</code> returns the
       corrected agency amounts; its shape didn't change.</li>
+  <li><b>Correction: 16 DPWH projects “only in the bicam report” are House bill or Senate projects</b>: a second, fuzzy
+      check of the 475 (typos, abbreviations, every office; each candidate checked on the report's, the House bill's and the
+      Senate's pages) found 16 lines (₱477M) the report prints in other words, which now count as that project with the
+      report's wording: five Senate bridge insertions in Tarlac (₱108M; the Senate's list in capitals, the report by bridge
+      code), seven House projects (misspellings such as “Pobloacion” and “Antonio” for Antonino, “MPB”, added stations) and
+      four the report prints under another office, which keep the House bill's office (Guimbal, Colambutan–Mitugas–Gala
+      Road, East Bank Road box culvert, Batasan Bata). <a href="${SITE}/bicam/2027/dpwh?view=projects&amp;mv=added">Only in
+      the report</a>: 459 DPWH projects (₱15.42B), was 475 (₱15.90B); on the <a href="${SITE}/bicam/2027/insertions">insertions
+      page</a>, 613 first in the bicam report (₱20.87B), was 629; 9,654 in the report, was 9,655. The
+      <a href="${SITE}/bicam/2027/leaderboard">leaderboards</a> and <a href="${SITE}/bicam/2027/districts">district pages</a>
+      follow (ten office cards; the DPWH total doesn't change). Data: <code>bicam/2027</code> (the DPWH file and program
+      list, districts, leaderboard, insertions). The API's shape didn't change.</li>
 </ul>
 
 <h3>24 December 2026</h3>

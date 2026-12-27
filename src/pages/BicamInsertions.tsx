@@ -40,6 +40,10 @@ import '../bicam-insertions.css';
 const PAGE_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-27',
+    text: '16 DPWH lines counted as first in the bicam report are House bill or Senate projects the report prints in other words, found by a second, fuzzy check (typos, abbreviations, every office) and checked against the pages. First in the bicam report: 613 (₱20.87B), was 629 (₱21.34B). First in the House bill and in the report: 6,907, was 6,897; House insertions left out: 361, was 371. First in the Senate’s version and in the report: 2,134, was 2,129 (five bridges in Tarlac, ₱108M); Senate insertions left out: 202, was 207. In the report: 9,654 (₱343.98B), was 9,655 (₱344.00B): one of the 16 (Batasan Bata, San Miguel, Bulacan, ₱20M in the bicam) is an NEP project.',
+  },
+  {
+    date: '2026-12-27',
     text: 'Four lines in budgetary support to government corporations that the Senate’s version has were counted as first in the bicam report: the Sugar Regulatory Administration’s pest control (red-striped soft scale insect) and El Niño response for sugarcane, ₱350M in the Senate’s version and ₱50M in the bicam; the National Tobacco Administration’s ₱300M; TIEZA’s ₱5M for the Pink Mosque; and the Tourism Promotions Board’s ₱15M. Our reading of the Senate’s version had filed the first under another agency and had skipped the annex the other three are in. First in the Senate’s version: 2,129 (₱107.67B in the bicam), was 2,125 (₱107.30B). First in the bicam report: 629 (₱21.34B), was 633 (₱21.71B). Senate insertions left out of the bicam: 207 (₱22.72B), was 208 (₱23.07B). The total, 9,655 (₱344.00B), doesn’t change.',
   },
 ];

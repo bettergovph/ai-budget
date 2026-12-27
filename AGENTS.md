@@ -351,8 +351,8 @@ Every amount reconciles with the report's printed totals. Docs: `docs/senate-cr-
   insertion): Annex A renumbers agencies after an inserted one with the House number in brackets ("A.[7]8."), which
   `parse_annex_a.py` now reads; `parse_gocc_annex.py` reads the annexes Annex A gives only totals for (A-6 NTA, A-7
   TIEZA and TPB; A-5 in the committee report) into `annex_a.json`. On the bicam side, `relink-2027.json` `senate_annex`
-  (4 lines), `senate-ids-2027.json` (keeps published Senate line ids whose row position shifted) and `report.json` left
-  frozen (`build_insertions.py` subtracts the 4). Docs: docs/senate-cr-2027.md, "Renumbered agencies and the government
+  (4 lines), `senate-ids-2027.json` (keeps published Senate line ids whose row position shifted); `build_report.py`
+  skips `senate_annex` relinks, so `report.json` still counts the 4 as new and `build_insertions.py` subtracts them. Docs: docs/senate-cr-2027.md, "Renumbered agencies and the government
   corporations' annexes"; docs/bicam-2027.md, "Senate annex lines".
 - **DPWH:** 3,479 projects cut to zero (−₱99.30B), 13 foreign-assisted raised (+₱33.10B), 5,182 renamed.
 - Our House data's Taysan, Batangas MPB row is two printed lines (₱15M + ₱10M); the doc has the details.
@@ -469,10 +469,11 @@ later version funds; it counts once, under the first version with an amount (`fr
 report), with what became of it (`status`: kept, restored = a House insertion the Senate removed and the report funds,
 dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
 Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
-has an "in the bicam report / not / every" select. In the report: 9,655, ₱344.00B (House 6,897 ₱214.98B, 3,267 of them
-restored; Senate 2,129 ₱107.67B; bicam 629 ₱21.34B); left out: House 371, Senate 207 (2,125 / 633 / 208 when first
-published: see the Senate annex lines below). The four lists: House 6,971 (=
-report.json), Senate 1,541 (NEP-less), bicam 600. `scripts/bicam/build_insertions.py` (in `run.sh` before
+has an "in the bicam report / not / every" select. In the report: 9,654, ₱343.98B (House 6,907 ₱215.33B, 3,269 of them
+restored; Senate 2,134 ₱107.78B; bicam 613 ₱20.87B); left out: House 361, Senate 202 (when first published: 9,655, Senate
+2,125, bicam 633, left out 371 and 208; see the Senate annex lines below and docs/bicam-2027.md, "Fuzzy re-check of the
+report-only DPWH projects": 16 more relinks on 2026-12-27, `office` for a line the report prints under another office).
+The four lists: House 6,971 (= report.json), Senate 1,541 (NEP-less), bicam 584. `scripts/bicam/build_insertions.py` (in `run.sh` before
 `verify_bicam.py`) writes `bicam/2027/insertions.{json,csv}` (rows with a string table, `strs`/`str_cols`, ~2.1 MB, ~400 KB
 gzipped). It stops unless: each list's bicam rows = `summary.json` `parts.new`; its House rows = `report.json`
 `insertions.house.all` (and `.removed` for the dropped ones); its Senate rows plus the Senate's restorations of NEP projects
