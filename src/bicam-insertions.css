@@ -1,0 +1,65 @@
+/* Insertions in the bicam (/bicam/2027/insertions, BicamInsertions.tsx): the Foreign-assisted page's tiles and tables
+   (hgab-fap.css, bicam-section.css), the NEP department page's tabs (nep2027.css), and the bicam's amber. */
+.bci-tabs { margin: 8px 0 22px; }
+.bci-tab-n { margin-left: 4px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-mute); }
+.nep-tabs button.is-active .bci-tab-n { color: inherit; }
+
+.bci-section { margin-top: 8px; }
+.bci-table td.name { min-width: 180px; }
+.bci-table tr.is-total td { font-weight: 600; border-top: 2px solid var(--rule); }
+.bci-lists { max-width: 900px; }
+.bci-linkbtn {
+  all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
+}
+.bci-linkbtn:hover { color: var(--ink); }
+
+/* A share bar in a cell, amber as the bicam's column. */
+.bci-bar-td { width: 140px; }
+.bci-bar { display: block; width: 130px; height: 8px; border-radius: 2px; background: var(--paper-2, #f3f1ea); }
+.bci-bar i { display: block; height: 100%; border-radius: 2px; background: var(--bco-bicam, #c98a12); }
+
+.bci-cell-amt { display: block; font-size: 11px; color: var(--ink-3); font-family: var(--font-mono); }
+.bci-none { color: var(--ink-mute); }
+.bci-regions td.num { white-space: nowrap; }
+
+/* The project list. */
+.bci-rows .bci-n { color: var(--ink-mute); font-size: 12px; width: 36px; }
+.bci-rows .bci-title { max-width: 46ch; }
+.bci-rows .bci-where { font-size: 13px; color: var(--ink-2); max-width: 30ch; }
+.bci-rows .bci-line { font-size: 12.5px; color: var(--ink-3); max-width: 26ch; }
+.bci-page { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+.bci-chip {
+  display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; white-space: nowrap;
+  background: var(--paper-2, #f3f1ea); color: var(--ink-2); border: 1px solid var(--rule);
+}
+.bci-chip.is-dpwh { background: #fff3c4; border-color: #ecd58a; }
+
+/* A tab's lede and its two group tables side by side. */
+.bci-lede { max-width: 90ch; margin: 0 0 16px; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+.bci-lede b { color: var(--ink); }
+.bci-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin: 0 0 18px; align-items: start; }
+.bci-group { min-width: 0; overflow-x: auto; }
+.bci-more {
+  margin: 8px 0 0; font: inherit; font-size: 0.85rem; padding: 5px 12px; border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper, #fff); color: var(--ink); cursor: pointer;
+}
+.bci-more:hover { border-color: var(--ink-3); }
+
+/* "Not counted here": two notes side by side. */
+.bci-apart { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; max-width: 1100px; }
+.bci-apart > div { padding: 12px 14px; border: 1px solid var(--rule); border-left: 3px solid var(--ink-3); border-radius: 6px; background: var(--paper, #fff); }
+.bci-apart h3 { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
+.bci-apart p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+
+.bci-how { margin: 0 0 12px; padding-left: 18px; max-width: 80ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.bci-how li { margin-bottom: 6px; }
+.bci-empty { color: var(--ink-3); }
+
+@media (max-width: 720px) {
+  .bci-bar-td, .bci-rows .bci-n { display: none; }
+  .bci-groups { grid-template-columns: 1fr; }
+  .bci-rows .bci-title, .bci-rows .bci-where { max-width: none; }
+}
+
+/* DPWH titles can run to a dozen chainages: three lines, the whole title on hover. */
+.bci-rows .bci-title a { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

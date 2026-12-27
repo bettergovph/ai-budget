@@ -4,9 +4,9 @@
  * the hero, the notice the pages end with, and the House bill → bicam bars of a project list. The sub-nav: Overview,
  * Browser (the line-by-line browser, BicamApp: in the Senate's "Line by line" place), the four project lists' menus
  * (Overview, Projects: their own pages, BicamProgram.tsx, as the Senate's), Foreign-assisted, About, Leaderboards after
- * the Browser (BicamLeaderboard.tsx), and Districts after it (BicamDistricts.tsx, BicamDistrict.tsx); Double Entries
- * after Foreign-assisted (BicamDouble.tsx; Jason, 2026-12-24). Red Flags and Provisions join it as their bicam pages are
- * built.
+ * the Browser (BicamLeaderboard.tsx), and Districts after it (BicamDistricts.tsx, BicamDistrict.tsx); Insertions after
+ * Foreign-assisted (BicamInsertions.tsx; Jason, 2026-12-27), then Double Entries (BicamDouble.tsx; Jason, 2026-12-24).
+ * Red Flags and Provisions join it as their bicam pages are built.
  */
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -21,6 +21,7 @@ import {
 } from '../lib/bicam-section';
 import { BICAM_PROGRAM_VIEWS, bicamProgramPath } from '../lib/bicam-programs';
 import { BICAM_DOUBLE_ROOT } from '../lib/bicam-double';
+import { BICAM_INSERTIONS_ROOT } from '../lib/bicam-insertions';
 import '../hgab.css';
 import '../senate.css';
 import '../bicam-section.css';
@@ -50,10 +51,12 @@ export function BicamHeader({ crumb, compiledMeta, heroBlend = false }: { crumb?
   const districtsOn = path === BICAM_DISTRICTS_ROOT || path.startsWith(`${BICAM_DISTRICTS_ROOT}/`);
   const districtsKey = path === BICAM_DISTRICTS_ROOT ? (BICAM_DISTRICT_VIEWS.find((v) => v.key === view)?.key ?? 'overview') : null;
   const districtItems = BICAM_DISTRICT_VIEWS.map((v) => ({ key: v.key, label: v.label, to: bicamDistrictsHref(v.key) }));
-  // After the programs' menus: Foreign-assisted, then Double Entries (Jason, 2026-12-24: "Move the double entries after
-  // foreign assisted"; it was after the Browser).
+  // After the programs' menus: Foreign-assisted, Insertions (Jason, 2026-12-27: "Put the link after foreign-assisted
+  // projects"), then Double Entries (Jason, 2026-12-24: "Move the double entries after foreign assisted"; it was after the
+  // Browser).
   const tail = [
     { to: BICAM_FAP_ROOT, label: 'Foreign-assisted', on: path === BICAM_FAP_ROOT },
+    { to: BICAM_INSERTIONS_ROOT, label: 'Insertions', on: path === BICAM_INSERTIONS_ROOT },
     { to: BICAM_DOUBLE_ROOT, label: 'Double Entries', on: path === BICAM_DOUBLE_ROOT },
   ];
   const aboutKey = BICAM_ABOUT.find((a) => path === a.to)?.key ?? null;

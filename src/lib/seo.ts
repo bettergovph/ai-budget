@@ -214,6 +214,15 @@ export function pageMeta(pathname: string): PageMeta {
         "and the printed page of every line.",
     };
   }
+  if (p === "/bicam/2027/insertions") {
+    return {
+      title: `Insertions in the 2027 bicam report · ${SITE}`,
+      description:
+        "Every project and budget item the FY 2027 bicameral conference committee report funds that neither the NEP, the House bill nor the " +
+        "Senate's version has: DPWH, farm-to-market roads, irrigation, health facilities and other items, by list, region and office, " +
+        "with the printed page of each.",
+    };
+  }
   if (p === "/bicam/2027/foreign-assisted") {
     return {
       title: `Foreign-assisted projects in the 2027 bicam report · ${SITE}`,
