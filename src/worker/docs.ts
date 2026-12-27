@@ -1011,13 +1011,15 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>27 December 2026</h3>
 <ul>
-  <li><b>Insertions in the bicam</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and item the
-      bicameral conference committee report funds that neither the NEP, the House bill nor the Senate's version has. An
-      overview (by list, by region, the largest), then a tab each for DPWH (475 projects, ₱15.90B), farm-to-market roads
-      (50, ₱1.10B), irrigation (71, ₱2.64B), health facilities (4, ₱0.31B) and other budget items (33, ₱1.77B): 633,
-      ₱21.71B in all. Each item opens in the Browser and links its printed page. Projects restored from the NEP and the
-      DPWH page's "New" amounts (projects both chambers had) are counted apart. Data:
-      <code>bicam/2027/insertions.json</code> and <code>.csv</code>. The API did not change.</li>
+  <li><b>Insertions</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and line the NEP had no
+      amount for that a later version funds, by where it first appeared: the House bill, the Senate's version or the
+      bicameral conference committee report, with a filter for each. In the report: 9,655, ₱344.00B (6,897 first in the
+      House bill, 3,267 of them removed by the Senate and restored; 2,125 first in the Senate's version; 633 first in the
+      bicam report); 371 House and 208 Senate insertions aren't in it. An overview (where they came from, by list, by
+      region, the largest), then a tab each for DPWH, farm-to-market roads, irrigation, health facilities and other budget
+      lines. Each opens in the Browser and links its printed page. Projects restored from the NEP, the DPWH page's "New"
+      amounts and unprogrammed appropriations are counted apart. Data: <code>bicam/2027/insertions.json</code> and
+      <code>.csv</code>. The API did not change.</li>
 </ul>
 
 <h3>24 December 2026</h3>

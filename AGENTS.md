@@ -454,17 +454,28 @@ the bicam: still / redoubled ("Double again") / bicam_new / named_apart / bicam_
 the Senate page's result. Output `bicam/2027/double-appropriations.{json,csv}`: 55 of 125 pairs double in the bicam
 (₱2.86B; Senate version 33), 30 of them pairs the Senate had fixed, each cut line put back at its House amount.
 **Insertions** (2026-12-27, Jason: "Create a dedicated bicam insertions page not just for DPWH but all the other annexes as
-well (just add tabs to separate them)"; menu item after Foreign-assisted): `/bicam/2027/insertions` (`src/pages/BicamInsertions.tsx`,
-`src/lib/bicam-insertions.ts`, `src/bicam-insertions.css`), tabs by `?view=`: Overview (by list, by region, the 15
-largest, "Not counted here"), DPWH, Farm-to-market roads, Irrigation (NIA), Health facilities, Other items.
-`scripts/bicam/build_insertions.py` (in `run.sh` before `verify_bicam.py`) writes `bicam/2027/insertions.{json,csv}`: the four
-lists' `added` rows from `programs/<k>/projects.parquet` (the program pages' "Bicam report only"; DPWH 475 ₱15.90B, FMR 50
-₱1.10B, NIA 71 ₱2.64B, HFEP 4 ₱0.31B = 600, ₱19.94B) and the other department items with no NEP, House or Senate amount
-(`d/*.json` `x` items, 33, ₱1.77B: DOTr airports, DepEd schools…); 633, ₱21.71B in all. It stops if a list disagrees with
-its `summary.json` `parts.new` or the whole with `report.json` `new_items`. Not counted: `put_back_nep` (restored from the
-NEP, 41) and `new_amount` (both chambers had it, the bicam's own amount; the DPWH page's short label "New", 102 DPWH
-projects: 54 below both chambers, 48 above). Readers took the 102 for the bicam's insertions (2026-12-27); the page says why
-it isn't. Docs: `docs/bicam-2027.md`, "Insertions".
+well (just add tabs to separate them)", then "Can we also include insertions not just in the bicam but also was made in the
+house and senate? We need to know where it originated. So basically a filter for house, senate, bicam against the NEP"; menu
+item after Foreign-assisted): `/bicam/2027/insertions` (`src/pages/BicamInsertions.tsx`, `src/lib/bicam-insertions.ts`,
+`src/bicam-insertions.css`). An insertion is a project of the four lists, or a department line, with no NEP amount that a
+later version funds; it counts once, under the first version with an amount (`from`: House bill, else Senate, else bicam
+report), with what became of it (`status`: kept, restored = a House insertion the Senate removed and the report funds,
+dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
+Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
+has an "in the bicam report / not / every" select. In the report: 9,655, ₱344.00B (House 6,897 ₱214.98B, 3,267 of them
+restored; Senate 2,125 ₱107.30B; bicam 633 ₱21.71B); left out: House 371, Senate 208. The four lists: House 6,971 (=
+report.json), Senate 1,541 (NEP-less), bicam 600. `scripts/bicam/build_insertions.py` (in `run.sh` before
+`verify_bicam.py`) writes `bicam/2027/insertions.{json,csv}` (rows with a string table, `strs`/`str_cols`, ~2.1 MB, ~400 KB
+gzipped). It stops unless: each list's bicam rows = `summary.json` `parts.new`; its House rows = `report.json`
+`insertions.house.all` (and `.removed` for the dropped ones); its Senate rows plus the Senate's restorations of NEP projects
+= `insertions.senate.all`; bicam rows = `new_items` (by department for the other lines). One known lag: report.json still
+gives Taysan's ₱10M (`house-reading:12949`) to the NEP line `stage:17422` (it predates the 2026-12-24 correction), so the
+DPWH House check allows exactly ₱10M (`REPORT_JSON_LAG`). Other lines: `d/*.json` `x` lines with `o` house/senate/gaa; a
+Senate line in a node of its own (`k: senate`) takes its name, office and region from its label, not its position. Not
+counted: unprogrammed appropriations (NEP data doesn't itemize them), `r:` "Rest of the Senate's change", `u:`, the
+Senate's (109) and the bicam's (41, `put_back_nep`) restorations of NEP projects, and `new_amount` (the DPWH page's "New",
+102). Readers took the 102 for the bicam's insertions (2026-12-27); the page says why it isn't. Docs:
+`docs/bicam-2027.md`, "Insertions".
 **Quality checks** (2026-12-24, Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what
 we used to do before"): `scripts/bicam/verify_bicam.py` (last step of `run.sh`; fails the build on a total or consistency
 check) reads the report's PDFs again (pdftotext; `--src`, `BICAM_REPORT_SRC`, `/data/bicam-report-2027/src`, else R2; text
