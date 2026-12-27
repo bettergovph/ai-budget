@@ -326,10 +326,10 @@ export function pageMeta(pathname: string): PageMeta {
   }
   if (p === MPB_POPULATION_ROOT) {
     return {
-      title: `Multi-Purpose Buildings per Person — by Region, Province and Town, FY2015 to the 2027 House Bill · ${SITE}`,
+      title: `Multi-Purpose Buildings per Person — by Region, Province and Town, FY2015 to the 2027 Bicam Report · ${SITE}`,
       description:
-        "Every multi-purpose building line in the budget against the 2024 census population of its region, province, or " +
-        "city and municipality: budget per person and lines per 100,000 people, FY2015 GAA to the 2027 House bill.",
+        "Every multi-purpose building line in the budget against the census population of its region, province, or " +
+        "city and municipality: budget per person and lines per 100,000 people, FY2015 GAA to the 2027 bicam report.",
     };
   }
   if (p === `${INDICATORS_ROOT}/budget-by-region`) {
@@ -635,14 +635,14 @@ export function pageMeta(pathname: string): PageMeta {
         "and a request for the documents behind them. Download as PDF to sign or as text to edit.",
     };
   }
-  // Multi-purpose buildings, the 2027 NEP, House bill and Senate committee report side by side.
+  // Multi-purpose buildings, the 2027 NEP, House bill, Senate committee report and bicam report side by side.
   if (p === MPB_COMPARE_ROOT) {
     return {
-      title: `Multi-Purpose Buildings in the 2027 Budget: the NEP, the House Bill and the Senate, Side by Side · ${SITE}`,
+      title: `Multi-Purpose Buildings in the 2027 Budget: the NEP, the House Bill, the Senate and the Bicam, Side by Side · ${SITE}`,
       description:
-        "Every DPWH multi-purpose building line in the FY 2027 NEP, House Bill 10858 (third reading) and the Senate committee " +
-        "report on it, side by side on three maps, one dot per line: the amounts, the lines the House added, the lines the " +
-        "Senate cuts, and the figures by region.",
+        "Every DPWH multi-purpose building line in the FY 2027 NEP, House Bill 10858 (third reading), the Senate committee " +
+        "report and the bicameral conference committee report, side by side on four maps, one dot per line: the amounts, " +
+        "the lines the House added, the lines the Senate cuts, what the bicam kept and added, and the figures by region.",
     };
   }
   // Flood control in 2025, 2026 and 2027, side by side.
@@ -650,9 +650,9 @@ export function pageMeta(pathname: string): PageMeta {
     return {
       title: `Flood Control Projects Are Back: DPWH Flood Control in 2025, 2026 and 2027 · ${SITE}`,
       description:
-        "Every DPWH flood control line in the FY 2025 and FY 2026 budgets, the FY 2027 NEP and House Bill 10858 (third " +
-        "reading), on three maps, one dot per line: ₱346.6 billion in 2025, ₱4.8 billion in 2026, and 2027's NEP and " +
-        "House bill on one map, with the lines the House bill added and the NEP lines it left out, by region.",
+        "Every DPWH flood control line in the FY 2025 and FY 2026 budgets, the FY 2027 NEP, House Bill 10858 (third " +
+        "reading) and the bicameral conference committee report, on four maps, one dot per line: ₱346.6 billion in 2025, " +
+        "₱4.8 billion in 2026, 2027's NEP and House bill on one map, and the bicam report, by region.",
     };
   }
   // Roads and bridges (GAA section): every line, FY2015 GAA to the FY2027 House bill, and its leaderboards.
@@ -673,12 +673,12 @@ export function pageMeta(pathname: string): PageMeta {
         "place each title names, with lengths from the stations titles print. Search, filter and download every line.",
     };
   }
-  // Multi-purpose buildings map: every line, FY2015 GAA to the FY2027 House bill.
+  // Multi-purpose buildings map: every line, FY2015 GAA to the FY2027 bicam report.
   if (p === MPB_MAP_ROOT) {
     return {
       title: `${MPB_MAP_TITLE}, FY 2015–2027: Every DPWH Multi-Purpose Building Line on One Map · ${SITE}`,
       description:
-        "Every DPWH multi-purpose building line in the FY 2015 to FY 2026 enacted budgets, the FY 2027 NEP and the House bill, " +
+        "Every DPWH multi-purpose building line in the FY 2015 to FY 2026 enacted budgets, the FY 2027 NEP, House bill, Senate committee report and bicam report, " +
         "on one map: GPS published in project titles, the barangay, town or province each title names, and each legislative " +
         "district's amount by year. Search, filter and download every line.",
     };
