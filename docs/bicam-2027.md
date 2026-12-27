@@ -987,4 +987,19 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   (`house-reading:12949`, "Corrections (2026-12-24)") is still the NEP line `stage:17422` put back there (NEP put backs 39
   there, 38 on the program page; DPWH House insertions' bicam amount ₱10M lower). The check allows exactly that
   (`REPORT_JSON_LAG`). Upload with `upload:bicam` after the page's code is deployed.
+- **Carousel** (2026-12-27, Jason: "I want to create a series of carousal images about these insertions per house,
+  senate, bicam. Their count and their amount, then a total summary. DPWH, FTM, Irrigation, Health Facilities, Others.
+  Then per region", "I want to use the bettergov blue this time as the background"). `npm run
+  build:bicam-poster-insertions [-- --slides=house,senate,bicam,summary --as-of=YYYY-MM-DD]` →
+  `data/bicam/campaign/bicam-insertions-<i>of9-<slide>-1080x1350.png` (2×), outside `upload:bicam`. Planned nine: 1
+  cover, 2 House, 3 Senate, 4 bicam (count and amount in the bicam report, by list, with the version's share of all
+  insertions and a note: House 3,267 restored and 371 left out; Senate 208 left out, 101 of them irrigation; bicam: "Bicam
+  report only", may be a renamed or moved project), 5 summary (lists × versions, what isn't counted), 6 by region, 7
+  restored by the bicam, 8 left out, 9 how to read it. Drawn: 2–5, in review. All text white on BetterGov blue (Jason:
+  "The blue text is hard to read"); the version tones (House sky, Senate lilac, bicam amber) only on bars and tags. The
+  build stops if the rows disagree with `insertions.json`'s tallies, the disclaimer ends inside the 60 px bottom margin
+  (Jason: "The disclaimer is too close at the end of the image"), the title, the line under it or the address wraps, or
+  an amount overflows its cell. The disclaimer: independent and unofficial; not an accusation and not proof of
+  wrongdoing; allocations, not spending; "Others" can be budget moved from another heading. Not in the gallery or on R2;
+  publish only after the page is live.
 

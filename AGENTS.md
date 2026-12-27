@@ -474,7 +474,12 @@ DPWH House check allows exactly ₱10M (`REPORT_JSON_LAG`). Other lines: `d/*.js
 Senate line in a node of its own (`k: senate`) takes its name, office and region from its label, not its position. Not
 counted: unprogrammed appropriations (NEP data doesn't itemize them), `r:` "Rest of the Senate's change", `u:`, the
 Senate's (109) and the bicam's (41, `put_back_nep`) restorations of NEP projects, and `new_amount` (the DPWH page's "New",
-102). Readers took the 102 for the bicam's insertions (2026-12-27); the page says why it isn't. Docs:
+102). Readers took the 102 for the bicam's insertions (2026-12-27); the page says why it isn't. Carousel (2026-12-27, in
+review, not in the gallery or on R2): `npm run build:bicam-poster-insertions` renders slides 2–5 of a planned nine (House,
+Senate, bicam: count and amount by list; the summary, lists × versions) on BetterGov blue, 1080×1350 at 2×, into
+`data/bicam/campaign/` (outside `upload:bicam`), from `insertions.json`. The build stops if the rows disagree with the
+file's tallies, the disclaimer runs into the 60 px bottom margin, or the title, the line under it or the address wraps.
+Still to draw: cover, by region, restored, left out, how to read it. Publish only after the page is live. Docs:
 `docs/bicam-2027.md`, "Insertions".
 **Quality checks** (2026-12-24, Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what
 we used to do before"): `scripts/bicam/verify_bicam.py` (last step of `run.sh`; fails the build on a total or consistency
