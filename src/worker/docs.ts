@@ -1009,6 +1009,19 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>28 December 2026</h3>
+<ul>
+  <li><b>Bicam DPWH department page, corrected</b>: on <a href="${SITE}/bicam/2027/d/department-of-public-works-and-highways">the
+      department page</a> (and <code>d/department-of-public-works-and-highways.json</code>), DPWH's projects now sit under
+      the headings the bicameral conference committee report prints them under: its seven programs (Foreign-Assisted
+      Projects one of them), then activity, region and office, with Central Office projects under National Capital Region
+      as the report prints them. Multi-Purpose Buildings/Facilities to support Social Services: ₱98,714,674,000, the
+      report's figure, was ₱83,546,744,000 plus ₱14,757,930,000 under a second, all-capitals Convergence and Special
+      Support Program heading; Network Development ₱100.98B, was ₱113.75B. Every program equals the report's Volume I-C
+      total and every activity, region and office equals Volume I-B's. Project amounts, the DPWH total, the
+      <a href="${SITE}/bicam/2027/dpwh">DPWH list</a>, districts and leaderboards don't change.</li>
+</ul>
+
 <h3>27 December 2026</h3>
 <ul>
   <li><b>Insertions</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and line the NEP had no
