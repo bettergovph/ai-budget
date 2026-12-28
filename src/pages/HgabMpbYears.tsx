@@ -34,6 +34,8 @@ import { SenateReviewBanner } from '../components/SenateBits';
 import { senateRecordPath } from '../lib/senate';
 import { MOVE_LABEL, MOVE_TITLE } from '../lib/bicam';
 import { PROGRAM_DEPT, bicamItemPath } from '../lib/bicam-programs';
+import { bicamDistrictPath } from '../lib/bicam-districts';
+import { SENATE_DISTRICTS_ROOT } from '../lib/senate-districts';
 import DpwhContractLink from '../components/DpwhContractLink';
 import {
   BICAM_ORIGIN_LABEL, CLASS_LABELS, FLAG_TEXT, LEVEL_LABELS, LEVEL_SHORT, MPB_CSV_NAME, MPB_MAP_TITLE, MPB_YEARS, NO_FILTERS, PAP_RULE_FROM,
@@ -177,7 +179,13 @@ interface View {
 }
 type ViewPatch = Omit<Partial<View>, 'f'> & { f?: Partial<MpbFilters> };
 
-function readView(p: URLSearchParams, data: MpbData | null): View {
+/**
+ * The 2027 stage the page opens on: the bicam report's, the newest stage (Jason, 2026-12-28: "it should default to the
+ * bicam now"), else the House bill's when the bicam's sidecar is not there. A link that wants another stage says so.
+ */
+const defaultStage = (summary: MpbSummary): Stage2027 => (summary.budgets.some((b) => b.key === 'bicam-2027') ? 'bicam' : 'house');
+
+function readView(p: URLSearchParams, data: MpbData | null, fallback: Stage2027 = 'house'): View {
   const ys = (p.get('years') ?? '').split(',').map(Number).filter((y) => (MPB_YEARS as readonly number[]).includes(y));
   const district = data && p.get('district') ? data.districtIndex.get(p.get('district')!) ?? -1 : -1;
   const placeKey = p.get('place');
@@ -189,7 +197,7 @@ function readView(p: URLSearchParams, data: MpbData | null): View {
   const sort = p.get('sort') as MpbSort | null;
   return {
     years: new Set(ys.length ? ys : MPB_YEARS),
-    stage: (['nep', 'senate', 'bicam'] as const).find((x) => x === p.get('stage')) ?? 'house',
+    stage: (['house', 'nep', 'senate', 'bicam'] as const).find((x) => x === p.get('stage') && (x !== 'bicam' || fallback === 'bicam')) ?? fallback,
     f: {
       q: p.get('q') ?? '',
       region: region && REGION_ORDER.includes(region) ? region : '',
@@ -204,10 +212,10 @@ function readView(p: URLSearchParams, data: MpbData | null): View {
   };
 }
 
-function writeView(v: View, data: MpbData): URLSearchParams {
+function writeView(v: View, data: MpbData, fallback: Stage2027 = 'house'): URLSearchParams {
   const p = new URLSearchParams();
   if (v.years.size !== MPB_YEARS.length) p.set('years', [...v.years].sort().join(','));
-  if (v.stage !== 'house') p.set('stage', v.stage);
+  if (v.stage !== fallback) p.set('stage', v.stage);
   if (v.f.q) p.set('q', v.f.q);
   if (v.f.region) p.set('region', v.f.region);
   if (v.f.placed) p.set('placed', v.f.placed);
@@ -244,14 +252,15 @@ function Loaded({ data, summary, districts, contracts }: {
 }) {
   // The view lives in state (so quick clicks build on each other) and is mirrored into the URL for sharing.
   const [params, setParams] = useSearchParams();
-  const [view, setViewState] = useState<View>(() => readView(params, data));
+  const fallback = defaultStage(summary);
+  const [view, setViewState] = useState<View>(() => readView(params, data, fallback));
   const setView = useCallback((next: ViewPatch) => {
     setViewState((cur) => ({ ...cur, ...next, f: { ...cur.f, ...(next.f ?? {}) } }));
   }, []);
   useEffect(() => {
-    const next = writeView(view, data);
+    const next = writeView(view, data, fallback);
     if (next.toString() !== new URLSearchParams(window.location.search).toString()) setParams(next, { replace: true });
-  }, [view, data, setParams]);
+  }, [view, data, fallback, setParams]);
 
   // The search box commits after a pause. What is typed belongs to the committed search it started from, so
   // "Clear filters" empties the box instead of the box putting its old text back.
@@ -590,6 +599,10 @@ function MapKey({ breaks, lines, marks }: { breaks: number[]; lines: number; mar
 // What was clicked
 // ---------------------------------------------------------------------------
 
+/** The district's page in the 2027 stage on screen: the bicam's, the Senate's, else the House bill's (the NEP has none). */
+const districtPagePath = (id: string, stage: Stage2027) => (stage === 'bicam' ? bicamDistrictPath(id)
+  : stage === 'senate' ? `${SENATE_DISTRICTS_ROOT}/${encodeURIComponent(id)}` : `/hgab/2027/districts/${encodeURIComponent(id)}`);
+
 function PickPanel({ data, pick, sel, mapLines, removedLines, onClose, onList, onShow }: {
   data: MpbData;
   pick: MapPick;
@@ -624,7 +637,7 @@ function PickPanel({ data, pick, sel, mapLines, removedLines, onClose, onList, o
         <h3>{d?.label ?? pick.id}</h3>
         <p className="hgab-mpbm-panel-note">
           Lines whose title places them here, or whose DPWH office serves only this district. The documents do not say who asked for them.{' '}
-          <Link to={`/hgab/2027/districts/${encodeURIComponent(pick.id)}`}>District page →</Link>
+          <Link to={districtPagePath(pick.id, sel.stage)}>District page →</Link>
         </p>
       </>
     );

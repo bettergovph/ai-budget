@@ -15,7 +15,7 @@ import '../infrastructure.css';
 
 /** One line per topic, in the words of the topic's own page. */
 const TOPIC_BLURB: Record<string, string> = {
-  roads: 'Every DPWH road and bridge line in the enacted budgets and the 2027 House bill, on a map by year, and ranked by type, region and contractor.',
+  roads: 'Every DPWH road and bridge line in the enacted budgets and the 2027 House bill and bicam report, on a map by year, and ranked by type, region and contractor.',
   'multi-purpose': 'Multi-purpose buildings from the 2015 budget to 2027: by year, on a map of every line, per person, the 2027 stages side by side, and what the project documents say.',
   'flood-control': 'Flood control lines in the 2025 and 2026 budgets and 2027’s NEP, House bill and bicam report, side by side, with every line on the map.',
   schools: 'DepEd’s classroom shortages, the 2026 School Building Program, the 2027 LGU proposal, and what DPWH built at school facilities.',

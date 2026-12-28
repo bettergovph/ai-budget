@@ -778,18 +778,22 @@ export interface LineSource { href: string; external: boolean; label: string }
 /**
  * Where a line is printed, so a reader can check that it exists (Jason, 2026-11-06: "link them as well to prove that
  * they exist"). Each budget's line links to its source as the site holds it:
- *   - 2027: its record page (the NEP and House bill pages it is printed on);
+ *   - 2027: its row in the bicam report's DPWH list, with its NEP, House bill, Senate and bicam amounts and pages (Jason,
+ *     2026-12-28: "The DPWH projects need to point to the bicam dpwh"). Every NEP and House bill DPWH project is a row of
+ *     that list, so a line the bicam left out opens there too, marked as left out;
  *   - FY2020–FY2026: the project in the GAA browser (DBM's GAA extract; every map line is under the Office of the
  *     Secretary, agency 001, and verify:hgab checks each code is there);
  *   - FY2015–FY2018: its record in the GAA records, found by its code (DBM's spreadsheet, the file named);
  *   - FY2019: its page of DBM's technical GAA (the build checks the code is printed on it).
  */
 export function lineSource(l: Pick<MpbLine, 'fy' | 'id' | 'code' | 'gaaPage'> & Partial<Pick<MpbLine, 'cls'>>): LineSource | null {
-  // A line only the bicam report has: its row in the bicam's DPWH browser (src/lib/bicam-programs.ts bicamItemPath).
-  if (l.cls === 'bicam_only') {
-    return { href: `/bicam/2027/d/department-of-public-works-and-highways?item=${encodeURIComponent(`dpwh:${l.id}`)}`, external: false, label: 'Its row in the bicam report’s DPWH list' };
+  // Its row in the bicam's DPWH browser (src/lib/bicam-programs.ts bicamItemPath; no import: that module loads the bicam's).
+  if (l.fy === 2027 || l.cls === 'bicam_only') {
+    return {
+      href: `/bicam/2027/d/department-of-public-works-and-highways?item=${encodeURIComponent(`dpwh:${l.id}`)}`, external: false,
+      label: 'Its row in the bicam report’s DPWH list: its NEP, House bill, Senate and bicam amounts and pages',
+    };
   }
-  if (l.fy === 2027) return { href: `/hgab/2027/dpwh/p/${encodeURIComponent(l.id)}`, external: false, label: 'Its record: the NEP and House bill pages' };
   if (!l.code) return null;
   // The id as the browser keys it (a few codes carry the extract's trailing spaces, so it is encoded).
   if (l.fy >= 2020) return { href: `/gaa/${l.fy}/18/18-001/${encodeURIComponent(`18-001-${l.code}`)}`, external: false, label: `The project in the FY${l.fy} GAA browser` };

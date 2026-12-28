@@ -20,7 +20,7 @@ import { HISTORY_ROOT, HISTORY_TITLE } from '../lib/hgab-history';
 import { MPB_MAP_ROOT } from '../lib/hgab-mpb-years';
 import { MPB_CARD_DISCLAIMER } from '../lib/hgab-disclaimers';
 import {
-  ALL_BICAM_KEY, ALL_KEYS, ALL_SENATE_KEY, SENATE_KEY, ALL_NEP_KEY, COMBINED_KEY, MPB_POPULATION_CSV_NAME, MPB_POPULATION_PATH, MPB_POPULATION_ROOT,
+  ALL_BICAM_KEY, ALL_KEYS, BICAM_KEY, ALL_SENATE_KEY, SENATE_KEY, ALL_NEP_KEY, COMBINED_KEY, MPB_POPULATION_CSV_NAME, MPB_POPULATION_PATH, MPB_POPULATION_ROOT,
   peopleIn, populationBasis, type MpbPopBudget, type MpbPopulationFile, type PopLevel, type Tally,
 } from '../lib/mpb-population';
 import { INDICATORS_ROOT, areaPath } from '../lib/indicators';
@@ -198,7 +198,8 @@ export default function HgabMpbPopulation() {
   if (err) return <HgabError message={err} />;
   if (!f || !geo) return <HgabLoading what="multi-purpose buildings per person" />;
 
-  const budget = f.budgets.find((b) => b.key === params.get('budget'))?.key ?? 'house-2027';
+  // The 2027 bicam report first, the newest stage (Jason, 2026-12-28: "it should default to the bicam now"), else the House bill.
+  const budget = f.budgets.find((b) => b.key === params.get('budget'))?.key ?? (f.budgets.some((b) => b.key === BICAM_KEY) ? BICAM_KEY : 'house-2027');
   const level = (LEVELS.find((l) => l.key === params.get('level'))?.key ?? 'region') as PopLevel;
   const measure: Measure = params.get('measure') === 'count' || params.get('measure') === 'lines' ? 'count' : 'php';
   const q = params.get('q') ?? '';

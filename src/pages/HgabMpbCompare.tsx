@@ -96,8 +96,8 @@ export default function HgabMpbCompare({ topic: key = 'mpb' }: { topic?: Compare
         <AboutThisData topic={topic} about={state.about} />
         {key === 'flood' ? (
           <p className="mpbc-more">
-            <Link to={FLOOD_LIST}>Every 2027 flood control line in the DPWH project list →</Link>{' · '}
             {state.hasBicam && <><Link to={BICAM_FLOOD_LIST}>The bicam report’s flood control projects →</Link>{' · '}</>}
+            <Link to={FLOOD_LIST}>{state.hasBicam ? 'The House bill’s flood control lines →' : 'Every 2027 flood control line in the DPWH project list →'}</Link>{' · '}
             <Link to={HISTORY_ROOT}>The flood control budget by year →</Link>
           </p>
         ) : (

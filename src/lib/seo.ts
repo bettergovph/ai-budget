@@ -655,20 +655,22 @@ export function pageMeta(pathname: string): PageMeta {
         "₱4.8 billion in 2026, 2027's NEP and House bill on one map, and the bicam report, by region.",
     };
   }
-  // Roads and bridges (GAA section): every line, FY2015 GAA to the FY2027 House bill, and its leaderboards.
+  // Roads and bridges (Infrastructure section): every line, FY2015 GAA to the FY2027 bicam report, and its leaderboards.
   if (p === ROADS_BOARDS_ROOT) {
     return {
       title: `Road and Bridge Leaderboards, FY 2015–2026 GAA: By Type, Region, Contractor and Repeat Funding · ${SITE}`,
       description:
         "Every DPWH road and bridge line in the FY 2015 to FY 2026 General Appropriations Acts, ranked by type of work, by " +
-        "region, by contractor (FY 2020–2026, from DPWH's contract list) and by how many budgets funded the same project.",
+        "region, by contractor (FY 2020–2026, from DPWH's contract list) and by how many budgets funded the same project, " +
+        "and the 2027 bicam report's road and bridge lines ranked by type and region on their own.",
     };
   }
   if (p === ROADS_ROOT) {
     return {
       title: `Roads and Bridges in Every Budget, FY 2015–2027: Every DPWH Road and Bridge Line · ${SITE}`,
       description:
-        "Every DPWH road and bridge line in the FY 2015 to FY 2026 enacted budgets, the FY 2027 NEP and House Bill 10858: " +
+        "Every DPWH road and bridge line in the FY 2015 to FY 2026 enacted budgets, the FY 2027 NEP, House Bill 10858 and " +
+        "the bicam report: " +
         "national roads, bridges, access roads and district roads, on a map at the matched DPWH contract's point or the " +
         "place each title names, with lengths from the stations titles print. Search, filter and download every line.",
     };
@@ -850,7 +852,7 @@ export function pageMeta(pathname: string): PageMeta {
     return {
       title: `Infrastructure: DPWH projects, roads and bridges, flood control, multi-purpose buildings and schools · ${SITE}`,
       description:
-        "DPWH projects in the 2027 Senate committee report, House bill and NEP, and the roads and bridges, " +
+        "DPWH projects in the 2027 bicam report, Senate version, House bill and NEP, and the roads and bridges, " +
         "multi-purpose buildings, flood control and school facilities in the national budget over the years.",
     };
   }
