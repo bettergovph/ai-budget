@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useReport } from '../lib/hgab-report-data';
 import { PAGE_SIZE, SOURCE_GROUPS, docCount, foldText, pageCount, pageWindow, pesoFull, pesoShort, type ReviewProject, type SourceGroup } from '../lib/hgab-review';
 import { VERDICT_LABEL } from '../lib/hgab-redflags-team';
+import { BICAM_CHANGES, BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, OUT_OF_BICAM, bicamColumn, type BicamChange } from '../lib/hgab-house-portal';
 import {
   DOC_LEVELS, DOC_LEVEL_LABEL, PROJECT_GROUPS, PROJECT_GROUP_LABEL, PROJECT_GROUP_SHORT, answerLines, docLevel, n,
   officeLine, projectPath, when, type DocLevel, type GroupCounts, type ProjectGroup, type ReportCase, type StatusTally,
@@ -141,6 +142,13 @@ type Sort = keyof typeof SORTS;
 const FILES_FROM: Record<SourceGroup, string> = {
   senate: 'Files: House bill only (Senate copies)', nep: 'Files: NEP only (DPWH Transparency)', both: 'Files: both', none: 'No file found',
 };
+/** The "bicam" column: what changed for the project at the bicam stage (src/lib/hgab-house-portal.ts). */
+export function BicamCell({ p }: { p: Pick<ReviewProject, 'bicam'> }) {
+  if (!p.bicam) return <span className="rr-muted">—</span>;
+  const { change, move } = p.bicam;
+  return <span className={`rr-bicam is-${change}${OUT_OF_BICAM.has(move ?? '') ? ' is-out' : ''}`} title={BICAM_CHANGE_NOTE[change as BicamChange]}>{bicamColumn(change, move)}</span>;
+}
+
 /** "3/5" key documents from one source, with its file count in the tooltip; blank where review.json predates the split. */
 function SourceDocs({ p, from }: { p: ReviewProject; from: 'senate' | 'nep' }) {
   if (p.unchecked) return <span className="rr-unchecked" title="Outside research.bettergov.ph’s document check: nobody has looked for its documents yet">not checked</span>;
@@ -169,6 +177,8 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
   const docs = (DOC_LEVELS as readonly string[]).includes(params.get('docs') ?? '') ? params.get('docs') as DocLevel : '';
   const filesFrom = (SOURCE_GROUPS as readonly string[]).includes(params.get('from') ?? '') ? params.get('from') as SourceGroup : '';
   const q = params.get('q') ?? '';
+  // The bicam stage's change (review.json `bicam`, 2026-12-28), or "removed" by the bicam report.
+  const bc = params.get('bc') ?? '';
   const sort: Sort = (params.get('sort') ?? '') in SORTS ? params.get('sort') as Sort : 'bill';
   const set = (changes: Record<string, string>) => setParams((prev) => {
     const next = new URLSearchParams(prev);
@@ -188,6 +198,7 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
     const words = foldText(q.trim()).split(/\s+/).filter(Boolean);
     const out = projects.filter((p) => (!groups.length || groups.includes(groupOf(p.hgabId))) && (!region || p.region === region)
       && (!source || (source === 'insertion') === p.insertion) && (!docs || docLevel(p) === docs) && (!filesFrom || p.source === filesFrom)
+      && (!bc || (bc === 'removed' ? OUT_OF_BICAM.has(p.bicam?.move ?? '') : p.bicam?.change === bc))
       && (!words.length || (() => {
         const r = rowById.get(p.hgabId);
         const t = foldText(`${p.hgabId} ${p.title} ${p.office.name} ${p.office.districts.join(' ')} ${p.program} ${r?.reviews.map((c) => `${names.get(c.member_id)} ${c.review.notes}`).join(' ') ?? ''}`);
@@ -197,11 +208,21 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
     return out.sort((a, b) => (sort === 'bill' ? a.hgabId.localeCompare(b.hgabId)
       : sort === 'amount' ? b.amount - a.amount || a.hgabId.localeCompare(b.hgabId)
         : rank(a) - rank(b) || b.amount - a.amount || a.hgabId.localeCompare(b.hgabId)));
-  }, [projects, groups, region, source, docs, filesFrom, q, sort, groupOf, rowById, names]);
+  }, [projects, groups, region, source, docs, filesFrom, q, sort, groupOf, rowById, names, bc]);
   const pages = pageCount(shown.length);
   const page = Math.min(Math.max(1, Number(params.get('pg')) || 1), pages);
   const slice = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const filtered = groups.length > 0 || !!region || !!source || !!docs || !!filesFrom || !!q;
+  const filtered = groups.length > 0 || !!region || !!source || !!docs || !!filesFrom || !!q || !!bc;
+  const hasBicam = projects.some((p) => p.bicam);
+  const bicamCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of projects) {
+      if (!p.bicam) continue;
+      m.set(p.bicam.change, (m.get(p.bicam.change) ?? 0) + 1);
+      if (OUT_OF_BICAM.has(p.bicam.move ?? '')) m.set('removed', (m.get('removed') ?? 0) + 1);
+    }
+    return m;
+  }, [projects]);
   const amount = shown.reduce((s, p) => s + p.amount, 0);
 
   return (
@@ -232,11 +253,18 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
           <option value="">Files from either source</option>
           {SOURCE_GROUPS.map((g) => <option key={g} value={g}>{FILES_FROM[g]}</option>)}
         </select>
+        {hasBicam && (
+          <select className="rr-select" value={bc} onChange={(e) => set({ bc: e.target.value })} aria-label="What changed at the bicam stage">
+            <option value="">Bicam: any change</option>
+            {BICAM_CHANGES.filter((c) => bicamCounts.get(c)).map((c) => <option key={c} value={c}>{BICAM_CHANGE_LABEL[c]} ({n(bicamCounts.get(c) ?? 0)})</option>)}
+            {bicamCounts.get('removed') ? <option value="removed">Removed in the bicam ({n(bicamCounts.get('removed') ?? 0)})</option> : null}
+          </select>
+        )}
         <input className="rr-input" type="search" placeholder="Search project, office, district, program, reviewer, remarks" value={q} onChange={(e) => set({ q: e.target.value })} />
         <label className="rr-sort">Sort <select className="rr-select" value={sort} onChange={(e) => set({ sort: e.target.value === 'bill' ? '' : e.target.value })}>
           {(Object.keys(SORTS) as Sort[]).map((k) => <option key={k} value={k}>{SORTS[k]}</option>)}
         </select></label>
-        {filtered && <button type="button" className="rr-link" onClick={() => set({ st: '', region: '', src: '', docs: '', from: '', q: '' })}>Clear</button>}
+        {filtered && <button type="button" className="rr-link" onClick={() => set({ st: '', region: '', src: '', docs: '', from: '', q: '', bc: '' })}>Clear</button>}
       </div>
       <p className="rr-count" role="status">
         {n(shown.length)} {filtered ? `of ${n(projects.length)} ` : ''}{label} · {pesoShort(amount)}
@@ -251,9 +279,10 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
                 <th scope="col">Project</th>
                 <th scope="col">Region</th>
                 <th scope="col" className="num">Budget</th>
-                <th scope="col" className="num" title="Key documents (of 5) in the Senate copies">House bill docs</th>
+                <th scope="col" className="num" title="Key documents (of 5) in the House bill’s documents: Senate copies, House portal, amendments">House bill docs</th>
                 <th scope="col" className="num" title="Key documents (of 5) on DPWH Transparency">NEP docs</th>
                 <th scope="col" className="num">Red flags</th>
+                {hasBicam && <th scope="col" title="What changed at the bicam stage: the House portal’s documents since the House stage, and the bicam report’s cut">Bicam</th>}
                 <th scope="col">Reviewed by</th>
               </tr>
             </thead>
@@ -272,6 +301,7 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
                     <td className="num rr-c-docs"><SourceDocs p={p} from="senate" /></td>
                     <td className="num rr-c-docs is-nep"><SourceDocs p={p} from="nep" /></td>
                     <td className="num rr-c-flags">{n(p.flags.length)}<span className="rr-narrow-only"> red flags</span></td>
+                    {hasBicam && <td className="rr-c-bicam"><BicamCell p={p} /></td>}
                     <td className="rr-who">{r?.reviews.map((c) => names.get(c.member_id)).join(', ') || <span className="rr-muted">—</span>}</td>
                   </tr>
                 );

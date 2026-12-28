@@ -1011,6 +1011,19 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>28 December 2026</h3>
 <ul>
+  <li><b>House bill documents and red flags at the bicam stage.</b> The House transparency portal's DPWH documents
+      (7,302 project folders, 44,630 files redacted by Congress) are counted in the
+      <a href="${SITE}/hgab/2027/review">project reviewer</a>, its report and the House bill DPWH dataset: 10,406 files
+      beyond the Senate copies are listed, linked to Congress's copy, and the portal's listing tied 2,261 Senate folders
+      and moved 70 to the right project. Projects with the automatic red flag (no key document, no file) went from 2,091 to
+      349; projects missing a program of work from 2,280 to 409. A new <b>bicam</b> column says what changed for each project
+      at this stage, the red flags give each count at the House stage and in the bicam version, and the
+      <a href="${SITE}/bicam/2027/dpwh?view=projects">bicam DPWH list</a> shows each project's documents. Changed data files:
+      <code>hgab/2027/documents/review.json</code> (rows gain the portal's files; new <code>bicam</code> block),
+      <code>documents/projects.parquet</code>, <code>files.parquet</code>, the detail shards, the new
+      <code>documents/bicam.parquet</code> and the downloads in <code>documents/downloads/</code> (new columns
+      <code>house_portal_files</code>, <code>bicam</code>, <code>bicam_move</code>, <code>bicam_amount_php</code>; red flags
+      gain <code>bicam</code>: still, new or cleared). The API did not change.</li>
   <li><b>Bicam DPWH department page, corrected</b>: on <a href="${SITE}/bicam/2027/d/department-of-public-works-and-highways">the
       department page</a> (and <code>d/department-of-public-works-and-highways.json</code>), DPWH's projects now sit under
       the headings the bicameral conference committee report prints them under: its seven programs (Foreign-Assisted

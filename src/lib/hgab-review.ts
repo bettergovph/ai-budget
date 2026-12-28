@@ -13,6 +13,7 @@ import {
 } from './hgab-documents';
 import { QUESTION_OF_FLAG, RATINGS, VERDICT_LABEL, readVerdict, worseRating, type Verdict } from './hgab-redflags-team';
 import type { PageChange } from './page-changes';
+import type { BicamChange, StageDocs } from './hgab-house-portal';
 
 export const REVIEW_ROOT = '/hgab/2027/review';
 
@@ -21,6 +22,17 @@ export const REVIEW_ROOT = '/hgab/2027/review';
  * and at the foot of every page of the report (AGENTS.md: "Never change a published figure silently").
  */
 export const REVIEW_DATA_CHANGES: readonly PageChange[] = [
+  {
+    date: '2026-12-28',
+    text:
+      'Updated for the bicam stage: the House transparency portal’s documents are counted. Its index lists 44,630 files in 7,302 ' +
+      'DPWH folders, redacted by Congress. 10,406 of them aren’t among the Senate copies and are now listed, linked to Congress’s copy; ' +
+      'its listing also tied 2,261 Senate folders we couldn’t place, and moved 70 the research site had put on the wrong project. ' +
+      'The automatic red flag (no key document, no file) went from 2,091 projects to 349, and projects missing a program of work ' +
+      'from 2,280 to 409. General Santos City–T’Boli–Surallah Road, Surallah Section (₱125.5M) had no document; it now has all five ' +
+      'key documents. A new Bicam column says what changed for each project; the red flags give each count at the House stage and ' +
+      'in the bicam version. Members’ reviews are unchanged.',
+  },
   {
     date: '2026-11-26',
     text:
@@ -72,7 +84,14 @@ export interface ReviewProject {
   bySource?: {
     senate: { docs: number; files: number }; nep: { docs: number; files: number };
     copies: { docs: number; files: number }; late: { docs: number; files: number };
+    /** The House transparency portal's files beyond our Senate copies (since 2026-12-28; zero before). */
+    portal: { docs: number; files: number };
   } | null;
+  /**
+   * The bicam stage (review.json `bicam`, since 2026-12-28): what the House portal changed for it since the House
+   * stage (src/lib/hgab-house-portal.ts), its documents then, and the bicam report's move and amount; null before.
+   */
+  bicam?: { change: BicamChange; before: StageDocs; move: string | null; bicamPhp: number | null } | null;
   /**
    * Its documents haven't been checked: a House bill line outside research.bettergov.ph's document check (review.json
    * `unchecked`; foreign-assisted projects and small facility lines, since 2026-11-24). Its `docs` and `files` read 0
@@ -148,22 +167,29 @@ export function decodeIndex(ix: ReviewIndex, senate?: ReviewSenateIndex | null, 
   };
   const ins = ix.flags.findIndex((f) => f.code === INSERTION_FLAG);
   const unchecked = new Set(ix.unchecked?.rows ?? []);
-  return ix.rows.map(([hgabId, projectId, title, oi, ri, pi, amount, flags, docs, files, from, sDocs, pDocs, sFiles, pFiles, lDocs, lFiles]) => {
+  const B = ix.bicam;
+  return ix.rows.map(([hgabId, projectId, title, oi, ri, pi, amount, flags, docs, files, from, sDocs, pDocs, sFiles, pFiles, lDocs, lFiles, oDocs, oFiles]) => {
     const { seq, page } = parseHgabId(hgabId) ?? { seq: 0, page: 0 };
     const a = ix.auto?.rows[hgabId];
     const auto = a ? { rules: a.r.map((i) => ix.auto!.rules[i]?.code).filter(Boolean), score: a.s } : null;
     const late = { docs: lDocs ?? 0, files: lFiles ?? 0 };
+    const portal = { docs: oDocs ?? 0, files: oFiles ?? 0 };
     const bySource = sDocs == null || pDocs == null ? null
       : {
-        senate: { docs: sDocs | late.docs, files: (sFiles ?? 0) + late.files }, nep: { docs: pDocs, files: pFiles ?? 0 },
-        copies: { docs: sDocs, files: sFiles ?? 0 }, late,
+        senate: { docs: sDocs | late.docs | portal.docs, files: (sFiles ?? 0) + late.files + portal.files }, nep: { docs: pDocs, files: pFiles ?? 0 },
+        copies: { docs: sDocs, files: sFiles ?? 0 }, late, portal,
       };
+    const bv = B?.rows[hgabId];
+    const bicam = bv ? {
+      change: (B!.changes[bv[0]] ?? 'unchanged') as BicamChange, before: { docs: bv[1], files: bv[2], auto: bv[3] === 1 },
+      move: bv[4] >= 0 ? B!.moves[bv[4]] ?? null : null, bicamPhp: bv[5],
+    } : null;
     const senateStatus: ReviewSenateStatus | null = removed ? (removed.has(hgabId) ? 'removed' : 'kept') : null;
     return {
       hgabId, seq, page, projectId, title, office: ix.offices[oi], region: ix.regions[ri], program: ix.programs[pi], amount, flags, docs, files,
       source: sourceGroup(from ?? 0), insertion: ins >= 0 && flags.includes(ins), auto, bySource, senate: senateStatus, senatePage: removed?.get(hgabId) ?? null,
       senateTags: tagsOf(hgabId), senateWhere: senateStatus === 'removed' ? where(removed?.get(hgabId)) : null,
-      unchecked: unchecked.has(hgabId),
+      unchecked: unchecked.has(hgabId), bicam,
     };
   });
 }
@@ -236,7 +262,8 @@ export const INSERTION_FLAG = 'house-bill-only-our-comparison';
  * documents). The amendment documents are the House bill's, so they count with the Senate copies.
  */
 export const sourceGroup = (mask: number): SourceGroup => {
-  const m = (mask & 3) | (mask & 4 ? 1 : 0);
+  // The late documents (4) and the House portal's files (8) are the House bill's, like the Senate copies.
+  const m = (mask & 3) | (mask & 12 ? 1 : 0);
   return m === 3 ? 'both' : m === 1 ? 'senate' : m === 2 ? 'nep' : 'none';
 };
 
@@ -696,7 +723,7 @@ export function pesoShort(v: number): string {
 }
 export const pesoFull = (v: number) => `₱${v.toLocaleString('en-US')}`;
 
-export const SOURCE_LABEL = { senate: 'Senate copy', proposal: 'DPWH Transparency', late: 'DPWH amendment' } as const;
+export const SOURCE_LABEL = { senate: 'Senate copy', proposal: 'DPWH Transparency', late: 'DPWH amendment', portal: 'House portal' } as const;
 /** How a file was tied to the project, in plain words, for the file list. */
 export const LINK_LABEL: Record<LinkMethod, string> = {
   research: 'Matched by research.bettergov.ph',
@@ -705,6 +732,8 @@ export const LINK_LABEL: Record<LinkMethod, string> = {
   reviewed: 'Checked by reading its program of work',
   proposal: 'DPWH Transparency record paired with this project',
   late: 'In the folder DPWH’s amendment workbook gives for this project',
+  portal_listing: 'In the folder the House transparency portal lists for this project',
+  portal: 'Listed for this project on the House transparency portal (Congress’s copy)',
 };
 /** A project's detail `notes`, in plain words (the reviewer's overview and the report's project page). */
 export const DETAIL_NOTE_TEXT: Record<string, (d: ReviewDetail, files: DetailFile[]) => string | null> = {
