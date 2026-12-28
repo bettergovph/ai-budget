@@ -6,13 +6,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { REVIEW_INDEX_PATH, REVIEW_SENATE_PATH, autoScore, scoreBand, type ReviewIndex, type ReviewSenateIndex } from "../src/lib/hgab-documents";
+import { SCICOM_INDEX_PATH, withScicom, type ScicomIndex } from "../src/lib/hgab-scicom";
 import {
   INSERTION_FLAG, NOT_REVIEWED_STATUSES, PRESETS, buildStatusIndex, projectVerdict, reviewProgress, sourceGroup, isReviewed, listStatus, stepLabel, checkedValues, countBy, furthestStatus, pageCount, pageOf, pageWindow, decodeIndex, docCount, flagYields, projectsWithout, readerText, runFunnel, setValues,
   sortProjects, stepFromParam, stepToParam, stepsFromSearch, toggleFlag, SENATE_REMOVED_LABEL, type Step,
 } from "../src/lib/hgab-review";
 
 const path = resolve("data/hgab/2027", REVIEW_INDEX_PATH);
-const ix = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as ReviewIndex) : null;
+const scicomPath = resolve("data/hgab/2027", SCICOM_INDEX_PATH);
+const raw = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as ReviewIndex) : null;
+// The reviewer adds SCICOM's flags from scicom.json (withScicom); so does the test, where it is built.
+const ix = raw && existsSync(scicomPath) ? withScicom(raw, JSON.parse(readFileSync(scicomPath, "utf8")) as ScicomIndex) : raw;
 
 test("steps round-trip through the URL", () => {
   const steps: Step[] = [

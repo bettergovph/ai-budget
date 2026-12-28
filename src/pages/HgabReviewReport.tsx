@@ -33,7 +33,7 @@ import { ScicomPage } from '../components/HgabReportScicom';
 import { BICAM_REPORT_CHANGES } from '../lib/hgab-house-portal';
 import { LATE_REPORT_CHANGES } from '../lib/hgab-late-documents';
 import { SCICOM_REPORT_CHANGES, withScicom } from '../lib/hgab-scicom';
-import { loadScicom } from '../lib/hgab-report-scicom';
+import { loadScicom } from '../lib/hgab-scicom-load';
 import '../hgab-review-report.css';
 
 /** The report's change log: its own (the late update, the bicam update and SCICOM's flags, named only here) and the project list's, newest first. */

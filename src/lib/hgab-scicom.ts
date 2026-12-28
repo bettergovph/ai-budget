@@ -10,11 +10,12 @@
  * stations; the rest are settled by hand (SCICOM_REVIEWS), each with its reason, or left untied when the House bill
  * has no such project. A tied row carries the reason's flag (SCICOM_FLAGS, family "Flagged by SCICOM").
  *
- * Shown in the team's report only (the maintainer, 2026-12-28: "Only display it in the review report"): the builder
- * writes documents/scicom.json and nothing else, and the report adds the flags to its own copy of the project list
- * (withScicom). The public reviewer, review.json, the detail shards and the dataset have none of it.
+ * Where it shows (the maintainer, 2026-12-28: first "Only display it in the review report", then "fine to be seen in the
+ * reviewer as another filter"): the builder writes documents/scicom.json and nothing else; the team's report and the
+ * project reviewer add the flags to their own copy of the project list (withScicom). review.json, the detail shards and
+ * the dataset have none of it.
  *
- * Pure: the builder, the verifier, the report and the tests use it (the workbook is read by scripts/hgab-scicom/).
+ * Pure: the builder, the verifier, the pages and the tests use it (the workbook is read by scripts/hgab-scicom/).
  */
 import type { ReviewIndex, ReviewIndexFlag } from './hgab-documents';
 import type { PageChange } from './page-changes';
@@ -277,17 +278,16 @@ export function withScicom(ix: ReviewIndex, s: Pick<ScicomIndex, 'entries'>): Re
   return { ...ix, flags: [...ix.flags, ...flags], rows };
 }
 
-/** The report's change note for SCICOM's flags (shown in the report only; the verifier checks its figures). */
+/**
+ * The report's own change note for SCICOM (its page, named only in the report); the figures are in the project list's
+ * note (REVIEW_DATA_CHANGES), which the report shows too. The verifier checks both.
+ */
 export const SCICOM_REPORT_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-28',
     text:
-      'Added: SCICOM’s flagged DPWH projects, in this report only, under “Flagged by SCICOM” (its workbook, received 2026-12-28). ' +
-      'We tied 243 of its 267 entries to 233 House bill lines (₱14.6B), by DPWH’s proposal code, the title and the amount, or by ' +
-      'hand; the other 24 aren’t in the House bill as SCICOM describes them. Each of its reasons is a red flag of its own: no spatial ' +
-      'data provided (78 projects), calculated to have zero population served (96), duplicate (18), not related to flood mitigation ' +
-      '(1) and problematic reference documents (43). Construction (Completion) of Flood Control and Drainage Structure (FCDS) along ' +
-      'Sta. Cruz River, Barat Section (Sta. 0+000 - Sta. 0+700), Bambang, Nueva Vizcaya (₱233.0M) is one, under zero population ' +
-      'served. The public reviewer and the dataset don’t show them; the automatic review and members’ reviews are unchanged.',
+      'Added: the Flagged by SCICOM page: SCICOM’s entries by reason, the 24 not in the House bill and why, the 9 we tied by hand, ' +
+      'and where its workbook names another line than ours. Its flags are on the Red flags page, with no House bill count (they ' +
+      'came after that stage), and on each project they reach, with SCICOM’s entry.',
   },
 ];

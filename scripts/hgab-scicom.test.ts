@@ -11,6 +11,7 @@ import {
 } from "../src/lib/hgab-scicom";
 import { readScicom } from "./hgab-scicom/read-workbook";
 import { FLAG_FAMILIES, type ReviewIndex, type ReviewIndexRow } from "../src/lib/hgab-documents";
+import { PRESETS, stepFromParam, stepLabel, stepToParam } from "../src/lib/hgab-review";
 
 const entry = (over: Partial<ScicomEntry>): ScicomEntry => ({
   sheet_row: 2, batch: 1, reason: "Duplicates", code: "2027DPWH-Proposal-99999", title: "", amount: 0, their_hgab_id: null, their_method: null, ...over,
@@ -118,4 +119,12 @@ test("the report's project list: SCICOM's flags added to a copy, the public one 
   assert.deepEqual(R.rows.map((x) => x[7]), [[0, idx("scicom-duplicate"), idx("scicom-zero-population")], [], [idx("scicom-duplicate")]]);
   assert.equal(R.rows[1], ix.rows[1], "rows without SCICOM entries are the same objects");
   assert.equal(withScicom(R, { entries: [at({ hgab_id: "B" })] }), R, "never added twice");
+});
+
+test("the reviewer: a link step and a preset for any of SCICOM's flags", () => {
+  assert.equal(stepToParam({ kind: "scicom" }), "scicom:yes");
+  assert.deepEqual(stepFromParam("scicom:yes"), { kind: "scicom" });
+  assert.equal(stepFromParam("scicom:no"), null);
+  assert.equal(stepLabel({ kind: "scicom" }, []), SCICOM_LABEL);
+  assert.deepEqual(PRESETS.find((p) => p.key === "scicom")?.steps, [{ kind: "scicom" }]);
 });

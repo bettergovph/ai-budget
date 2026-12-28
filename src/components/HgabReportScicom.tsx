@@ -2,8 +2,8 @@
  * The team report's SCICOM page (Jason, 2026-12-28: "These are some feedback/flags by the scientific community, can we
  * factor these in if you can find them? Then have a separate label 'Flagged by SCICOM'"): SCICOM's entries by reason,
  * the House bill lines they reach, the entries the House bill doesn't have, the ties settled by hand, and where the
- * workbook names another line than ours. Shown in this report only (Jason, 2026-12-28: "Only display it in the review
- * report"): scicom.json comes from the report's shell (useReport().scicom), never the public reviewer.
+ * workbook names another line than ours. scicom.json comes from the report's shell (useReport().scicom); the project
+ * reviewer has the flags as a filter (Jason, 2026-12-28).
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -42,7 +42,7 @@ export function ScicomPage() {
         <p>
           On {longDate(SCICOM_SOURCE.received)} SCICOM sent us its list of flagged DPWH projects, each with its reason. We tied each entry to a House bill line ourselves: by DPWH’s
           proposal code, the title without its program heading, the amount and the stations, or by hand. The lines tied carry the reason as a red flag, under “{SCICOM_LABEL}”,
-          on this report’s pages only: the public project reviewer and the dataset don’t show them.
+          here and as a red flag filter in the project reviewer. The dataset doesn’t include them.
         </p>
       </PageHead>
       {error && <p className="rr-error">{error}</p>}
