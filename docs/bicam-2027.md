@@ -523,7 +523,22 @@ NEP (the President's proposal) as the default comparison:
   unprogrammed, the NEP's amount); 37 of 43 departments and funds end with another total than the NEP's, ₱117.7B moved
   between them (department totals, so smaller than a line-by-line count).
 - **From the NEP to the bicam report** (`Flow`): total, programmed, unprogrammed, the four project lists and
-  foreign-assisted projects (programmed) in all four versions, bicam vs NEP.
+  foreign-assisted projects (programmed) in all four versions, bicam vs NEP. Since 2026-12-28 (Jason: "let's also add the
+  project counts") each list shows its projects with an amount in each version under its amount, and the change in
+  projects under bicam vs NEP: DPWH 11,420 → 16,272 → 13,821 → 17,442; farm-to-market roads 704 → 964 → 786 → 892; HFEP
+  545 → 564 → 780 → 780; NIA 791 → 828 → 797 → 842; foreign-assisted 104 → 108 → 109 → 108 lines. `report.json`
+  `programs.<key>.count` (build_report.py counts them on the program pages' lists, `programs/<key>/projects.parquet`, and
+  stops if a list's amounts differ from report.json's) and `foreign_assisted.count` (its lines). Then (Jason: "The overview
+  would need to have the total number of lines and projects too") Total, Programmed and Unprogrammed show projects and
+  printed lines: programmed 13,460 projects and 47,535 lines in the NEP, 18,628 and 47,575 in the House bill, 16,184 and
+  48,365 in the Senate's version, 19,956 and 48,337 in the report; unprogrammed 5, 5, 55 and 5 lines (the Senate lists its
+  support to foreign-assisted projects purpose by purpose); total lines 47,540, 47,580, 48,420, 48,342. `report.json`
+  `counts` (build_report.py): a line is a department tree's `x` outside DPWH's project section (`pj: 1`); the 24 lines that
+  carry the other lists' projects (`x.pj`) count as their projects, and the bookkeeping rows (`r:`, `u:`) aren't lines. The
+  counted lines, what the project-carrying lines have beyond their projects and the bookkeeping rows make up the programmed
+  budget less the four lists to the peso in all four versions (the build stops if not). Our NEP data has no unprogrammed
+  lines; the NEP prints the House bill's five at the same amounts (Volume III, p. 966; the build checks the House bill's
+  five against those amounts, `NEP_UNPROGRAMMED_LINES`).
 - The findings put the departments against the NEP first; DPWH, the other lists and foreign-assisted quote all four
   versions. "Where the chambers differ" (whose amount) and "Put back" stay: they are what the conference decided.
 - Program cards: NEP → bicam with the change, then the House bill → bicam bars (where the bicam's projects come from),
@@ -1004,6 +1019,42 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   an amount overflows its cell. The disclaimer: independent and unofficial; not an accusation and not proof of
   wrongdoing; allocations, not spending; "Others" can be budget moved from another heading. Not in the gallery or on R2;
   publish only after the page is live.
+
+### The NEP as the baseline in "By list" (2026-12-28)
+
+Jason: "In our insertions page in the "By list" section, can we add the NEP values as it's our baseline of comparison on
+how things moved". The overview's By list table now starts with the whole list in the NEP and in the bicam report (its
+budget, its projects with an amount, the change), then the insertions the report funds by the version they were first in,
+then their share of the list in the report. `insertions.json` `tabs[].whole` and `whole.{lists,all}` (build_insertions.py):
+each list's `summary.json` amounts and its projects with an amount in each version (checked against report.json's
+`programs.<key>.count`); the other lines' is the rest of the programmed budget, ₱4,494,082,001,000 in all four versions
+(report.json `totals.programmed`). Unprogrammed appropriations stay out, as everywhere on the page.
+
+Then the same day (Jason: "In the insertions in the report columns. You have the count above the number. Can we make it
+consistent", "In the change column, let's add the number of projects/line-items changed"): every cell of the table gives
+the amount, then the count under it, and Change gives the projects (lines) whose amount in the report isn't the NEP's:
+added, removed, raised or cut (`whole.changed`; DPWH 9,601 = 7,562 added, 1,540 removed, 239 raised, 260 cut). The other
+lines are counted by printed line (a department tree's `x`): outside DPWH's project section (`pj: 1`), leaving out the 24
+lines that carry the other lists' projects (`x.pj`: NIA 7, farm-to-market roads 16, HFEP 1), unprogrammed appropriations
+and the 26 bookkeeping rows (`r:`, `u:`). The counted lines, what those 24 lines have beyond their projects (NIA's lines are
+₱12.19B over its projects in the NEP) and the bookkeeping rows make up the other lines' budget to the peso in all four
+versions. The count is build_report.py's (`report.json` `counts.programmed`, which the overview shows too, and which checks
+the pesos); build_insertions.py reads it. The All row's items are projects and lines.
+
+| List | NEP | Bicam report | Change (changed) | Insertions in the report | Share |
+|---|---|---|---|---|---|
+| DPWH | ₱572.92B, 11,420 | ₱609.08B, 17,442 | +₱36.15B (9,601) | 7,562, ₱234.36B | 38.5% |
+| Farm-to-market roads | ₱16.00B, 704 | ₱17.44B, 892 | +₱1.44B (580) | 377, ₱7.17B | 41.1% |
+| NIA | ₱17.60B, 791 | ₱18.84B, 842 | +₱1.24B (437) | 240, ₱8.22B | 43.7% |
+| HFEP | ₱14.47B, 545 | ₱18.03B, 780 | +₱3.56B (696) | 412, ₱10.36B | 57.5% |
+| The four lists | ₱620.99B, 13,460 | ₱663.39B, 19,956 | +₱42.40B (11,314) | 8,591, ₱260.11B | 39.2% |
+| Other lines | ₱3,873.09B, 47,535 lines | ₱3,830.69B, 48,337 | −₱42.40B (2,162) | 1,063, ₱83.87B | 2.2% |
+| All (programmed) | ₱4,494.08B, 60,995 | ₱4,494.08B, 68,293 | 0 (13,476) | 9,654, ₱343.98B | 7.7% |
+
+The section's lede reads the four lists against the NEP: a list in the report is its insertions plus the NEP's own
+projects, so the NEP's projects get ₱217.71B less than the NEP gave them (₱663.39B − ₱260.11B − ₱620.99B; DPWH
+−₱198.20B). The build stops unless each list's insertions in the report equal its bicam amount on projects with no NEP
+amount. Nothing else in insertions.json or the CSV changes.
 
 ### Senate annex lines (2026-12-27)
 

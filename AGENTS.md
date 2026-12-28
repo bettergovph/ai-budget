@@ -492,7 +492,14 @@ Senate, bicam: count and amount by list; the summary, lists × versions) on Bett
 `data/bicam/campaign/` (outside `upload:bicam`), from `insertions.json`. The build stops if the rows disagree with the
 file's tallies, the disclaimer runs into the 60 px bottom margin, or the title, the line under it or the address wraps.
 Still to draw: cover, by region, restored, left out, how to read it. Publish only after the page is live. Docs:
-`docs/bicam-2027.md`, "Insertions".
+`docs/bicam-2027.md`, "Insertions". The overview's By list table starts from the NEP, the baseline (2026-12-28): each
+list's whole budget and projects with an amount in the NEP and the report, and how many changed (`tabs[].whole`,
+`whole.{lists,all}`; the other lines are the rest of the programmed budget, ₱4,494.08B in all four versions, counted by
+printed line, checked to the peso), and its lede says what the NEP's own projects lose (₱217.71B across the four lists). The bicam overview's "From the NEP to the bicam report" shows each list's
+projects with an amount in each version (`report.json` `programs.<key>.count`, `foreign_assisted.count`, counted on the
+program pages' lists), and Total/Programmed/Unprogrammed show projects and printed lines (`report.json` `counts`, also the
+insertions page's: a line is a tree `x` outside DPWH's `pj: 1` section, not `x.pj` project carriers or `r:`/`u:` rows;
+the NEP's five unprogrammed lines are the ones Volume III prints, p. 966).
 **Quality checks** (2026-12-24, Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what
 we used to do before"): `scripts/bicam/verify_bicam.py` (last step of `run.sh`; fails the build on a total or consistency
 check) reads the report's PDFs again (pdftotext; `--src`, `BICAM_REPORT_SRC`, `/data/bicam-report-2027/src`, else R2; text

@@ -1011,6 +1011,19 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>28 December 2026</h3>
 <ul>
+  <li><b>Bicam insertions against the NEP</b>: the <a href="${SITE}/bicam/2027/insertions">Insertions</a> page's "By list"
+      table now starts with each list's whole budget and projects in the NEP, the baseline, and in the bicam report, and how
+      many projects changed, then the insertions the report funds. The DPWH list is ₱572.92B (11,420 projects) in the NEP
+      and ₱609.08B (17,442) in the report; 9,601 projects changed, and ₱234.36B of the list goes to insertions. Across the
+      four project lists, the projects the NEP had get ₱217.71B less than the NEP gave them. The other budget lines are the rest of the programmed budget, ₱4,494.08B in the NEP and in the
+      report. <code>insertions.json</code> adds <code>tabs[].whole</code> and <code>whole</code>.</li>
+  <li><b>Project counts on the bicam overview</b>: "From the NEP to the bicam report" on the
+      <a href="${SITE}/bicam/2027/overview">bicam overview</a> shows each project list's projects with an amount in every
+      version (DPWH 11,420 in the NEP, 16,272 in the House bill, 13,821 in the Senate's version, 17,442 in the report) and
+      foreign-assisted projects' lines, and the total and programmed rows show the whole budget's projects and printed lines
+      (programmed: 13,460 projects and 47,535 lines in the NEP, 19,956 and 48,337 in the report). Unprogrammed
+      appropriations have 5 lines in the NEP, the House bill and the report, and 55 in the Senate's version, which lists its
+      support to foreign-assisted projects one purpose at a time.</li>
   <li><b>House bill documents and red flags at the bicam stage.</b> The House transparency portal's DPWH documents
       (7,302 project folders, 44,630 files redacted by Congress) are counted in the
       <a href="${SITE}/hgab/2027/review">project reviewer</a>, its report and the House bill DPWH dataset: 10,406 files

@@ -191,6 +191,7 @@ def program(t):
         'house_inserted_removed': s(lambda it: it['house'] > 0 and it['nep'] == 0 and it['bicam'] == 0),
     }
 programs = {t: program(t) for t in ('dpwh', 'fmr', 'hfep', 'nia')}
+VERSIONS = ('nep', 'house', 'senate', 'bicam')
 D = [it for it in items if it['type'] == 'dpwh']
 dpwh = {
     'raised': [short(it, ('region', 'office')) for it in sorted((x for x in D if x['house'] > 0 and x['bicam'] > x['house']), key=lambda x: -(x['bicam'] - x['house']))[:25]],
@@ -203,6 +204,71 @@ CANON = {'mimaropa region': 'MIMAROPA'}
 # DPWH's programs as the report prints them (build_programs.py's `program`, from scripts/bicam/dpwh_sections.py): its five
 # programs, then Locally-Funded and Foreign-Assisted Projects, not the House bill's and the Senate's headings.
 import pyarrow.parquet as pq
+# Projects with an amount in each version (the overview's "From the NEP to the bicam report"; Jason, 2026-12-28: "let's also
+# add the project counts"), counted on the program pages' lists so they are the counts those pages show. The build stops if
+# a list's amounts disagree with the ones above.
+for _key, _prog in programs.items():
+    rs = pq.read_table(os.path.join(args.data, 'programs', _key, 'projects.parquet'), columns=[f'{v}_php' for v in VERSIONS]).to_pylist()
+    for v in VERSIONS:
+        assert sum(r[f'{v}_php'] or 0 for r in rs) == _prog[v], f'{_key}: {v} ₱{_prog[v]:,} against its program page'
+    _prog['count'] = {v: sum(1 for r in rs if (r[f'{v}_php'] or 0) > 0) for v in VERSIONS}
+    print(f'{_key}: projects with an amount', _prog['count'])
+
+# The budget's printed lines with an amount in each version, for the overview's totals (Jason, 2026-12-28: "The overview
+# would need to have the total number of lines and projects too") and the insertions page's other lines. A line is a
+# department tree's `x`, outside DPWH's project section (`pj: 1`); the lines that carry the other lists' projects (`x.pj`:
+# NIA's 7, farm-to-market roads' 16, HFEP's 1) count as their projects, and the bookkeeping rows (`r:` the rest of the
+# Senate's change, `u:` unitemized) aren't lines. `changed`: lines whose amount in the report isn't the NEP's. The counted
+# lines, what the project-carrying lines have beyond their projects (NIA's ₱12.19B in the NEP) and the bookkeeping rows make
+# up the programmed budget less the four lists to the peso; the build stops if not.
+_num = lambda v: int(v) if v not in (None, '', '0') else 0
+_C = dict(zip('nhsb', VERSIONS))
+_lines = {k: {'amount': dict.fromkeys(VERSIONS, 0), 'count': dict.fromkeys(VERSIONS, 0), 'changed': 0, 'rest': dict.fromkeys(VERSIONS, 0)}
+          for k in ('programmed', 'unprogrammed')}
+for _fn in sorted(os.listdir(os.path.join(args.data, 'd'))):
+    _d = json.load(open(os.path.join(args.data, 'd', _fn)))
+    _part = _lines['unprogrammed' if _d['id'] == UNPROG else 'programmed']
+
+    def _walk(nodes, in_list):
+        for nd in nodes:
+            here = in_list or nd.get('pj') == 1
+            for x in [] if here else nd.get('x') or []:
+                a = {_C[c]: _num(x.get(c)) for c in 'nhsb'}
+                if x.get('pj') or x['id'][:2] in ('r:', 'u:'):
+                    for v in VERSIONS:
+                        _part['rest'][v] += a[v] - sum(_num(pp.get(c)) for pp in x.get('pj') or [] for c in 'nhsb' if _C[c] == v)
+                    continue
+                for v in VERSIONS:
+                    _part['amount'][v] += a[v]
+                    _part['count'][v] += a[v] > 0
+                _part['changed'] += a['nep'] != a['bicam']
+            _walk(nd.get('c') or [], here)
+    for _ag in _d['agencies']:
+        _walk(_ag['tree'], False)
+_pl = _lines['programmed']
+for v in VERSIONS:
+    _want = totals['programmed'][v] - sum(programs[k][v] for k in programs)
+    assert _pl['amount'][v] + _pl['rest'][v] == _want, f'programmed lines, {v}: ₱{_pl["amount"][v]:,} + ₱{_pl["rest"][v]:,} against ₱{_want:,}'
+# Our NEP data has no unprogrammed lines; the NEP prints the House bill's five at the same amounts (Volume III, p. 966:
+# PDIC ₱57B, risk management ₱3.6B, foreign-assisted projects ₱4,721,846,000 and ₱37,831,648,000, GOCC subsidy ₱8.831B).
+NEP_UNPROGRAMMED_LINES = [3_600_000_000, 4_721_846_000, 8_831_000_000, 37_831_648_000, 57_000_000_000]
+_ul = _lines['unprogrammed']
+_ua_doc = json.load(open(os.path.join(args.data, 'd', UNPROG + '.json')))
+def _ua_lines(nodes):
+    for nd in nodes:
+        yield from (x for x in nd.get('x') or [] if x['id'][:2] not in ('r:', 'u:') and _num(x.get('h')) > 0)
+        yield from _ua_lines(nd.get('c') or [])
+_house_ua = sorted(_num(x['h']) for _ag in _ua_doc['agencies'] for x in _ua_lines(_ag['tree']))
+assert _house_ua == NEP_UNPROGRAMMED_LINES, f'unprogrammed: the House bill\'s lines {_house_ua} against the NEP\'s printed ones'
+assert _ul['count']['nep'] == 0, 'unprogrammed: our NEP data now has lines; count them instead'
+_ul['count']['nep'] = len(NEP_UNPROGRAMMED_LINES)
+_pp = {v: sum(programs[k]['count'][v] for k in programs) for v in VERSIONS}
+counts = {
+    'programmed': {'projects': _pp, 'lines': _pl['count'], 'lines_changed': _pl['changed']},
+    'unprogrammed': {'lines': _ul['count']},
+    'total': {'projects': _pp, 'lines': {v: _pl['count'][v] + _ul['count'][v] for v in VERSIONS}},
+}
+print('counts:', counts)
 PROGRAM_OF = {r['id']: r['program'] for r in pq.read_table(os.path.join(args.data, 'programs', 'dpwh', 'projects.parquet'),
                                                             columns=['id', 'program']).to_pylist()}
 for key, idx in (('programs', 1), ('regions', None)):
@@ -222,7 +288,8 @@ for key, idx in (('programs', 1), ('regions', None)):
 FA = [it for it in items if not it['artifact'] and it['type'] in ('line', 'dpwh') and any(x.lower().startswith('foreign-assisted project') for x in it['path'])]
 fa_d = collections.defaultdict(list)
 for it in FA: fa_d[it['department']].append(it)
-fa_sum = lambda v: {'n': len(v), **{k: sum(x[k] for x in v) for k in ('nep', 'house', 'senate', 'bicam')}}
+# `count`: the lines with an amount in each version.
+fa_sum = lambda v: {'n': len(v), **{k: sum(x[k] for x in v) for k in VERSIONS}, 'count': {k: sum(1 for x in v if x[k] > 0) for k in VERSIONS}}
 ua_fap = next(a for a in activities if a['dept'] == UNPROG and a['label'] == 'Support to Foreign-Assisted Projects')
 foreign_assisted = {
     **fa_sum(FA),
@@ -374,7 +441,11 @@ out = {
     'built_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
     'senate_version': ov.get('senate'),
     'ceiling': ov['totals']['programmed']['nep'],
-    'totals': totals, 'departments': depts, 'dept_followed': dept_whose,
+    'totals': totals,
+    # Projects (the four lists) and printed lines with an amount in each version; `lines_changed`: programmed lines whose
+    # amount in the report isn't the NEP's.
+    'counts': counts,
+    'departments': depts, 'dept_followed': dept_whose,
     'followed': by_kind, 'big_vs_house': [short(it, ('n',)) for it in big_house], 'big_vs_senate': [short(it, ('n',)) for it in big_senate],
     'programs': programs, 'dpwh': dpwh, 'foreign_assisted': foreign_assisted, 'new_items': new_items, 'dropped': dropped, 'insertions': insertions, 'update': update,
     'source': {'dpwh_projects': dsum['enrolled_projects'], 'dpwh_total': dsum['enrolled_total'],

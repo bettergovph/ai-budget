@@ -12,13 +12,14 @@
  *
  * Data: `bicam/2027/insertions.json` (scripts/bicam/build_insertions.py, contract in src/lib/bicam-insertions.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { SectionHead } from '../components/shared';
 import { HgabDetails } from '../components/HgabBits';
 import { PageChanges } from '../components/PageChanges';
 import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice } from '../components/BicamBits';
+import { SignedChange } from '../components/SenateBits';
 import { dataUrl } from '../lib/data-url';
 import { pageMeta } from '../lib/seo';
 import { pdfHref } from '../lib/bicam';
@@ -29,7 +30,7 @@ import {
   BICAM_INSERTIONS_CSV_NAME, BICAM_INSERTIONS_CSV_PATH, BICAM_INSERTIONS_ROOT, BICAM_INSERTIONS_TITLE, INSERTION_GROUP_LABEL,
   INSERTION_ORIGINS, INSERTION_TABS, INSERTION_TAB_LABEL, ORIGIN_LABEL, loadBicamInsertions,
   type BicamInsertions as Data, type InsertionOrigin, type InsertionTab, type InsertionTabSummary, type OriginTallies, type OriginTally,
-  type Tally,
+  type Tally, type Whole,
 } from '../lib/bicam-insertions';
 import '../nep2027.css';
 import '../hgab-fap.css';
@@ -142,29 +143,30 @@ function OriginFilter({ from, set, counts }: { from: InsertionOrigin | null; set
   );
 }
 
-/** A list's row in the overview's "By list" table. */
-function ListRow({ t, origins, max, go }: { t: InsertionTabSummary; origins: readonly InsertionOrigin[]; max: number; go: (v: View) => void }) {
-  const all = fundedAll(t.origins, origins.length === 1 ? origins[0] : null);
-  return (
-    <tr>
-      <td className="name"><button type="button" className="bci-linkbtn" onClick={() => go(t.key)}>{LIST_NAME[t.key]}</button></td>
-      {origins.map((o) => { const f = funded(t.origins[o]); return <Num key={o} n={f.n} v={f.bicam} label={ORIGIN_LABEL[o]} />; })}
-      {origins.length > 1 && <Num n={all.n} v={all.bicam} label="In the report" />}
-      <td className="bci-bar-td"><StackBar parts={Object.fromEntries(origins.map((o) => [o, funded(t.origins[o]).bicam]))} max={max} /></td>
-      <td className="num" data-label="Share of the list">{t.of ? `${pct(all.bicam, t.of.bicam)} of ${B(t.of.bicam)}` : '—'}</td>
-    </tr>
-  );
-}
-
-function TotalRow({ name, o, origins }: { name: string; o: OriginTallies; origins: readonly InsertionOrigin[] }) {
+/** A row of the overview's "By list" table: the whole list in the NEP, the baseline, and in the report; then the insertions
+ *  the report funds in it, by the version they were first in, and their share of the list in the report. */
+function ListRow({ name, whole, o, origins, max, unit, total }: {
+  name: ReactNode; whole: Whole; o: OriginTallies; origins: readonly InsertionOrigin[]; max?: number; unit: (n: number) => string; total?: boolean;
+}) {
   const all = fundedAll(o, origins.length === 1 ? origins[0] : null);
+  const c = whole.count;
+  // The amount, then the count under it, as in the whole list's columns.
+  const cell = (f: Tally, label: string, key?: string) => (f.n
+    ? <td key={key} className="num" data-label={label} title={full(f.bicam)}>{amt(f.bicam)}<small className="bci-cell-amt">{unit(f.n)}</small></td>
+    : <td key={key} className="num" data-label={label}><span className="bci-none">—</span></td>);
   return (
-    <tr className="is-total">
+    <tr className={total ? 'is-total' : undefined}>
       <td className="name">{name}</td>
-      {origins.map((k) => { const f = funded(o[k]); return <Num key={k} n={f.n} v={f.bicam} label={ORIGIN_LABEL[k]} />; })}
-      {origins.length > 1 && <Num n={all.n} v={all.bicam} label="In the report" />}
-      <td />
-      <td />
+      <td className="num bci-whole" data-label="NEP" title={full(whole.nep)}>{amt(whole.nep)}<small className="bci-cell-amt">{unit(c.nep)}</small></td>
+      <td className="num bci-whole" data-label="Bicam report" title={full(whole.bicam)}>{amt(whole.bicam)}<small className="bci-cell-amt">{unit(c.bicam)}</small></td>
+      <td className="num bci-whole-end" data-label="Change from the NEP">
+        <SignedChange v={whole.bicam - whole.nep} base={whole.nep} />
+        <small className="bci-cell-amt">{unit(whole.changed)} changed</small>
+      </td>
+      {origins.map((k) => cell(funded(o[k]), ORIGIN_LABEL[k], k))}
+      {origins.length > 1 && cell(all, 'All insertions')}
+      <td className="bci-bar-td">{max != null && <StackBar parts={Object.fromEntries(origins.map((k) => [k, funded(o[k]).bicam]))} max={max} />}</td>
+      <td className="num" data-label="Share of the list in the report">{all.bicam ? pct(all.bicam, whole.bicam) : '—'}</td>
     </tr>
   );
 }
@@ -175,6 +177,12 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
   const lists = INSERTION_TABS.filter((k) => k !== 'other').map(tab);
   const other = tab('other');
   const max = Math.max(...d.tabs.map((t) => fundedAll(t.origins, from).bicam), 1);
+  // The four lists against the NEP: the report's insertions and the NEP's own projects make up the list (the build checks it).
+  const lw = d.whole.lists;
+  const lf = fundedAll(d.lists, null);
+  const nepOwn = lw.bicam - lf.bicam - lw.nep;
+  const projects = (n: number) => `${count(n)} ${n === 1 ? 'project' : 'projects'}`;
+  const items = (n: number) => `${count(n)} ${n === 1 ? 'item' : 'items'}`;
   const shown = useMemo(() => rows.filter((r) => inReport(r) && (!from || r.from === from)), [rows, from]);
   const senateRemoved = useMemo(() => rows.filter((r) => r.from === 'house' && r.senate <= 0).length, [rows]);
   const largest = useMemo(() => shown.slice().sort((a, b) => b.bicam - a.bicam).slice(0, 15), [shown]);
@@ -240,9 +248,15 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
       <section className="nep-section bci-section" aria-labelledby="bci-lists">
         <SectionHead
           headline={<span id="bci-lists">By list</span>}
-          dek={from
-            ? <>First in {FIRST_IN[from]}, in the bicam report: each list’s count and amount, and their share of the list’s budget in the report.</>
-            : <>What the bicam report funds that the NEP didn’t, by where it first appeared, and its share of each list’s budget in the report.</>}
+          dek={<>
+            {from
+              ? <>First in {FIRST_IN[from]}, in the bicam report: each list’s count and amount, and their share of the list’s budget in the report. </>
+              : <>What the bicam report funds that the NEP didn’t, by where it first appeared, and its share of each list’s budget in the report. </>}
+            Beside each, the whole list in the NEP, the baseline, and in the report.{!from && <>
+              {' '}The four project lists are {lw.bicam >= lw.nep ? `${B(lw.bicam - lw.nep)} above` : `${B(lw.nep - lw.bicam)} below`} the NEP
+              in the report, and {B(lf.bicam)} of theirs goes to insertions: the projects the NEP had get {B(Math.abs(nepOwn))}{' '}
+              {nepOwn <= 0 ? 'less' : 'more'} than the NEP gave them.</>}
+          </>}
         />
         <ul className="hgab-fa-key bci-key" aria-hidden="true">
           {origins.map((o) => <li key={o}><i className={`is-${o}`} />{ORIGIN_LABEL[o]}</li>)}
@@ -251,21 +265,40 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
           <table className="nep-table bci-table bci-lists">
             <thead>
               <tr>
-                <th scope="col">List</th>
+                <th scope="col" rowSpan={2}>List</th>
+                <th scope="colgroup" colSpan={3} className="bci-th-group bci-whole-end">The whole list</th>
+                <th scope="colgroup" colSpan={origins.length + (origins.length > 1 ? 1 : 0)} className="bci-th-group">
+                  {from ? <>Insertions first in {FIRST_IN[from]}, in the report</> : <>Insertions in the report, first in</>}
+                </th>
+                <th scope="col" rowSpan={2}><span className="visually-hidden">Bar</span></th>
+                <th scope="col" rowSpan={2} className="num bci-th-share">Share of the list in the report</th>
+              </tr>
+              <tr>
+                <th scope="col" className="num">NEP</th>
+                <th scope="col" className="num">Bicam report</th>
+                <th scope="col" className="num bci-whole-end">Change</th>
                 {origins.map((o) => <th key={o} scope="col" className="num">{ORIGIN_LABEL[o]}</th>)}
-                {origins.length > 1 && <th scope="col" className="num">In the report</th>}
-                <th scope="col"><span className="visually-hidden">Bar</span></th>
-                <th scope="col" className="num">Share of the list in the report</th>
+                {origins.length > 1 && <th scope="col" className="num">All</th>}
               </tr>
             </thead>
             <tbody>
-              {lists.map((t) => <ListRow key={t.key} t={t} origins={origins} max={max} go={go} />)}
-              <TotalRow name="The four project lists" o={d.lists} origins={origins} />
-              <ListRow t={other} origins={origins} max={max} go={go} />
-              <TotalRow name="All" o={d.all} origins={origins} />
+              {lists.map((t) => (
+                <ListRow key={t.key} name={<button type="button" className="bci-linkbtn" onClick={() => go(t.key)}>{LIST_NAME[t.key]}</button>}
+                  whole={t.whole} o={t.origins} origins={origins} max={max} unit={(n) => things(t.key, n)} />
+              ))}
+              <ListRow total name="The four project lists" whole={d.whole.lists} o={d.lists} origins={origins} unit={projects} />
+              <ListRow name={<button type="button" className="bci-linkbtn" onClick={() => go('other')}>{LIST_NAME.other}</button>}
+                whole={other.whole} o={other.origins} origins={origins} max={max} unit={(n) => things('other', n)} />
+              <ListRow total name="All: the programmed budget" whole={d.whole.all} o={d.all} origins={origins} unit={items} />
             </tbody>
           </table>
         </div>
+        <p className="bci-table-note">
+          The whole list: its budget, and its projects with an amount, in each version. Changed: projects whose amount in the
+          bicam report isn’t the NEP’s (added, removed, raised or cut). Other budget lines are the rest of the programmed
+          budget, {B(d.whole.all.nep)} in the NEP and {B(d.whole.all.bicam)} in the bicam report, counted by printed line; the
+          last row’s items are projects and lines. Unprogrammed appropriations aren’t in this table.
+        </p>
       </section>
 
       <section className="nep-section bci-section" aria-labelledby="bci-regions">
