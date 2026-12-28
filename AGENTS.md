@@ -365,6 +365,15 @@ Every amount reconciles with the report's printed totals. Docs: `docs/senate-cr-
   BFP, MSU, BJMP, NPC). The place patterns in `build_leaderboard.py`, `build_report.py`, `build_insertions.py` take any
   case (the Senate's headings are capitals). The Senate build for `r3` lives on /data and is rebuilt in place. Docs:
   docs/senate-cr-2027.md, "Inserted blocks"; docs/bicam-2027.md, "Senate inserted blocks".
+- DepEd's Annex A-2.a schools (2026-12-28, Jason: "Can we check the High school MOOEs?"): the ten report-only DepEd
+  school lines (₱4.587M) are the Senate's non-implementing-unit schools; Annex A prints them as division office MOOE
+  increases, which have no House line in our data (a division office is its Volume I-B schools). `build_bicam.py`
+  `place_deped_niu` places Annex A-2.a's schools (`annex_deped_niu.json`) under their divisions, checked against Annex A's
+  increases; `relink-2027.json` `senate_annex` 32 (10 added); `report-2027/pages.py` moves a relinked line's page to the
+  Senate id. Senate parse: `parse_annex_a.py` joins a bracketed name that wraps below its amounts (Sta. Fe NHS, −₱1.653M);
+  `map_annex_a.py` reads an object row that is a one-class House line as that class (Sta. Fe, LRTA and PNR GMS ∓₱40M).
+  DepEd's, LRTA's and PNR's rest lines are gone. Docs: docs/senate-cr-2027.md, "Wrapped and unlabelled rows";
+  docs/bicam-2027.md, "DepEd's Annex A-2.a schools".
 - **DPWH:** 3,479 projects cut to zero (−₱99.30B), 13 foreign-assisted raised (+₱33.10B), 5,182 renamed.
 - Our House data's Taysan, Batangas MPB row is two printed lines (₱15M + ₱10M); the doc has the details.
 - **Primary nav** (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027 (let's now make the senate link
@@ -481,7 +490,8 @@ report), with what became of it (`status`: kept, restored = a House insertion th
 dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
 Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
 has an "in the bicam report / not / every" select. In the report: 9,654, ₱343.98B (House 6,907 ₱215.33B, 3,269 of them
-restored; Senate 2,152 ₱109.13B; bicam 595 ₱19.52B); left out: House 361, Senate 169 (Senate 2,134, bicam 613, left out
+restored; Senate 2,162 ₱109.13B; bicam 585 ₱19.51B); left out: House 361, Senate 169 (Senate 2,152, bicam 595 before
+the DepEd schools fix of 2026-12-28; Senate 2,134, bicam 613, left out
 202 before the inserted blocks fix of 2026-12-28; when first published: 9,655, Senate
 2,125, bicam 633, left out 371 and 208; see the Senate annex lines below and docs/bicam-2027.md, "Fuzzy re-check of the
 report-only DPWH projects": 16 more relinks on 2026-12-27, `office` for a line the report prints under another office;
