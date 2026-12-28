@@ -955,3 +955,10 @@ textarea.rf-input { resize: vertical; }
 .rv-viewer-empty.rv-portal-doc { flex-direction: column; gap: 8px; padding: 24px; text-align: center; color: var(--ink-2); }
 .rv-viewer-empty.rv-portal-doc p { max-width: 46ch; margin: 0; }
 .rv-src.is-portal { background: #eef3ff; color: var(--accent); }
+
+/* SCICOM's flags (2026-12-28): the label on a list row and the project, and its entries among the red flags. */
+.rv-scicom { padding: 0 6px; border-radius: 3px; background: #2f4f6f; color: #fff; font-family: var(--font-body); font-size: 11px; white-space: nowrap; }
+.rv-scicombanner { margin: 0 0 14px; padding: 8px 12px; border: 1px solid #2f4f6f; border-left-width: 4px; border-radius: 6px; background: #eef3f8; font-size: 13px; line-height: 1.45; }
+.rv-scicombanner b { color: #2f4f6f; }
+.rv-scicomflags { margin-bottom: 14px; padding: 8px 10px; border-left: 3px solid #2f4f6f; background: #eef3f8; border-radius: 0 6px 6px 0; }
+.rv-scicomflags h4 { margin-top: 0; }

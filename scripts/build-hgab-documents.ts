@@ -50,6 +50,11 @@ import {
 import { LATE_INDEX_PATH, LATE_LISTS, LATE_RECEIVED, LATE_SCHEMA, LATE_SOURCE, lateSourceUrl, type LateIndex, type LateProject } from "../src/lib/hgab-late-documents";
 import { readLate, type LateRead } from "./hgab-late-documents/late";
 import { readPortal, tiePortal } from "./hgab-house-portal/portal";
+import { readScicom } from "./hgab-scicom/read-workbook";
+import {
+  SCICOM_FLAGS, SCICOM_INDEX_PATH, SCICOM_SCHEMA, SCICOM_SOURCE, scicomFlag, scicomFlagNote, tieScicom,
+  type ScicomDetail, type ScicomEntry as ScicomEntryT, type ScicomIndex, type ScicomRow, type ScicomTie,
+} from "../src/lib/hgab-scicom";
 import {
   BICAM_CHANGES, BICAM_DOCUMENTS_PATH, BICAM_UPDATE_PATH, HOUSE_SNAPSHOT_DIR, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange, type BicamUpdate,
 } from "../src/lib/hgab-house-portal";
@@ -606,9 +611,19 @@ async function main(): Promise<void> {
   const before = readJson<ReviewIndex>(resolve(portalDir, PORTAL_SOURCE.before));
   const bicamLines = (await (await c.run(`SELECT id, move, bicam_php FROM read_parquet('${resolve(portalDir, PORTAL_SOURCE.bicam)}') ORDER BY id`)).getRowObjectsJson())
     .map((r) => ({ id: String(r.id), move: String(r.move), bicam_php: r.bicam_php == null ? null : Number(r.bicam_php) }));
+  // SCICOM's flagged projects (src/lib/hgab-scicom.ts): each entry tied to a House bill row, or left untied with why.
+  const scicomEntries = await readScicom(resolve(src, SCICOM_SOURCE.dir, SCICOM_SOURCE.file));
+  const unknownReason = scicomEntries.filter((e) => !scicomFlag(e.reason)).map((e) => e.reason);
+  ensure(unknownReason.length === 0, `SCICOM reasons with no flag in SCICOM_FLAGS: ${uniq(unknownReason).join("; ")}`);
+  const scicomRows: ScicomRow[] = [
+    ...projects.map((p) => ({ hgab_id: p.hgab_id, title: p.title, amount: p.amount_php, proposal_code: p.proposal_code })),
+    ...uncovered.map((u) => ({ hgab_id: u.hgab_id, title: u.row.title, amount: u.row.amount, proposal_code: null })),
+  ];
+  const scicom = tieScicom(scicomEntries, scicomRows);
   const reviewer = writeReviewer(args.out, projects, files, joined, namedBySource, uncovered, {
     coverage: cov.generatedAtUtc, flags: flags.generatedAtUtc, in_depth: inDepth.generatedAtUtc,
-  }, { before, beforeMd5: md5(resolve(portalDir, PORTAL_SOURCE.before)), bicamLines, bicamMd5: md5(resolve(portalDir, PORTAL_SOURCE.bicam)) });
+  }, { before, beforeMd5: md5(resolve(portalDir, PORTAL_SOURCE.before)), bicamLines, bicamMd5: md5(resolve(portalDir, PORTAL_SOURCE.bicam)) }, scicom.ties);
+  const scicomIndex = writeScicom(args.out, scicomEntries, scicom, new Map(scicomRows.map((r) => [r.hgab_id, r.amount])));
   await writeParquet(c, resolve(args.out, BICAM_DOCUMENTS_PATH), reviewer.bicamDocs, {
     id: "VARCHAR", hgab_ids: "VARCHAR[]", key_docs: "INTEGER", docs_mask: "INTEGER", files: "INTEGER", portal_files: "INTEGER",
     red_flag: "BOOLEAN", red_flags: "INTEGER", change: "VARCHAR", key_docs_before: "INTEGER", files_before: "INTEGER", red_flag_before: "BOOLEAN",
@@ -689,6 +704,10 @@ async function main(): Promise<void> {
       files: files.filter((f) => f.source === "proposal").length,
     },
     late,
+    scicom: {
+      workbook: { file: `sources/${SCICOM_SOURCE.dir}/${SCICOM_SOURCE.file}`, sheet: SCICOM_SOURCE.sheet, sha256: SCICOM_SOURCE.sha256, received: SCICOM_SOURCE.received },
+      ...scicomIndex.totals, reasons: scicomIndex.reasons,
+    },
     house_portal: {
       index: { file: `sources/${PORTAL_SOURCE.dir}/${PORTAL_SOURCE.index}`, sha256: sha256(resolve(portalDir, PORTAL_SOURCE.index)), received: PORTAL_SOURCE.received },
       folders: portal.folders.length, listing_without_code: portal.without_code,
@@ -720,6 +739,7 @@ async function main(): Promise<void> {
   writeFileSync(resolve(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   log(JSON.stringify({ join: manifest.join_methods, files: manifest.files, senate: manifest.senate, proposal: manifest.proposal, documents: { complete_upstream: manifest.documents.complete_upstream, complete: manifest.documents.complete } }, null, 2));
   log(`late documents: ${JSON.stringify(late)}`);
+  log(`SCICOM: ${JSON.stringify(scicomIndex.totals)}`);
   log(`House portal: ${JSON.stringify({ ...manifest.house_portal, senate_folders_moved: portalMoved.length, folders_untied: PT.untied.length })}`);
   log(`wrote ${dir}/projects.parquet (${projects.length}), files.parquet (${files.length}), manifest.json, late.json`);
 }
@@ -740,7 +760,7 @@ const namedMask = (types: readonly string[]) => NAMED_TYPES.reduce((m, t, i) => 
 
 function writeReviewer(
   out: string, projects: DocumentProject[], files: DocumentFile[], joined: Map<string, { row: OurRow }>, namedBySource: ReadonlyMap<string, NamedBySource>,
-  uncovered: readonly Uncovered[], generated: Record<string, string>, stage: StageInput,
+  uncovered: readonly Uncovered[], generated: Record<string, string>, stage: StageInput, scicomTies: readonly ScicomTie[],
 ) {
   const districts = readJson<{ districts: { id: string; label: string }[]; offices: Record<string, { name: string; district_ids: string[]; tier: string | null }> }>(resolve(out, "districts.json"));
   const label = new Map(districts.districts.map((d) => [d.id, d.label]));
@@ -795,6 +815,21 @@ function writeReviewer(
     flagsIdx.push({ code, label: lab, family: "documents", n: projects.filter((p) => p.missing_flags.includes(lab)).length,
       computed: true, n_upstream: projects.filter((p) => p.missing_flags_upstream.includes(lab)).length, source: "bettergov" });
   }
+  // SCICOM's flags: one per reason, on the rows its entries are tied to (src/lib/hgab-scicom.ts; since 2026-12-28).
+  const scicomBy = new Map<string, ScicomTie[]>();
+  for (const t of scicomTies) scicomBy.set(t.hgab_id, [...(scicomBy.get(t.hgab_id) ?? []), t]);
+  const scicomCodes = (id: string): string[] => uniq((scicomBy.get(id) ?? []).map((t) => scicomFlag(t.entry.reason)!.code));
+  for (const f of SCICOM_FLAGS) {
+    const n = [...scicomBy.keys()].filter((id) => scicomCodes(id).includes(f.code)).length;
+    flagsIdx.push({ code: f.code, label: f.label, family: "scicom", n, source: "scicom", note: scicomFlagNote(f.reason) });
+  }
+  const scicomDetail = (id: string): ScicomDetail[] | undefined => {
+    const ts = scicomBy.get(id);
+    return ts?.map((t) => ({
+      flag: scicomFlag(t.entry.reason)!.code, reason: t.entry.reason, batch: t.entry.batch, code: t.entry.code, title: t.entry.title,
+      amount: t.entry.amount, how: t.how, similarity: Math.round(t.similarity * 1000) / 1000, note: t.note ?? null,
+    }));
+  };
   const flagAt = idx(flagsIdx, (f) => f.code), officeAt = idx(offices, (o) => o.name), regionAt = idx(regions, (r) => r), programAt = idx(programs, (r) => r);
 
   const filesBy = new Map<string, DocumentFile[]>();
@@ -802,7 +837,7 @@ function writeReviewer(
   const ordered = [...projects].sort((a, b) => a.seq - b.seq);
   const rows: ReviewIndexRow[] = ordered.map((p) => [
     p.hgab_id, p.project_id, p.title, officeAt(p.office), regionAt(p.region), programAt(joined.get(p.hgab_id)!.row.program), p.amount_php,
-    uniq([...p.review_flags.map((f) => flagAt(f.code)), ...ourNep(p).map(flagAt), ...p.missing_flags.map((l) => flagAt(flagCode(l).code))]),
+    uniq([...p.review_flags.map((f) => flagAt(f.code)), ...ourNep(p).map(flagAt), ...p.missing_flags.map((l) => flagAt(flagCode(l).code)), ...scicomCodes(p.hgab_id).map(flagAt)]),
     namedMask(p.named_present),
     filesBy.get(p.hgab_id)?.length ?? 0,
     (p.senate_files > 0 ? FROM_SENATE : 0) | (p.proposal_files > 0 ? FROM_PROPOSAL : 0) | (p.late_files > 0 ? FROM_LATE : 0) | (p.portal_files > 0 ? FROM_PORTAL : 0),
@@ -813,7 +848,7 @@ function writeReviewer(
     namedMask(namedBySource.get(p.hgab_id)!.portal), p.portal_files,
   ] as ReviewIndexRow).concat(uncovered.map((u): ReviewIndexRow => [
     u.hgab_id, u.row.id, u.row.title, officeAt(u.row.office), regionAt(u.row.region), programAt(u.row.program), u.row.amount,
-    uncoveredNep(u).map(flagAt), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    [...uncoveredNep(u), ...scicomCodes(u.hgab_id)].map(flagAt), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   ])).sort((a, b) => parseHgabId(a[0])!.seq - parseHgabId(b[0])!.seq);
   const unchecked = new Set(uncovered.map((u) => u.hgab_id));
   // Automatic review (AUTO_REVIEW): every rule each row meets, and its score.
@@ -910,6 +945,7 @@ function writeReviewer(
       proposal_types_without_files: p.notes.includes("proposal_types_without_files"),
       flags: p.review_flags, missing_upstream: p.missing_flags_upstream, notes: p.notes,
       files: (filesBy.get(p.hgab_id) ?? []).map((f): DetailFile => [f.source, f.link_method, f.doc_type, f.source_type, f.name, f.url, f.bytes, f.archived, f.folder_code]),
+      ...(scicomBy.has(p.hgab_id) ? { scicom: scicomDetail(p.hgab_id) } : {}),
     };
     shards.set(path, shard);
   }
@@ -919,6 +955,7 @@ function writeReviewer(
     shard[u.hgab_id] = {
       page: u.row.page, bill_doc: u.row.doc, bill_page: u.row.page, pap: u.row.pap, join_method: "not_covered", proposal_code: null,
       proposal_types_without_files: false, flags: [], missing_upstream: [], notes: ["documents_not_checked"], files: [],
+      ...(scicomBy.has(u.hgab_id) ? { scicom: scicomDetail(u.hgab_id) } : {}),
     };
     shards.set(path, shard);
   }
@@ -930,6 +967,7 @@ function writeReviewer(
   const autoById = new Set(Object.keys(autoRows));
   return {
     rowsById, autoById, bicamDocs, stage: stageSummary,
+    scicom: { rows: scicomBy.size, by_flag: Object.fromEntries(SCICOM_FLAGS.map((f) => [f.code, flagsIdx[flagAt(f.code)].n])) },
     auto_review: {
       method: AUTO_REVIEW.method,
       projects: Object.keys(index.auto!.rows).length,
@@ -950,6 +988,41 @@ function writeReviewer(
     index: { file: REVIEW_INDEX_PATH.replace(`${DOCUMENTS_DIR}/`, ""), rows: rows.length, bytes: statSync(resolve(out, REVIEW_INDEX_PATH)).size },
     detail: { shards: shards.size, rows_per_shard: DETAIL_SHARD_ROWS, bytes: [...shards.keys()].reduce((s, k) => s + statSync(resolve(out, k)).size, 0) },
   };
+}
+
+/**
+ * documents/scicom.json (ScicomIndex): every SCICOM entry, the House bill row we tie it to (or why none), and the counts
+ * by reason. `amountOf`: each House bill row's amount.
+ */
+function writeScicom(out: string, entries: readonly ScicomEntryT[], tied: ReturnType<typeof tieScicom>, amountOf: ReadonlyMap<string, number>): ScicomIndex {
+  const tieOf = new Map(tied.ties.map((t) => [t.entry, t])), untiedOf = new Map(tied.untied.map((u) => [u.entry, u]));
+  const list: ScicomIndex["entries"] = entries.map((e) => {
+    const t = tieOf.get(e), u = untiedOf.get(e);
+    ensure(!!t !== !!u, `SCICOM row ${e.sheet_row}: tied ${!!t}, untied ${!!u}`);
+    return {
+      ...e, flag: scicomFlag(e.reason)!.code, hgab_id: t?.hgab_id ?? null, how: t?.how ?? null,
+      similarity: Math.round((t?.similarity ?? u!.similarity) * 1000) / 1000, note: t ? t.note ?? null : u!.note,
+    };
+  });
+  const php = (ids: Iterable<string>) => [...ids].reduce((s, id) => s + amountOf.get(id)!, 0);
+  const rowsOf = (xs: typeof list) => new Set(xs.flatMap((x) => (x.hgab_id ? [x.hgab_id] : [])));
+  const index: ScicomIndex = {
+    schema: SCICOM_SCHEMA, built_at: new Date().toISOString(), received: SCICOM_SOURCE.received,
+    source: { name: SCICOM_SOURCE.name, file: SCICOM_SOURCE.file, sheet: SCICOM_SOURCE.sheet, sha256: SCICOM_SOURCE.sha256, entries: entries.length },
+    note: "SCICOM's flagged DPWH projects, each tied by us to a House bill line (by DPWH's proposal code, the title, the amount and the stations, or by hand), or left untied when the House bill has no such project.",
+    reasons: SCICOM_FLAGS.map((f) => {
+      const xs = list.filter((x) => x.flag === f.code), rows = rowsOf(xs);
+      return { reason: f.reason, flag: f.code, label: f.label, entries: xs.length, scicom_php: xs.reduce((s, x) => s + x.amount, 0), tied: xs.filter((x) => x.hgab_id).length, rows: rows.size, php: php(rows) };
+    }),
+    totals: {
+      entries: list.length, tied: list.filter((x) => x.hgab_id).length, untied: list.filter((x) => !x.hgab_id).length,
+      rows: rowsOf(list).size, php: php(rowsOf(list)), reviewed: list.filter((x) => x.how === "reviewed" || (!x.hgab_id && x.similarity === 0)).length,
+      agree_with_workbook: list.filter((x) => x.hgab_id && x.hgab_id === x.their_hgab_id).length,
+    },
+    entries: list,
+  };
+  writeFileSync(resolve(out, SCICOM_INDEX_PATH), JSON.stringify(index));
+  return index;
 }
 
 // --- 6. The late documents, for the team's report ------------------------------------------------------------------

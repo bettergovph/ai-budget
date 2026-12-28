@@ -29,6 +29,7 @@ import { FLAG_FAMILIES, NAMED_TYPES, UNCOVERED_SEQ, parseHgabId, type ReviewInde
 import { INSERTION_FLAG, LINK_LABEL } from "../src/lib/hgab-review";
 import { SENATE_REGIONS_HELD_BACK, heldBackRegion } from "../src/lib/senate-copies-held-back";
 import { BICAM_CHANGES, BICAM_CHANGE_LABEL, PORTAL_SOURCE, bicamColumn, type BicamChange } from "../src/lib/hgab-house-portal";
+import { SCICOM_HOW_LABEL, SCICOM_SOURCE, type ScicomDetail } from "../src/lib/hgab-scicom";
 
 const ROOT = resolve("data/hgab/2027/documents");
 const OUT = resolve(ROOT, "downloads");
@@ -52,7 +53,7 @@ interface Table { key: string; title: string; about: string; columns: Column[]; 
 // --- Inputs ---------------------------------------------------------------------------------------------------------
 
 const ix = JSON.parse(readFileSync(resolve(ROOT, "review.json"), "utf8")) as ReviewIndex;
-const detail: Record<string, { page: number; bill_doc: string; bill_page: number; pap: string | null; join_method: string; proposal_code: string | null; flags: { code: string; label: string; value: number | null; evidence: string[] }[] }> = {};
+const detail: Record<string, { page: number; bill_doc: string; bill_page: number; pap: string | null; join_method: string; proposal_code: string | null; flags: { code: string; label: string; value: number | null; evidence: string[] }[]; scicom?: ScicomDetail[] }> = {};
 for (const f of readdirSync(resolve(ROOT, "detail")).filter((x) => x.endsWith(".json")).sort()) {
   Object.assign(detail, JSON.parse(readFileSync(resolve(ROOT, "detail", f), "utf8")));
 }
@@ -136,6 +137,13 @@ for (const [hgabId, , , , , , , flagIdx] of ix.rows) {
   for (const i of flagIdx) {
     const m = flagMeta[i];
     now.add(m.code);
+    // SCICOM's (since 2026-12-28): its entries for the flag, as evidence.
+    if (m.source === "scicom") {
+      const sc = (detail[hgabId]?.scicom ?? []).filter((x) => x.flag === m.code);
+      const evidence = sc.map((x) => `SCICOM's entry ${x.code}: ${x.title} (PHP ${x.amount.toLocaleString("en-US")}); tied ${SCICOM_HOW_LABEL[x.how]}${x.note ? `. ${x.note}` : ""}`).join(" | ");
+      flags.push({ hgab_id: hgabId, flag_code: m.code, flag: m.label, family: "scicom", source: "SCICOM", value_php: null, evidence: evidence || null, bicam: bicam(m.code) });
+      continue;
+    }
     if (m.source !== "bettergov") continue;
     flags.push({ hgab_id: hgabId, flag_code: m.code, flag: readerText(m.label), family: m.family ?? familyOf(m.code), source: "budget.bettergov.ph", value_php: null, evidence: m.note ? readerText(m.note) : null, bicam: bicam(m.code) });
   }
@@ -282,14 +290,14 @@ const tables: Table[] = [
   {
     key: `${STEM}-red-flags`,
     title: "Red flags for each project",
-    about: "Every red flag on every project: research.bettergov.ph's, and ours (missing documents after our matching; our NEP comparison). A red flag is a reason to look, not a finding. Since 2026-12-28 the list also keeps the red flags the bicam stage cleared (bicam = cleared): a project's current red flags are the rest.",
+    about: "Every red flag on every project: research.bettergov.ph's, ours (missing documents after our matching; our NEP comparison), and since 2026-12-28 SCICOM's (its flagged projects, tied to the House bill by us). A red flag is a reason to look, not a finding. Since 2026-12-28 the list also keeps the red flags the bicam stage cleared (bicam = cleared): a project's current red flags are the rest.",
     rows: flags,
     columns: [
       { name: "hgab_id", type: "VARCHAR", about: "The project (projects file)." },
       { name: "flag_code", type: "VARCHAR", about: "Stable code of the flag." },
       { name: "flag", type: "VARCHAR", about: "The flag, in words." },
       { name: "family", type: "VARCHAR", about: `Kind of flag: ${FLAG_FAMILIES.map((f) => `${f.key} (${f.label})`).join(", ")}.` },
-      { name: "source", type: "VARCHAR", about: "research.bettergov.ph, or budget.bettergov.ph for ours." },
+      { name: "source", type: "VARCHAR", about: "research.bettergov.ph, budget.bettergov.ph for ours, or SCICOM." },
       { name: "value_php", type: "BIGINT", about: "An amount the flag is about, in pesos, where it has one." },
       { name: "evidence", type: "VARCHAR", about: "The source's evidence or note for the flag; several separated by \" | \"." },
       { name: "bicam", type: "VARCHAR", about: "At the bicam stage (the House portal's documents counted, 2026-12-28) against the House stage (2026-12-06): still (then and now), new (only now) or cleared (then, not now). Leave out cleared rows for the current red flags." },
@@ -377,6 +385,7 @@ const readme = [
   "- DPWH's amendment workbooks OO1 and OO2 and their supporting files, tied to House bill lines by the BetterGov provenance explorer (github.com/csiiiv/budget_provenance_explorer_2027); files at budget-assets.bettergov.ph/hgab/2027/dpwh/late-documents/, signatures redacted.",
   "- The House transparency portal (transparency.congress.gov.ph): its DPWH folders, each with its title, amount and documents, redacted by Congress; from the team's index of it, received 2026-12-28. Each folder is tied to the House bill line with its exact title and amount. A file with the same name as one of our Senate copies in the same folder is the same document, so only the portal's others are listed.",
   "- The bicam report's DPWH lines (bicam/2027/programs/dpwh/projects.parquet on budget-assets.bettergov.ph), for `bicam_move` and `bicam_amount_php`.",
+  `- SCICOM's workbook of DPWH projects it flagged (received ${SCICOM_SOURCE.received}, sheet ${SCICOM_SOURCE.sheet}), for the red flags with source SCICOM. We tied each of its entries to a House bill line by DPWH's proposal code, the title and the amount, or by hand; an entry we could not tie has no row here. The workbook itself is not in this dataset.`,
   `- Documents and flags as built ${srcManifest.built_at.slice(0, 10)}; Senate redaction status as of ${asOf}.`,
   "",
   "## Conventions",

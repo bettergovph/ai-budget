@@ -23,7 +23,7 @@ import {
   type ReviewIndex, type ReviewSenateIndex, type ReviewSenateVersions,
 } from '../lib/hgab-documents';
 import {
-  DETAIL_NOTE_TEXT as NOTE_TEXT, REVIEW_DATA_CHANGES, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT,
+  DETAIL_NOTE_TEXT as NOTE_TEXT, REVIEW_DATA_CHANGES, SCICOM_LABEL, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT,
   DEFAULT_SORT, INSERTION_FLAG, PROGRESS_GROUP_LABEL, PROGRESS_GROUP_NOTE, reviewProgress, LIST_STATUS_LABEL, NOT_REVIEWED_STATUSES, PAGE_SIZE, PRESETS, REVIEW_TITLE, SORT_LABEL, SOURCE_LABEL, decodeIndex, docCount, isReviewed, listStatus, pageCount, pageOf, pageWindow, projectVerdict,
   hasDoc, pesoFull, pesoShort, readerText, runFunnel, sortProjects, stepToParam, stepsFromSearch, type ListStatus, type ProgressGroup, type ProgressRow, type ReviewProject, type ReviewStatusIndex, type SortKey, type Step, type VerdictCounts,
 } from '../lib/hgab-review';
@@ -48,6 +48,7 @@ import {
 import { heldBackRegion } from '../lib/senate-copies-held-back';
 import { HOWTO_ROOT } from '../lib/hgab-review-howto';
 import { PageChanges } from '../components/PageChanges';
+import { SCICOM_FLAGS, SCICOM_HOW_LABEL } from '../lib/hgab-scicom';
 import '../hgab-review.css';
 
 const HGAB_BASE = 'hgab/2027';
@@ -289,6 +290,7 @@ function ProjectList({ projects, selected, statusOf, reviewsOf, verdictsOf, mine
                 <b>{pesoShort(p.amount)}</b>
                 <span className={`rv-flagcount ${p.flags.length >= 5 ? 'is-many' : ''}`}>{p.flags.length} {p.flags.length === 1 ? 'flag' : 'flags'}</span>
                 <DocDots mask={p.docs} unchecked={p.unchecked} />
+                {p.scicom && <span className="rv-scicom" title="SCICOM flags this project">{SCICOM_LABEL}</span>}
                 {p.senate === 'removed' && <SenateRemoved page={p.senatePage} />}
                 {mine[p.hgabId] && <span className="rv-yours">Yours</span>}
               </span>
@@ -726,7 +728,9 @@ function ProjectPane({ project, index, mine, entry, opening, profile, loadError,
   // Our own NEP comparison on this project (review.json), beside the research site's flags in the detail shard.
   const ourFlags = project.flags.map((i) => index.flags[i]).filter((f) => f.source === 'bettergov' && !f.computed);
   const officeName = o.name === 'Central Office' ? 'DPWH Central Office' : `DPWH ${shortOffice(o.name)}`;
-  const nFlags = (detail?.flags.length ?? 0) + ourFlags.length;
+  // SCICOM's flags (review.json), with its entries from the detail shard.
+  const scicomFlags = project.flags.map((i) => index.flags[i]).filter((f) => f.source === 'scicom');
+  const nFlags = (detail?.flags.length ?? 0) + ourFlags.length + scicomFlags.length;
   return (
     <SenateBlockContext.Provider value={blockOf}>
     <DocLinkContext.Provider value={linkOf}>
@@ -766,6 +770,12 @@ function ProjectPane({ project, index, mine, entry, opening, profile, loadError,
                 {project.auto.rules.map((code) => index.auto!.rules.find((x) => x.code === code)).filter(Boolean).map((r) => <span key={r!.code} title={r!.note}> · {r!.label}</span>)}
               </p>
             )}
+            {scicomFlags.length > 0 && (
+              <p className="rv-scicombanner">
+                <b>{SCICOM_LABEL}</b>
+                {scicomFlags.map((f) => <span key={f.code} title={f.note}> · {f.label}</span>)}
+              </p>
+            )}
             <dl className="rv-facts is-compact">
               <div><dt>Districts</dt><dd>{o.districts.length ? <>{o.districts.join(' · ')} <small>{o.tier === 'A' ? 'lone' : `shared by ${o.districts.length}`}</small></> : 'None (Central Office)'}</dd></div>
               <div><dt>Program</dt><dd>{project.program}{detail?.pap ? <small>{detail.pap}</small> : null}</dd></div>
@@ -788,6 +798,22 @@ function ProjectPane({ project, index, mine, entry, opening, profile, loadError,
             {detail && nFlags > 0 && (
               <details className="rv-flags">
                 <summary>{nFlags} red {nFlags === 1 ? 'flag' : 'flags'}</summary>
+                {scicomFlags.length > 0 && (
+                  <div className="rv-flaggroup rv-scicomflags">
+                    <h4>{SCICOM_LABEL}</h4>
+                    <ul>
+                      {(detail.scicom ?? []).map((x) => (
+                        <li key={`${x.code}|${x.reason}`}>
+                          <details>
+                            <summary>{SCICOM_FLAGS.find((f) => f.code === x.flag)?.label ?? x.reason}</summary>
+                            <p>SCICOM’s entry {x.code}: {x.title} ({pesoFull(x.amount)}).</p>
+                            <p>We tied it to this House bill line {SCICOM_HOW_LABEL[x.how]}{x.note ? `. ${x.note}` : '.'}</p>
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <FlagList detail={detail} index={index} />
                 {ourFlags.length > 0 && (
                   <div className="rv-flaggroup rv-ourflags">

@@ -23,6 +23,8 @@ import {
   BICAM_CHANGES, BICAM_DOCUMENTS_PATH, BICAM_REPORT_CHANGES, BICAM_UPDATE_PATH, HOUSE_SNAPSHOT_DIR, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange, type BicamUpdate,
 } from "../src/lib/hgab-house-portal";
 import { REVIEW_DATA_CHANGES } from "../src/lib/hgab-review";
+import { SCICOM_FLAGS, SCICOM_INDEX_PATH, SCICOM_SOURCE, scicomFlag, tieScicom, type ScicomIndex, type ScicomRow } from "../src/lib/hgab-scicom";
+import { readScicom } from "./hgab-scicom/read-workbook";
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
 interface Opts { out: string }
@@ -273,6 +275,17 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
     };
     // The House bill's lines outside the research site's coverage (uncoveredId): documents not checked yet.
     const unchecked = new Set(ix.unchecked?.rows ?? []);
+    // SCICOM's flags (src/lib/hgab-scicom.ts, 2026-12-28): the pinned workbook, its entries tied again here from the
+    // Parquet's rows (the unchecked lines from review.json, which the unchecked check holds to the bill).
+    const scEntries = await readScicom(resolve(dir, "sources", SCICOM_SOURCE.dir, SCICOM_SOURCE.file));
+    const scRows: ScicomRow[] = [
+      ...pFull.map((p) => ({ hgab_id: p.hgab_id, title: meta.get(p.hgab_id)?.title ?? "", amount: Number(meta.get(p.hgab_id)?.amount_php), proposal_code: p.proposal_code })),
+      ...ix.rows.filter((r) => unchecked.has(r[0])).map((r) => ({ hgab_id: r[0], title: r[2], amount: r[6], proposal_code: null })),
+    ];
+    const sc = tieScicom(scEntries, scRows);
+    const scCodes = new Map<string, string[]>();
+    for (const t of sc.ties) { const c = scicomFlag(t.entry.reason)?.code ?? `unknown ${t.entry.reason}`; scCodes.set(t.hgab_id, [...new Set([...(scCodes.get(t.hgab_id) ?? []), c])]); }
+    const scEntriesOf = (h: string) => sc.ties.filter((t) => t.hgab_id === h).map((t) => `${t.entry.code}|${t.entry.reason}|${t.entry.sheet_row}`).sort().join();
     check("review.json: every row once, in bill order", ix.rows.length === pFull.length + unchecked.size && new Set(ix.rows.map((r) => r[0])).size === ix.rows.length
       && ix.rows.every((r, i) => i === 0 || parseHgabId(r[0])!.seq > parseHgabId(ix.rows[i - 1][0])!.seq));
     const rowOff = ix.rows.filter(([h, pid, title, oi, ri, , amt, fi, mask, nf, from]) => {
@@ -280,7 +293,7 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
       const m = meta.get(h), p = pBy.get(h);
       if (!m || !p) return true;
       const research = p.review_flags.map((f) => f.code);
-      const codes = [...research, ...ourNep(h, research), ...p.missing_flags.map((l) => flagCode(l).code)];
+      const codes = [...research, ...ourNep(h, research), ...p.missing_flags.map((l) => flagCode(l).code), ...(scCodes.get(h) ?? [])];
       return m.project_id !== pid || m.title !== title || ix.offices[oi]?.name !== m.office || ix.regions[ri] !== m.region || String(amt) !== m.amount_php
         || [...new Set(codes)].sort().join() !== fi.map((i) => ix.flags[i].code).sort().join()
         || NAMED_TYPES.filter((_, i) => mask & (1 << i)).join() !== p.named_present.join() || nf !== p.senate_files + p.proposal_files + p.late_files + p.portal_files
@@ -302,6 +315,47 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
     const nOff = ix.flags.filter((f, i) => f.n !== ix.rows.filter((r) => r[7].includes(i)).length || flagFamily(f.code) !== f.family);
     check(`review.json: all ${ix.flags.length} flags' counts and families hold`, nOff.length === 0, nOff.map((f) => f.code).join(", "));
     const nOf = (code: string) => ix.flags.find((f) => f.code === code)?.n ?? -1;
+    // SCICOM: scicom.json, its flags in review.json and the manifest's record, against the ties recomputed above.
+    const scPath = resolve(o.out, SCICOM_INDEX_PATH);
+    check("documents/scicom.json present", existsSync(scPath));
+    if (existsSync(scPath)) {
+      const S = readJson<ScicomIndex>(scPath);
+      const tieOf = new Map(sc.ties.map((t) => [t.entry.sheet_row, t])), untiedOf = new Map(sc.untied.map((u) => [u.entry.sheet_row, u]));
+      const entOff = S.entries.filter((x) => {
+        const t = tieOf.get(x.sheet_row), u = untiedOf.get(x.sheet_row), e = scEntries.find((y) => y.sheet_row === x.sheet_row);
+        return !e || !!t === !!u || (t?.hgab_id ?? null) !== x.hgab_id || (t?.how ?? null) !== x.how || x.flag !== scicomFlag(x.reason)?.code
+          || e.code !== x.code || e.title !== x.title || e.amount !== x.amount || e.reason !== x.reason || (!x.hgab_id && !x.note);
+      });
+      check(`SCICOM: the pinned workbook's ${scEntries.length} entries (sheet ${SCICOM_SOURCE.sheet}) are scicom.json's, each tied as recomputed here: ${sc.ties.length} to ${scCodes.size} House bill rows, ${sc.untied.length} untied, each with why`,
+        S.entries.length === scEntries.length && S.source.sha256 === SCICOM_SOURCE.sha256 && entOff.length === 0
+        && S.totals.entries === scEntries.length && S.totals.tied === sc.ties.length && S.totals.untied === sc.untied.length && S.totals.rows === scCodes.size,
+        entOff.slice(0, 3).map((x) => `row ${x.sheet_row}`).join(", "));
+      const amt = new Map(scRows.map((r) => [r.hgab_id, r.amount]));
+      const reasonOff = SCICOM_FLAGS.filter((f) => {
+        const r = S.reasons.find((x) => x.flag === f.code), xs = S.entries.filter((x) => x.flag === f.code);
+        const rows = new Set(xs.flatMap((x) => (x.hgab_id ? [x.hgab_id] : [])));
+        return !r || r.entries !== xs.length || r.tied !== xs.filter((x) => x.hgab_id).length || r.rows !== rows.size
+          || r.php !== [...rows].reduce((t, h) => t + (amt.get(h) ?? NaN), 0) || r.scicom_php !== xs.reduce((t, x) => t + x.amount, 0)
+          || nOf(f.code) !== [...scCodes.values()].filter((cs) => cs.includes(f.code)).length;
+      });
+      const scFlags = ix.flags.filter((f) => f.family === "scicom");
+      check(`SCICOM: each reason's entries, ties, rows and budget hold, and review.json carries its ${SCICOM_FLAGS.length} flags (source scicom) on exactly the rows tied`,
+        reasonOff.length === 0 && scFlags.length === SCICOM_FLAGS.length && scFlags.every((f) => f.source === "scicom" && !!f.note && f.n_house === 0),
+        reasonOff.map((f) => f.code).join(", "));
+      const ms = (man as { scicom?: { sha256: string; entries: number; tied: number; untied: number; rows: number } }).scicom;
+      check("SCICOM: the manifest's record is scicom.json's", !!ms && ms.entries === S.totals.entries && ms.tied === S.totals.tied && ms.untied === S.totals.untied && ms.rows === S.totals.rows);
+      // The project list's change note for SCICOM gives these figures in words, and a tied line by its House bill title and amount.
+      const n0 = (v: number) => v.toLocaleString("en-US");
+      const scNote = REVIEW_DATA_CHANGES.find((c) => c.text.includes("“Flagged by SCICOM”"))?.text ?? "";
+      const scWant = [`${n0(S.totals.tied)} of its ${n0(S.totals.entries)} entries`, `${n0(S.totals.rows)} House bill lines (₱${(S.totals.php / 1e9).toFixed(1)}B)`, `the other ${n0(S.totals.untied)}`,
+        ...S.reasons.map((r) => `${r.label.toLowerCase()} (${n0(r.rows)}`)];
+      const scExample = S.entries.some((x) => {
+        const r = x.hgab_id ? scRows.find((y) => y.hgab_id === x.hgab_id) : undefined;
+        return !!r && scNote.includes(`${r.title} (₱${(r.amount / 1e6).toFixed(1)}M) is one, under ${SCICOM_FLAGS.find((f) => f.code === x.flag)!.label.toLowerCase().replace(/^calculated to have /, "")}`);
+      });
+      check("SCICOM: the project list's change note (REVIEW_DATA_CHANGES) gives the build's figures, and a line it flags by its House bill title and amount",
+        scWant.every((w) => scNote.includes(w)) && scExample, [...scWant.filter((w) => !scNote.includes(w)), ...(scExample ? [] : ["the example"])].join("; "));
+    }
     // Ours counts the unchecked lines too; the comparison is on the research site's rows.
     const oursUnchecked = ix.rows.filter((r) => unchecked.has(r[0]) && r[7].some((i) => ix.flags[i].code === OUR_NEP_FLAGS.houseOnly.code)).length;
     const theirs = nOf('potential-nep-insertion'), ours = nOf(OUR_NEP_FLAGS.houseOnly.code) - oursUnchecked, dis = nOf(OUR_NEP_FLAGS.disagree.code);
@@ -325,7 +379,7 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
       const o = ourAll.get(pid);
       return !o || covered.has(pid) || uncoveredId(pid, o.hgab3_page) !== h || o.title !== title || ix.offices[oi]?.name !== o.office || String(amt) !== o.hgab3_php
         || [mask, nf, from, sm, pm, sf, pf].some((x) => x !== 0) || !!auto?.rows[h]
-        || fi.map((i) => ix.flags[i].code).join() !== (HOUSE_ONLY_TRACES.includes(o.trace) ? OUR_NEP_FLAGS.houseOnly.code : '');
+        || fi.map((i) => ix.flags[i].code).sort().join() !== [...(HOUSE_ONLY_TRACES.includes(o.trace) ? [OUR_NEP_FLAGS.houseOnly.code] : []), ...(scCodes.get(h) ?? [])].sort().join();
     });
     check(`unchecked: the ${wantUnchecked.length.toLocaleString('en-US')} House bill DPWH lines outside the research site's coverage are in, each once under its own id, as the bill has them, with no documents counted and no automatic review`,
       unchecked.size === wantUnchecked.length && uncheckedOff.length === 0 && wantUnchecked.every((r) => unchecked.has(uncoveredId(r.id, r.hgab3_page) ?? '')),
@@ -356,7 +410,7 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
     const fmt = (v: number) => v.toLocaleString("en-US");
     const hpm = readJson<{ house_portal: { files_listed: number; folders: number; files_added: number; senate_folders_tied: number; senate_folders_moved: unknown[] } }>(M).house_portal;
     const pow = ix.flags.find((f) => f.code === "missing-pow");
-    const stageNote = REVIEW_DATA_CHANGES.find((c) => c.date === PORTAL_SOURCE.received)?.text ?? "";
+    const stageNote = REVIEW_DATA_CHANGES.find((c) => c.date === PORTAL_SOURCE.received && c.text.startsWith("Updated for the bicam stage"))?.text ?? "";
     const stageWant = [`${fmt(hpm.files_listed)} files`, `${fmt(hpm.folders)}`, `${fmt(hpm.files_added)} of them`, `${fmt(hpm.senate_folders_tied)} Senate folders`, `moved ${fmt(hpm.senate_folders_moved.length)}`,
       `from ${fmt(Object.keys(before.auto?.rows ?? {}).length)} projects to ${fmt(Object.keys(auto?.rows ?? {}).length)}`, `from ${fmt(pow?.n_house ?? -1)} to ${fmt(pow?.n ?? -1)}`];
     check("the project list's change note for the bicam stage (REVIEW_DATA_CHANGES) gives the build's figures", stageWant.every((w) => stageNote.includes(w)), stageWant.filter((w) => !stageNote.includes(w)).join("; "));
@@ -476,12 +530,14 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
     const detOff = pFull.filter((p) => {
       const d = shard(detailShardPath(parseHgabId(p.hgab_id)!.seq))?.[p.hgab_id];
       return !d || d.files.map((f) => f[5]).sort().join() !== (urlsBy.get(p.hgab_id) ?? []).sort().join()
-        || JSON.stringify(d.flags.map(norm)) !== JSON.stringify(p.review_flags.map(norm)) || d.missing_upstream.join() !== p.missing_flags_upstream.join();
+        || JSON.stringify(d.flags.map(norm)) !== JSON.stringify(p.review_flags.map(norm)) || d.missing_upstream.join() !== p.missing_flags_upstream.join()
+        || (d.scicom ?? []).map((x) => `${x.code}|${x.reason}|${scEntries.find((e) => e.code === x.code && e.reason === x.reason && e.title === x.title && e.amount === x.amount)?.sheet_row}`).sort().join() !== scEntriesOf(p.hgab_id);
     });
-    check(`detail shards (${shardCache.size}): every row in its shard with exactly its files, flags and evidence`, detOff.length === 0, detOff.slice(0, 3).map((p) => p.hgab_id).join(", "));
+    check(`detail shards (${shardCache.size}): every row in its shard with exactly its files, flags, evidence and SCICOM entries`, detOff.length === 0, detOff.slice(0, 3).map((p) => p.hgab_id).join(", "));
     const uncheckedDetailOff = [...unchecked].filter((h) => {
       const d = shard(detailShardPath(parseHgabId(h)!.seq))?.[h];
-      return !d || d.files.length > 0 || d.flags.length > 0 || d.join_method !== "not_covered" || !d.notes.includes("documents_not_checked");
+      return !d || d.files.length > 0 || d.flags.length > 0 || d.join_method !== "not_covered" || !d.notes.includes("documents_not_checked")
+        || (d.scicom ?? []).length !== sc.ties.filter((t) => t.hgab_id === h).length;
     });
     check(`detail shards: each unchecked line has its own entry, with no files, flags or evidence`, uncheckedDetailOff.length === 0, uncheckedDetailOff.slice(0, 3).join(", "));
     const extra = [...shardCache.values()].reduce((s, x) => s + Object.keys(x ?? {}).length, 0);

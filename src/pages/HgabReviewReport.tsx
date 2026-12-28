@@ -29,6 +29,7 @@ import {
 } from '../components/HgabReportPages';
 import { LatePage } from '../components/HgabReportLate';
 import { BicamUpdatePage } from '../components/HgabReportBicam';
+import { ScicomPage } from '../components/HgabReportScicom';
 import { BICAM_REPORT_CHANGES } from '../lib/hgab-house-portal';
 import { LATE_REPORT_CHANGES } from '../lib/hgab-late-documents';
 import '../hgab-review-report.css';
@@ -156,6 +157,7 @@ export default function HgabReviewReport() {
                 <Route path="project/:hgabId" element={<ProjectPage />} />
                 <Route path="late" element={<LatePage />} />
                 <Route path="bicam" element={<BicamUpdatePage />} />
+                <Route path="scicom" element={<ScicomPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
               <PageChanges changes={REPORT_CHANGES} className="rr-changes" title="Changes to this report" />

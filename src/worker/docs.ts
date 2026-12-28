@@ -1077,6 +1077,16 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       (programmed: 13,460 projects and 47,535 lines in the NEP, 19,956 and 48,337 in the report). Unprogrammed
       appropriations have 5 lines in the NEP, the House bill and the report, and 55 in the Senate's version, which lists its
       support to foreign-assisted projects one purpose at a time.</li>
+  <li><b>Flagged by SCICOM.</b> SCICOM's workbook of flagged DPWH projects (received 2026-12-28) is in the
+      <a href="${SITE}/hgab/2027/review?s=scicom:yes">project reviewer</a> under its own label, "Flagged by SCICOM". We
+      tied 243 of its 267 entries to 233 House bill lines (₱14.6B) by DPWH's proposal code, the title and the amount, or by
+      hand; the other 24 aren't in the House bill as SCICOM describes them. Each reason is a red flag of its own (family
+      <code>scicom</code>, codes <code>scicom-*</code>): no spatial data provided (78 projects), calculated to have zero
+      population served (96), duplicate (18), not related to flood mitigation (1), problematic reference documents (43). A
+      red flag is a reason to look, not a finding; the automatic review doesn't use them. Changed data files:
+      <code>hgab/2027/documents/review.json</code> (five flags with <code>source</code> "scicom"), the detail shards
+      (<code>scicom</code>: SCICOM's entry and how we tied it), the new <code>documents/scicom.json</code> (every entry,
+      tied or not, with why) and the downloads' red flags (source "SCICOM"). The API did not change.</li>
   <li><b>House bill documents and red flags at the bicam stage.</b> The House transparency portal's DPWH documents
       (7,302 project folders, 44,630 files redacted by Congress) are counted in the
       <a href="${SITE}/hgab/2027/review">project reviewer</a>, its report and the House bill DPWH dataset: 10,406 files
