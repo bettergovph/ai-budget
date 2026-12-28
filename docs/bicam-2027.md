@@ -1010,6 +1010,32 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   wrongdoing; allocations, not spending; "Others" can be budget moved from another heading. Not in the gallery or on R2;
   publish only after the page is live.
 
+### The NEP as the baseline in "By list" (2026-12-28)
+
+Jason: "In our insertions page in the "By list" section, can we add the NEP values as it's our baseline of comparison on
+how things moved". The overview's By list table now starts with the whole list in the NEP and in the bicam report (its
+budget, its projects with an amount, the change), then the insertions the report funds by the version they were first in,
+then their share of the list in the report. `insertions.json` `tabs[].whole` and `whole.{lists,all}` (build_insertions.py):
+each list's `summary.json` amounts and its projects with an amount in each version (checked against report.json's
+`programs.<key>.count`); the other lines' is the rest of the programmed budget, ₱4,494,082,001,000 in all four versions
+(report.json `totals.programmed`), and `count` is null (lines, not projects). Unprogrammed appropriations stay out, as
+everywhere on the page.
+
+| List | NEP | Bicam report | Change | Insertions in the report | Share |
+|---|---|---|---|---|---|
+| DPWH | ₱572.92B, 11,420 | ₱609.08B, 17,442 | +₱36.15B | 7,562, ₱234.36B | 38.5% |
+| Farm-to-market roads | ₱16.00B, 704 | ₱17.44B, 892 | +₱1.44B | 377, ₱7.17B | 41.1% |
+| NIA | ₱17.60B, 791 | ₱18.84B, 842 | +₱1.24B | 240, ₱8.22B | 43.7% |
+| HFEP | ₱14.47B, 545 | ₱18.03B, 780 | +₱3.56B | 412, ₱10.36B | 57.5% |
+| The four lists | ₱620.99B, 13,460 | ₱663.39B, 19,956 | +₱42.40B | 8,591, ₱260.11B | 39.2% |
+| Other lines | ₱3,873.09B | ₱3,830.69B | −₱42.40B | 1,063, ₱83.87B | 2.2% |
+| All (programmed) | ₱4,494.08B | ₱4,494.08B | 0 | 9,654, ₱343.98B | 7.7% |
+
+The section's lede reads the four lists against the NEP: a list in the report is its insertions plus the NEP's own
+projects, so the NEP's projects get ₱217.71B less than the NEP gave them (₱663.39B − ₱260.11B − ₱620.99B; DPWH
+−₱198.20B). The build stops unless each list's insertions in the report equal its bicam amount on projects with no NEP
+amount. Nothing else in insertions.json or the CSV changes.
+
 ### Senate annex lines (2026-12-27)
 
 A reader: "This item seems to be in the senate record but it got flagged as a bicam insertion. Perhaps because of the ñ

@@ -50,11 +50,20 @@ export interface OriginTally extends Record<InsertionStatus, StatusTally> {
   at: number;
 }
 export type OriginTallies = Record<InsertionOrigin, OriginTally>;
+/** A list's whole budget in each version, the NEP the baseline (Jason, 2026-12-28: "add the NEP values as it's our baseline
+ *  of comparison on how things moved"); `count`, its projects with an amount in each version, is null for budget lines. The
+ *  other lines' is the rest of the programmed budget, which is the same in all four versions. */
+export interface Whole {
+  nep: number; house: number; senate: number; bicam: number;
+  count: { nep: number; house: number; senate: number; bicam: number } | null;
+}
 export interface InsertionTabSummary {
   key: InsertionTab;
   title: string;
   /** The whole list in the report (its projects with budget, and its total); null for the other lines. */
   of: Tally | null;
+  /** The whole list in every version; for the other lines, the rest of the programmed budget. */
+  whole: Whole;
   origins: OriginTallies;
 }
 /** A row: `cols` names the fields; the `str_cols` fields are indexes into `strs`. */
@@ -72,6 +81,8 @@ export interface BicamInsertions {
   /** The four project lists. */
   lists: OriginTallies;
   tabs: InsertionTabSummary[];
+  /** The four lists' whole budget, and the whole programmed budget's, in every version. */
+  whole: { lists: Whole; all: Whole };
   dept_names: Record<string, string>;
   /** Labels readers confuse with insertions, and what the build leaves out, counted apart. */
   not_counted: {
