@@ -139,7 +139,8 @@ GENERIC = {'REGULAR PROGRAMS', 'A. REGULAR PROGRAMS', 'Operations', 'General Adm
            'Locally-Funded Project(s)', 'Locally - Funded Project(s)', 'PROJECT(S)', 'B. PROJECT(S)', 'PROJECTS',
            'Foreign-Assisted Project(s)', 'PURPOSE(S)'}
 FUNDS = {'Loan Proceeds', 'GOP Counterpart', 'Grant Proceeds'}
-PLACE = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region|Nationwide|Central Office$)|\((NCR|CAR|BARMM|NIR)\)')
+# Any case: the Senate's inserted headings are Annex A's capitals ("REGION III - CENTRAL LUZON", "CENTRAL OFFICE"; 2026-12-28).
+PLACE = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region|Nationwide|Central Office$)|\((NCR|CAR|BARMM|NIR)\)', re.I)
 CLASS = {'1': 'PS', '2': 'MOOE', '3': 'FinEx', '6': 'CO'}
 
 

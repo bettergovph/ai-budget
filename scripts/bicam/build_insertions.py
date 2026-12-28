@@ -171,9 +171,10 @@ for key, title in LISTS:
 GENERIC = {'REGULAR PROGRAMS', 'A. REGULAR PROGRAMS', 'Operations', 'General Administration and Support', 'Support to Operations',
            'Locally-Funded Project(s)', 'Locally - Funded Project(s)', 'PROJECT(S)', 'B. PROJECT(S)', 'PROJECTS',
            'Foreign-Assisted Project(s)', 'PURPOSE(S)', 'General Management and Supervision'}
+# Any case: the Senate's inserted headings are Annex A's capitals ("REGION III - CENTRAL LUZON", "REGIONAL OFFICE - III"; 2026-12-28).
 PLACE = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region|Nationwide|'
-                   r'Central Office$|Regional Office|Division of\b)|\((NCR|CAR|BARMM|NIR)\)')
-REGION = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region)')
+                   r'Central Office$|Regional Office|Division of\b)|\((NCR|CAR|BARMM|NIR)\)', re.I)
+REGION = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region)', re.I)
 # A Senate line the House bill has no heading for sits in a node of its own, after the House line its instruction names; the
 # node's label is the Senate's heading path run together ("PSS on the National Livestock Program National Capital Region
 # (NCR) Central Office"), so its name, office and region come from the label, not from where the node sits.
