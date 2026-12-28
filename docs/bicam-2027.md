@@ -1272,3 +1272,39 @@ Jason: "yeah make the fix upload and send PR". Now:
   (the rebuild differs from the live files only in timestamps, except the department file and overview.json's byte
   count); verify_bicam 1,000/1,000; page links 67,955/67,955. "Changes to this page" on the department view
   (`PAGE_CHANGES` in `BicamApp.tsx`), What's new 2026-12-28. Backup: `/tmp/senate-fix/bicam-prev4`.
+
+### HFEP per component (2026-12-28)
+
+A colleague's table of the bicam-only health facilities: ours read Lucena City Hospital ₱250M, Miagao Dialysis ₱20M,
+Eversley Childs Sanitarium ₱10M and Northwestern Cagayan District Hospital ₱30M (₱310M); theirs Lucena, Miagao,
+Montevista ₱25M and Ospital ng Maynila ₱30M (₱325M). Theirs is right. Eversley's and NW Cagayan's were our Senate reading
+(docs/senate-cr-2027.md, "Health facilities per facility and component"); the other two are the report's own components:
+
+- **Montevista**: the Senate's version funds Davao de Oro Provincial Hospital - Montevista's equipment (₱75M,
+  `senate-r2-hfep-732`); the report prints infrastructure ₱25M and equipment ₱75M (Volume I-B p. 1194). `final-2027.json`
+  had ₱100M on the equipment line; now ₱75M there and the ₱25M a report-only line (`hfep:gaa:48cb6884d1`).
+- **Ospital ng Maynila**: the Senate's version funds its infrastructure (₱30M, `senate-r2-hfep-632`); the report prints
+  equipment ₱30M (p. 1188). The Senate line is removed; the equipment a report-only line (`hfep:gaa:bbb4f2ffd5`).
+- **NW Cagayan District Hospital** (₱30M, p. 1189) and **Eversley Childs Sanitarium's halfway house** (₱10M, p. 1201):
+  `relink-2027.json` `senate_annex` (34 now) to the new Senate lines `senate-r2-hfep-783` and `-784`.
+- **Raises and an NEP line**: the Senate's raises to Teresita L. Jalandoni (bicam ₱75M), Lanao del Norte - Baroy
+  (₱51.75M), Sta. Rosa City (₱50M) and Dauis (₱6.75M) sit on the House bill lines the report prints (the Senate lines
+  `senate-hfep-665`, `-677`, `senate-r2-hfep-608`, `-674` are gone); Tagbuelan Cebu Polyclinic (₱2.5M) is the NEP's
+  Tabuelan line put back, on `hfep:senate-hfep-599` (p. 1185; the NEP id is gone from `final-2027.json`).
+- **Components**: with the Senate's versions paired by component, `final-2027.json` puts Quezon Provincial Hospital
+  Network's ₱80M on infrastructure (`senate-hfep-645`) and ₱100M on equipment (`-646`), and the Lung Center's ₱10M
+  infrastructure on `senate-hfep-718` (p. 1201) and ₱15M equipment on `senate-r2-hfep-754` (p. 1196; `-771` gone).
+  Zamboanga del Sur Second District and Mahayag swap ids between equal amounts.
+
+Code: `gaa-2027.json` report-only HFEP projects carry `program` and `pap` (`build_programs.py` `GAA_META` uses them, so
+the four aren't "Not recorded"); `add_gaa.py` accepts a relinked project id and skips it; `report-2027/pages.py`
+`PAGE_DROP`/`PAGE_FIX` for the ids above; `build_report.py` refreshes `hfep` items (amounts, gone, new) from
+`programs/hfep/projects.parquet` after the relinks, so `report.json` counts HFEP as the program page does and
+`build_insertions.py` subtracts only non-HFEP `senate_annex` relinks from its `new_items`.
+
+Result: HFEP 960 projects (was 963); bicam-only 4, ₱325M; Senate insertions 210 (kept 209, removed 1: Ospital ng
+Maynila's ₱30M infrastructure), was 213 (kept 208, removed 5). Insertions page: in the report 9,522 (was 9,521:
+Montevista's two lines), ₱331.94B; Senate 2,059 kept (₱102.30B), left out 157; bicam 584 (₱19.48B). HFEP (₱18,033,409,000),
+DOH and every department total unchanged; `verify_bicam` 1,000/1,000, page links 67,956/67,956 (was 67,955:
+Montevista's second line). Districts and leaderboards don't change. "Changes to this page" on the HFEP
+program page and the insertions page; What's new 2026-12-28.

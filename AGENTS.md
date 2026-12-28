@@ -375,6 +375,19 @@ Every amount reconciles with the report's printed totals. Docs: `docs/senate-cr-
   `map_annex_a.py` reads an object row that is a one-class House line as that class (Sta. Fe, LRTA and PNR GMS ∓₱40M).
   DepEd's, LRTA's and PNR's rest lines are gone. Docs: docs/senate-cr-2027.md, "Wrapped and unlabelled rows";
   docs/bicam-2027.md, "DepEd's Annex A-2.a schools".
+- HFEP per facility and component (2026-12-28, a colleague's table of the bicam-only health facilities): the Senate's
+  HFEP rows are read per facility, component and category. `map_hfep.py` matches by region via `regions.canon_region`
+  (NCR, CAR, BARMM, NIR, MIMAROPA and CALABARZON never matched "similar" before), spells out Sta./Sto./RHU/SHC/BHS, drops
+  ", <province>", needs the same category (2.a LGU vs 3.a DOH, 7.g other facilities) and has `SAME_FACILITY` hand pairs;
+  `build_versions.py` pins the published HFEP row order (`hfep-row-order-2027.json`: ids are positional), folds rows it
+  no longer adds (`status` `folded`, skipped by `build_site.py`) and appends new ones; `pairs.py` restores an NEP HFEP
+  row at ratio ≥ 95 (Tagbuelan/Tabuelan); `build_compare.py` pairs HFEP insertions by component too. Bicam:
+  `gaa-2027.json` report-only HFEP lines carry `program`/`pap` (2 added: Montevista infra ₱25M, Ospital ng Maynila
+  equipment ₱30M), `relink-2027.json` `senate_annex` 34 (NW Cagayan District, Eversley halfway house),
+  `final-2027.json` per component, `report-2027/pages.py` `PAGE_DROP`/`PAGE_FIX`, `build_report.py` refreshes HFEP items
+  from the program page (so `build_insertions.py` doesn't subtract HFEP `senate_annex` relinks). Bicam-only HFEP 4,
+  ₱325M (was ₱310M); totals unchanged. Docs: docs/senate-cr-2027.md, "Health facilities per facility and component";
+  docs/bicam-2027.md, "HFEP per component".
 - **DPWH:** 3,479 projects cut to zero (−₱99.30B), 13 foreign-assisted raised (+₱33.10B), 5,182 renamed.
 - Our House data's Taysan, Batangas MPB row is two printed lines (₱15M + ₱10M); the doc has the details.
 - **Primary nav** (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027 (let's now make the senate link
@@ -491,8 +504,9 @@ report), with what became of it (`status`: kept, restored = a House insertion th
 dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
 Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
 has an "in the bicam report / not / every" select. A new expense class on a line the NEP funds (Davao RMC's CO) is not an
-insertion (`not_counted.new_class`, 141 lines, 2026-12-28). In the report: 9,521, ₱331.94B (House 6,879 ₱210.17B, 3,269 of them
-restored; Senate 2,058 ₱102.31B; bicam 584 ₱19.46B); left out: House 361, Senate 161 (9,654, ₱343.98B, Senate 2,162,
+insertion (`not_counted.new_class`, 141 lines, 2026-12-28). In the report: 9,522, ₱331.94B (House 6,879 ₱210.17B, 3,269 of them
+restored; Senate 2,059 ₱102.30B; bicam 584 ₱19.48B); left out: House 361, Senate 157 (9,521, Senate 2,058, bicam
+₱19.46B, left out 161 before the HFEP per-component fix of 2026-12-28; 9,654, ₱343.98B, Senate 2,162,
 bicam 585, left out 169 before that rule; Senate 2,152, bicam 595 before
 the DepEd schools fix of 2026-12-28; Senate 2,134, bicam 613, left out
 202 before the inserted blocks fix of 2026-12-28; when first published: 9,655, Senate

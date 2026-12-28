@@ -94,6 +94,9 @@ def nz(v):
 
 con = duckdb.connect()
 built = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+# The report's own HFEP projects: the category and component it prints them under (scripts/bicam/gaa-2027.json).
+GAA_META = {p['id']: p for p in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gaa-2027.json')))['projects']
+            if p.get('pap')}
 for key in PROGRAMS:
     a, items = items_of(key)
     src = os.path.join(args.senate, 'compare', key, 'projects.parquet')
@@ -124,6 +127,8 @@ for key in PROGRAMS:
         # data's, from the project and the headings it sits under.
         region = region or region_of(x.get('r'))
         office = office or x.get('of')
+        if not program and x['id'] in GAA_META:
+            program, pap = GAA_META[x['id']]['program'], GAA_META[x['id']]['pap']
         if not program:
             if key == 'dpwh':
                 program = same_name(path[2]) if len(path) > 2 else None

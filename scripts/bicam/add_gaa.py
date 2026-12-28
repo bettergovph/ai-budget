@@ -129,7 +129,8 @@ def main() -> None:
     args = ap.parse_args()
     config = json.load(open(args.config))
     relinked = {r["line"] for r in json.load(open(args.relink))["lines"]} if os.path.exists(args.relink) else set()
-    missing = relinked - {r["id"] for r in config["lines"]}
+    # A relinked report line is a line here, or an annex project (HFEP's Senate lines, 2026-12-28).
+    missing = relinked - {r["id"] for r in config["lines"]} - {r["id"] for r in config.get("projects", [])}
     if missing:
         raise SystemExit(f"add_gaa: relinked lines that aren't report lines here: {sorted(missing)[:5]}")
     ov_path = os.path.join(args.out, "overview.json")
@@ -208,8 +209,14 @@ def main() -> None:
                 del src["pj"]
             dst.setdefault("pj", []).append(hit[0])
             added += 1
+        for x in lines_here.values():
+            if relinked and any(p["id"] in relinked for p in x.get("pj") or []):
+                removed += sum(1 for p in x["pj"] if p["id"] in relinked)
+                x["pj"] = [p for p in x["pj"] if p["id"] not in relinked]
         have_pj = {p["id"]: p for x in lines_here.values() for p in x.get("pj") or []}
         for row in projects_by_dept.get(d["id"], []):
+            if row["id"] in relinked:
+                continue
             if row["id"] in have_pj:
                 repaged += set_page(have_pj[row["id"]], row)
                 continue

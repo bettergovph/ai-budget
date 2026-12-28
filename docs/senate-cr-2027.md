@@ -378,6 +378,43 @@ above, and the LRTA/PNR pair:
 Effect (`r2` and `r3`): Annex A exact 2,694 (was 2,691), unmatched 34 (was 37). `build_explorer_senate.py`: DepEd's
 lines −₱1,653,000; LRTA's and PNR's new_lines 0 (were ∓₱40M). The committee report doesn't change.
 
+### Health facilities per facility and component (2026-12-28)
+
+A colleague's table of the health facilities first in the bicam report (Lucena ₱250M, Miagao ₱20M, Eversley ₱10M, NW
+Cagayan ₱30M on ours; Montevista ₱25M and Ospital ng Maynila ₱30M instead of Eversley and NW Cagayan on theirs) was right
+on all four. Two were our Senate reading, two the bicam's (docs/bicam-2027.md, "HFEP per component"):
+
+- **Different facilities merged** (`map_hfep.py`): the third reading's Annex A-3 adds Northwestern Cagayan **District**
+  Hospital (2.a LGU hospitals, infrastructure ₱30M, p. 3) and Eversley Childs Sanitarium's Halfway House (7.g, ₱10M,
+  p. 6); "similar" (≥ 88) had put them on the House bill's Northwestern Cagayan **General** Hospital and Eversley Childs
+  Sanitarium and General Hospital (3.a DOH hospitals). "Similar" now needs the same category (the leading digit:
+  1 primary care, 2 LGU hospitals, 3 DOH hospitals, 7 other facilities) as well as the same region, component and kind.
+- **Regions** (`region_key` = `regions.canon_region`): the annex's "NCR", "CAR", "BARMM", "NIR", "MIMAROPA",
+  "CALABARZON" never equalled the House bill's region names, so no facility there matched "similar".
+- **Names**: Sta./Sto. read as Santa/Santo; RHU, SHC and BHS spelled out; ", <province>" dropped ("Dauis, Bohol Super
+  Health Center" = Dauis SHC). `SAME_FACILITY` pairs two the report prints as one line with the House bill's
+  (Santa Rosa Community Hospital = Sta. Rosa City Community Hospital, equipment, p. 1190; Lanao del Norte Provincial
+  Hospital = LDN Provincial Hospital - Baroy, infrastructure, p. 1194). A looser "one name contains the other" rule
+  paired different facilities the report keeps apart (Tarlac Provincial / Tarlac City General, South Cotabato /
+  Cotabato, DRMC-Sawata / DRMC), so it isn't used.
+- **NEP restore** (`pairs.py`): an HFEP insertion is the NEP's line when its facility name is ≥ 95 like the NEP row's,
+  same component: Tagbuelan Cebu Polyclinic (₱2.5M equipment) = the NEP's "Tabuelan, Cebu Polyclinic" (the next pair
+  scores 89 and is wrong).
+- **Row order** (`build_versions.py`, `hfep-row-order-2027.json`): Senate HFEP ids are positional (`senate-hfep-N`,
+  `senate-r2-hfep-N`, `senate-r3-hfep-N`, by CSV row), and the bicam keys amounts by them, so the published order of the
+  extras is pinned (cr 164, r2 219, r3 219 keys of page|facility|component|amount). A row no longer added stays as a
+  `folded` placeholder (`build_site.py` skips it; status counts leave it out); a new row goes at the end with a note on
+  stderr. Every other Senate id is the same.
+- **Pairing versions** (`build_compare.py`): an HFEP insertion pairs across versions only with the same component. It
+  had paired seven rows across components (Quezon Provincial Hospital Network, Zamboanga del Sur Second District,
+  Mahayag, the Lung Center).
+
+Effect: committee report 3 folded (Conner RHU, Teresita Jalandoni, Lanao del Norte; raised instead); `r2`/`r3` 4 folded
+(Dauis, Santa Rosa, Teresita Jalandoni, Lanao del Norte) and 2 new (`senate-r2/r3-hfep-783` NW Cagayan District,
+`-784` Eversley Halfway House). HFEP insertions: `r3` 210 (₱6,296,200,000), was 213 (₱6,383,700,000); `cr` 155, was
+159; raised `r3` 38, was 36. The Senate's HFEP total (₱18,073,409,000) and every other id don't change. Rebuilt from a
+copy (`/tmp/senate-hfep`); the canonical builds (`/tmp/senate-fix`, `/data/senate-3r-2027/build`) need the same run.
+
 ## The committee report (`cr`)
 
 What follows describes the committee report as first built (2026-11-20); the second reading is read the same way
@@ -459,8 +496,9 @@ totals and counts.
     region that names the same municipality and whose site words are ≥ 80 similar. "Site words" are the
     places and features before the municipality, not "Construction of Brgy … FMR".
   - A looser rule linked different barangays in one town, so it is not used.
-- **A-2 → HFEP:** the same facility name and component, or a similar name with the same kind of facility
-  (hospital / RHU / health center) in the same region.
+- **A-2 → HFEP:** the same facility name and component (abbreviations spelled out, province dropped), a hand pair
+  (`SAME_FACILITY`), or a similar name (≥ 88) with the same kind of facility (hospital / RHU / health center), category
+  and component in the same region (2026-12-28: "Health facilities per facility and component").
 
 ## Source quirks (in the Senate copy, not our parse)
 

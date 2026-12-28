@@ -271,7 +271,9 @@ ni = report['new_items']
 # `senate_annex`, 2026-12-27): here they are the Senate's lines, so the check takes them out of its counts.
 _here = os.path.dirname(os.path.abspath(__file__))
 _gaa = {x['id']: x for x in json.load(open(os.path.join(_here, 'gaa-2027.json')))['lines']}
-_annex = [r for r in json.load(open(os.path.join(_here, 'relink-2027.json')))['lines'] if r.get('kind') == 'senate_annex']
+# HFEP's (2026-12-28) aren't: build_report.py takes HFEP's facilities from the program page.
+_annex = [r for r in json.load(open(os.path.join(_here, 'relink-2027.json')))['lines']
+          if r.get('kind') == 'senate_annex' and not r['line'].startswith('hfep:')]
 # It also counts the bicam's new expense classes on NEP lines (`apart`), which aren't insertions here.
 _apart_bicam = [r for r in apart if r[I['from']] == 'bicam']
 ni_n = ni['n'] - len(_annex) - len(_apart_bicam)

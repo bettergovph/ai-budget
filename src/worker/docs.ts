@@ -1011,6 +1011,29 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>28 December 2026</h3>
 <ul>
+  <li><b>Correction: health facilities (HFEP), per facility and per component</b>: a colleague cross-checked the health
+      facilities counted as first in the bicam report, and four were read wrong. Northwestern Cagayan District Hospital
+      (₱30M, infrastructure) and Eversley Childs Sanitarium's halfway house (₱10M) are Senate insertions: our reading of
+      the Senate's version had added them to Northwestern Cagayan General Hospital and to Eversley Childs Sanitarium and
+      General Hospital, which the Senate's version and the report keep at the House bill's ₱50M and ₱25M. Davao de Oro
+      Provincial Hospital - Montevista's ₱25M of infrastructure is the report's own (the Senate's version funds only its
+      equipment, ₱75M, which the report keeps; we had ₱100M on the equipment). Ospital ng Maynila's ₱30M of equipment is
+      the report's own too; the Senate's ₱30M of infrastructure is left out. Checking the rest of the Senate's health
+      facilities the same way: four Senate lines we counted as insertions left out are raises to House bill facilities
+      the report prints as one line (Teresita L. Jalandoni Provincial Hospital, Senate ₱100M, bicam ₱75M; Lanao del
+      Norte Provincial Hospital - Baroy, ₱51.75M; Sta. Rosa City Community Hospital, ₱50M; Dauis Super Health Center,
+      ₱6.75M); Tagbuelan Cebu Polyclinic (₱2.5M) is the NEP's Tabuelan line put back; Quezon Provincial Hospital
+      Network's ₱80M is its infrastructure and ₱100M its equipment, the other way around before; and the Lung Center's
+      ₱10M (infrastructure) and ₱15M (equipment) now sit on the right component. On the
+      <a href="${SITE}/bicam/2027/insertions">insertions page</a>: first in the bicam report 584 (₱19.48B, was
+      ₱19.46B), its health facilities 4 (₱325M, was ₱310M); first in the Senate's version and in the report 2,059
+      (₱102.30B), was 2,058 (₱102.31B); Senate insertions left out 157 (₱19.79B), was 161 (₱19.89B); in the report
+      9,522, was 9,521 (Montevista's two components are two lines), ₱331.94B. The Senate's pages: HFEP insertions in its
+      third reading 210 (₱6.30B), was 213 (₱6.38B); in the committee report 155, was 159. No HFEP, DOH or budget total
+      changes. Data: <code>bicam/2027/programs/hfep/</code>, <code>bicam/2027/insertions.json</code> and
+      <code>.csv</code>, <code>bicam/2027/d/department-of-health.json</code>,
+      <code>senate/2027/{cr,r2,r3}/hfep/</code>, <code>senate/2027/compare/hfep/</code> and the Senate downloads. The API
+      did not change.</li>
   <li><b>Insertions: a new expense class on an NEP line isn't one</b>: on the
       <a href="${SITE}/bicam/2027/insertions">insertions page</a>, an expense class a version adds to a line the NEP
       already funds (Capital Outlays beside the NEP's Personnel Services and MOOE) is no longer counted as an insertion,

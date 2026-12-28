@@ -1,5 +1,5 @@
 {
-"_": "Lines and projects the bicameral conference committee report (the GAA as enrolled, FY 2027) itemizes that neither the House bill nor the Senate version has as a line here (2026-12-23). Added to the built department files by add_gaa.py with no NEP/House/Senate amount; their amounts are log entries like every other bicam amount. `path`: headings from the agency tree down (matched by label, created when missing); `gp`: [GAA document, PDF page].",
+"_": "Lines and projects the bicameral conference committee report (the GAA as enrolled, FY 2027) itemizes that neither the House bill nor the Senate version has as a line here (2026-12-23). Added to the built department files by add_gaa.py with no NEP/House/Senate amount; their amounts are log entries like every other bicam amount. `path`: headings from the agency tree down (matched by label, created when missing); `gp`: [GAA document, PDF page]. HFEP projects carry the report’s category (`program`) and component (`pap`), which build_programs.py shows (2026-12-28).",
 "agencies": [
 {
 "dept": "budgetary-support-to-government-corporations",
@@ -20237,7 +20237,9 @@
 "gaa2027-vol-ib",
 1189
 ],
-"why": "new in the report"
+"why": "new in the report",
+"program": "2. LGU Hospitals",
+"pap": "Infrastructure"
 },
 {
 "dept": "department-of-health",
@@ -20250,7 +20252,9 @@
 "gaa2027-vol-ib",
 1197
 ],
-"why": "new in the report"
+"why": "new in the report",
+"program": "3. DOH Hospitals",
+"pap": "Medical equipment"
 },
 {
 "dept": "department-of-health",
@@ -20263,7 +20267,9 @@
 "gaa2027-vol-ib",
 1201
 ],
-"why": "new in the report"
+"why": "new in the report",
+"program": "7. Other Health Care Facilities",
+"pap": "Infrastructure"
 },
 {
 "dept": "department-of-health",
@@ -20276,7 +20282,39 @@
 "gaa2027-vol-ib",
 1201
 ],
-"why": "new in the report"
+"why": "new in the report",
+"program": "7. Other Health Care Facilities",
+"pap": "Infrastructure"
+},
+{
+"dept": "department-of-health",
+"line": "ia:1067:45:6",
+"id": "hfep:gaa:48cb6884d1",
+"t": "Davao de Oro Provincial Hospital - Montevista",
+"r": "Region XI",
+"of": "Davao de Oro",
+"gp": [
+"gaa2027-vol-ib",
+1194
+],
+"why": "new in the report",
+"program": "2. LGU Hospitals",
+"pap": "Infrastructure"
+},
+{
+"dept": "department-of-health",
+"line": "ia:1067:45:6",
+"id": "hfep:gaa:bbb4f2ffd5",
+"t": "Ospital ng Maynila",
+"r": "NCR",
+"of": "City of Manila",
+"gp": [
+"gaa2027-vol-ib",
+1188
+],
+"why": "new in the report",
+"program": "2. LGU Hospitals",
+"pap": "Medical equipment"
 },
 {
 "dept": "budgetary-support-to-government-corporations",

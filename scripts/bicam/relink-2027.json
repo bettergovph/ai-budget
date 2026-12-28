@@ -1309,6 +1309,32 @@
    "t": "Tranquilino Cawaling, Sr. National High School",
    "item_t": "Tranquilino Cawaling, Sr. National High School",
    "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱376,000 MOOE for Tranquilino Cawaling, Sr. National High School, a non-implementing-unit senior high school of the Division of Romblon). Annex A (page 54) prints it inside the division office's MOOE increase of ₱737,000 (Vol I-A p. 405, line 3), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "hfep:gaa:9250af2269",
+   "item": "hfep:senate-r2-hfep-783",
+   "kind": "senate_annex",
+   "b": 30000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    1189
+   ],
+   "t": "Northwestern Cagayan District Hospital",
+   "item_t": "Northwestern Cagayan District Hospital",
+   "why": "The Senate's line (Annex A-3, 2nd and 3rd reading, page 3: ₱30,000,000 infrastructure for Northwestern Cagayan District Hospital, an LGU hospital). Our Senate build had added it to the House bill's Northwestern Cagayan General Hospital, a DOH hospital, so the bicam's line looked like its own insertion (2026-12-28)."
+  },
+  {
+   "line": "hfep:gaa:f43f20421f",
+   "item": "hfep:senate-r2-hfep-784",
+   "kind": "senate_annex",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    1201
+   ],
+   "t": "Eversley Childs Sanitarium and General Hospital",
+   "item_t": "Eversley Childs Sanitarium and General Hospital",
+   "why": "The Senate's line (Annex A-3, 2nd and 3rd reading, page 6: ₱10,000,000 infrastructure under 7.g Halfway House). Our Senate build had added it to the hospital's own House bill line (3.a DOH Hospitals), so the bicam's Halfway House line (7.f) looked like its own insertion (2026-12-28)."
   }
  ],
  "printed": [

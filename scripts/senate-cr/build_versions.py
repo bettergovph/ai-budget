@@ -5,7 +5,8 @@ For each program (dpwh, fmr, nia, hfep) writes <out>/<program>_senate.csv: one r
 in data/hgab/2027/<program>/projects.parquet (keyed by our `id`), plus one row per Senate insertion.
 A House project the Senate annex does not list is unchanged (the annexes list every changed or renamed row).
 
-  status       unchanged | renamed | cut (to zero) | reduced | raised | added (Senate-only row)
+  status       unchanged | renamed | cut (to zero) | reduced | raised | added (Senate-only row) | folded (HFEP: a
+               placeholder keeping a published row's place, hfep-row-order-2027.json; build_site.py skips it)
   hb_php       House bill (3rd reading) amount, from our data
   senate_php   committee report amount
   senate_title the committee report's name (its "Revised Project Name" / description), else the House name
@@ -16,6 +17,7 @@ Usage: build_versions.py <senate-cr out dir> <data/hgab/2027> <out dir>
 """
 import csv
 import json
+import os
 import sys
 
 import duckdb
@@ -28,6 +30,33 @@ from versions import get as version  # noqa: E402
 
 # Printed totals of the four annexes (pesos), House bill and Senate, for the version being built ($SENATE_VERSION).
 EXPECT = version()["expect"]
+# The HFEP rows' published order (their ids are their places): hfep-row-order-2027.json.
+HFEP_ORDER = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hfep-row-order-2027.json"))).get(version()["key"])
+
+
+def hfep_key(e):
+    return f"{e['senate_pdf_page']}|{e['senate_title']}|{e['pap']}|{e['senate_php']}"
+
+
+def pin_hfep(extra):
+    """The Senate's own HFEP rows in their published order: one now read as a House row's change leaves a `folded`
+    placeholder in its place; one no longer read as a House row's comes after them, in the annex's order."""
+    if not HFEP_ORDER:
+        return extra
+    by = {hfep_key(e): e for e in extra}
+    out = []
+    for k in HFEP_ORDER:
+        if k in by:
+            out.append(by.pop(k))
+        else:
+            page, title, pap, php = k.split("|")
+            out.append({"id": "", "hb_title": "", "senate_title": title, "region": "", "office": "", "program": "",
+                        "pap": pap, "hb_php": 0, "senate_php": 0, "replaces_id": "", "senate_pdf_page": page,
+                        "match": "folded", "_folded": True})
+    late = [e for e in extra if hfep_key(e) in by]
+    print(f"  hfep: {sum(1 for e in out if e.get('_folded'))} published rows folded into House rows (placeholders); "
+          f"{len(late)} rows after them: {[e['senate_title'] for e in late]}", file=sys.stderr)
+    return out + late
 
 
 def status(hb, sv, renamed):
@@ -115,8 +144,10 @@ def main(src, hgab, out):
             gone = {i for i, _, _ in pairs}
             extra = [e for i, e in enumerate(extra) if i not in gone]
             print(f"  {prog}: {len(pairs)} insertions paired with the removed House project they rename", file=sys.stderr)
+        if prog == "hfep":
+            extra = pin_hfep(extra)
         for x in extra:
-            x["status"] = "added"
+            x["status"] = "folded" if x.pop("_folded", False) else "added"
         allrows = list(rows.values()) + extra
         hb_total = sum(x["hb_php"] or 0 for x in allrows)
         sv_total = sum(x["senate_php"] or 0 for x in allrows)
@@ -124,8 +155,9 @@ def main(src, hgab, out):
         ok = hb_total == want_hb and sv_total == want_sv
         counts = {}
         for x in allrows:
-            counts[x["status"]] = counts.get(x["status"], 0) + 1
-        summary[prog] = {"house_php": hb_total, "senate_php": sv_total, "rows": len(allrows), "status": counts,
+            if x["status"] != "folded":
+                counts[x["status"]] = counts.get(x["status"], 0) + 1
+        summary[prog] = {"house_php": hb_total, "senate_php": sv_total, "rows": sum(counts.values()), "status": counts,
                          "matches_annex_totals": ok}
         print(f"{prog}: House {hb_total:,} (annex {want_hb:,}), Senate {sv_total:,} (annex {want_sv:,}) "
               f"{'OK' if ok else 'MISMATCH'}; {counts}", file=sys.stderr)
