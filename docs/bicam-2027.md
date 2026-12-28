@@ -523,7 +523,12 @@ NEP (the President's proposal) as the default comparison:
   unprogrammed, the NEP's amount); 37 of 43 departments and funds end with another total than the NEP's, ₱117.7B moved
   between them (department totals, so smaller than a line-by-line count).
 - **From the NEP to the bicam report** (`Flow`): total, programmed, unprogrammed, the four project lists and
-  foreign-assisted projects (programmed) in all four versions, bicam vs NEP.
+  foreign-assisted projects (programmed) in all four versions, bicam vs NEP. Since 2026-12-28 (Jason: "let's also add the
+  project counts") each list shows its projects with an amount in each version under its amount, and the change in
+  projects under bicam vs NEP: DPWH 11,420 → 16,272 → 13,821 → 17,442; farm-to-market roads 704 → 964 → 786 → 892; HFEP
+  545 → 564 → 780 → 780; NIA 791 → 828 → 797 → 842; foreign-assisted 104 → 108 → 109 → 108 lines. `report.json`
+  `programs.<key>.count` (build_report.py counts them on the program pages' lists, `programs/<key>/projects.parquet`, and
+  stops if a list's amounts differ from report.json's) and `foreign_assisted.count` (its lines).
 - The findings put the departments against the NEP first; DPWH, the other lists and foreign-assisted quote all four
   versions. "Where the chambers differ" (whose amount) and "Put back" stay: they are what the conference decided.
 - Program cards: NEP → bicam with the change, then the House bill → bicam bars (where the bicam's projects come from),

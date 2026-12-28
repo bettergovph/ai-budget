@@ -191,6 +191,7 @@ def program(t):
         'house_inserted_removed': s(lambda it: it['house'] > 0 and it['nep'] == 0 and it['bicam'] == 0),
     }
 programs = {t: program(t) for t in ('dpwh', 'fmr', 'hfep', 'nia')}
+VERSIONS = ('nep', 'house', 'senate', 'bicam')
 D = [it for it in items if it['type'] == 'dpwh']
 dpwh = {
     'raised': [short(it, ('region', 'office')) for it in sorted((x for x in D if x['house'] > 0 and x['bicam'] > x['house']), key=lambda x: -(x['bicam'] - x['house']))[:25]],
@@ -203,6 +204,15 @@ CANON = {'mimaropa region': 'MIMAROPA'}
 # DPWH's programs as the report prints them (build_programs.py's `program`, from scripts/bicam/dpwh_sections.py): its five
 # programs, then Locally-Funded and Foreign-Assisted Projects, not the House bill's and the Senate's headings.
 import pyarrow.parquet as pq
+# Projects with an amount in each version (the overview's "From the NEP to the bicam report"; Jason, 2026-12-28: "let's also
+# add the project counts"), counted on the program pages' lists so they are the counts those pages show. The build stops if
+# a list's amounts disagree with the ones above.
+for _key, _prog in programs.items():
+    rs = pq.read_table(os.path.join(args.data, 'programs', _key, 'projects.parquet'), columns=[f'{v}_php' for v in VERSIONS]).to_pylist()
+    for v in VERSIONS:
+        assert sum(r[f'{v}_php'] or 0 for r in rs) == _prog[v], f'{_key}: {v} ₱{_prog[v]:,} against its program page'
+    _prog['count'] = {v: sum(1 for r in rs if (r[f'{v}_php'] or 0) > 0) for v in VERSIONS}
+    print(f'{_key}: projects with an amount', _prog['count'])
 PROGRAM_OF = {r['id']: r['program'] for r in pq.read_table(os.path.join(args.data, 'programs', 'dpwh', 'projects.parquet'),
                                                             columns=['id', 'program']).to_pylist()}
 for key, idx in (('programs', 1), ('regions', None)):
@@ -222,7 +232,8 @@ for key, idx in (('programs', 1), ('regions', None)):
 FA = [it for it in items if not it['artifact'] and it['type'] in ('line', 'dpwh') and any(x.lower().startswith('foreign-assisted project') for x in it['path'])]
 fa_d = collections.defaultdict(list)
 for it in FA: fa_d[it['department']].append(it)
-fa_sum = lambda v: {'n': len(v), **{k: sum(x[k] for x in v) for k in ('nep', 'house', 'senate', 'bicam')}}
+# `count`: the lines with an amount in each version.
+fa_sum = lambda v: {'n': len(v), **{k: sum(x[k] for x in v) for k in VERSIONS}, 'count': {k: sum(1 for x in v if x[k] > 0) for k in VERSIONS}}
 ua_fap = next(a for a in activities if a['dept'] == UNPROG and a['label'] == 'Support to Foreign-Assisted Projects')
 foreign_assisted = {
     **fa_sum(FA),

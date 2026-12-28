@@ -79,6 +79,8 @@ export interface Versions { nep: number; house: number; senate: number; bicam: n
 export interface Count extends Versions { n: number }
 export type Followed = 'house' | 'senate' | 'between' | 'neither' | 'same' | 'both_changed';
 export interface BicamProgram extends Count {
+  /** Its projects with an amount in each version, as its program page counts them (build_report.py, 2026-12-28). */
+  count?: Versions;
   kept: Count; raised: Count; cut: Count; removed: Count; senate_added_kept: Count; senate_added_dropped: Count; new: Count;
   house_inserted: Count; house_inserted_removed: Count;
 }
@@ -93,6 +95,8 @@ export interface BicamFigures {
   followed: Record<'lines' | 'activities' | BicamProgramKey, Record<Followed, { n: number; amount: number }>>;
   programs: Record<BicamProgramKey, BicamProgram>;
   foreign_assisted: Count & {
+    /** Its lines with an amount in each version (build_report.py, 2026-12-28). */
+    count?: Versions;
     by_department: Array<Count & { department: string }>;
     unprogrammed: Versions;
     largest: FapProject[];
