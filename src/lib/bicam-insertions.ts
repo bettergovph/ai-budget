@@ -97,6 +97,9 @@ export interface BicamInsertions {
     /** `<why>:<origin>`: `ua` unprogrammed appropriations, `rest` the Senate's changes we can't place on a line,
      *  `unitemized` the bicam's changes to a heading it gives only a total for. */
     left_out: Record<string, LeftOut>;
+    /** An expense class a version adds to a line the NEP funds (Capital Outlays beside the NEP's PS and MOOE): the line is
+     *  the NEP's, so not an insertion (2026-12-28). By origin, and the rows (as `rows`). */
+    new_class: { origins: OriginTallies; rows: InsertionRow[] };
   };
   cols: string[];
   str_cols: string[];

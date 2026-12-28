@@ -989,6 +989,17 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   Senate (109: DPWH 23, FMR 71, NIA 9, HFEP 6) or the bicam (`put_back_nep`, 41) restored, and `new_amount` (both chambers
   had it, the bicam's own amount; the DPWH page's short label "New", 102 DPWH projects: 54 below both chambers, 48 above;
   ₱19.83B against the Senate's ₱76.77B). Readers took the 102 for the bicam's insertions.
+- **A new expense class on an NEP line** (2026-12-28; Jason, of Davao Regional Medical Center's ₱50M of capital outlays,
+  the last other line first in the bicam: "do actually exist in the house bill and the senate with just 0 entry. We can now
+  consider it as a non-insertions because there is a line item for its parent there", and the same rule for every
+  version): a line in a department's tree with no NEP amount whose printed line has another expense class with one (`x`
+  on the same node with `n` > 0) is not an insertion. `build_insertions.py` puts it in `apart`, written as
+  `not_counted.new_class` (`origins`, tallied as `all`, and `rows`, as `rows`); the overview's "Not counted here" counts
+  them and lists them, largest first. 141: House 28 (₱5,166,657,000 in the report), Senate 112 (104 in the report,
+  ₱6,820,749,000; 8 left out), bicam 1 (₱50,000,000). report.json's new items still count the bicam's; the check
+  subtracts it. After: in the report 9,521, ₱331,941,767,000 (House 6,879 ₱210,166,739,000, 3,269 restored; Senate 2,058
+  ₱102,311,775,000; bicam 584 ₱19,463,253,000); left out House 361, Senate 161 (₱19.89B); other lines House 269, Senate
+  678 (661 in the report), bicam 0.
 - **Caveat on the page**: a difference between documents, not an accusation and not proof of wrongdoing; some may be a
   project renamed or moved that our matching didn't find (`relink-2027.json` links the ones checked). A rough same-office,
   same-amount comparison with projects the report dropped suggests a share of the bicam's 475 DPWH ones are swaps; not on

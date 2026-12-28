@@ -1011,6 +1011,17 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>28 December 2026</h3>
 <ul>
+  <li><b>Insertions: a new expense class on an NEP line isn't one</b>: on the
+      <a href="${SITE}/bicam/2027/insertions">insertions page</a>, an expense class a version adds to a line the NEP
+      already funds (Capital Outlays beside the NEP's Personnel Services and MOOE) is no longer counted as an insertion,
+      as the line is the NEP's. A reader pointed to the last other line first in the bicam report, Davao Regional Medical
+      Center's ₱50M of capital outlays: the NEP, the House bill and the Senate's version fund the hospital. The same rule
+      takes out 28 House bill lines (₱5.17B in the report) and 112 of the Senate's (104 in the report, ₱6.82B); the
+      overview's "Not counted here" lists all 141. In the report: 9,521 (₱331.94B), was 9,654 (₱343.98B); first in the
+      House bill 6,879 (was 6,907), in the Senate's version 2,058 (was 2,162; left out 161, was 169), in the bicam report
+      584 (was 585). The four project lists don't change. Data: <code>bicam/2027/insertions.json</code> (its
+      <code>not_counted.new_class</code>: the tallies by origin and the rows) and <code>.csv</code>. The API did not
+      change.</li>
   <li><b>Correction: DepEd high schools the Senate adds, and three more Senate changes on their lines</b>: a reader asked
       about the high-school MOOE lines counted as first in the bicam report. The ten DepEd schools (₱4.59M; the entry
       below says they stay the bicam's) are the Senate's: its third reading adds them as non-implementing-unit schools

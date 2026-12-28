@@ -489,8 +489,10 @@ later version funds; it counts once, under the first version with an amount (`fr
 report), with what became of it (`status`: kept, restored = a House insertion the Senate removed and the report funds,
 dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
 Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
-has an "in the bicam report / not / every" select. In the report: 9,654, ₱343.98B (House 6,907 ₱215.33B, 3,269 of them
-restored; Senate 2,162 ₱109.13B; bicam 585 ₱19.51B); left out: House 361, Senate 169 (Senate 2,152, bicam 595 before
+has an "in the bicam report / not / every" select. A new expense class on a line the NEP funds (Davao RMC's CO) is not an
+insertion (`not_counted.new_class`, 141 lines, 2026-12-28). In the report: 9,521, ₱331.94B (House 6,879 ₱210.17B, 3,269 of them
+restored; Senate 2,058 ₱102.31B; bicam 584 ₱19.46B); left out: House 361, Senate 161 (9,654, ₱343.98B, Senate 2,162,
+bicam 585, left out 169 before that rule; Senate 2,152, bicam 595 before
 the DepEd schools fix of 2026-12-28; Senate 2,134, bicam 613, left out
 202 before the inserted blocks fix of 2026-12-28; when first published: 9,655, Senate
 2,125, bicam 633, left out 371 and 208; see the Senate annex lines below and docs/bicam-2027.md, "Fuzzy re-check of the
