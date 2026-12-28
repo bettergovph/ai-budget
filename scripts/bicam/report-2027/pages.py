@@ -111,8 +111,9 @@ for b in R:
 
 # By hand, each checked on its page (scripts/bicam/verify_bicam.py checks every page link):
 #  - Senate-only lines the report prints on their agency's row (no House row to match them by): 2026-12-24;
-#  - Volume I-A's National Privacy Commission line (the report's own item, 1 page earlier) and Taysan's second line,
-#    which is printed under 12949 (relink-2027.json `printed`): 2026-12-24.
+#  - Volume I-A's National Privacy Commission line (the report's own item, 1 page earlier; since 2026-12-28 the Senate's
+#    line, relink-2027.json `senate_annex`) and Taysan's second line, which is printed under 12949 (relink-2027.json
+#    `printed`): 2026-12-24.
 PAGE_FIX = {
     's:1ab8f71af8': ('gaa2027-vol-ib', 33),    # National Labor Relations Commission, Central Office, CO 200,000,000
     's:5ba72acc12': ('gaa2027-vol-ia', 1140),  # Human Settlements Adjudication Commission, Central Office, CO 16,000,000
@@ -130,9 +131,17 @@ PAGE_FIX = {
     's:99da7651aa': ('gaa2027-vol-ib', 518),   # National Library of the Philippines, GMS, CO 54,039,000
     's:9a59f0d9f0': ('gaa2027-vol-ia', 492),   # Philippine High School for the Arts, GMS, CO 8,295,000
     's:a85c558f83': ('gaa2027-vol-ib', 84),    # Office of Civil Defense, GMS, CO 302,700,000
-    'g:c2665d9505': ('gaa2027-vol-ia', 1156),
+    's:ced413ff5e': ('gaa2027-vol-ia', 1156),  # National Privacy Commission, GMS, CO 4,000,000 (was g:c2665d9505)
 }
 PAGE_DROP = {'dpwh:stage:17422'}
+# A report line relinked to the Senate's line (relink-2027.json `senate_annex`: DepEd's Annex A-2.a schools, 2026-12-28)
+# keeps its page, on the Senate line's id.
+for o in json.load(open('scripts/bicam/relink-2027.json'))['lines']:
+    if o.get('kind') == 'senate_annex':
+        for d in out:
+            if o['line'] in out[d]:
+                out[d].setdefault(o['item'], out[d].pop(o['line']))
+                why['relinked'] += 1
 for i, (doc, pg) in PAGE_FIX.items():
     for d in out:
         out[d].pop(i, None)

@@ -20,7 +20,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { BicamHeader } from './BicamBits';
 import SiteFooter from './SiteFooter';
 import { Check, Dropdown, PanelFoot } from './FilterDropdown';
+import { PageChanges } from './PageChanges';
 import { useMember } from '../lib/hgab-review-member';
+import type { PageChange } from '../lib/page-changes';
 import {
   BASE_LABEL, BICAM_EDITOR_ROOT, BICAM_FINAL, BICAM_ROOT, BICAM_TITLE, BicamApiError, finalAt, staticValues, CLASS_LABEL, STATUS_LABEL, UNPROGRAMMED,
   bicamMove, MOVE_GROUPS, MOVE_LABEL, MOVE_TITLE, type BicamMove,
@@ -34,6 +36,16 @@ import {
 import '../bicam.css';
 
 export type BicamMode = 'public' | 'editor';
+
+/** Corrections to a department page's figures (and its annex's, which reads the same file), newest first. */
+const PAGE_CHANGES: Record<string, readonly PageChange[]> = {
+  'department-of-public-works-and-highways': [
+    {
+      date: '2026-12-28',
+      text: 'DPWH’s projects now sit under the headings the bicam report prints them under (Volume I-C): its seven programs, then activity, region and office, with Central Office projects under National Capital Region as the report prints them. They sat under the House bill’s and the Senate’s headings, some of them under a second, all-capitals “CONVERGENCE AND SPECIAL SUPPORT PROGRAM”. Multi-Purpose Buildings/Facilities to support Social Services: ₱98,714,674,000, the report’s figure, was ₱83,546,744,000 plus ₱14,757,930,000 under the second heading. Network Development ₱100.98B, was ₱113.75B; Bridge ₱37.00B, was ₱38.51B; Flood Management ₱87.85B, was ₱89.29B plus ₱150M under a heading of its own; Convergence and Special Support ₱275.41B, was ₱237.16B plus ₱37.55B; Asset Preservation ₱84.10B, was ₱84.07B; Locally-Funded Projects ₱8.09B, was ₱8.06B as “Local Program”. Foreign-Assisted Projects (₱15.65B) get their own program, as in the report; they sat under the programs they fund and a “National Building Program” heading. Every program equals the report’s Volume I-C total, and every activity, region and office equals Volume I-B’s. One road follows Volume I-B: Olutanga’s ₱35M circumferential road, which Volume I-C prints under Region XI and Volume I-B under Region IX. The DPWH total and every project’s amount don’t change, nor do the DPWH list, districts and leaderboards.',
+    },
+  ],
+};
 
 // --------------------------------------------------------------------------------------------------------------------
 // Live state
@@ -1177,6 +1189,7 @@ function DeptView({ deptId, focus, annex, fixedFilter, embedded = false }: {
         </table>
         {rows.length === 0 && <p className="bc-empty">Nothing matches.</p>}
       </div>
+      {!embedded && PAGE_CHANGES[deptId] && <PageChanges changes={PAGE_CHANGES[deptId]} className="bco-changes" />}
       {panel && <ItemPanel x={panel.x} label={panel.label} dept={deptId} base={base} onClose={() => setPanel(null)} />}
     </div>
   );

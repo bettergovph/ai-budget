@@ -55,7 +55,8 @@ test("automatic review: no key document and no file, a red flag the list can hid
   // Every checked project with nothing found; none whose documents weren't checked (review.json `unchecked`).
   assert.equal(auto.length, all.filter((p) => p.docs === 0 && p.files === 0 && !p.unchecked).length);
   assert.ok(all.filter((p) => p.unchecked).every((p) => !p.auto));
-  assert.ok(auto.length > 1000 && auto.every((p) => p.auto!.score === autoScore(["no-key-documents"]) && p.auto!.rules[0] === "no-key-documents"));
+  // 2,091 at the House stage; 349 since the House portal's documents (2026-12-28).
+  assert.ok(auto.length > 300 && auto.every((p) => p.auto!.score === autoScore(["no-key-documents"]) && p.auto!.rules[0] === "no-key-documents"));
   assert.equal(scoreBand(100), "High");
   // A member's final status takes over; a review without one shows "in progress"; nobody's review leaves the automatic one.
   assert.equal(listStatus(null, false, true), "auto_red_flag");
@@ -90,7 +91,8 @@ test("review progress: House insertions and NEP only, auto-reviewed included; th
   assert.equal(groups.insertion.projects + groups.nep.projects, all.length);
   // The auto-reviewed House insertions count as reviewed in their group.
   assert.equal(groups.insertion.auto, ins.filter((p) => p.auto).length);
-  assert.ok(groups.insertion.auto > 1500, "most auto-reviewed projects are House insertions");
+  // Until 2026-12-28 most were House insertions (1,767 of 2,091); the House portal's documents cleared most of those.
+  assert.equal(groups.insertion.auto + groups.nep.auto, autoSet.size);
   assert.equal(groups.insertion.needs_attention, 2);
   assert.equal(groups.insertion.needs_immediate_attention, 0);
   assert.equal(groups.insertion.satisfactory, 3);

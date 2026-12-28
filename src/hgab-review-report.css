@@ -319,3 +319,27 @@ a.rr-card:hover { border-color: var(--accent); }
   .rr-proj { break-inside: avoid; }
   a { color: inherit; }
 }
+
+/* The bicam stage (2026-12-28): the projects list's Bicam column, the red flags' delta, a project's bicam box. */
+.rr-bicam { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--paper-3); color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.rr-bicam.is-cleared, .rr-bicam.is-key_added { background: #e7f0e7; color: var(--rr-ok); }
+.rr-bicam.is-more_files { background: #eef4ee; color: var(--rr-ok); font-weight: 500; }
+.rr-bicam.is-still_flagged, .rr-bicam.is-flagged, .rr-bicam.is-key_lost, .rr-bicam.is-fewer_files { background: #fbeeeb; color: var(--rr-imm); }
+.rr-bicam.is-unchanged, .rr-bicam.is-unchecked, .rr-bicam.is-new_in_bicam { background: var(--paper-2); color: var(--ink-3); font-weight: 500; }
+.rr-bicam.is-out { box-shadow: inset 0 0 0 1px var(--ink-mute); }
+.rr-c-bicam { max-width: 200px; }
+.rr-delta { font-weight: 600; white-space: nowrap; }
+.rr-delta.is-down { color: var(--rr-ok); }
+.rr-delta.is-up { color: var(--rr-imm); }
+/* The bicam update's before and after: green for the better, red for the worse (src/components/HgabReportBicam.tsx). */
+.rr-delta.is-good { color: var(--rr-ok); }
+.rr-delta.is-bad { color: var(--rr-imm); }
+.rr-stage { margin: 0 0 18px; }
+.rr-stage .rr-switch { margin-bottom: 6px; }
+.rr-stagefiles { margin-top: 10px; }
+.rr-gone { margin: 4px 0 8px 18px; padding: 0; font-size: 13px; }
+.rr-gone li { margin: 2px 0; }
+.rr-nowrap { white-space: nowrap; }
+.rr-bicamnote { margin-top: 8px; padding: 8px 12px; border-left: 4px solid var(--accent); border-radius: 4px; background: #eef3ff; }
+.rr-bicambox .rr-h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rr-flagtable thead th, .rr-flagtable thead th.num { white-space: normal; overflow: visible; text-overflow: clip; vertical-align: bottom; }

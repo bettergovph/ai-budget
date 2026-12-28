@@ -12,28 +12,54 @@
  *
  * Data: `bicam/2027/insertions.json` (scripts/bicam/build_insertions.py, contract in src/lib/bicam-insertions.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SiteFooter from '../components/SiteFooter';
 import { SectionHead } from '../components/shared';
 import { HgabDetails } from '../components/HgabBits';
+import { PageChanges } from '../components/PageChanges';
 import { BicamError, BicamHeader, BicamHero, BicamLoading, BicamNotice } from '../components/BicamBits';
+import { SignedChange } from '../components/SenateBits';
 import { dataUrl } from '../lib/data-url';
 import { pageMeta } from '../lib/seo';
 import { pdfHref } from '../lib/bicam';
+import type { PageChange } from '../lib/page-changes';
 import { BICAM_PROGRAM_NAME } from '../lib/bicam-section';
 import { bicamItemPath, bicamProgramList } from '../lib/bicam-programs';
 import {
   BICAM_INSERTIONS_CSV_NAME, BICAM_INSERTIONS_CSV_PATH, BICAM_INSERTIONS_ROOT, BICAM_INSERTIONS_TITLE, INSERTION_GROUP_LABEL,
   INSERTION_ORIGINS, INSERTION_TABS, INSERTION_TAB_LABEL, ORIGIN_LABEL, loadBicamInsertions,
   type BicamInsertions as Data, type InsertionOrigin, type InsertionTab, type InsertionTabSummary, type OriginTallies, type OriginTally,
-  type Tally,
+  type Tally, type Whole,
 } from '../lib/bicam-insertions';
 import '../nep2027.css';
 import '../hgab-fap.css';
 import '../bicam-section.css';
 import '../bicam-insertions.css';
 
+/** Corrections to figures this page has shown, newest first. */
+const PAGE_CHANGES: readonly PageChange[] = [
+  {
+    date: '2026-12-28',
+    text: 'An expense class a version adds to a line the NEP already funds is no longer counted as an insertion: the line is the NEP’s. The last other line first in the bicam report, Davao Regional Medical Center’s ₱50M of capital outlays, is one: the NEP, the House bill and the Senate’s version fund the hospital’s Personnel Services and MOOE. The same holds for 28 House bill lines and 112 of the Senate’s, now under “Not counted here” with their rows. In the report: 9,521 (₱331.94B), was 9,654 (₱343.98B). First in the House bill and in the report: 6,879 (₱210.17B), was 6,907; first in the Senate’s version: 2,058 (₱102.31B), was 2,162, and 161 left out (₱19.89B), was 169; first in the bicam report: 584 (₱19.46B), was 585.',
+  },
+  {
+    date: '2026-12-28',
+    text: '10 DepEd high schools counted as first in the bicam report are in the Senate’s version: non-implementing-unit schools its third reading adds (Annex A-2.a), ₱4.59M of MOOE in all: Don Victorville National High School in Lucena City (₱849,000); Magarang High School, Hinango, Dapdap Cultural and Poblacion Integrated Schools, Barahan National High School - Sinagtala Annex and Victoria National High School in Occidental Mindoro; Biñan City Science and Technology High School (₱651,000); and San Andres Cultural and Tranquilino Cawaling, Sr. National High Schools in Romblon. Annex A prints them inside each division office’s MOOE increase, and our House data has a division office as its schools, so the increase had no line to land on. First in the bicam report: 585 (₱19.51B), was 595 (₱19.52B). First in the Senate’s version and in the report: 2,162 (₱109.13B), was 2,152. Senate insertions: 2,331, was 2,321. The total, 9,654 (₱343.98B), doesn’t change.',
+  },
+  {
+    date: '2026-12-28',
+    text: '18 other budget lines counted as first in the bicam report are in the Senate’s version (its third reading’s Annex A): four Department of Transportation airports (Mati ₱300M; Camiguin, Daet and New Siargao ₱100M each), the LTFRB Region II building (₱40M) and Libreng Sakay in Iloilo (₱25M); CHED’s support for allied health students’ related learning experience (₱235.04M) and for student athletes (₱20M); NICA’s National Capital Region office building (₱225M); DOLE’s Labor Attorney’s Office (₱75M); a multi-purpose building and auditorium in San Pedro, Laguna (Department of Tourism, ₱60M); the Cayetano Bangoy Sr. fire station (₱25M); MSU-Marawi’s student center and Smart Campus 2.0 (₱32.5M); the Lupon district jail (₱7M); and the National Privacy Commission’s ₱4M. Annex A prints a project the Senate inserts with its amount on the project, its region and its office; our reading of it had filed most of these under the project printed before them, and a few under the wrong department or agency or with no name. First in the bicam report: 595 (₱19.52B), was 613 (₱20.87B). First in the Senate’s version and in the report: 2,152 (₱109.13B), was 2,134 (₱107.78B). Senate insertions left out: 169 (₱20.17B), was 202 (₱22.61B); 15 of those were the same lines counted twice. Senate insertions: 2,321, was 2,336. The total, 9,654 (₱343.98B), doesn’t change.',
+  },
+  {
+    date: '2026-12-27',
+    text: '16 DPWH lines counted as first in the bicam report are House bill or Senate projects the report prints in other words, found by a second, fuzzy check (typos, abbreviations, every office) and checked against the pages. First in the bicam report: 613 (₱20.87B), was 629 (₱21.34B). First in the House bill and in the report: 6,907, was 6,897; House insertions left out: 361, was 371. First in the Senate’s version and in the report: 2,134, was 2,129 (five bridges in Tarlac, ₱108M); Senate insertions left out: 202, was 207. In the report: 9,654 (₱343.98B), was 9,655 (₱344.00B): one of the 16 (Batasan Bata, San Miguel, Bulacan, ₱20M in the bicam) is an NEP project.',
+  },
+  {
+    date: '2026-12-27',
+    text: 'Four lines in budgetary support to government corporations that the Senate’s version has were counted as first in the bicam report: the Sugar Regulatory Administration’s pest control (red-striped soft scale insect) and El Niño response for sugarcane, ₱350M in the Senate’s version and ₱50M in the bicam; the National Tobacco Administration’s ₱300M; TIEZA’s ₱5M for the Pink Mosque; and the Tourism Promotions Board’s ₱15M. Our reading of the Senate’s version had filed the first under another agency and had skipped the annex the other three are in. First in the Senate’s version: 2,129 (₱107.67B in the bicam), was 2,125 (₱107.30B). First in the bicam report: 629 (₱21.34B), was 633 (₱21.71B). Senate insertions left out of the bicam: 207 (₱22.72B), was 208 (₱23.07B). The total, 9,655 (₱344.00B), doesn’t change.',
+  },
+];
 const B = (n: number, d = 2) => `₱${(n / 1e9).toLocaleString('en-PH', { minimumFractionDigits: d, maximumFractionDigits: d })}B`;
 const M = (n: number) => `₱${(n / 1e6).toLocaleString('en-PH', { maximumFractionDigits: n < 1e7 ? 3 : 1 })}M`;
 const amt = (n: number) => (n >= 1e9 ? B(n) : M(n));
@@ -54,9 +80,9 @@ type Row = {
   office: string | null; line: string | null; dept: string; agency: string | null; house: number; senate: number; bicam: number;
   doc: string; page: number; exp: string | null;
 };
-function decode(d: Data): Row[] {
+function decode(d: Data, raw: Data['rows'] = d.rows): Row[] {
   const s = (i: number | null) => (i == null ? null : d.strs[i]);
-  return d.rows.map((r) => ({
+  return raw.map((r) => ({
     id: r[0], tab: r[1], from: r[2], status: r[3], title: r[4], region: d.strs[r[5]], office: s(r[6]), line: s(r[7]), dept: d.strs[r[8]],
     agency: s(r[9]), house: r[10], senate: r[11], bicam: r[12], doc: d.strs[r[13]], page: r[14], exp: r[15],
   }));
@@ -129,29 +155,30 @@ function OriginFilter({ from, set, counts }: { from: InsertionOrigin | null; set
   );
 }
 
-/** A list's row in the overview's "By list" table. */
-function ListRow({ t, origins, max, go }: { t: InsertionTabSummary; origins: readonly InsertionOrigin[]; max: number; go: (v: View) => void }) {
-  const all = fundedAll(t.origins, origins.length === 1 ? origins[0] : null);
-  return (
-    <tr>
-      <td className="name"><button type="button" className="bci-linkbtn" onClick={() => go(t.key)}>{LIST_NAME[t.key]}</button></td>
-      {origins.map((o) => { const f = funded(t.origins[o]); return <Num key={o} n={f.n} v={f.bicam} label={ORIGIN_LABEL[o]} />; })}
-      {origins.length > 1 && <Num n={all.n} v={all.bicam} label="In the report" />}
-      <td className="bci-bar-td"><StackBar parts={Object.fromEntries(origins.map((o) => [o, funded(t.origins[o]).bicam]))} max={max} /></td>
-      <td className="num" data-label="Share of the list">{t.of ? `${pct(all.bicam, t.of.bicam)} of ${B(t.of.bicam)}` : '—'}</td>
-    </tr>
-  );
-}
-
-function TotalRow({ name, o, origins }: { name: string; o: OriginTallies; origins: readonly InsertionOrigin[] }) {
+/** A row of the overview's "By list" table: the whole list in the NEP, the baseline, and in the report; then the insertions
+ *  the report funds in it, by the version they were first in, and their share of the list in the report. */
+function ListRow({ name, whole, o, origins, max, unit, total }: {
+  name: ReactNode; whole: Whole; o: OriginTallies; origins: readonly InsertionOrigin[]; max?: number; unit: (n: number) => string; total?: boolean;
+}) {
   const all = fundedAll(o, origins.length === 1 ? origins[0] : null);
+  const c = whole.count;
+  // The amount, then the count under it, as in the whole list's columns.
+  const cell = (f: Tally, label: string, key?: string) => (f.n
+    ? <td key={key} className="num" data-label={label} title={full(f.bicam)}>{amt(f.bicam)}<small className="bci-cell-amt">{unit(f.n)}</small></td>
+    : <td key={key} className="num" data-label={label}><span className="bci-none">—</span></td>);
   return (
-    <tr className="is-total">
+    <tr className={total ? 'is-total' : undefined}>
       <td className="name">{name}</td>
-      {origins.map((k) => { const f = funded(o[k]); return <Num key={k} n={f.n} v={f.bicam} label={ORIGIN_LABEL[k]} />; })}
-      {origins.length > 1 && <Num n={all.n} v={all.bicam} label="In the report" />}
-      <td />
-      <td />
+      <td className="num bci-whole" data-label="NEP" title={full(whole.nep)}>{amt(whole.nep)}<small className="bci-cell-amt">{unit(c.nep)}</small></td>
+      <td className="num bci-whole" data-label="Bicam report" title={full(whole.bicam)}>{amt(whole.bicam)}<small className="bci-cell-amt">{unit(c.bicam)}</small></td>
+      <td className="num bci-whole-end" data-label="Change from the NEP">
+        <SignedChange v={whole.bicam - whole.nep} base={whole.nep} />
+        <small className="bci-cell-amt">{unit(whole.changed)} changed</small>
+      </td>
+      {origins.map((k) => cell(funded(o[k]), ORIGIN_LABEL[k], k))}
+      {origins.length > 1 && cell(all, 'All insertions')}
+      <td className="bci-bar-td">{max != null && <StackBar parts={Object.fromEntries(origins.map((k) => [k, funded(o[k]).bicam]))} max={max} />}</td>
+      <td className="num" data-label="Share of the list in the report">{all.bicam ? pct(all.bicam, whole.bicam) : '—'}</td>
     </tr>
   );
 }
@@ -162,6 +189,12 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
   const lists = INSERTION_TABS.filter((k) => k !== 'other').map(tab);
   const other = tab('other');
   const max = Math.max(...d.tabs.map((t) => fundedAll(t.origins, from).bicam), 1);
+  // The four lists against the NEP: the report's insertions and the NEP's own projects make up the list (the build checks it).
+  const lw = d.whole.lists;
+  const lf = fundedAll(d.lists, null);
+  const nepOwn = lw.bicam - lf.bicam - lw.nep;
+  const projects = (n: number) => `${count(n)} ${n === 1 ? 'project' : 'projects'}`;
+  const items = (n: number) => `${count(n)} ${n === 1 ? 'item' : 'items'}`;
   const shown = useMemo(() => rows.filter((r) => inReport(r) && (!from || r.from === from)), [rows, from]);
   const senateRemoved = useMemo(() => rows.filter((r) => r.from === 'house' && r.senate <= 0).length, [rows]);
   const largest = useMemo(() => shown.slice().sort((a, b) => b.bicam - a.bicam).slice(0, 15), [shown]);
@@ -181,6 +214,10 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
   const sn = d.not_counted.senate_nep;
   const na = d.not_counted.new_amount;
   const ua = d.not_counted.left_out['ua:house'];
+  const nc = d.not_counted.new_class;
+  const ncRows = useMemo(() => decode(d, nc.rows), [d, nc.rows]);
+  const ncIn = fundedAll(nc.origins, null);
+  const [ncOpen, setNcOpen] = useState(false);
   const listNames = (tabs: Partial<Record<InsertionTab, Tally>>) => INSERTION_TABS.filter((k) => tabs[k]?.n).map((k) => `${INSERTION_TAB_LABEL[k]} ${tabs[k]!.n}`).join(', ');
   return (
     <div role="tabpanel" aria-label="Overview">
@@ -227,9 +264,15 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
       <section className="nep-section bci-section" aria-labelledby="bci-lists">
         <SectionHead
           headline={<span id="bci-lists">By list</span>}
-          dek={from
-            ? <>First in {FIRST_IN[from]}, in the bicam report: each list’s count and amount, and their share of the list’s budget in the report.</>
-            : <>What the bicam report funds that the NEP didn’t, by where it first appeared, and its share of each list’s budget in the report.</>}
+          dek={<>
+            {from
+              ? <>First in {FIRST_IN[from]}, in the bicam report: each list’s count and amount, and their share of the list’s budget in the report. </>
+              : <>What the bicam report funds that the NEP didn’t, by where it first appeared, and its share of each list’s budget in the report. </>}
+            Beside each, the whole list in the NEP, the baseline, and in the report.{!from && <>
+              {' '}The four project lists are {lw.bicam >= lw.nep ? `${B(lw.bicam - lw.nep)} above` : `${B(lw.nep - lw.bicam)} below`} the NEP
+              in the report, and {B(lf.bicam)} of theirs goes to insertions: the projects the NEP had get {B(Math.abs(nepOwn))}{' '}
+              {nepOwn <= 0 ? 'less' : 'more'} than the NEP gave them.</>}
+          </>}
         />
         <ul className="hgab-fa-key bci-key" aria-hidden="true">
           {origins.map((o) => <li key={o}><i className={`is-${o}`} />{ORIGIN_LABEL[o]}</li>)}
@@ -238,21 +281,40 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
           <table className="nep-table bci-table bci-lists">
             <thead>
               <tr>
-                <th scope="col">List</th>
+                <th scope="col" rowSpan={2}>List</th>
+                <th scope="colgroup" colSpan={3} className="bci-th-group bci-whole-end">The whole list</th>
+                <th scope="colgroup" colSpan={origins.length + (origins.length > 1 ? 1 : 0)} className="bci-th-group">
+                  {from ? <>Insertions first in {FIRST_IN[from]}, in the report</> : <>Insertions in the report, first in</>}
+                </th>
+                <th scope="col" rowSpan={2}><span className="visually-hidden">Bar</span></th>
+                <th scope="col" rowSpan={2} className="num bci-th-share">Share of the list in the report</th>
+              </tr>
+              <tr>
+                <th scope="col" className="num">NEP</th>
+                <th scope="col" className="num">Bicam report</th>
+                <th scope="col" className="num bci-whole-end">Change</th>
                 {origins.map((o) => <th key={o} scope="col" className="num">{ORIGIN_LABEL[o]}</th>)}
-                {origins.length > 1 && <th scope="col" className="num">In the report</th>}
-                <th scope="col"><span className="visually-hidden">Bar</span></th>
-                <th scope="col" className="num">Share of the list in the report</th>
+                {origins.length > 1 && <th scope="col" className="num">All</th>}
               </tr>
             </thead>
             <tbody>
-              {lists.map((t) => <ListRow key={t.key} t={t} origins={origins} max={max} go={go} />)}
-              <TotalRow name="The four project lists" o={d.lists} origins={origins} />
-              <ListRow t={other} origins={origins} max={max} go={go} />
-              <TotalRow name="All" o={d.all} origins={origins} />
+              {lists.map((t) => (
+                <ListRow key={t.key} name={<button type="button" className="bci-linkbtn" onClick={() => go(t.key)}>{LIST_NAME[t.key]}</button>}
+                  whole={t.whole} o={t.origins} origins={origins} max={max} unit={(n) => things(t.key, n)} />
+              ))}
+              <ListRow total name="The four project lists" whole={d.whole.lists} o={d.lists} origins={origins} unit={projects} />
+              <ListRow name={<button type="button" className="bci-linkbtn" onClick={() => go('other')}>{LIST_NAME.other}</button>}
+                whole={other.whole} o={other.origins} origins={origins} max={max} unit={(n) => things('other', n)} />
+              <ListRow total name="All: the programmed budget" whole={d.whole.all} o={d.all} origins={origins} unit={items} />
             </tbody>
           </table>
         </div>
+        <p className="bci-table-note">
+          The whole list: its budget, and its projects with an amount, in each version. Changed: projects whose amount in the
+          bicam report isn’t the NEP’s (added, removed, raised or cut). Other budget lines are the rest of the programmed
+          budget, {B(d.whole.all.nep)} in the NEP and {B(d.whole.all.bicam)} in the bicam report, counted by printed line; the
+          last row’s items are projects and lines. Unprogrammed appropriations aren’t in this table.
+        </p>
       </section>
 
       <section className="nep-section bci-section" aria-labelledby="bci-regions">
@@ -313,6 +375,17 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
               <Link to={bicamProgramList('dpwh', 'mv', 'new_amount')}>See them</Link>
             </p>
           </div>
+          {ncRows.length > 0 && (
+            <div>
+              <h3>A new expense class on an NEP line: {count(ncRows.length)} lines</h3>
+              <p>
+                A version adds an expense class to a line the NEP already funds, such as Capital Outlays beside the NEP’s Personnel Services
+                and MOOE. The line is the NEP’s, so it isn’t an insertion: {count(nc.origins.house.n)} from the House bill,{' '}
+                {count(nc.origins.senate.n)} from the Senate’s version and {count(nc.origins.bicam.n)} from the bicam report;{' '}
+                {count(ncIn.n)} are in the report, {B(ncIn.bicam)}. <a href="#bci-apart-classes" onClick={() => setNcOpen(true)}>See them</a>
+              </p>
+            </div>
+          )}
           {ua?.n > 0 && (
             <div>
               <h3>Unprogrammed appropriations</h3>
@@ -323,6 +396,12 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
             </div>
           )}
         </div>
+        {ncRows.length > 0 && (
+          <details className="bci-apart-rows" id="bci-apart-classes" open={ncOpen} onToggle={(e) => setNcOpen(e.currentTarget.open)}>
+            <summary>The {count(ncRows.length)} new expense classes on NEP lines, largest first</summary>
+            <RowsTable rows={ncRows} d={d} />
+          </details>
+        )}
       </section>
     </div>
   );
@@ -655,11 +734,12 @@ export default function BicamInsertions() {
               <b>The four project lists</b> are the ones the report prints project by project: DPWH’s programs and projects (Volume I-C), and the
               farm-to-market roads, the Health Facilities Enhancement Program and the National Irrigation Administration’s projects (Volume I-B).
               <b> Other lines</b> are the rest of the department budgets: an expense class under a heading (a program, a project, a school’s
-              allocation) with no NEP amount. A new line can be budget moved from another heading, not new budget.
+              allocation) the NEP has no amount for. A new line can be budget moved from another heading, not new budget.
             </li>
             <li>
               <b>Not counted:</b> unprogrammed appropriations (our NEP data doesn’t itemize them), the Senate’s change to an agency’s total that we can’t
-              place on a line, and projects the NEP had that a later version restored.
+              place on a line, projects the NEP had that a later version restored, and an expense class a version adds to a line the NEP already
+              funds (the line is the NEP’s).
             </li>
             <li>
               <b>Amounts</b> are allocations, not spending. Page numbers are the PDF pages of each document.
@@ -678,6 +758,7 @@ export default function BicamInsertions() {
           </HgabDetails>
         </section>
 
+        <PageChanges changes={PAGE_CHANGES} className="bco-changes" />
         <BicamNotice />
       </main>
       <SiteFooter />

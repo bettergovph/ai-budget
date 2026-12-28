@@ -350,7 +350,9 @@ function FlagList({ detail, index }: { detail: ReviewDetail; index: ReviewIndex 
 /** The project's files in viewing order: the five key types, then the rest; current copies before earlier ones. */
 function viewOrder(files: readonly DetailFile[]): DetailFile[] {
   const rank = (t: string) => { const i = (NAMED_TYPES as readonly string[]).indexOf(t); return i < 0 ? 99 : i; };
-  return [...files].sort((a, b) => rank(a[2]) - rank(b[2]) || Number(a[7]) - Number(b[7]) || a[0].localeCompare(b[0]) || a[4].localeCompare(b[4]));
+  // Within a kind, the House portal's copies last: they open on the portal, not here (2026-12-28).
+  const away = (f: DetailFile) => (f[0] === 'portal' ? 1 : 0);
+  return [...files].sort((a, b) => rank(a[2]) - rank(b[2]) || Number(a[7]) - Number(b[7]) || away(a) - away(b) || a[0].localeCompare(b[0]) || a[4].localeCompare(b[4]));
 }
 
 /**
@@ -469,6 +471,15 @@ function Viewer({ files, keyTypes, file, onPick, onClose, inline, phone = false,
         ? <div className="rv-viewer-empty"><p>{files.length ? 'Pick a document above to read it here.' : unchecked ? 'Nobody has looked for this project’s documents yet: it is outside research.bettergov.ph’s document check.' : 'We found no files for this project.'}</p></div>
         : held || !href
           ? <HeldBackDoc block={held ?? { region: null, checking: false }} />
+          // Congress's copies sit behind the portal's Cloudflare check, which won't load inside this page (2026-12-28).
+          : file[0] === 'portal'
+            ? (
+              <div className="rv-viewer-empty rv-portal-doc">
+                <p><b>This copy is on the House transparency portal.</b> It is redacted by Congress, and the portal won’t show it inside this page.</p>
+                <p><a className="rv-btn is-primary" href={href} target="_blank" rel="noopener noreferrer">Open it on the House portal ↗</a></p>
+                <p className="rv-muted">The portal may ask your browser to confirm you’re human first.</p>
+              </div>
+            )
           : isPdf(file) && (phone || TOUCH)
             ? <PhonePdf key={file[5]} href={href} title={file[4]} />
           : isPdf(file)
@@ -674,7 +685,8 @@ function ProjectPane({ project, index, mine, entry, opening, profile, loadError,
       if (!live) return;
       setSenate(st);
       // Open the POW first, from a file that can be shown (one that can't only when there is nothing else).
-      const ok = d.files.filter((f) => { const p = senatePath(f[5]); return p == null || (st[p] === 'available' && !heldBackRegion(p)); });
+      // The House portal's copies open on the portal, so they come last too.
+      const ok = d.files.filter((f) => { const p = senatePath(f[5]); return f[0] !== 'portal' && (p == null || (st[p] === 'available' && !heldBackRegion(p))); });
       if (inlineViewer || phone) setOpen(ok.find((f) => f[2] === 'POW' && isPdf(f) && !f[7]) ?? ok.find(isPdf) ?? d.files.find(isPdf) ?? null);
     }).catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => { live = false; };

@@ -24,7 +24,7 @@ test("review.json rows: the late documents' mask and files add to the House bill
   const row = (extra: number[]): ReviewIndexRow => ["HB10858-3-0298-003490", "house-reading:1", "x", 0, 0, 0, 1, [], 0b11111, 9, FROM_SENATE | FROM_LATE, 0b00011, 0, 4, 0, ...extra] as ReviewIndexRow;
   const ix = { flags: [], offices: [{ name: "Central Office", districts: [], tier: null }], regions: ["NCR"], programs: ["Flood"], rows: [row([0b11100, 5]), row([])] } as unknown as ReviewIndex;
   const [withLate, older] = decodeIndex(ix);
-  assert.deepEqual(withLate.bySource, { senate: { docs: 0b11111, files: 9 }, nep: { docs: 0, files: 0 }, copies: { docs: 0b00011, files: 4 }, late: { docs: 0b11100, files: 5 } });
+  assert.deepEqual(withLate.bySource, { senate: { docs: 0b11111, files: 9 }, nep: { docs: 0, files: 0 }, copies: { docs: 0b00011, files: 4 }, late: { docs: 0b11100, files: 5 }, portal: { docs: 0, files: 0 } });
   assert.deepEqual(older.bySource?.late, { docs: 0, files: 0 }, "a review.json built before the late documents reads none");
   assert.equal(withLate.source, "senate");
 });

@@ -3,6 +3,8 @@
 1. Every row: gab + inc + dec = sv and inc + dec = net (blank = 0).
 2. Every agency: its printed net change = the sum of its TOTAL rows (by activity/project)
    and = the sum of its object rows (by object of expenditure), when the agency prints that view.
+   An agency is its department, letter and name: a group's agencies share a letter ("B. 2. Marikina Polytechnic
+   College", "B. 3. National Aviation Academy ...").
 Usage: check_annex_a.py <annex_a.json>
 """
 import json
@@ -26,7 +28,7 @@ obj = defaultdict(int)
 nobj = defaultdict(int)
 ntot = defaultdict(int)
 for r in recs:
-    k = (r["dept_no"], r["agency_no"])
+    k = (r["dept_no"], r["agency_no"], r["agency"])
     if r.get("subtotal"):
         continue
     if r["kind"] == "agency_total":

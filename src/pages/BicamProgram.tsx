@@ -25,6 +25,10 @@ import { pageMeta } from '../lib/seo';
 import { datasetPath } from '../lib/hgab';
 import { sqlStr } from '../lib/hgab-query';
 import { pdfHref } from '../lib/bicam';
+import { getJson } from '../lib/hgab';
+import { dataUrl } from '../lib/data-url';
+import { REVIEW_ROOT } from '../lib/hgab-review';
+import { BICAM_CHANGES, BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, BICAM_DOCUMENTS_PATH, PORTAL_SOURCE, type BicamChange } from '../lib/hgab-house-portal';
 import { senateProgramPath, type SenateStatus } from '../lib/senate';
 import { BICAM_PROGRAM_NAME, bicamDocUrl, type BicamProgramKey } from '../lib/bicam-section';
 import {
@@ -52,6 +56,10 @@ function changeKpi(label: string, v: number, base: number, what: string) {
 /** Corrections to figures this page has shown, per program, newest first. */
 const PAGE_CHANGES: Partial<Record<BicamProgramKey, readonly PageChange[]>> = {
   dpwh: [
+    {
+      date: '2026-12-27',
+      text: '16 bicam report lines (₱477M) we had counted as projects only the report has are House bill or Senate projects the report prints in other words. A second check found them (fuzzy: typos, abbreviations, every office), and each was checked against the report’s, the House bill’s and the Senate’s pages. They now count as that project, which shows the report’s wording. Five are Senate insertions in Tarlac (the Basil, Balaoang 2, Barang, Cadaoang and Camiling bridges, ₱108M), which the Senate’s list prints in capitals and the report by bridge code: now Senate insertions kept. Four sit under another office in the report and keep the House bill’s: Guimbal’s ₱30M multi-purpose building (the report’s Iloilo 1st DEO, the House bill’s Capiz 2nd), the Colambutan–Mitugas–Gala Road in Tudela (₱150M; the report’s Central Office, the House bill’s Misamis Occidental 2nd DEO), the East Bank Road box culvert in Pasig (₱5M; the report’s Metro Manila 1st DEO) and Batasan Bata, San Miguel (₱20M; the report’s Bulacan 3rd DEO), both the Central Office’s in the House bill. Only in the report: 459 projects (₱15.42B), was 475 (₱15.90B). Projects: 19,138, was 19,154. Restored from House: 3,335, was 3,333. Senate insertions kept: 1,067, was 1,062. The DPWH total doesn’t change.',
+    },
     {
       date: '2026-12-24',
       text: 'By program line now follows the report: each project sits under the heading the report prints it under, and every program equals the report’s printed total. It followed the House bill’s and the Senate’s headings, which put foreign-assisted projects under their program: Network Development read ₱113.75B, now ₱100.98B as printed. Foreign-assisted projects are their own line (29 projects, ₱15.65B), as are locally funded projects (₱8.09B). The NEP, House bill and Senate columns move with their projects. The DPWH total doesn’t change.',
@@ -287,6 +295,8 @@ interface Row {
   senate_doc: string | null; senate_page: number | null; bicam_doc: string | null; bicam_page: number | null;
   /** How the bicam report prints it, when it reworded it; or the number of lines, when it split it (none in older data). */
   report_title?: string | null; report_lines?: number | null;
+  /** DPWH only: its documents and red flag at the bicam stage (hgab/2027/documents/bicam.parquet, since 2026-12-28). */
+  key_docs?: number | null; red_flag?: boolean | null; doc_change?: BicamChange | null; hgab_ids?: string[] | null;
 }
 const num = (v: unknown) => (v == null ? null : Number(v));
 const row = (r: Record<string, unknown>): Row => ({
@@ -294,8 +304,33 @@ const row = (r: Record<string, unknown>): Row => ({
   nep_php: num(r.nep_php), house_php: num(r.house_php), senate_php: num(r.senate_php), bicam_php: num(r.bicam_php),
   change_php: Number(r.change_php ?? 0), vs_senate_php: Number(r.vs_senate_php ?? 0),
   nep_page: num(r.nep_page), house_page: num(r.house_page), senate_page: num(r.senate_page), bicam_page: num(r.bicam_page),
-  report_lines: num(r.report_lines),
+  report_lines: num(r.report_lines), key_docs: num(r.key_docs),
+  hgab_ids: Array.isArray(r.hgab_ids) ? (r.hgab_ids as unknown[]).map(String) : r.hgab_ids && typeof (r.hgab_ids as { toArray?: () => unknown[] }).toArray === 'function' ? (r.hgab_ids as { toArray: () => unknown[] }).toArray().map(String) : null,
 });
+
+/**
+ * DPWH's documents at the bicam stage (src/lib/hgab-house-portal.ts): the documents builder's bicam.parquet, versioned by
+ * the documents manifest's MD5 (R2 caches parquet a day). `undefined` while it loads, null when there is none (other
+ * programs, or the manifest didn't load: the list works without it).
+ */
+function useBicamDocs(k: BicamProgramKey): string | null | undefined {
+  const [got, setGot] = useState<{ k: BicamProgramKey; url: string | null } | null>(null);
+  useEffect(() => {
+    if (k !== 'dpwh') return;
+    let live = true;
+    getJson<{ outputs?: Record<string, { md5: string }> }>(dataUrl('hgab/2027/documents/manifest.json'), 'Failed to load the documents manifest')
+      .then((m) => {
+        const md5 = m.outputs?.['bicam.parquet']?.md5;
+        const u = md5 ? `${dataUrl(BICAM_DOCUMENTS_PATH_FULL)}?v=${md5}` : null;
+        if (live) setGot({ k, url: u && !u.startsWith('http') ? `${window.location.origin}${u}` : u });
+      })
+      .catch(() => { if (live) setGot({ k, url: null }); });
+    return () => { live = false; };
+  }, [k]);
+  if (k !== 'dpwh') return null;
+  return got?.k === k ? got.url : undefined;
+}
+const BICAM_DOCUMENTS_PATH_FULL = `hgab/2027/${BICAM_DOCUMENTS_PATH}`;
 
 function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
   const [params, setParams] = useSearchParams();
@@ -319,9 +354,18 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
     setParams(nx, { replace: true });
   };
   const url = bicamProgramParquet(k, v);
+  const docsUrl = useBicamDocs(k);
+  // DPWH: each line beside its documents at the bicam stage (a left join: lines outside the House bill have none).
+  const source = docsUrl
+    ? `(SELECT p.*, d.key_docs, d.red_flag, d.change AS doc_change, d.hgab_ids FROM read_parquet(${sqlStr(url)}) p LEFT JOIN read_parquet(${sqlStr(docsUrl)}) d USING (id))`
+    : `read_parquet(${sqlStr(url)})`;
+  const docChanges = useMemo(() => (params.get('dc') ?? '').split(',').filter((x): x is BicamChange => (BICAM_CHANGES as readonly string[]).includes(x)), [params]);
+  const redOnly = params.get('rf') === '1';
   // Every filter but `skip`: a filter's options are counted against the others, as in the reviewer.
-  const whereOf = useCallback((skip?: 'region' | 'mv' | 'bicam') => {
+  const whereOf = useCallback((skip?: 'region' | 'mv' | 'bicam' | 'dc') => {
     const w: string[] = [];
+    if (docsUrl && docChanges.length && skip !== 'dc') w.push(`doc_change IN (${docChanges.map(sqlStr).join(', ')})`);
+    if (docsUrl && redOnly && skip !== 'dc') w.push('red_flag');
     if (bicamOnly && skip !== 'bicam') w.push('bicam_php IS NOT NULL');
     for (const word of q.toLowerCase().split(/\s+/).filter(Boolean)) w.push(`search_text LIKE ${sqlStr(`%${word.replace(/[%_]/g, '')}%`)}`);
     if (moves.length && skip !== 'mv') w.push(`move IN (${moves.map(sqlStr).join(', ')})`);
@@ -331,16 +375,17 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
     // Several offices joined with '|' (the leaderboards link an office group serving shared districts).
     if (office) w.push(`coalesce(office, 'Not recorded') IN (${office.split('|').map(sqlStr).join(', ')})`);
     return w.length ? `WHERE ${w.join(' AND ')}` : '';
-  }, [bicamOnly, q, moves, regionsOn, program, pap, office]);
+  }, [bicamOnly, q, moves, regionsOn, program, pap, office, docsUrl, docChanges, redOnly]);
   const where = useMemo(() => whereOf(), [whereOf]);
   type Total = { n: number; nep: number; house: number; senate: number; bicam: number; hidden: number };
   const [res, setRes] = useState<{ sig: string; rows: Row[]; total: Total } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [facets, setFacets] = useState<{ region: Map<string, number>; regionBase: number; mv: Map<string, number>; mvBase: number } | null>(null);
-  const sig = `${where}|${sort}|${dir}|${page}`;
+  const [facets, setFacets] = useState<{ region: Map<string, number>; regionBase: number; mv: Map<string, number>; mvBase: number; dc: Map<string, number>; dcBase: number; red: number } | null>(null);
+  const sig = `${source}|${where}|${sort}|${dir}|${page}`;
   useEffect(() => {
+    if (docsUrl === undefined) return;
     let live = true;
-    const src = `read_parquet(${sqlStr(url)})`;
+    const src = source;
     const order = `${SORT_SQL[sort]} ${dir.toUpperCase()} NULLS LAST, id`;
     const inB = bicamOnly ? 'bicam_php IS NOT NULL' : 'true';
     Promise.all([
@@ -356,33 +401,36 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
       })
       .catch((e) => { if (live) setErr(String(e?.message || e)); });
     return () => { live = false; };
-  }, [url, where, whereOf, bicamOnly, sort, dir, page, sig]);
+  }, [source, docsUrl, where, whereOf, bicamOnly, sort, dir, page, sig]);
   useEffect(() => {
+    if (docsUrl === undefined) return;
     let live = true;
-    const src = `read_parquet(${sqlStr(url)})`;
+    const src = source;
     Promise.all([
       runQuery<{ k: string; n: unknown }>(`SELECT coalesce(region, 'Not recorded') k, count(*) n FROM ${src} ${whereOf('region')} GROUP BY 1 ORDER BY 1`),
       runQuery<{ k: string; n: unknown }>(`SELECT move k, count(*) n FROM ${src} ${whereOf('mv')} GROUP BY 1`),
-    ]).then(([a, b]) => {
+      docsUrl ? runQuery<{ k: string; n: unknown; red: unknown }>(`SELECT doc_change k, count(*) n, count(*) FILTER (WHERE red_flag) red FROM ${src} ${whereOf('dc')} GROUP BY 1`) : Promise.resolve({ rows: [] as Array<{ k: string; n: unknown; red: unknown }> }),
+    ]).then(([a, b, c]) => {
       if (!live) return;
       const mp = (rows: Array<{ k: string; n: unknown }>) => new Map(rows.map((x) => [x.k, Number(x.n)]));
       const tot = (rows: Array<{ n: unknown }>) => rows.reduce((t, x) => t + Number(x.n), 0);
-      setFacets({ region: mp(a.rows), regionBase: tot(a.rows), mv: mp(b.rows), mvBase: tot(b.rows) });
+      setFacets({ region: mp(a.rows), regionBase: tot(a.rows), mv: mp(b.rows), mvBase: tot(b.rows), dc: mp(c.rows), dcBase: tot(c.rows), red: c.rows.reduce((t, x) => t + Number(x.red), 0) });
     }).catch(() => {});
     return () => { live = false; };
-  }, [url, whereOf]);
+  }, [source, docsUrl, whereOf]);
   const toggle = (key: 'region' | 'mv', curr: string[], v: string) => {
     const next = curr.includes(v) ? curr.filter((x) => x !== v) : [...curr, v];
     set({ [key]: next.join(key === 'mv' ? ',' : '|') || null });
   };
   const exportCsv = async () => {
-    const r = await runQuery<Record<string, unknown>>(`SELECT * EXCLUDE (search_text) FROM read_parquet(${sqlStr(url)}) ${where} ORDER BY ${SORT_SQL[sort]} ${dir.toUpperCase()} NULLS LAST, id`);
+    const r = await runQuery<Record<string, unknown>>(`SELECT * EXCLUDE (search_text${docsUrl ? ', hgab_ids' : ''}) FROM ${source} ${where} ORDER BY ${SORT_SQL[sort]} ${dir.toUpperCase()} NULLS LAST, id`);
     const cols = ['id', 'title', 'hb_title', 'region', 'office', 'program', 'pap', 'nep_php', 'house_php', 'senate_php', 'bicam_php', 'change_php', 'vs_senate_php',
       'move', 'senate_status', 'only_report', 'nep_doc', 'nep_page', 'house_doc', 'house_page', 'senate_doc', 'senate_page', 'bicam_doc', 'bicam_page']
-      .concat(r.rows[0] && 'report_title' in r.rows[0] ? ['report_title', 'report_lines'] : []);
+      .concat(r.rows[0] && 'report_title' in r.rows[0] ? ['report_title', 'report_lines'] : [])
+      .concat(docsUrl ? ['key_docs', 'red_flag'] : []);
     const esc = (v: unknown) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-    const text = [[...cols, 'bicam_label'].join(','), ...r.rows.map((x) => [...cols.map((c) => esc(typeof x[c] === 'bigint' ? Number(x[c]) : x[c])),
-      esc(x.move ? PROGRAM_MOVE_LABEL[x.move as ProgramMove] : '')].join(','))].join('\n');
+    const text = [[...cols, 'bicam_label', ...(docsUrl ? ['bicam_documents'] : [])].join(','), ...r.rows.map((x) => [...cols.map((c) => esc(typeof x[c] === 'bigint' ? Number(x[c]) : x[c])),
+      esc(x.move ? PROGRAM_MOVE_LABEL[x.move as ProgramMove] : ''), ...(docsUrl ? [esc(x.doc_change ? BICAM_CHANGE_LABEL[x.doc_change as BicamChange] : '')] : [])].join(','))].join('\n');
     downloadCsv(`bicam-2027-${k}.csv`, text, { excelBom: true });
   };
   const head = (key: SortKey, text: string, cls = '') => {
@@ -399,7 +447,7 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
   const pages = cur ? Math.max(1, Math.ceil(cur.total.n / PAGE)) : 1;
   const dash = <span className="hgab-ds-null">—</span>;
   const amt = (v: number | null) => (v != null ? fmt.shortPhp(v) : dash);
-  const anyFilter = !bicamOnly || moves.length || regionsOn.length || q || program || pap || office;
+  const anyFilter = !bicamOnly || moves.length || regionsOn.length || q || program || pap || office || docChanges.length || redOnly;
   return (
     <section className="nep-section">
       <div className="senate-rv-bar">
@@ -434,6 +482,21 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
               {moves.length > 0 && <button type="button" onClick={() => set({ mv: null })}>Clear</button>}
             </PanelFoot>
           </Dropdown>
+          {docsUrl && (
+            <Dropdown label="Documents" count={docChanges.length + (redOnly ? 1 : 0)} active={docChanges.length > 0 || redOnly} wide>
+              <Check checked={redOnly} onChange={() => set({ rf: redOnly ? null : '1' })} label="Red flag: no key document, no file"
+                note="The automatic red flag at the bicam stage." k={facets?.red ?? 0} max={Math.max(1, facets?.dcBase ?? 1)} />
+              <h3 className="rv-dd-h">What changed at the bicam stage</h3>
+              {BICAM_CHANGES.filter((c) => facets?.dc.get(c)).map((c) => (
+                <Check key={c} checked={docChanges.includes(c)} onChange={() => set({ dc: (docChanges.includes(c) ? docChanges.filter((x) => x !== c) : [...docChanges, c]).join(',') || null })}
+                  label={BICAM_CHANGE_LABEL[c]} note={BICAM_CHANGE_NOTE[c]} k={facets?.dc.get(c) ?? 0} max={Math.max(1, facets?.dcBase ?? 1)} />
+              ))}
+              <PanelFoot>
+                <span>Documents as the House transparency portal lists them ({PORTAL_SOURCE.received}), against the House stage.</span>
+                {(docChanges.length > 0 || redOnly) && <button type="button" onClick={() => set({ dc: null, rf: null })}>Clear</button>}
+              </PanelFoot>
+            </Dropdown>
+          )}
           {(program || pap || office) && (
             <button type="button" className="rv-clear" onClick={() => set({ program: null, pap: null, office: null })}>
               {program || pap || office.split('|').join(' + ')} ✕
@@ -443,7 +506,7 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
             <input className="rv-input" type="search" name="q" placeholder="Search title, place, office" defaultValue={q} aria-label="Search projects (press Enter)" />
           </form>
           {anyFilter ? (
-            <button type="button" className="rv-clear" onClick={() => set({ all: null, mv: null, region: null, q: null, program: null, pap: null, office: null })}>Clear all</button>
+            <button type="button" className="rv-clear" onClick={() => set({ all: null, mv: null, region: null, q: null, program: null, pap: null, office: null, dc: null, rf: null })}>Clear all</button>
           ) : null}
         </div>
       </div>
@@ -476,11 +539,12 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
               {head('bicam', 'Bicam', 'num bco-col-bicam')}
               {head('change', 'vs House bill', 'num')}
               {head('vssenate', 'vs Senate', 'num')}
+              {docsUrl && <th title="Key documents (of 5) at the bicam stage, and what changed since the House stage">Documents</th>}
               <th>Pages</th>
             </tr>
           </thead>
           <tbody>
-            {!cur ? <SkeletonRows cols={8} rows={8} /> : cur.rows.map((r) => (
+            {!cur ? <SkeletonRows cols={docsUrl ? 9 : 8} rows={8} /> : cur.rows.map((r) => (
               <tr key={r.id}>
                 <td className="hgab-ex-name">
                   <Link to={bicamItemPath(PROGRAM_DEPT[k], r.id)}>{r.title}</Link>
@@ -498,10 +562,11 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
                 <td className="num bco-col-bicam"><strong>{amt(r.bicam_php)}</strong></td>
                 <td className="num"><SignedChange v={r.change_php} base={r.house_php} /></td>
                 <td className="num"><SignedChange v={r.vs_senate_php} base={r.senate_php} /></td>
+                {docsUrl && <td><BicamDocs r={r} /></td>}
                 <td><Pages r={r} /></td>
               </tr>
             ))}
-            {cur && !cur.rows.length && <tr><td colSpan={8} className="nep-empty">No project matches.</td></tr>}
+            {cur && !cur.rows.length && <tr><td colSpan={docsUrl ? 9 : 8} className="nep-empty">No project matches.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -511,6 +576,21 @@ function ProjectsView({ k, v }: { k: BicamProgramKey; v: string }) {
         <button type="button" disabled={page >= pages} onClick={() => set({ page: String(page + 1) })}>Next →</button>
       </div>
     </section>
+  );
+}
+
+/** A DPWH line's documents at the bicam stage: key documents, the red flag, what changed; the reviewer for the files. */
+function BicamDocs({ r }: { r: Row }) {
+  const c = r.doc_change;
+  if (!c) return <span className="hgab-ds-null">—</span>;
+  if (c === 'new_in_bicam' || c === 'unchecked') return <span className="bco-docs is-quiet" title={BICAM_CHANGE_NOTE[c]}>{c === 'unchecked' ? 'Not checked' : 'Outside the check'}</span>;
+  const h = r.hgab_ids?.[0];
+  return (
+    <span className="bco-docs" title={BICAM_CHANGE_NOTE[c]}>
+      {h ? <a href={`${REVIEW_ROOT}?p=${encodeURIComponent(h)}`}>{r.key_docs ?? 0}/5</a> : <>{r.key_docs ?? 0}/5</>}
+      {r.red_flag && <span className="bco-doc-flag">red flag</span>}
+      <span className={`bco-doc-change is-${c}`}>{BICAM_CHANGE_LABEL[c]}</span>
+    </span>
   );
 }
 

@@ -43,6 +43,22 @@ const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamL
 /** Corrections to figures these boards have shown, newest first. */
 const PAGE_CHANGES: readonly PageChange[] = [
   {
+    date: '2026-12-28',
+    text: 'On the whole bill’s boards, lines the Senate inserts now stand on their own. Our reading of the Senate’s Annex A had filed many of them under the item printed before them, and counted some two or three times (Annex A prints an inserted project’s amount on the project, its region and its office). Biggest new items: the DOH Universal Health Care Fund for Zero Balance Billing in LGU hospitals, ₱11.44B in the bicam report (₱1B in the Senate’s version), was inside the Medical Assistance Program, which is now a ₱7.84B cut (₱48.19B in the House bill, ₱40.36B in the bicam), was a ₱3.60B increase; the Department of Agriculture’s livestock program lines (PSS ₱1.52B, PAEF ₱897M and ₱627M) and the Benguet postharvest facility (₱1B) were under the Metro Arakan Valley Complex. 18 lines counted as new in the bicam report are the Senate’s. Budget items: 994, was 978.',
+  },
+  {
+    date: '2026-12-27',
+    text: 'Placed in legislative districts, after the same 16 projects: Misamis Occidental 2nd district ₱2.99B, was ₱2.84B (Colambutan–Mitugas–Gala Road, ₱150M); Misamis Occidental 1st ₱2.11B, was ₱2.01B (Oroquieta City diversion road, ₱100M); Isabela 3rd ₱963M, was ₱938M (Antonino, Alicia, ₱25M); Pasig City ₱945.6M, was ₱940.6M (East Bank Road, ₱5M). As lines only in the report, under the Central Office or an office that serves more than one district, they were placed in no district; as House bill projects they sit where the House bill’s cards place them. Iloilo 1st district stays at ₱3.75B: Guimbal’s ₱30M building, which the House bill printed under the Capiz 2nd DEO and its cards hold back, is placed in Iloilo 1st, because the report prints it under the Iloilo 1st DEO.',
+  },
+  {
+    date: '2026-12-27',
+    text: '16 DPWH projects counted as only in the bicam report are House bill or Senate projects the report prints in other words, and now count as those projects. “Bicam report only”: 459 projects, ₱15.42B, was 475 (₱15.90B). The Tarlac DEO’s five bridges (₱108M) are Senate insertions kept: its Senate insertions kept ₱285M, was ₱177M. Four keep the House bill’s office although the report prints them under another, so their amounts move: Misamis Occidental 2nd DEO ₱1.99B in the bicam, was ₱1.84B (Colambutan–Mitugas–Gala Road, ₱150M, the report’s Central Office); Capiz 2nd DEO ₱728.3M, was ₱698.3M, and Iloilo 1st DEO ₱1.37B, was ₱1.40B (Guimbal, ₱30M, which the report prints under Iloilo 1st); Bulacan 3rd DEO ₱667.3M, was ₱687.3M; Metro Manila 1st DEO ₱5M less. Restored from House: 3,335, was 3,333; left out: 205, was 207; removed in the bicam: 206, was 215. The DPWH total doesn’t change.',
+  },
+  {
+    date: '2026-12-27',
+    text: 'On the whole bill’s boards, four lines in budgetary support to government corporations now carry the Senate’s amounts. The Sugar Regulatory Administration’s pest control (red-striped soft scale insect) and El Niño response for sugarcane: ₱350M in the Senate’s version, was ₱0. The National Tobacco Administration’s ₱300M, TIEZA’s ₱5M (Pink Mosque) and the Tourism Promotions Board’s ₱15M were shown as only in the bicam report; the Senate’s version has them at the same amounts. The National Tobacco Administration’s Senate amount: ₱300M, was ₱350M. Bicam amounts and the department’s total don’t change.',
+  },
+  {
     date: '2026-12-24',
     text: 'Every DPWH office and region board now counts, as “Biggest DPWH budgets” does, the Central Office projects placed in the districts each office serves, and every row on the page and in the images shows its DEO and Central parts. The legislative district boards’ amounts don’t change; they show the same split. Biggest cut: Samar 2nd district −₱1.95B (DEO +₱50M, Central −₱2.00B), was Benguet −₱75M. Biggest left out: Cagayan 3rd district ₱405M (DEO ₱5M, Central ₱400M), was the Cebu 6th DEO’s ₱176.7M. Restored from House: Ilocos Norte 1st district ₱3.99B, was ₱3.79B. Over the NEP: Ilocos Norte 1st district +₱3.97B, was +₱4.53B. Regions: Northern Mindanao +₱2.34B, was +₱2.86B; Calabarzon restores ₱17.08B, was ₱6.57B; Metro Manila leads left out with ₱1.10B, was Central Visayas with ₱340.7M. The Senate-inserted and report-only boards stay DEO only: Central Office projects not in the House bill are placed in no district. The DPWH total doesn’t change.',
   },

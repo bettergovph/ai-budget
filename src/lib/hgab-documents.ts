@@ -77,7 +77,11 @@ export const FOLDER_CODE_RE = /2027DPWH-HGAB-(\d+)/;
  * between two tied folders lands on a neighbouring project in 11 of 59 cases the POW scan can check. Nor the POW
  * scan's relaxed title matches: 12254's says Milagrosa, its POW says Makiling.
  */
-export const LINK_METHODS = ["research", "pow_title", "tracker", "reviewed", "proposal", "late"] as const;
+/**
+ * Since 2026-12-28, also: `portal_listing`, a Senate folder tied (or moved) to the row the House transparency portal lists
+ * it under; `portal`, a file the portal lists that isn't among our Senate copies (src/lib/hgab-house-portal.ts).
+ */
+export const LINK_METHODS = ["research", "pow_title", "tracker", "reviewed", "proposal", "late", "portal_listing", "portal"] as const;
 export type LinkMethod = (typeof LINK_METHODS)[number];
 
 /**
@@ -179,7 +183,13 @@ export interface DocumentProject {
   /** Files of DPWH's amendment workbooks (the late documents) tied to the row, and the named types among them. */
   late_files: number;
   late_types: string[];
-  /** Named types present after adding our links, Proposal or Senate, and the late documents. */
+  /**
+   * Files the House transparency portal lists for the row that aren't among our Senate copies (Congress's redacted
+   * copies, linked on the portal), and the named types among them (since 2026-12-28).
+   */
+  portal_files: number;
+  portal_types: string[];
+  /** Named types present after adding our links, Proposal or Senate, the late documents and the House portal's files. */
   named_present: NamedType[];
   named_present_upstream: NamedType[];
   complete: boolean;
@@ -196,13 +206,15 @@ export interface DocumentProject {
  * One row of documents/files.parquet: a file tied to a row. Senate files are on budget-assets.bettergov.ph with
  * size and SHA-256; Proposal files are DPWH Transparency links on s3.infrawatch.ph, with their portal type; late files
  * (DPWH's amendment workbooks' folders) are on budget-assets.bettergov.ph too, redacted, with the redacted copy's size
- * and SHA-256, `path` their R2 key and `folder_code` "<list>/<Drive folder>".
+ * and SHA-256, `path` their R2 key and `folder_code` "<list>/<Drive folder>"; House portal files (since 2026-12-28) link
+ * to Congress's redacted copy on hgab-transparency-portal.congress.gov.ph, with the size and SHA-256 its index gives
+ * and `path` the portal's path.
  */
 export interface DocumentFile {
   hgab_id: string;
   project_id: string;
-  source: "senate" | "proposal" | "late";
-  /** Senate folder code (digits of 2027DPWH-HGAB-<code>) or the Proposal code (2027DPWH-Proposal-<n>). */
+  source: "senate" | "proposal" | "late" | "portal";
+  /** Senate folder code (digits of 2027DPWH-HGAB-<code>, the House portal's too) or the Proposal code (2027DPWH-Proposal-<n>). */
   folder_code: string;
   file_link_id: number | null;
   /** Named type, or "Other"; for Proposal files, a portal type outside the five named ones stays "Other". */
@@ -294,6 +306,12 @@ export interface ReviewIndexFlag {
   /** Ours: a missing-document flag computed with our links (the research site's own count is in `n_upstream`). */
   computed?: boolean;
   n_upstream?: number;
+  /**
+   * The bicam stage (since 2026-12-28): rows carrying it at the House stage (review.json as published before the House
+   * portal's files), and rows carrying it now among the projects in the bicam version (not removed by the bicam report).
+   */
+  n_house?: number;
+  n_bicam?: number;
   /** Whose flag: research.bettergov.ph's (absent) or ours ("bettergov": our matching or our NEP comparison). */
   source?: "bettergov";
   /** What our flag means, in a sentence, for the page. */
@@ -345,7 +363,7 @@ export const AUTO_REVIEW = {
       label: "No key document found",
       weight: 100,
       team_flags: ["RF-033", "RF-021"],
-      note: "None of the five key documents (program of work, BP 202, development council endorsement, geotagged photos, certificate of implementability), and no other file, in the Senate copies or on DPWH Transparency.",
+      note: "None of the five key documents (program of work, BP 202, development council endorsement, geotagged photos, certificate of implementability), and no other file, in any source: the Senate copies, DPWH’s amendment documents, the House transparency portal (since 2026-12-28) or DPWH Transparency.",
     },
   ],
   /** Score bands for labels; the red-flag status starts at "High". */
@@ -377,7 +395,7 @@ export interface ReviewIndexAuto {
  * Where a project's files come from (review.json row element 10): Senate copies, DPWH Transparency (the NEP proposal),
  * and DPWH's amendment workbooks (the late documents, since 2026-12-06).
  */
-export const FROM_SENATE = 1, FROM_PROPOSAL = 2, FROM_LATE = 4;
+export const FROM_SENATE = 1, FROM_PROPOSAL = 2, FROM_LATE = 4, FROM_PORTAL = 8;
 
 /**
  * One row of review.json `rows`, positional to keep the file small:
@@ -387,9 +405,11 @@ export const FROM_SENATE = 1, FROM_PROPOSAL = 2, FROM_LATE = 4;
  *  2026-11-18): the named-type bitmask in the Senate copies (the House bill's documents), the same in DPWH
  *  Transparency (the NEP proposal's; the research site's types, with or without files), Senate files, DPWH
  *  Transparency files; then (absent in files built before 2026-12-06) the named-type bitmask and the files of DPWH's
- *  amendment workbooks (the late documents). The three bitmasks together make the first; the three counts, the files.]
+ *  amendment workbooks (the late documents); then (absent in files built before 2026-12-28) the named-type bitmask and
+ *  the files the House transparency portal adds (not among our Senate copies). The four bitmasks together make the
+ *  first; the four counts, the files.]
  */
-export type ReviewIndexRow = [string, string, string, number, number, number, number, number[], number, number, number?, number?, number?, number?, number?, number?, number?];
+export type ReviewIndexRow = [string, string, string, number, number, number, number, number[], number, number, number?, number?, number?, number?, number?, number?, number?, number?, number?];
 export interface ReviewIndex {
   schema: number;
   built_at: string;
@@ -407,10 +427,27 @@ export interface ReviewIndex {
    * documents and files read 0, which here means "not looked for", and the automatic review leaves them out.
    */
   unchecked?: { note: string; rows: string[] };
+  /** The bicam stage (since 2026-12-28): each row's documents before the House portal's files, and the bicam report's move. */
+  bicam?: ReviewIndexBicam;
+}
+/**
+ * review.json `bicam`: what the House transparency portal changed for each row (src/lib/hgab-house-portal.ts), against
+ * review.json as published at the House stage, and what the bicam report did to the project.
+ * rows: hgab_id → [change index in `changes`, key documents before (bitmask), files before, automatic red flag before
+ * (0/1), move index in `moves` (-1: none, the bicam report keeps it as the House bill has it), bicam amount (null: ₱0)].
+ */
+export interface ReviewIndexBicam {
+  as_of: string;
+  note: string;
+  house_stage: { built_at: string; md5: string };
+  bicam_source: { file: string; md5: string };
+  changes: readonly string[];
+  moves: string[];
+  rows: Record<string, [number, number, number, 0 | 1, number, number | null]>;
 }
 
 /** One file in a detail shard: [source, link_method, doc_type, source_type, name, url, bytes | null, archived, folder code]. */
-export type DetailFile = ["senate" | "proposal" | "late", LinkMethod, NamedType | "Other", string, string, string, number | null, boolean, string];
+export type DetailFile = ["senate" | "proposal" | "late" | "portal", LinkMethod, NamedType | "Other", string, string, string, number | null, boolean, string];
 export interface ReviewDetail {
   page: number;
   /** The House bill PDF and page of our row (dpwh/projects.parquet hgab3_doc / hgab3_page), for "see it in the bill". */

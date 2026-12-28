@@ -1,7 +1,7 @@
 /**
  * `/hgab/2027/review/report/*` — the team's report, the hand-over site: one page each (2026-11-18, until then one
- * long page) for the overview, the automatic red flags, the red flags and each one's projects, the documents, final
- * status by region, the questions, every project, and each project with its red flags, documents and reviews
+ * long page) for the overview, the automatic red flags, the red flags and each one's projects, the documents, the late
+ * documents, the bicam update (2026-12-28: the House portal's files against the House stage's snapshot), final status by region, the questions, every project, and each project with its red flags, documents and reviews
  * (src/components/HgabReportPages.tsx). Downloads as CSV (one row per review, or per answer).
  *
  * Hidden: no menu or page links to it, it is not in the sitemap, and it is noindex. Open to anyone for now, with no
@@ -28,11 +28,13 @@ import {
   AutomaticPage, ConditionPage, DocumentsPage, FlagsPage, NotFound, Overview, ProjectPage, ProjectsPage, QuestionsPage, RegionsPage,
 } from '../components/HgabReportPages';
 import { LatePage } from '../components/HgabReportLate';
+import { BicamUpdatePage } from '../components/HgabReportBicam';
+import { BICAM_REPORT_CHANGES } from '../lib/hgab-house-portal';
 import { LATE_REPORT_CHANGES } from '../lib/hgab-late-documents';
 import '../hgab-review-report.css';
 
-/** The report's change log: its own (the late update, named only here) and the project list's, newest first. */
-const REPORT_CHANGES = [...LATE_REPORT_CHANGES, ...REVIEW_DATA_CHANGES].sort((a, b) => b.date.localeCompare(a.date));
+/** The report's change log: its own (the late update and the bicam update, named only here) and the project list's, newest first. */
+const REPORT_CHANGES = [...BICAM_REPORT_CHANGES, ...LATE_REPORT_CHANGES, ...REVIEW_DATA_CHANGES].sort((a, b) => b.date.localeCompare(a.date));
 
 const loadIndex = () => cached('review-index', () => getJson<ReviewIndex>(dataUrl(`hgab/2027/${REVIEW_INDEX_PATH}`), 'Failed to load the project list'));
 
@@ -153,6 +155,7 @@ export default function HgabReviewReport() {
                 <Route path="projects" element={<ProjectsPage />} />
                 <Route path="project/:hgabId" element={<ProjectPage />} />
                 <Route path="late" element={<LatePage />} />
+                <Route path="bicam" element={<BicamUpdatePage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
               <PageChanges changes={REPORT_CHANGES} className="rr-changes" title="Changes to this report" />

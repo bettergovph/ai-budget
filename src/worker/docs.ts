@@ -1009,6 +1009,98 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>28 December 2026</h3>
+<ul>
+  <li><b>Insertions: a new expense class on an NEP line isn't one</b>: on the
+      <a href="${SITE}/bicam/2027/insertions">insertions page</a>, an expense class a version adds to a line the NEP
+      already funds (Capital Outlays beside the NEP's Personnel Services and MOOE) is no longer counted as an insertion,
+      as the line is the NEP's. A reader pointed to the last other line first in the bicam report, Davao Regional Medical
+      Center's ₱50M of capital outlays: the NEP, the House bill and the Senate's version fund the hospital. The same rule
+      takes out 28 House bill lines (₱5.17B in the report) and 112 of the Senate's (104 in the report, ₱6.82B); the
+      overview's "Not counted here" lists all 141. In the report: 9,521 (₱331.94B), was 9,654 (₱343.98B); first in the
+      House bill 6,879 (was 6,907), in the Senate's version 2,058 (was 2,162; left out 161, was 169), in the bicam report
+      584 (was 585). The four project lists don't change. Data: <code>bicam/2027/insertions.json</code> (its
+      <code>not_counted.new_class</code>: the tallies by origin and the rows) and <code>.csv</code>. The API did not
+      change.</li>
+  <li><b>Correction: DepEd high schools the Senate adds, and three more Senate changes on their lines</b>: a reader asked
+      about the high-school MOOE lines counted as first in the bicam report. The ten DepEd schools (₱4.59M; the entry
+      below says they stay the bicam's) are the Senate's: its third reading adds them as non-implementing-unit schools
+      (Annex A-2.a), and Annex A prints them inside each division office's MOOE increase (Lucena City +₱849,000,
+      Occidental Mindoro +₱1.868M and +₱482,000, Biñan City +₱651,000, Romblon +₱737,000; page 54). Our House data has a
+      division office as its schools, so those increases had no line to land on; each school is now a Senate line under
+      its division. Also on page 54, Annex A's deletion of Sta. Fe National High School (Guinbirayan National High School -
+      Sta. Fe Extension), ₱1.653M of MOOE in the House bill, wraps its name around its line numbers; it is now read, so the
+      Senate's version, like the bicam report, has it at 0. Together these were DepEd's ₱2.934M "rest of the Senate's
+      change", which is gone. And the Light Rail Transit Authority's and the Philippine National Railways' General
+      Management and Supervision MOOE (−₱40M and +₱40M, pages 223–224), printed without "MOOE", are now on their lines,
+      not a "rest" line. On the <a href="${SITE}/senate/2027">Senate pages</a>: Annex A rows matched to a House line 2,694
+      in the second and third readings (was 2,691), unmatched 34 (was 37); the amounts per department don't change. On
+      the <a href="${SITE}/bicam/2027/insertions">insertions page</a>: first in the bicam report 585 (₱19.51B, was 595,
+      ₱19.52B), first in the Senate's version 2,162 (was 2,152), Senate insertions 2,331 (was 2,321); the total doesn't
+      change. Data: <code>senate/2027/</code> (the second and third readings' <code>lines/</code>,
+      <code>explorer/</code> and <code>downloads/</code> for DepEd and budgetary support to government corporations,
+      <code>leaderboard.json</code>, <code>overview.json</code>, <code>compare/lines/</code>) and <code>bicam/2027/</code>
+      (those two department files, <code>insertions.json</code> and <code>.csv</code>, <code>leaderboard.json</code>,
+      <code>overview.json</code>). The API did not change.</li>
+  <li><b>Correction: lines the Senate inserts, Senate and bicam</b>: a reader found bicam-only insertions printed in the
+      Senate's third reading (Annex A). Annex A prints a project the Senate inserts with its amount three times, on the
+      project, its region and its office; our reading took the region and office lines as more lines of the project printed
+      before it, so the inserted project lost its name and sat under another (four airports under Borongan Airport), and
+      some were counted twice or three times. It now reads them as one line, under its own name. Also fixed: the Department
+      of Tourism heading printed without its numeral (page 189, filed under DSWD), an "insert the following" with no colon
+      (NICA, page 208), the misspelt "Bureau of Jail Managment and Penology", and two misprinted rows read as printed:
+      DepEd's new school personnel positions for Regional Office X (₱1.889B) printed as MOOE, not PS, and the National
+      Privacy Commission's ₱4M, a new Capital Outlays line printed with the House bill's MOOE amount. On the
+      <a href="${SITE}/senate/2027">Senate pages</a>: Senate insertions in Annex A 1,603 in the second and third readings
+      (was 1,995) and 910 in the committee report (was 954); the amounts per department don't change. On the
+      <a href="${SITE}/bicam/2027/insertions">insertions page</a>, 18 lines move from the bicam report to the Senate's
+      version (₱1.35B: the Mati, Camiguin, Daet and New Siargao airports; CHED's ₱235.04M for allied health students; NICA's
+      ₱225M office building; DOLE's Labor Attorney's Office; and others): first in the bicam report 595 (₱19.52B, was 613,
+      ₱20.87B), first in the Senate's version 2,152 (was 2,134), Senate insertions left out 169 (₱20.17B, was 202,
+      ₱22.61B); the total doesn't change. Ten DepEd school lines the bicam report lists (₱4.59M) aren't in Annex A and stay
+      the bicam's. The <a href="${SITE}/bicam/2027/leaderboard">whole-bill boards</a> show the Senate's lines on their own:
+      the DOH zero balance billing fund (₱11.44B in the bicam) is a new item, and the Medical Assistance Program a ₱7.84B
+      cut (was a ₱3.60B increase). Data: <code>senate/2027/</code> (each version's <code>lines/</code>,
+      <code>downloads/</code>, <code>explorer/</code> and summaries, <code>compare/lines/</code>) and
+      <code>bicam/2027/</code> (department files, <code>insertions.json</code> and <code>.csv</code>,
+      <code>leaderboard.json</code>, <code>overview.json</code>). The API did not change.</li>
+  <li><b>Bicam insertions against the NEP</b>: the <a href="${SITE}/bicam/2027/insertions">Insertions</a> page's "By list"
+      table now starts with each list's whole budget and projects in the NEP, the baseline, and in the bicam report, and how
+      many projects changed, then the insertions the report funds. The DPWH list is ₱572.92B (11,420 projects) in the NEP
+      and ₱609.08B (17,442) in the report; 9,601 projects changed, and ₱234.36B of the list goes to insertions. Across the
+      four project lists, the projects the NEP had get ₱217.71B less than the NEP gave them. The other budget lines are the rest of the programmed budget, ₱4,494.08B in the NEP and in the
+      report. <code>insertions.json</code> adds <code>tabs[].whole</code> and <code>whole</code>.</li>
+  <li><b>Project counts on the bicam overview</b>: "From the NEP to the bicam report" on the
+      <a href="${SITE}/bicam/2027/overview">bicam overview</a> shows each project list's projects with an amount in every
+      version (DPWH 11,420 in the NEP, 16,272 in the House bill, 13,821 in the Senate's version, 17,442 in the report) and
+      foreign-assisted projects' lines, and the total and programmed rows show the whole budget's projects and printed lines
+      (programmed: 13,460 projects and 47,535 lines in the NEP, 19,956 and 48,337 in the report). Unprogrammed
+      appropriations have 5 lines in the NEP, the House bill and the report, and 55 in the Senate's version, which lists its
+      support to foreign-assisted projects one purpose at a time.</li>
+  <li><b>House bill documents and red flags at the bicam stage.</b> The House transparency portal's DPWH documents
+      (7,302 project folders, 44,630 files redacted by Congress) are counted in the
+      <a href="${SITE}/hgab/2027/review">project reviewer</a>, its report and the House bill DPWH dataset: 10,406 files
+      beyond the Senate copies are listed, linked to Congress's copy, and the portal's listing tied 2,261 Senate folders
+      and moved 70 to the right project. Projects with the automatic red flag (no key document, no file) went from 2,091 to
+      349; projects missing a program of work from 2,280 to 409. A new <b>bicam</b> column says what changed for each project
+      at this stage, the red flags give each count at the House stage and in the bicam version, and the
+      <a href="${SITE}/bicam/2027/dpwh?view=projects">bicam DPWH list</a> shows each project's documents. Changed data files:
+      <code>hgab/2027/documents/review.json</code> (rows gain the portal's files; new <code>bicam</code> block),
+      <code>documents/projects.parquet</code>, <code>files.parquet</code>, the detail shards, the new
+      <code>documents/bicam.parquet</code> and the downloads in <code>documents/downloads/</code> (new columns
+      <code>house_portal_files</code>, <code>bicam</code>, <code>bicam_move</code>, <code>bicam_amount_php</code>; red flags
+      gain <code>bicam</code>: still, new or cleared). The API did not change.</li>
+  <li><b>Bicam DPWH department page, corrected</b>: on <a href="${SITE}/bicam/2027/d/department-of-public-works-and-highways">the
+      department page</a> (and <code>d/department-of-public-works-and-highways.json</code>), DPWH's projects now sit under
+      the headings the bicameral conference committee report prints them under: its seven programs (Foreign-Assisted
+      Projects one of them), then activity, region and office, with Central Office projects under National Capital Region
+      as the report prints them. Multi-Purpose Buildings/Facilities to support Social Services: ₱98,714,674,000, the
+      report's figure, was ₱83,546,744,000 plus ₱14,757,930,000 under a second, all-capitals Convergence and Special
+      Support Program heading; Network Development ₱100.98B, was ₱113.75B. Every program equals the report's Volume I-C
+      total and every activity, region and office equals Volume I-B's. Project amounts, the DPWH total, the
+      <a href="${SITE}/bicam/2027/dpwh">DPWH list</a>, districts and leaderboards don't change.</li>
+</ul>
+
 <h3>27 December 2026</h3>
 <ul>
   <li><b>The bicam report on the infrastructure pages</b>: <a href="${SITE}/gaa/multi-purpose/nep-vs-house-bill">multi-purpose
@@ -1024,13 +1116,46 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
       <code>mpb-years/population.json</code>. The API did not change.</li>
   <li><b>Insertions</b>: <a href="${SITE}/bicam/2027/insertions">a page</a> for every project and line the NEP had no
       amount for that a later version funds, by where it first appeared: the House bill, the Senate's version or the
-      bicameral conference committee report, with a filter for each. In the report: 9,655, ₱344.00B (6,897 first in the
-      House bill, 3,267 of them removed by the Senate and restored; 2,125 first in the Senate's version; 633 first in the
-      bicam report); 371 House and 208 Senate insertions aren't in it. An overview (where they came from, by list, by
+      bicameral conference committee report, with a filter for each. In the report: 9,654, ₱343.98B (6,907 first in the
+      House bill, 3,269 of them removed by the Senate and restored; 2,134 first in the Senate's version; 613 first in the
+      bicam report; see the corrections below); 361 House and 202 Senate insertions aren't in it. An overview (where they came from, by list, by
       region, the largest), then a tab each for DPWH, farm-to-market roads, irrigation, health facilities and other budget
       lines. Each opens in the Browser and links its printed page. Projects restored from the NEP, the DPWH page's "New"
       amounts and unprogrammed appropriations are counted apart. Data: <code>bicam/2027/insertions.json</code> and
       <code>.csv</code>. The API did not change.</li>
+  <li><b>Correction: budgetary support to government corporations, Senate and bicam</b>: a reader found the Sugar
+      Regulatory Administration's ₱50M pest control and El Niño response line counted as a bicam insertion although the
+      Senate's version has it (₱350M). Not the “ñ”: our reading of the Senate's Annex A missed the agency headings the
+      Senate renumbered after inserting the National Tobacco Administration (“A.[7]8.”), so four agencies' lines
+      (Philippine Coconut Authority, Philippine Crop Insurance Corporation, Philippine Fisheries Development Authority,
+      Sugar Regulatory Administration) sat under the National Tobacco Administration; and it skipped the annexes with the
+      National Tobacco Administration's ₱300M (Annex A-6) and TIEZA's ₱5M and the Tourism Promotions Board's ₱15M (Annex
+      A-7; A-5 in the committee report). On the <a href="${SITE}/senate/2027">Senate pages</a> these lines are now under
+      their agencies; Senate insertions in Annex A: 1,995 in the second and third readings (was 1,989), 954 in the
+      committee report (was 950). On the <a href="${SITE}/bicam/2027/insertions">insertions page</a> the four lines move
+      from the bicam report to the Senate's version: 2,129 first in the Senate's version (was 2,125), 629 first in the
+      bicam report (₱21.34B, was 633, ₱21.71B), 207 Senate insertions left out (₱22.72B, was 208, ₱23.07B); the total
+      doesn't change. The <a href="${SITE}/bicam/2027/leaderboard">whole-bill boards</a> show the four lines' Senate
+      amounts. The bicam's line is now <code>?item=s:328c4ebf70</code> on the department page. Data:
+      <code>senate/2027/{cr,r2,r3,compare}</code>, <code>bicam/2027</code> (overview, the department, leaderboard,
+      insertions). <code>/api/v1/bicam/2027/departments/budgetary-support-to-government-corporations</code> returns the
+      corrected agency amounts; its shape didn't change.</li>
+  <li><b>Correction: 16 DPWH projects “only in the bicam report” are House bill or Senate projects</b>: a second, fuzzy
+      check of the 475 (typos, abbreviations, every office; each candidate checked on the report's, the House bill's and the
+      Senate's pages) found 16 lines (₱477M) the report prints in other words, which now count as that project with the
+      report's wording: five Senate bridge insertions in Tarlac (₱108M; the Senate's list in capitals, the report by bridge
+      code), seven House projects (misspellings such as “Pobloacion” and “Antonio” for Antonino, “MPB”, added stations) and
+      four the report prints under another office, which keep the House bill's office (Guimbal, Colambutan–Mitugas–Gala
+      Road, East Bank Road box culvert, Batasan Bata). <a href="${SITE}/bicam/2027/dpwh?view=projects&amp;mv=added">Only in
+      the report</a>: 459 DPWH projects (₱15.42B), was 475 (₱15.90B); on the <a href="${SITE}/bicam/2027/insertions">insertions
+      page</a>, 613 first in the bicam report (₱20.87B), was 629; 9,654 in the report, was 9,655. The
+      <a href="${SITE}/bicam/2027/leaderboard">leaderboards</a> and <a href="${SITE}/bicam/2027/districts">district pages</a>
+      follow (ten office cards; the DPWH total doesn't change). Placed in legislative districts, four districts gain:
+      Misamis Occidental 2nd +₱150M, Misamis Occidental 1st +₱100M, Isabela 3rd +₱25M, Pasig City +₱5M (as report-only
+      lines under the Central Office or a shared office they were placed nowhere). A House bill project its cards hold back
+      is now placed where its title names when the report prints it under an office that serves that district, so Guimbal's
+      ₱30M stays in Iloilo 1st. Data: <code>bicam/2027</code> (the DPWH file and program list, districts, leaderboard,
+      insertions). The API's shape didn't change.</li>
 </ul>
 
 <h3>24 December 2026</h3>

@@ -523,7 +523,22 @@ NEP (the President's proposal) as the default comparison:
   unprogrammed, the NEP's amount); 37 of 43 departments and funds end with another total than the NEP's, ₱117.7B moved
   between them (department totals, so smaller than a line-by-line count).
 - **From the NEP to the bicam report** (`Flow`): total, programmed, unprogrammed, the four project lists and
-  foreign-assisted projects (programmed) in all four versions, bicam vs NEP.
+  foreign-assisted projects (programmed) in all four versions, bicam vs NEP. Since 2026-12-28 (Jason: "let's also add the
+  project counts") each list shows its projects with an amount in each version under its amount, and the change in
+  projects under bicam vs NEP: DPWH 11,420 → 16,272 → 13,821 → 17,442; farm-to-market roads 704 → 964 → 786 → 892; HFEP
+  545 → 564 → 780 → 780; NIA 791 → 828 → 797 → 842; foreign-assisted 104 → 108 → 109 → 108 lines. `report.json`
+  `programs.<key>.count` (build_report.py counts them on the program pages' lists, `programs/<key>/projects.parquet`, and
+  stops if a list's amounts differ from report.json's) and `foreign_assisted.count` (its lines). Then (Jason: "The overview
+  would need to have the total number of lines and projects too") Total, Programmed and Unprogrammed show projects and
+  printed lines: programmed 13,460 projects and 47,535 lines in the NEP, 18,628 and 47,575 in the House bill, 16,184 and
+  48,365 in the Senate's version, 19,956 and 48,337 in the report; unprogrammed 5, 5, 55 and 5 lines (the Senate lists its
+  support to foreign-assisted projects purpose by purpose); total lines 47,540, 47,580, 48,420, 48,342. `report.json`
+  `counts` (build_report.py): a line is a department tree's `x` outside DPWH's project section (`pj: 1`); the 24 lines that
+  carry the other lists' projects (`x.pj`) count as their projects, and the bookkeeping rows (`r:`, `u:`) aren't lines. The
+  counted lines, what the project-carrying lines have beyond their projects and the bookkeeping rows make up the programmed
+  budget less the four lists to the peso in all four versions (the build stops if not). Our NEP data has no unprogrammed
+  lines; the NEP prints the House bill's five at the same amounts (Volume III, p. 966; the build checks the House bill's
+  five against those amounts, `NEP_UNPROGRAMMED_LINES`).
 - The findings put the departments against the NEP first; DPWH, the other lists and foreign-assisted quote all four
   versions. "Where the chambers differ" (whose amount) and "Put back" stay: they are what the conference decided.
 - Program cards: NEP → bicam with the change, then the House bill → bicam bars (where the bicam's projects come from),
@@ -937,7 +952,7 @@ heading's projects add up to its printed total, whole projects included. `build_
 Foreign-Assisted Projects; Local Program and National Building Program as Locally-Funded Projects). `build_report.py`'s
 `dpwh.programs` (the hidden exec report) uses the same. The NEP, House and Senate columns move with their projects:
 Foreign-Assisted Projects reads NEP ₱117.7B, House ₱44.7B, Senate ₱70.9B, bicam ₱15.65B, as on the Foreign-assisted page.
-`pap` (activity) and the department files' headings are unchanged. verify_bicam.py's `dpwh-programs` rows now count:
+`pap` (activity) stays the House/Senate one; the department file's headings followed since 2026-12-28 (below, "DPWH department page under the report's headings"). verify_bicam.py's `dpwh-programs` rows now count:
 1,000 of 1,000 checks pass. Backup: `/data/bicam-report-2027/backup/bicam-data-before-programs-20261224/`.
 
 ## Insertions (2026-12-27)
@@ -953,11 +968,13 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   reading) if it has one (`from: house`), else the Senate's version (third reading, `senate`), else the bicam report
   (`bicam`; the program pages' `added`, "Bicam report only"). `status`: `kept` (the report funds it; for a House
   insertion the Senate had it too), `restored` (a House insertion the Senate removed and the report funds), `dropped`.
-- **Figures** (built 2026-12-27). In the bicam report: 9,655, ₱343,999,173,000 (House 6,897 ₱214,984,396,000, of which
-  3,267 restored; Senate 2,125 ₱107,301,393,000; bicam 633 ₱21,713,384,000). Inserted and left out of the report: House 371
-  (₱9.74B in the House bill), Senate 208 (₱23.07B in the Senate's version). The four lists: House 6,971 (DPWH 6,193, FMR
-  355, NIA 222, HFEP 201: report.json's House insertions), Senate 1,541 (DPWH 1,066, FMR 153, NIA 109, HFEP 213), bicam 600
-  (DPWH 475, FMR 50, NIA 71, HFEP 4). Other lines: House 297, Senate 792 (733 in the report), bicam 33.
+- **Figures** (built 2026-12-27, after "Senate annex lines" and "Fuzzy re-check", below). In the bicam report: 9,654,
+  ₱343,979,173,000 (House 6,907 ₱215,333,396,000, of which 3,269 restored; Senate 2,134 ₱107,779,393,000; bicam 613
+  ₱20,866,384,000). Inserted and left out of the report: House 361 (₱9.39B in the House bill), Senate 202 (₱22.61B in the
+  Senate's version). The four lists: House 6,971 (DPWH 6,193, FMR 355, NIA 222, HFEP 201: report.json's House
+  insertions), Senate 1,541 (DPWH 1,066, FMR 153, NIA 109, HFEP 213), bicam 584 (DPWH 459, FMR 50, NIA 71, HFEP 4). Other
+  lines: House 297, Senate 795 (737 in the report), bicam 29. (First published the same day as 9,655: Senate 2,125, bicam
+  633 ₱21,713,384,000, left out House 371 and Senate 208.)
 - **Senate lines the House bill has no heading for** sit in a node of their own (`k: senate`) after the House line their
   instruction names, labelled with the Senate's heading path run together ("PSS on the National Livestock Program National
   Capital Region (NCR) Central Office"). Their name, office and region come from the label (`LABEL_REGION`,
@@ -972,6 +989,17 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   Senate (109: DPWH 23, FMR 71, NIA 9, HFEP 6) or the bicam (`put_back_nep`, 41) restored, and `new_amount` (both chambers
   had it, the bicam's own amount; the DPWH page's short label "New", 102 DPWH projects: 54 below both chambers, 48 above;
   ₱19.83B against the Senate's ₱76.77B). Readers took the 102 for the bicam's insertions.
+- **A new expense class on an NEP line** (2026-12-28; Jason, of Davao Regional Medical Center's ₱50M of capital outlays,
+  the last other line first in the bicam: "do actually exist in the house bill and the senate with just 0 entry. We can now
+  consider it as a non-insertions because there is a line item for its parent there", and the same rule for every
+  version): a line in a department's tree with no NEP amount whose printed line has another expense class with one (`x`
+  on the same node with `n` > 0) is not an insertion. `build_insertions.py` puts it in `apart`, written as
+  `not_counted.new_class` (`origins`, tallied as `all`, and `rows`, as `rows`); the overview's "Not counted here" counts
+  them and lists them, largest first. 141: House 28 (₱5,166,657,000 in the report), Senate 112 (104 in the report,
+  ₱6,820,749,000; 8 left out), bicam 1 (₱50,000,000). report.json's new items still count the bicam's; the check
+  subtracts it. After: in the report 9,521, ₱331,941,767,000 (House 6,879 ₱210,166,739,000, 3,269 restored; Senate 2,058
+  ₱102,311,775,000; bicam 584 ₱19,463,253,000); left out House 361, Senate 161 (₱19.89B); other lines House 269, Senate
+  678 (661 in the report), bicam 0.
 - **Caveat on the page**: a difference between documents, not an accusation and not proof of wrongdoing; some may be a
   project renamed or moved that our matching didn't find (`relink-2027.json` links the ones checked). A rough same-office,
   same-amount comparison with projects the report dropped suggests a share of the bicam's 475 DPWH ones are swaps; not on
@@ -1003,3 +1031,244 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   wrongdoing; allocations, not spending; "Others" can be budget moved from another heading. Not in the gallery or on R2;
   publish only after the page is live.
 
+### The NEP as the baseline in "By list" (2026-12-28)
+
+Jason: "In our insertions page in the "By list" section, can we add the NEP values as it's our baseline of comparison on
+how things moved". The overview's By list table now starts with the whole list in the NEP and in the bicam report (its
+budget, its projects with an amount, the change), then the insertions the report funds by the version they were first in,
+then their share of the list in the report. `insertions.json` `tabs[].whole` and `whole.{lists,all}` (build_insertions.py):
+each list's `summary.json` amounts and its projects with an amount in each version (checked against report.json's
+`programs.<key>.count`); the other lines' is the rest of the programmed budget, ₱4,494,082,001,000 in all four versions
+(report.json `totals.programmed`). Unprogrammed appropriations stay out, as everywhere on the page.
+
+Then the same day (Jason: "In the insertions in the report columns. You have the count above the number. Can we make it
+consistent", "In the change column, let's add the number of projects/line-items changed"): every cell of the table gives
+the amount, then the count under it, and Change gives the projects (lines) whose amount in the report isn't the NEP's:
+added, removed, raised or cut (`whole.changed`; DPWH 9,601 = 7,562 added, 1,540 removed, 239 raised, 260 cut). The other
+lines are counted by printed line (a department tree's `x`): outside DPWH's project section (`pj: 1`), leaving out the 24
+lines that carry the other lists' projects (`x.pj`: NIA 7, farm-to-market roads 16, HFEP 1), unprogrammed appropriations
+and the 26 bookkeeping rows (`r:`, `u:`). The counted lines, what those 24 lines have beyond their projects (NIA's lines are
+₱12.19B over its projects in the NEP) and the bookkeeping rows make up the other lines' budget to the peso in all four
+versions. The count is build_report.py's (`report.json` `counts.programmed`, which the overview shows too, and which checks
+the pesos); build_insertions.py reads it. The All row's items are projects and lines.
+
+| List | NEP | Bicam report | Change (changed) | Insertions in the report | Share |
+|---|---|---|---|---|---|
+| DPWH | ₱572.92B, 11,420 | ₱609.08B, 17,442 | +₱36.15B (9,601) | 7,562, ₱234.36B | 38.5% |
+| Farm-to-market roads | ₱16.00B, 704 | ₱17.44B, 892 | +₱1.44B (580) | 377, ₱7.17B | 41.1% |
+| NIA | ₱17.60B, 791 | ₱18.84B, 842 | +₱1.24B (437) | 240, ₱8.22B | 43.7% |
+| HFEP | ₱14.47B, 545 | ₱18.03B, 780 | +₱3.56B (696) | 412, ₱10.36B | 57.5% |
+| The four lists | ₱620.99B, 13,460 | ₱663.39B, 19,956 | +₱42.40B (11,314) | 8,591, ₱260.11B | 39.2% |
+| Other lines | ₱3,873.09B, 47,535 lines | ₱3,830.69B, 48,337 | −₱42.40B (2,162) | 1,063, ₱83.87B | 2.2% |
+| All (programmed) | ₱4,494.08B, 60,995 | ₱4,494.08B, 68,293 | 0 (13,476) | 9,654, ₱343.98B | 7.7% |
+
+The section's lede reads the four lists against the NEP: a list in the report is its insertions plus the NEP's own
+projects, so the NEP's projects get ₱217.71B less than the NEP gave them (₱663.39B − ₱260.11B − ₱620.99B; DPWH
+−₱198.20B). The build stops unless each list's insertions in the report equal its bicam amount on projects with no NEP
+amount. Nothing else in insertions.json or the CSV changes.
+
+### Senate annex lines (2026-12-27)
+
+A reader: "This item seems to be in the senate record but it got flagged as a bicam insertion. Perhaps because of the ñ
+character?" (`?item=g:be6311da83`, the Sugar Regulatory Administration's ₱50M "Integrated Pest Control for Red-Striped Soft
+Scale Insect (RSSI) Infestation and El Niño Mitigation…"). Not the ñ (`add_gaa.py`'s `norm` folds it): the Senate parse
+had filed the line under the National Tobacco Administration (Annex A's renumbered heading "A.[7]8.") and had never read
+Annexes A-6 and A-7, so four report lines found no Senate line (docs/senate-cr-2027.md, "Renumbered agencies and the
+government corporations' annexes"). After rebuilding the Senate data:
+
+- **`relink-2027.json`**, kind `senate_annex` (4; 56 relinks now): each report line folds into the Senate line it is,
+  with the report's amount, page and wording: `g:be6311da83` → `s:328c4ebf70` (SRA, Senate ₱350M, bicam ₱50M, p. 649),
+  `g:d54cd89b31` → `s:7be7140a7f` (NTA building ₱300M, p. 642), `g:9a84e4487c` → `s:6b8ceb5192` (TIEZA, Pink Mosque ₱5M,
+  p. 672), `g:645ac46ba6` → `s:ab11535fd7` (TPB, Marketing and Promotions ₱15M, p. 673). The old `?item=g:be6311da83`
+  link no longer opens a line; the line is `?item=s:328c4ebf70`.
+- **`senate-ids-2027.json`**: a Senate line's id hashes its row position, so the rows the fix adds shift three National
+  Housing Authority ids; the file maps the new ids back to the published ones (and keeps the RSSI line's).
+- **`build_bicam.py`**: an agency only the Senate has (NTA, TIEZA, TPB) nests its rows section → program → line, as the
+  annexes print them ("PROJECT(S) › Locally-Funded Project(s) › …"), and sits after the last agency of its group with a
+  lower number (NTA after A.2, TIEZA and TPB after H.1), as `add_gaa.py` places the report's; before, at the end.
+- **`add_pages.py`** sets a relinked line's report wording (`gt`) only when it reads differently (case, punctuation and ñ
+  aside).
+- **report.json keeps these four as new items**: `report-2027/build_report.py` reads the frozen change report and skips
+  `senate_annex` relinks, so report.json counts them as new (633, ₱21,713,384,000 before the fuzzy re-check; 617 after it,
+  when report.json was rebuilt for those relinks). `build_insertions.py` subtracts them before its check (629,
+  ₱21,343,384,000; 613 after the re-check), by department as well.
+- **Changed**: Budgetary Support to Government Corporations (department total unchanged): NTA's Senate amount ₱300M (was
+  ₱350M), TIEZA ₱5M and TPB ₱15M (were 0), the −₱30M "rest of the Senate's change" line gone; on the insertions page, 4
+  items move from bicam to Senate (Senate 2,129, bicam 629) and one Senate insertion counted as left out (RSSI, ₱350M) is
+  now kept at ₱50M (Senate left out 207, ₱22.72B); the whole-bill leaderboard's SRA line has its Senate ₱350M and the
+  three annex lines are no longer "Bicam report only". Checks: `add_final` 43 departments equal the report, `verify_bicam`
+  1,000/1,000, page links 67,955/67,955.
+
+### Senate inserted blocks (2026-12-28)
+
+Jason: "It seems like a lot of our bicam only insertions are existing in this file" (the Senate's third reading, Annex
+A), then "we should be using the 3rd reading for the insertions" (it does: `build_bicam.py` reads the `r3` build). Annex A
+prints an inserted project's amount on the project, its region and its office, and the parse had made each a row
+(docs/senate-cr-2027.md, "Inserted blocks"). After rebuilding the Senate data (cr, r2, r3):
+
+- **`build_bicam.py` placement.** A Senate line whose context has a place heading (`PLACE_HEAD`: a region, "CENTRAL
+  OFFICE", "REGIONAL OFFICE") nests as Annex A prints it: project → region → office, reusing a node with the same label
+  or making a `senate` node, after the House line its instruction names; section headings ("PROJECT(S)", "Locally-Funded
+  Project(s)", `PLACE_SECTION`, spaces allowed: BJMP's "PROJECT (S)") are left out of the title. A line with no place
+  goes after the House line it follows at that line's own level (a new activity beside DOLE's Case Management, not inside
+  its last office). `agency_for` falls back to the closest agency name at ratio 0.95 for a misspelt one ("BUREAU OF JAIL
+  MANAGMENT AND PENOLOGY", 0.985; unrelated names score about 0.76).
+- **`senate-ids-2027.json`**: a Senate line's id hashes its context and row position, which the fix changes for most
+  lines; 544 mappings keep every published id (`/data/bicam-report-2027/work/checks/senate_ids_20261228.py`: matched by department, agency, class, amounts and Senate page; the old id
+  that carries a final amount wins; DOT's San Pedro line kept across departments). One new line: the National Privacy
+  Commission's CO, `s:ced413ff5e`.
+- **`relink-2027.json`** `senate_annex`, 18 more (22 now; 90 relinks): report lines that are these Senate lines, found by
+  `/data/bicam-report-2027/work/checks/annex_relinks_20261228.py` (same department, agency, class and amount; title score ≥ 95) and read on the
+  report's and Annex A's pages: the Mati (₱300M), Camiguin, Daet and New Siargao (₱100M each) airports, the LTFRB Region II
+  building (₱40M) and Libreng Sakay, Iloilo (₱25M), DOTr; CHED's related learning experience support (₱235.044M) and
+  student athletes (₱20M); NICA's NCR office building (₱225M; the report prints "Region Office", so the line keeps the
+  report's wording); DOLE's Labor Attorney's Office (MOOE ₱65M, PS ₱10M); DOT's multi-purpose building and auditorium,
+  Pacita 2, San Pedro (₱60M); BFP's Cayetano Bangoy Sr. fire station (₱25M); MSU-Marawi's student center (₱25M) and
+  Smart Campus 2.0 (CO ₱6M, MOOE ₱1.5M); BJMP's Lupon district jail (₱7M); NPC's CO (₱4M). ₱1,348,544,000 in all. The NPC
+  line's page pin in `report-2027/pages.py` moves to the Senate line. Not relinked: ten DepEd school lines (₱4.587M,
+  Annex A-2.a) whose names Annex A doesn't print (it raises the division offices), Davao Regional Medical Center (₱50M),
+  and three FMR roads the Senate pairs with a House road of another name (Lidong ₱52M, Amontoc ₱30M, Sta. Clara ₱14M; the
+  report prints both).
+- **Place patterns, any case**: the Senate's nested headings are Annex A's capitals, and `build_leaderboard.py`,
+  `report-2027/build_report.py` and `build_insertions.py` matched places case-sensitively, so 151 whole-bill lines and 144
+  insertion rows were named by their region or office ("REGION IVA - CALABARZON" for DepEd's textbooks). `PLACE` (and
+  `build_insertions.py`'s `REGION`) now take any case.
+- **Changed**: "rest of the Senate's change" lines DOTr −₱665M, CHED −₱255.044M, DOST −₱80M, DSWD −₱60M / DOT +₱60M, MSU
+  −₱32.5M, TUP −₱7.5M, NPC +₱4M, BJMP +₱7M / DILG −₱7M gone; DepEd's ₱2.934M (was ₱1.892B). Insertions: bicam 595
+  (₱19,517,840,000, was 613), Senate kept 2,152 (was 2,134), Senate left out 169 (₱20.17B, was 202: the 18, and 15 copies
+  of lines counted twice); other lines from the bicam 11 (was 29). Whole-bill boards: 994 budget items (was 978); DOH's
+  zero balance billing fund (₱11.44B) a new item, the Medical Assistance Program −₱7.84B (was +₱3.60B); DA's livestock
+  lines no longer under the Metro Arakan Valley Complex. Department totals, DPWH, FMR, NIA, HFEP and districts don't
+  change. Checks: `add_final` 43 departments equal the report, 90 relinked report lines on 89 projects;
+  `build_insertions.py` all checks; `verify_bicam` 1,000/1,000, page links 67,955/67,955, samples 1,000/1,000 both ways.
+
+### DepEd's Annex A-2.a schools (2026-12-28)
+
+Jason: "Can we check the High school MOOEs? I reckon they're probably parsing errors too?" They were: the ten DepEd
+school lines counted as the bicam's own (₱4,587,000; the section above left them unlinked) are the Senate's
+non-implementing-unit schools (Annex A-2.a, third reading), and DepEd's ₱2,934,000 "rest" line was them less the Sta. Fe
+deletion the parse had missed (docs/senate-cr-2027.md, "Wrapped and unlabelled rows").
+
+- **`build_bicam.py` `place_deped_niu`** reads `annex_deped_niu.json` from `--senate-build` and puts each school under
+  its activity (Operation of Schools - Junior/Senior High School), region and division as a `senate` node, by name after
+  the division office (`s:` id from department, level, division and name; `sp` the Annex A page of the division office's
+  row, 54). Blocking checks: a division's schools add up to Annex A-2.a's division increase and to Annex A's division
+  office MOOE increase; the division is in the House tree; no school is already a House line there.
+- **`relink-2027.json`** `senate_annex`, 10 more (32 now; 100 relinks): the report's school lines to those Senate lines
+  (same division, name and amount). `report-2027/pages.py` moves a relinked report line's page to the Senate line's id.
+- **Changed**: DepEd's rest line gone (Sta. Fe ₱1,653,000 → 0 in the Senate's version too, so the bicam keeps the Senate's
+  deletion); LRTA's and PNR's rest lines gone (their GMS MOOE lines carry the Senate's −₱40M and +₱40M). Insertions:
+  bicam 585 (₱19,513,253,000, was 595), Senate kept 2,162 (was 2,152), Senate 2,331 (was 2,321); other lines from the
+  bicam 1 (was 11: Davao Regional Medical Center, ₱50M, is left). Department totals don't change. Checks: `add_final`
+  43 departments, 100 relinked report lines on 99 projects; `build_insertions.py` all checks; `verify_bicam` 1,000/1,000,
+  page links 67,955/67,955, samples 1,000/1,000 both ways.
+
+### Fuzzy re-check of the report-only DPWH projects (2026-12-27)
+
+Jason: "I want to cross check again the recent bicam additions (bicam only records) here
+/bicam/2027/dpwh?view=projects&mv=added. Fuzzy search to make sure we didn't misclassify", then "okay do them, just log
+them as always". The 12-23 check matched exact words within an office and region. This one (`/data/bicam-report-2027/`
+`work/checks/fuzzy_added.py`, `same_office.py`, `verify_pairs.py` → `dpwh-added-fuzzy-20261227.csv`, top three per line
+in `dpwh-added-fuzzy-top3-20261227.csv`) matched each of the 475 against every NEP, House bill and Senate title (all
+versions: the House parquet's NEP, second and third reading titles, the Senate compare file's CR, 2R and 3R titles),
+nationwide, plus FMR, NIA, HFEP and the other report-only lines: rapidfuzz token-set and token-sort ratios on normalized
+titles (abbreviations expanded: Brgy, Rd, Bldg, MPB, Sta./Sto., ñ), an IDF-weighted share of distinctive words matched at
+ratio ≥ 88 (typos), km posts, stations, coordinates, amount and office. Every candidate was read on the report's page and
+the House bill's or Senate's.
+
+**Relinked** (`relink-2027.json`, `reworded`, 16 lines, ₱477,000,000; 72 relinks now):
+- Five Senate insertions of the Tarlac DEO (Annex A-5 p. 29, in capitals: "CADAOANG BRIDGE, CAMILING, TARLAC"), which
+  the report prints on p. 268 by bridge code ("Cadaoang Br. (B01374LZ) along Paniqui-Camiling-Wawa Rd"): Basil ₱33M,
+  Balaoang 2 ₱25M, Barang ₱22M, Cadaoang ₱18M, Camiling ₱10M (the DEO's ₱108M, all five). Removed → kept.
+- Seven House projects, same office: Rescue Office MPB at Antonino, Alicia (the House bill's "Antonio", ₱25M); Learning
+  Center MPB, Poblacion, Barotac Nuevo and Senior Citizen Center MPB, Poblacion, Anilao (the House bill's "Pobloacion",
+  ₱10M each); Sitio Dengao and Sitio Cocoy MPBs, Tinoc (House "MPB" ₱5M under access roads; the report ₱7M under
+  multi-purpose buildings, `pap`); Oroquieta Diversion Road (₱100M, the report adds stations); Logoy Grande road,
+  Talon-Talon (₱5M; the other Talon-Talon line was already matched).
+- Four the report prints under another office (new field `office`; add_pages.py adds it to the wording, " — under
+  Iloilo 1st District Engineering Office"). The project keeps the House bill's office, so our office figures put the
+  amount where the House bill had it and differ from the report's office lists by these amounts (as the three `pap`
+  lines do for programs): Guimbal MPB completion ₱30M (House Capiz 2nd DEO, report Iloilo 1st; coordinates ~1.2 km
+  apart; Senate removed → restored from House), East Bank Road box culvert, Pasig (House ₱55M Central Office, report ₱5M
+  Metro Manila 1st DEO; restored), Colambutan–Mitugas–Gala Road, Tudela (1.5 km in both; House ₱100M Misamis Occidental
+  2nd DEO, report ₱150M Central Office), Batasan Bata MPB, San Miguel (NEP/House/Senate ₱60M evacuation center at the
+  Central Office, report ₱20M at the Bulacan 3rd DEO; coordinates ~350 m apart; an NEP project, so the insertions total
+  loses one).
+- **Placed in legislative districts** (`build_districts.py` `place`, shared with `build_leaderboard.py`): a relinked
+  project is a House bill project, so it sits where the House bill's cards (`locations.json`) place it. Four districts
+  gain: Misamis Occidental 2nd +₱150M (Colambutan), Misamis Occidental 1st +₱100M (Oroquieta), Isabela 3rd +₱25M
+  (Antonino), Pasig City +₱5M (East Bank Road); as report-only lines under the Central Office or a shared office
+  (Isabela 3rd DEO serves two districts, Metro Manila 1st DEO seven) they were placed nowhere. The House bill's cards hold
+  Guimbal back for a review (its title names Iloilo 1st, its House office Capiz 2nd doesn't serve it), which briefly on
+  12-27 (the first relink upload) took ₱30M off Iloilo 1st. Rule since: a House bill project the cards hold back (`target` set, `district`
+  null) is placed at its `target` when its relink `office` serves that district (`ctx["by_report"]`, 1 project). It stays
+  in its House office's slot (`other_deo`), like the office cards, and the check against the House split subtracts it,
+  since the House split holds it back. No district changes tier on the "Bicam budget ranking" poster.
+
+**Not relinked**: same office and amount but another barangay or km posts (swaps, e.g. the Cebu 5th DEO's ₱5M road
+concreting lines, Awang–Upi–Lebak and Nueva Ecija–Pangasinan sections); a larger scope (Trigos–Guimad 2.5 km against
+Trigos Purok 3–7, 0.5 km; Mainaga 5 km against the NEP's Mainaga–Sto. Niño section); the 12-23 decisions (Kaybagal,
+Parian–Bucal, Dinalungan, Quezon Eco-Tourism, Oton–Buray). Flagged only: the "intermittent sections" lines along the
+Parañaque River (₱209M) and San Dionisio Creek (₱166.9M), which may combine the House bill's three Parañaque River lines
+(₱109M, ₱97M, ₱95M; the amounts don't add up); the Sitio Cubay covered court, Bingawan (₱4M), printed twice on p. 926
+(one copy is the House project; not on the Double Entries page); the San Andres–Sulpa road, Siruma, a ₱40M DPWH line and
+a ₱20M DA farm-to-market road the bicam restored.
+
+**Effect**: DPWH only in the report 475 → 459 (₱15.90B → ₱15.42B), projects 19,154 → 19,138; moves: removed 225 → 211,
+stays removed 207 → 205, Senate insertions kept 1,062 → 1,067, same 12,410 → 12,415, new amount 102 → 106, restored from
+House 3,333 → 3,335. Insertions page: bicam 629 → 613 (₱21.34B → ₱20.87B), House in the report 6,897 → 6,907 (left out
+371 → 361), Senate 2,129 → 2,134 (left out 207 → 202), in the report 9,655 → 9,654 (₱344.00B → ₱343.98B). Ten district
+office cards: Tarlac, Ifugao 1st, Iloilo 2nd, Isabela 3rd, Zamboanga City 2nd keep their totals (labels only); Misamis
+Occidental 2nd +₱150M, Capiz 2nd +₱30M, Iloilo 1st −₱30M, Bulacan 3rd −₱20M, Metro Manila 1st −₱5M. report.json and
+report-insertions.json were rebuilt (`build_report.py`, which folds the relinks; new items 633 → 617, DPWH 475 → 459;
+before the relinks it reproduced the published file exactly). Built in run.sh's order except `build_report.py` after
+`build_programs.py`. Checks: add_final 43 departments equal; verify_bicam 1,000/1,000; page links 67,955/67,955.
+
+### DPWH department page under the report's headings (2026-12-28)
+
+Jason, with a Volume I-B screenshot: "can you verify if the Multi-Purpose Buildings/Facilities to support Social
+Services because it's showing us 83,546,744,000 on our end". The report prints ₱98,714,674,000 (Volume I-B p. 201,
+Volume I-C p. 702; National Capital Region ₱44,230,055,000, of which Central Office ₱41,329,455,000), and our DPWH
+projects add up to exactly that when grouped where the report prints them. The department page (`/bicam/2027/d/department-of-public-works-and-highways`,
+also `/bicam/2027/annex/dpwh`) grouped them by the House/Senate headings instead: a second, all-capitals "CONVERGENCE AND
+SPECIAL SUPPORT PROGRAM" heading held ₱14,757,930,000 of MPB (₱98.30B together), and the report prints 17 projects of
+other House activities under MPB (₱538M; Taguig JLO ₱300M "Buildings and Other Structures", Wawandue, Subic ₱100M water
+supply) and 6 of ours elsewhere (₱128M; the Gatchalian detention basin ₱78M). Network Development read ₱113.75B, the
+report ₱100.98B (#172 fixed the DPWH list's `program`, not this page).
+
+Jason: "yeah make the fix upload and send PR". Now:
+
+- `scripts/bicam/report-2027/headings.py` (a generator, reads `/data/bicam-report-2027/work/dpwh/enrolled-projects.csv`,
+  the parsed Volume I-C: 17,446 printed rows with program, activity, region, office, Central Office sub-region, amount,
+  page) matches each printed line of each DPWH project with a bicam budget (`dpwh_sections.printed_parts`) to its row:
+  same page and amount, then the closest title (difflib), each row once; it stops if a line or a row is left. Writes
+  `scripts/bicam/report-headings-2027.json`: `paths` ([program, sub-program, activity, region, office, sub-region], in
+  the report's order) and `items` (id → path index, or [[index, pesos], …] for a project printed as several lines). The
+  activity is the printed name without its description ("This/These …"). Foreign-Assisted Projects: (program, activity
+  = the inner program, National Capital Region, Central Office). `REGION_FIX`: Olutanga's ₱35M circumferential road
+  (Zamboanga Sibugay 1st DEO), which Volume I-C p. 241 prints under Region XI and Volume I-B under Region IX, follows
+  Volume I-B. Last run: 17,446 rows → 17,442 projects (3 printed as several lines) under 1,856 headings.
+- `scripts/bicam/regroup_dpwh.py` (run.sh, right after `build_programs.py`, so the DPWH list keeps the House/Senate
+  `pap`, region and office) rebuilds the department file's DPWH section, "PROGRAMS AND PROJECTS (as the bicam report
+  prints them, Volume I-C)": program → activity → region → office (→ Central Office's sub-region), in the report's order.
+  A project the report doesn't print (b = 0: cut, left out, NEP-only) goes under its program (`dpwh_sections.fallback`),
+  the report's activity when its name matches (BIP prefix and ordinals normalised), and its House/Senate region and
+  office (Central Office under National Capital Region; the report's spelling of the office under the same activity and
+  region, since it spells some three ways: "Las Piñas Muntinlupa", "Las Piñas-Muntinlupa", "Las-Piñas Muntinlupa"). The
+  matrix's "not yet itemized" rows sit under their program. Checks (the build stops otherwise): every project placed
+  once, a split project's parts add up to its bicam amount, the section's NEP/House/Senate/bicam totals unchanged, no
+  heading twice under one heading however it is spelled, each program equal to Volume I-C's printed total and to
+  `dpwh_sections.place()` for every project, and every activity (38), region (415) and office (1,442) equal to Volume
+  I-B's DPWH Operations table (pp. 133–212, read from its PDF; it combines Water Supply/Septage/Rainwater and
+  PWD/Elderlies/Gender, prints some offices its own way — "Cavite District Engineering Office" for Cavite 1st,
+  "Misamis Occidental District" for 1st, "Third District District", "Region XII - Caraga" for Region XIII — paired by
+  name, then by a unique equal total). Then `overview.json`'s byte count.
+- Result: Asset Preservation ₱84,099,512,000; Network Development ₱100,980,889,000; Bridge ₱37,001,329,000; Flood
+  Management ₱87,849,783,000; Convergence and Special Support ₱275,406,885,000 (MPB ₱98,714,674,000); Locally-Funded
+  Projects ₱8,090,749,000; Foreign-Assisted Projects ₱15,649,011,000. Activities the report doesn't print stay as
+  their own rows with no bicam budget (Bridge: Replacement of Bridges (Temporary to Permanent), NEP ₱200M; Locally-Funded:
+  Buildings and Other Structures, House ₱2.91B).
+- Unchanged: every project's amounts, labels and links; the DPWH list, districts, leaderboards, insertions, report.json
+  (the rebuild differs from the live files only in timestamps, except the department file and overview.json's byte
+  count); verify_bicam 1,000/1,000; page links 67,955/67,955. "Changes to this page" on the department view
+  (`PAGE_CHANGES` in `BicamApp.tsx`), What's new 2026-12-28. Backup: `/tmp/senate-fix/bicam-prev4`.

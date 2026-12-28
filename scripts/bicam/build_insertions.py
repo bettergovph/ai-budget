@@ -54,6 +54,7 @@ PROGRAM_DEPT = {
 UA = 'unprogrammed-appropriations'
 SENATE_ANNEX_A = 'senate-r3-annex-a'  # the document a department line's Senate page (`sp`) is in
 ORIGINS = ('house', 'senate', 'bicam')
+VERSIONS = ('nep', 'house', 'senate', 'bicam')
 COLS = ['id', 'tab', 'from', 'status', 'title', 'region', 'office', 'line', 'dept', 'agency', 'house', 'senate', 'bicam',
         'doc', 'page', 'exp']
 I = {c: i for i, c in enumerate(COLS)}
@@ -88,6 +89,11 @@ def status_of(origin, s, b):
 
 rows = []
 list_of = {}  # each list's projects the report funds, and their total: what a tab's share is of
+# Each list's whole budget and its projects with an amount, in every version: the overview's baseline, the NEP (Jason,
+# 2026-12-28: "can we add the NEP values as it's our baseline of comparison on how things moved"). The other lines' is the
+# rest of the programmed budget.
+whole = {}
+nep_none = {}  # each list's bicam amount on projects the NEP has no amount for: what the report funds of its insertions
 not_counted = {'put_back_nep': {}, 'new_amount': {}, 'senate_nep': {}}
 checks = []
 report = json.load(open(os.path.join(OUT, 'report.json')))
@@ -101,6 +107,14 @@ for key, title in LISTS:
     t = pq.read_table(os.path.join(OUT, 'programs', key, 'projects.parquet')).to_pylist()
     summary = json.load(open(os.path.join(OUT, 'programs', key, 'summary.json')))
     list_of[key] = {'n': sum(1 for r in t if (r['bicam_php'] or 0) > 0), 'bicam': summary['bicam_php']}
+    whole[key] = {**{v: summary[f'{v}_php'] for v in VERSIONS}, 'count': {v: sum(1 for r in t if (r[f'{v}_php'] or 0) > 0) for v in VERSIONS},
+                  # projects whose amount in the report isn't the NEP's: added, removed, raised or cut (Jason, 2026-12-28)
+                  'changed': sum(1 for r in t if (r['nep_php'] or 0) != (r['bicam_php'] or 0))}
+    assert all(sum(r[f'{v}_php'] or 0 for r in t) == whole[key][v] for v in VERSIONS), f'{key}: its projects against summary.json'
+    nep_none[key] = sum(r['bicam_php'] or 0 for r in t if not (r['nep_php'] or 0) > 0)
+    _rp = report['programs'][key]
+    assert all(_rp[v] == whole[key][v] for v in VERSIONS) and _rp.get('count') == whole[key]['count'], \
+        f'{key}: the whole list {whole[key]} against report.json {_rp.get("count")}'
     senate_nep = {'n': 0, 'senate': 0, 'bicam': 0}  # the Senate's restorations of NEP projects: in report.json's Senate count
     for r in sorted(t, key=lambda r: -max(r['bicam_php'] or 0, r['senate_php'] or 0, r['house_php'] or 0)):
         n, h, s, b = (r[c] or 0 for c in ('nep_php', 'house_php', 'senate_php', 'bicam_php'))
@@ -157,9 +171,10 @@ for key, title in LISTS:
 GENERIC = {'REGULAR PROGRAMS', 'A. REGULAR PROGRAMS', 'Operations', 'General Administration and Support', 'Support to Operations',
            'Locally-Funded Project(s)', 'Locally - Funded Project(s)', 'PROJECT(S)', 'B. PROJECT(S)', 'PROJECTS',
            'Foreign-Assisted Project(s)', 'PURPOSE(S)', 'General Management and Supervision'}
+# Any case: the Senate's inserted headings are Annex A's capitals ("REGION III - CENTRAL LUZON", "REGIONAL OFFICE - III"; 2026-12-28).
 PLACE = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region|Nationwide|'
-                   r'Central Office$|Regional Office|Division of\b)|\((NCR|CAR|BARMM|NIR)\)')
-REGION = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region)')
+                   r'Central Office$|Regional Office|Division of\b)|\((NCR|CAR|BARMM|NIR)\)', re.I)
+REGION = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region)', re.I)
 # A Senate line the House bill has no heading for sits in a node of its own, after the House line its instruction names; the
 # node's label is the Senate's heading path run together ("PSS on the National Livestock Program National Capital Region
 # (NCR) Central Office"), so its name, office and region come from the label, not from where the node sits.
@@ -175,6 +190,11 @@ SMALL = re.compile(r'(?<!^)\b(Of|And|The|To|For|In|On|At|Sa|Ng|Mga)\b')
 title_case = lambda s: SMALL.sub(lambda m: m.group(0).lower(), s.title()) if s.isupper() else s
 num = lambda v: int(v) if v not in (None, '', '0') else 0
 other = []
+# An expense class a version adds to a printed line the NEP already funds (Davao Regional Medical Center's Capital Outlays,
+# ₱50M in the bicam, beside the NEP's PS and MOOE): not an insertion, as the line is the NEP's (Jason, 2026-12-28: "We can now
+# consider it as a non-insertions because there is a line item for its parent there"; for every version, not only the
+# bicam's). Counted apart, with their rows (`not_counted.new_class`).
+apart = []
 left_out = defaultdict(lambda: {'n': 0, 'house': 0, 'senate': 0, 'bicam': 0})  # what isn't counted, by why
 names = {}
 for fn in sorted(os.listdir(os.path.join(OUT, 'd'))):
@@ -189,6 +209,7 @@ for fn in sorted(os.listdir(os.path.join(OUT, 'd'))):
         def walk(nodes, path):
             for nd in nodes:
                 p = path + [nd.get('l') or '']
+                nep_line = any(num(y.get('n')) > 0 for y in nd.get('x') or [])
                 for x in nd.get('x') or []:
                     n, h, s, b = (num(x.get(c)) for c in 'nhsb')
                     if n or not (h > 0 or s > 0 or b > 0):
@@ -236,22 +257,41 @@ for fn in sorted(os.listdir(os.path.join(OUT, 'd'))):
                     else:
                         assert x.get('sp'), f'{x["id"]}: no Senate page'
                         doc, page = SENATE_ANNEX_A, x['sp']
-                    other.append([x['id'], 'other', origin, st, name, region, office, line, d['id'], agency, h, s, b, doc, page,
-                                  EXPENSE.get(str(x.get('e')), None)])
+                    (apart if nep_line else other).append([x['id'], 'other', origin, st, name, region, office, line, d['id'],
+                                                           agency, h, s, b, doc, page, EXPENSE.get(str(x.get('e')), None)])
                 walk(nd.get('c') or [], p)
         walk(ag['tree'], [])
 # Annex departments' trees hold their lists' projects as `pj`, not `x`; their other lines count here.
 other.sort(key=lambda r: -max(r[I['bicam']], r[I['senate']], r[I['house']]))
+apart.sort(key=lambda r: -max(r[I['bicam']], r[I['senate']], r[I['house']]))
 
 # The bicam's own: the report summary's new items, in all and (the other lines) by department.
 ni = report['new_items']
+# report.json (2026-12-23) still counts as new the report lines our Senate parse had missed (relink-2027.json
+# `senate_annex`, 2026-12-27): here they are the Senate's lines, so the check takes them out of its counts.
+_here = os.path.dirname(os.path.abspath(__file__))
+_gaa = {x['id']: x for x in json.load(open(os.path.join(_here, 'gaa-2027.json')))['lines']}
+_annex = [r for r in json.load(open(os.path.join(_here, 'relink-2027.json')))['lines'] if r.get('kind') == 'senate_annex']
+# It also counts the bicam's new expense classes on NEP lines (`apart`), which aren't insertions here.
+_apart_bicam = [r for r in apart if r[I['from']] == 'bicam']
+ni_n = ni['n'] - len(_annex) - len(_apart_bicam)
+ni_amount = ni['amount'] - sum(r['b'] for r in _annex) - sum(r[I['bicam']] for r in _apart_bicam)
 bicam_rows = [r for r in rows + other if r[I['from']] == 'bicam']
-assert len(bicam_rows) == ni['n'] and sum(r[I['bicam']] for r in bicam_rows) == ni['amount'], 'bicam against report.json new_items'
+assert len(bicam_rows) == ni_n and sum(r[I['bicam']] for r in bicam_rows) == ni_amount, 'bicam against report.json new_items'
 want_other = defaultdict(lambda: [0, 0])
 for g in ni['groups']:
     if g['type'] == 'line':
         want_other[g['department'].lower()][0] += g['n']
         want_other[g['department'].lower()][1] += g['amount']
+for r in _annex:
+    dname = names[_gaa[r['line']]['dept']].lower()
+    want_other[dname][0] -= 1
+    want_other[dname][1] -= r['b']
+for r in _apart_bicam:
+    want_other[names[r[I['dept']]].lower()][0] -= 1
+    want_other[names[r[I['dept']]].lower()][1] -= r[I['bicam']]
+for k in [k for k, v in want_other.items() if v == [0, 0]]:
+    del want_other[k]  # a department whose only new lines in report.json were these
 got_other = defaultdict(lambda: [0, 0])
 for r in other:
     if r[I['from']] == 'bicam':
@@ -261,7 +301,11 @@ assert dict(got_other) == dict(want_other), (dict(got_other), dict(want_other))
 oc = {o: sum(1 for r in other if r[I['from']] == o) for o in ORIGINS}
 checks.append(f'Other lines: {oc["house"]:,} from the House bill, {oc["senate"]:,} from the Senate, {oc["bicam"]} only in the bicam report '
               f'(by department the same as the report summary)')
-checks.append(f'Only in the bicam report, all lists: {ni["n"]:,} items, ₱{ni["amount"]:,} (report.json new_items)')
+checks.append(f'Only in the bicam report, all lists: {ni_n:,} items, ₱{ni_amount:,} (report.json new_items, less the '
+              f'{len(_annex)} Senate annex lines and {len(_apart_bicam)} new expense class(es) on NEP lines it counted)')
+ac = {o: sum(1 for r in apart if r[I['from']] == o) for o in ORIGINS}
+checks.append(f'New expense classes on NEP lines, not counted: {ac["house"]:,} from the House bill, {ac["senate"]:,} from the Senate, '
+              f'{ac["bicam"]} from the bicam report; ₱{sum(r[I["bicam"]] for r in apart):,} in the report')
 dept_name = lambda i: title_case(names[i])
 rows += other
 
@@ -279,11 +323,33 @@ def tally(rs):
 
 TABS = LISTS + [('other', 'Other budget lines')]
 STR_COLS = ('region', 'office', 'line', 'dept', 'agency', 'doc')
-strs = sorted({r[I[c]] for r in rows for c in STR_COLS if r[I[c]] is not None})
+strs = sorted({r[I[c]] for r in rows + apart for c in STR_COLS if r[I[c]] is not None})
 _ix = {v: i for i, v in enumerate(strs)}
 strs_ix = lambda v: None if v is None else _ix[v]
 lists_rows = [r for r in rows if r[I['tab']] != 'other']
 sum_tabs = lambda part: {'n': sum(v['n'] for v in part.values()), 'bicam': sum(v['bicam'] for v in part.values())}
+# The overview reads a list in the report as its insertions plus the NEP's own projects: every peso of it on a project the NEP
+# has no amount for is an insertion counted here.
+for k, _ in LISTS:
+    _funded = sum(r[I['bicam']] for r in rows if r[I['tab']] == k and r[I['bicam']] > 0)
+    assert _funded == nep_none[k], f'{k}: insertions in the report ₱{_funded:,} against ₱{nep_none[k]:,} on projects without an NEP amount'
+_prog = report['totals']['programmed']
+whole_lists = {**{v: sum(whole[k][v] for k, _ in LISTS) for v in VERSIONS},
+               'count': {v: sum(whole[k]['count'][v] for k, _ in LISTS) for v in VERSIONS}, 'changed': sum(whole[k]['changed'] for k, _ in LISTS)}
+# The other lines: the rest of the programmed budget, counted by printed line (report.json `counts`: build_report.py counts
+# them and checks that they, with what the project-carrying lines have beyond their projects and the bookkeeping rows, make up
+# the programmed budget less the four lists to the peso).
+_pc = report['counts']['programmed']
+assert _pc['projects'] == whole_lists['count'], f'the four lists\' projects {whole_lists["count"]} against report.json {_pc["projects"]}'
+_count, _changed = _pc['lines'], _pc['lines_changed']
+whole['other'] = {**{v: _prog[v] - whole_lists[v] for v in VERSIONS}, 'count': _count, 'changed': _changed}
+whole_all = {**{v: _prog[v] for v in VERSIONS}, 'count': {v: whole_lists['count'][v] + _count[v] for v in VERSIONS},
+             'changed': whole_lists['changed'] + _changed}
+checks.append(f'Other lines: {_count["nep"]:,} printed lines with an amount in the NEP, {_count["bicam"]:,} in the report, {_changed:,} '
+              f'changed (report.json counts)')
+checks.append('The whole lists, NEP to the bicam report: ' + '; '.join(
+    f'{t} ₱{whole[k]["nep"]:,} ({whole[k]["count"]["nep"]:,} projects) to ₱{whole[k]["bicam"]:,} ({whole[k]["count"]["bicam"]:,})' for k, t in LISTS)
+    + f'; the programmed budget ₱{_prog["nep"]:,} in the NEP and ₱{_prog["bicam"]:,} in the report (report.json), the other lines the rest')
 for k in ('ua', 'rest', 'unitemized'):
     for o in ORIGINS:
         left_out.setdefault(f'{k}:{o}', {'n': 0, 'house': 0, 'senate': 0, 'bicam': 0})
@@ -295,8 +361,12 @@ data = {
     'fy': 2027,
     'all': tally(rows),
     'lists': tally(lists_rows),
-    'tabs': [{'key': k, 'title': t, 'of': list_of.get(k), 'origins': tally([r for r in rows if r[I['tab']] == k])} for k, t in TABS],
-    'dept_names': {i: dept_name(i) for i in sorted({r[I['dept']] for r in rows})},
+    'tabs': [{'key': k, 'title': t, 'of': list_of.get(k), 'whole': whole[k], 'origins': tally([r for r in rows if r[I['tab']] == k])}
+             for k, t in TABS],
+    # The four lists' and the whole programmed budget's, in every version (`count`: projects, and for the other lines printed
+    # lines, with an amount; `changed`: those whose amount in the report isn't the NEP's).
+    'whole': {'lists': whole_lists, 'all': whole_all},
+    'dept_names': {i: dept_name(i) for i in sorted({r[I['dept']] for r in rows + apart})},
     'not_counted': {
         'put_back_nep': {**sum_tabs(not_counted['put_back_nep']), 'tabs': not_counted['put_back_nep']},
         'new_amount': {**sum_tabs({k: {'n': v['n'], 'bicam': v['bicam']} for k, v in not_counted['new_amount'].items()}),
@@ -306,6 +376,9 @@ data = {
                        'tabs': not_counted['senate_nep']},
         # unprogrammed appropriations (no NEP itemization to check against), the Senate's unplaced changes, the bicam's unitemized ones
         'left_out': dict(sorted(left_out.items())),
+        # an expense class a version adds to a line the NEP funds: by origin (as `all`), and the rows (as `rows`)
+        'new_class': {'origins': tally(apart),
+                      'rows': [[strs_ix(v) if COLS[i] in STR_COLS else v for i, v in enumerate(r)] for r in apart]},
     },
     'cols': COLS,
     # The repeated text fields (STR_COLS) are indexes into `strs`, which halves the file.
@@ -334,6 +407,7 @@ for o in ORIGINS:
     print(f'  {o:7} {a["n"]:>6,} at ₱{a["at"] / 1e9:8.2f}B; in the report {a["kept"]["n"] + a["restored"]["n"]:>6,} ₱{(a["kept"]["bicam"] + a["restored"]["bicam"]) / 1e9:8.2f}B; dropped {a["dropped"]["n"]:,}')
 for t in data['tabs']:
     print('  ', t['key'], {o: (v['n'], round(v['at'] / 1e9, 3)) for o, v in t['origins'].items()})
+print('  new expense classes on NEP lines', {o: (v['n'], round(v['at'] / 1e9, 3)) for o, v in data['not_counted']['new_class']['origins'].items()})
 print('  left out', {k: (v['n'], round(max(v['house'], v['senate'], v['bicam']) / 1e9, 2)) for k, v in data['not_counted']['left_out'].items() if v['n']})
 for c in checks:
     print('  ok', c)

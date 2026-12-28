@@ -13,7 +13,6 @@
 .bci-section { margin-top: 8px; }
 .bci-table td.name { min-width: 180px; }
 .bci-table tr.is-total td { font-weight: 600; border-top: 2px solid var(--rule); }
-.bci-lists { max-width: 900px; }
 .bci-linkbtn {
   all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
 }
@@ -56,6 +55,8 @@
 .bci-apart > div { padding: 12px 14px; border: 1px solid var(--rule); border-left: 3px solid var(--ink-3); border-radius: 6px; background: var(--paper, #fff); }
 .bci-apart h3 { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
 .bci-apart p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.bci-apart-rows { margin-top: 16px; }
+.bci-apart-rows > summary { cursor: pointer; font-size: 14px; color: var(--ink-2); margin-bottom: 8px; }
 
 .bci-how { margin: 0 0 12px; padding-left: 18px; max-width: 80ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
 .bci-how li { margin-bottom: 6px; }
@@ -130,3 +131,15 @@
     text-transform: uppercase; color: var(--ink-mute); font-weight: 400;
   }
 }
+
+/* The overview's "By list": the whole list in the NEP and in the report (the baseline, 2026-12-28), then the insertions. */
+.bci-lists { max-width: none; }
+.nep-table.bci-lists thead th { position: static; }
+.nep-table.bci-lists thead th.bci-th-group { text-align: center; border-bottom: 1px solid var(--rule-soft); }
+.bci-lists td.num { white-space: nowrap; }
+.nep-table.bci-lists thead th.bci-th-share { white-space: normal; min-width: 96px; }
+.bci-lists .bci-bar-td { width: 100px; }
+.bci-lists .bci-bar { width: 90px; }
+.bci-lists td.bci-whole { color: var(--ink-2); }
+.bci-lists .bci-whole-end { border-right: 1px solid var(--rule); padding-right: 14px; }
+.bci-table-note { margin: 8px 0 0; max-width: 80ch; font-size: 13px; line-height: 1.5; color: var(--ink-3); }

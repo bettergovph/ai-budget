@@ -20,6 +20,18 @@ from collections import defaultdict
 
 CLS = {"PS": "PS", "MOOE": "MOOE", "CO": "CO", "FINEX": "FinEx", "TOTAL": "Total"}
 
+# Rows the Senate copy misprints (2026-12-28), by department, volume, House bill page and line, the label and House
+# amount (thousands) printed: what the row is.
+MISPRINTS = {
+    # DepEd, New School Personnel Positions, Regional Office - X (2nd/3rd reading p. 42): printed "MOOE", but the House
+    # bill's line 15 is PS ₱28,567,000 and every other regional office's increase on the page is PS.
+    ("VIII", "1a", 302, "15", "MOOE", 28567): {"label": "PS"},
+    # National Privacy Commission, General Management and Supervision (p. 158; committee report p. 111): the House amount
+    # printed beside "CO" (119,341) is the line's MOOE; the line has no CO. The ₱4,000,000 is a CO the Senate adds
+    # (the agency's objects: Leased Assets Improvement, new), so the row has no House amount and its Senate amount is 4,000.
+    ("XVI", "1a", 1105, "48", "CO", 119341): {"gab": None, "sv": 4000},
+}
+
 
 def nodes_of(tables):
     """Yield (kind, ctx, node, path) for every printed node."""
@@ -61,6 +73,10 @@ def main(annex, lines_dir, out):
     for r in recs:
         if r["kind"] not in ("class", "object"):
             continue
+        fix = MISPRINTS.get((r["dept_no"], r["volume"], r["hb_page"], r["hb_line"], r["label"], r["gab"]))
+        if fix:
+            r = {**r, **fix, "misprint": True}
+            stats["misprint corrected"] += 1
         lr = line_range(r["hb_line"])
         cls = CLS.get(r["label"].upper().strip())
         want = r["gab"] * 1000 if r["gab"] else None
@@ -102,6 +118,21 @@ def main(annex, lines_dir, out):
             if len(hits) == 1:
                 best, have, page_used = hits[0], want, r["hb_page"]
                 lr = (best[2]["lineno"], best[2]["lineno"])
+        if not best and r["kind"] == "object" and lr and want and r["volume"] and r["hb_page"]:
+            # A row printed like an object (a name and amounts, no class) that is a House line of one expense class:
+            # DepEd's deleted "[Sta. Fe National High School (...)]" (3rd reading p. 54) is the bill's school line with
+            # MOOE ₱1,653,000 (Vol I-A p. 405, lines 25-26). That class's row, under the name.
+            hits = []
+            for kind, ctx, n, path in idx.get((r["volume"], r["hb_page"]), []):
+                a = {k: v for k, v in n.get("amounts", {}).items() if k != "Total"}
+                if kind != "O" and line_hit(n, lr) and len(a) == 1 and next(iter(a.values())) == want \
+                        and norm(n["label"]).startswith(norm(r["label"])[:40]):
+                    hits.append((kind, ctx, n, path, next(iter(a))))
+            if len(hits) == 1:
+                kind, ctx, n, path, c = hits[0]
+                r = {**r, "kind": "class", "context": r["context"] + [r["label"]], "label": c}
+                cls, best, have = c, (kind, ctx, n, path), want
+                stats["object row read as its class"] += 1
         if best and want is not None and have == want:
             status = "exact" if page_used == r["hb_page"] and line_hit(best[2], lr) else "exact_nearby"
         elif best and not want and have is None:

@@ -257,6 +257,7 @@ The House bill is HB 10858 at second and third reading, compared with the NEP. S
   - **Review report (2026-11-17, hidden):** `/hgab/2027/review/report` (`HgabReviewReport.tsx`, `src/lib/hgab-review-report.ts`, `src/hgab-review-report.css`) is the team's high-level report on members' reviews: totals by final status (a project counts under the most serious one), House insertions vs NEP only, region, DPWH office with its legislative districts, the 16 questions and the earlier 44 checks, then every reviewed project with each review's final status, final remarks and answers. Downloads: reviews CSV (one row per review), answers CSV (one row per answer) and print / save as PDF (print CSS). **Open to anyone with the address for now, no sign-in (the maintainer, 2026-11-17): never link it from anywhere** (no menu, page, poster or short link). The data comes from `GET /api/hgab/2027/reviews/report`, open like the status list. Members show by the name they gave (else "Member N"), never by email. Hidden: no menu link, not in the sitemap, `noindex` (meta tag and `X-Robots-Tag` from the Worker via `PageMeta.noindex`). Docs: `docs/hgab-review-form.md` "The review report".
   - **Report as pages, the hand-over site (2026-11-18):** the maintainer: "instead of a long page, make them individual pages. This will be our hand over site", with the red-flag conditions applied automatically (not just members' reviews), the documents available, and a list by red flag; PDF export later. `/hgab/2027/review/report/*`, one page each (`REPORT_PAGES`): Overview (every project's final status: members, then the automatic review, then not reviewed), `automatic` (the automatic rule, the projects it marked by region, and what members found since), `flags` (every red flag by family, from research.bettergov.ph or us, with projects, budget and review status) and `flags/:code` (its projects), `documents` (69,085 documents, the five key ones, how many of five, sources, House insertions vs NEP, by region, the public dataset), `regions` (final status by insertion, region, DPWH office), `questions`, `projects` (every project, filters and pages in the URL) and `project/:hgabId` (bill line, members' reviews, red flags with evidence, files; Senate copies linked only when the status route says redacted). The automatic review now counts in the report's tallies (`reportProjects(…, true)`, group `auto`) until a member reviews the project. **Documents are kept apart by source** (the maintainer: "we need the separation for NEP and HGAB (senate docs)"): the House bill's (Senate copies) and the NEP's (DPWH Transparency), side by side on the Documents page with a "Count documents from" switch, as two columns in the project list (and a "files from" filter), and as two sections on each project page; `review.json` rows carry each source's key-document bitmask and file count since 2026-11-18 (re-published, additive). Shell `HgabReviewReport.tsx`; pages `src/components/HgabReportPages.tsx`, parts `HgabReportParts.tsx`, shared data `src/lib/hgab-report-data.ts`. Same access as before: hidden, noindex (every sub-path), open to anyone with the address.
   - **Late documents (2026-12-06, branch `hgab-late-documents`, worktree `~/.paseo/worktrees/241ehmra/oo-late-docs`, preview :5165):** DPWH's amendment workbooks OO1, OO2 (+ OO2A "deleted in SV") and priority lump-sum request, with justifications and supporting files, reached the team on 2026-12-04, after reviewing began. 189 rows → 117 projects; the files (530 short PDFs so far, signatures redacted with the Senate copies' pipeline and checked by eye after Z.ai's credits ran out; 124 long ones await redaction) are a third document source (`source = 'late'`), so the automatic red flag is recomputed (2,119 → 2,091); members' reviews stay as given. **The maintainer: only the team's report says the update came late** (page "Addtl Documents", `/hgab/2027/review/report/late`, below Documents in the menu, a box on each project page, `LATE_REPORT_CHANGES`); the reviewer, project pages and dataset call them "DPWH amendment" documents and nothing more. Never put "late" in reader copy outside the report. Pinned upstream: the provenance explorer `update_oo2_dpwh/` (`LATE_SOURCE`). Files on R2 `hgab/2027/dpwh/late-documents/` (`npm run upload:hgab-late-documents`). Docs: `docs/hgab-documents.md`, "Late documents".
+  - **House transparency portal and the bicam stage (2026-12-28, branch `bicam-documents`, worktree `~/.paseo/worktrees/241ehmra/bicam-documents`, preview :5146):** the team's index of the House transparency portal (7,302 DPWH folders, 44,630 files redacted by Congress) is a fourth documents source: folders tied to House lines by exact title and amount (`tiePortal`), 2,261 untied Senate folders tied and 70 moved by its listing (FOLDER_REVIEWS folders keep our POW reading), 10,406 files beyond our Senate copies listed and linked to Congress's copy (never downloaded; the reviewer links out, the portal blocks framing). review.json `bicam` gives each row's change since the House stage (`BICAM_CHANGES`) and the bicam report's move; flags gain `n_house`/`n_bicam`; `documents/bicam.parquet` feeds the bicam DPWH list's Documents column. Automatic red flag 2,091 → 349. The "bicam" column is in the report (projects list, red flags' House bill vs Bicam), the dataset and the bicam DPWH list. `late.json` stays at the House stage. Docs: `docs/hgab-documents.md`, "The House transparency portal and the bicam stage". Second PR (branch `bicam-update`): the House stage snapshot at `documents/snapshots/house-2026-12-06/`, `documents/bicam-update.json` (what the portal fixed), the report's **Bicam update** page, the Documents page's stage switch (bicam version by default, whole House bill, House bill stage) and the Automatic page's before and after (2,091 → 349).
   - **Every DPWH line in the reviewer and the report (2026-11-24):** the 296 House bill DPWH lines outside research.bettergov.ph's document check (29 foreign-assisted projects incl. MMPBSIP PH-P260/P272, 267 small facility lines; ₱46.3B) are review.json rows too, ids `HB10858-3-<page>-9NNNNN` (`uncoveredId`), listed in review.json `unchecked`: "Documents not checked yet" (never "no documents found"), no automatic review, no missing-document flags. 16,275 projects in all. The report's lists open in bill order and By region counts every project (PR #115). Docs: `docs/hgab-documents.md`.
   - **Regions from our reading (2026-11-26):** research.bettergov.ph's reading gives NCR district engineering offices' projects the region heading printed above them in the bill (612 read Region XIII/XII/X/XI) and Nationwide lines a region; the reviewer, report and dataset now take the region from our reading (by office), the research site's kept as `region_upstream`. Corrections to the project list's figures go in `REVIEW_DATA_CHANGES` (src/lib/hgab-review.ts), shown in the reviewer's "How it works" and at the foot of every report page, and on /docs What's new. "Changes to this page" is now a shared component (`src/components/PageChanges.tsx`, `src/lib/page-changes.ts`), used by the Districts pages too.
   - **Three answers and 16 questions (2026-11-17, the maintainer):** every answer is **Satisfactory / Needs attention / Needs immediate attention** (`RATINGS`): the final status (with a **Final remarks** box, `notes`) and each question (with an optional folded remark; `CaseReview.questions`). Answers to the 44 checks saved earlier stay in `flags` and show under their question as "Earlier: …". A stored "unsatisfactory" reads as "needs attention" (`readVerdict`, `upgradeCaseReview`); stored copies aren't rewritten. A project shows the most serious final status its members gave, and **Reviewed** when a member saved a review without one (until 2026-11-17 "In progress"; it counts as reviewed for Hide reviewed and the progress cards). **DPWH Transparency listing flags are no gap** (Senate-only projects are never listed there): they suggest no question; our "Missing …" flags (both sources) suggest BW-16. The automatic review is untouched for now ("Needs attention · auto-reviewed"). Docs: `docs/hgab-review-form.md`, "Three answers and 16 questions".
@@ -348,6 +349,32 @@ Every amount reconciles with the report's printed totals. Docs: `docs/senate-cr-
 - Annex A (line-by-line) joins to the House tables by the page and line it cites, peso for peso.
 - Annexes A-1 to A-4 (FMR, HFEP, NIA, DPWH) give `{dpwh,fmr,nia,hfep}_senate.csv`: every House project by our `id`
   with its Senate amount, Senate name and status (renames linked).
+- Budgetary support to government corporations (2026-12-27, a reader's report of a Senate line counted as a bicam
+  insertion): Annex A renumbers agencies after an inserted one with the House number in brackets ("A.[7]8."), which
+  `parse_annex_a.py` now reads; `parse_gocc_annex.py` reads the annexes Annex A gives only totals for (A-6 NTA, A-7
+  TIEZA and TPB; A-5 in the committee report) into `annex_a.json`. On the bicam side, `relink-2027.json` `senate_annex`
+  (4 lines), `senate-ids-2027.json` (keeps published Senate line ids whose row position shifted); `build_report.py`
+  skips `senate_annex` relinks, so `report.json` still counts the 4 as new and `build_insertions.py` subtracts them. Docs: docs/senate-cr-2027.md, "Renumbered agencies and the government
+  corporations' annexes"; docs/bicam-2027.md, "Senate annex lines".
+- Inserted blocks (2026-12-28, Jason: bicam-only insertions found in the third reading's Annex A): Annex A prints an
+  inserted project's amount on the project, its region and its office; `parse_annex_a.py` `nest_inserted` makes it one
+  line (the levels above are `subtotal`s with the name in the row's context), puts the numeral on a department heading
+  printed without one (DOT, p. 189), and ends an instruction at a capitals line; `map_annex_a.py` `MISPRINTS` corrects
+  two rows (DepEd RO-X PS printed as MOOE, NPC CO). Bicam: `build_bicam.py` nests such lines project → region → office
+  (`PLACE_HEAD`, `PLACE_SECTION`) and matches a misspelt agency at ratio 0.95; `senate-ids-2027.json` keeps every
+  published id (544 more); `relink-2027.json` `senate_annex` 22 lines (18 added: DOTr airports, CHED, NICA, DOLE, DOT,
+  BFP, MSU, BJMP, NPC). The place patterns in `build_leaderboard.py`, `build_report.py`, `build_insertions.py` take any
+  case (the Senate's headings are capitals). The Senate build for `r3` lives on /data and is rebuilt in place. Docs:
+  docs/senate-cr-2027.md, "Inserted blocks"; docs/bicam-2027.md, "Senate inserted blocks".
+- DepEd's Annex A-2.a schools (2026-12-28, Jason: "Can we check the High school MOOEs?"): the ten report-only DepEd
+  school lines (₱4.587M) are the Senate's non-implementing-unit schools; Annex A prints them as division office MOOE
+  increases, which have no House line in our data (a division office is its Volume I-B schools). `build_bicam.py`
+  `place_deped_niu` places Annex A-2.a's schools (`annex_deped_niu.json`) under their divisions, checked against Annex A's
+  increases; `relink-2027.json` `senate_annex` 32 (10 added); `report-2027/pages.py` moves a relinked line's page to the
+  Senate id. Senate parse: `parse_annex_a.py` joins a bracketed name that wraps below its amounts (Sta. Fe NHS, −₱1.653M);
+  `map_annex_a.py` reads an object row that is a one-class House line as that class (Sta. Fe, LRTA and PNR GMS ∓₱40M).
+  DepEd's, LRTA's and PNR's rest lines are gone. Docs: docs/senate-cr-2027.md, "Wrapped and unlabelled rows";
+  docs/bicam-2027.md, "DepEd's Annex A-2.a schools".
 - **DPWH:** 3,479 projects cut to zero (−₱99.30B), 13 foreign-assisted raised (+₱33.10B), 5,182 renamed.
 - Our House data's Taysan, Batangas MPB row is two printed lines (₱15M + ₱10M); the doc has the details.
 - **Primary nav** (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027 (let's now make the senate link
@@ -463,9 +490,17 @@ later version funds; it counts once, under the first version with an amount (`fr
 report), with what became of it (`status`: kept, restored = a House insertion the Senate removed and the report funds,
 dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
 Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
-has an "in the bicam report / not / every" select. In the report: 9,655, ₱344.00B (House 6,897 ₱214.98B, 3,267 of them
-restored; Senate 2,125 ₱107.30B; bicam 633 ₱21.71B); left out: House 371, Senate 208. The four lists: House 6,971 (=
-report.json), Senate 1,541 (NEP-less), bicam 600. `scripts/bicam/build_insertions.py` (in `run.sh` before
+has an "in the bicam report / not / every" select. A new expense class on a line the NEP funds (Davao RMC's CO) is not an
+insertion (`not_counted.new_class`, 141 lines, 2026-12-28). In the report: 9,521, ₱331.94B (House 6,879 ₱210.17B, 3,269 of them
+restored; Senate 2,058 ₱102.31B; bicam 584 ₱19.46B); left out: House 361, Senate 161 (9,654, ₱343.98B, Senate 2,162,
+bicam 585, left out 169 before that rule; Senate 2,152, bicam 595 before
+the DepEd schools fix of 2026-12-28; Senate 2,134, bicam 613, left out
+202 before the inserted blocks fix of 2026-12-28; when first published: 9,655, Senate
+2,125, bicam 633, left out 371 and 208; see the Senate annex lines below and docs/bicam-2027.md, "Fuzzy re-check of the
+report-only DPWH projects": 16 more relinks on 2026-12-27, `office` for a line the report prints under another office;
+`build_districts.py` `place` also places a House bill project its cards hold back at its title's district when that
+`office` serves it, e.g. Guimbal in Iloilo 1st).
+The four lists: House 6,971 (= report.json), Senate 1,541 (NEP-less), bicam 584. `scripts/bicam/build_insertions.py` (in `run.sh` before
 `verify_bicam.py`) writes `bicam/2027/insertions.{json,csv}` (rows with a string table, `strs`/`str_cols`, ~2.1 MB, ~400 KB
 gzipped). It stops unless: each list's bicam rows = `summary.json` `parts.new`; its House rows = `report.json`
 `insertions.house.all` (and `.removed` for the dropped ones); its Senate rows plus the Senate's restorations of NEP projects
@@ -481,7 +516,14 @@ Senate, bicam: count and amount by list; the summary, lists × versions) on Bett
 `data/bicam/campaign/` (outside `upload:bicam`), from `insertions.json`. The build stops if the rows disagree with the
 file's tallies, the disclaimer runs into the 60 px bottom margin, or the title, the line under it or the address wraps.
 Still to draw: cover, by region, restored, left out, how to read it. Publish only after the page is live. Docs:
-`docs/bicam-2027.md`, "Insertions".
+`docs/bicam-2027.md`, "Insertions". The overview's By list table starts from the NEP, the baseline (2026-12-28): each
+list's whole budget and projects with an amount in the NEP and the report, and how many changed (`tabs[].whole`,
+`whole.{lists,all}`; the other lines are the rest of the programmed budget, ₱4,494.08B in all four versions, counted by
+printed line, checked to the peso), and its lede says what the NEP's own projects lose (₱217.71B across the four lists). The bicam overview's "From the NEP to the bicam report" shows each list's
+projects with an amount in each version (`report.json` `programs.<key>.count`, `foreign_assisted.count`, counted on the
+program pages' lists), and Total/Programmed/Unprogrammed show projects and printed lines (`report.json` `counts`, also the
+insertions page's: a line is a tree `x` outside DPWH's `pj: 1` section, not `x.pj` project carriers or `r:`/`u:` rows;
+the NEP's five unprogrammed lines are the ones Volume III prints, p. 966).
 **Quality checks** (2026-12-24, Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what
 we used to do before"): `scripts/bicam/verify_bicam.py` (last step of `run.sh`; fails the build on a total or consistency
 check) reads the report's PDFs again (pdftotext; `--src`, `BICAM_REPORT_SRC`, `/data/bicam-report-2027/src`, else R2; text
@@ -495,7 +537,14 @@ counted at first: the DPWH page's "By program line" grouping vs the printed prog
 into its projects (`why`; Jason: "The differing numbers should have an explanation per line"). Then (Jason: "Why can't we
 correct it?") `scripts/bicam/dpwh_sections.py` groups DPWH projects by the heading the report prints them under (five
 programs, Locally-Funded, Foreign-Assisted; the build stops unless each equals its printed total), used by
-`build_programs.py` (`program`) and `build_report.py` (`dpwh.programs`); those 7 rows now count: 1,000/1,000. Writes
+`build_programs.py` (`program`) and `build_report.py` (`dpwh.programs`); those 7 rows now count: 1,000/1,000. Since 2026-12-28 the department page's DPWH section (`d/department-of-public-works-and-highways.json`, also
+`/bicam/2027/annex/dpwh`) follows the report's headings too (Jason, on MPB reading ₱83.55B against the report's ₱98.71B):
+`scripts/bicam/regroup_dpwh.py` (run.sh, after `build_programs.py`; the DPWH list keeps the House/Senate `pap`) rebuilds
+it as program → activity → region → office from `scripts/bicam/report-headings-2027.json` (generated by
+`report-2027/headings.py` from the parsed Volume I-C), Central Office under National Capital Region, and stops the build
+unless each program equals Volume I-C's total and each activity, region and office equals Volume I-B's (pp. 133–212).
+Olutanga's ₱35M road follows Volume I-B (Region IX; Volume I-C prints it under Region XI). Details: docs/bicam-2027.md,
+"DPWH department page under the report's headings". Writes
 `checks.json`/`checks.csv` (+ `page-misses.csv`, `sample-misses.csv`), shown on `/bicam/2027/data#checks`
 (`src/lib/bicam-checks.ts`, `Checks()` in `BicamAbout.tsx`). First run found and fixed: `report-2027/pages.py` matched lines
 by heading path without the agency (16 Senate lines linked another agency's page, 17 unfunded lines had a stray page; now

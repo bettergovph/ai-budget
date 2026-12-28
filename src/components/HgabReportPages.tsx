@@ -3,7 +3,7 @@
  * 2026-11-18: the overview, the automatic red flags, the red flags (and each one's projects), the documents, final
  * status by region, the questions, every project, and each project. Data: useReport() (src/lib/hgab-report-data.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { HGAB_BASE, cached, getJson, pdfUrl, recordPath } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
@@ -13,6 +13,7 @@ import {
 import {
   DETAIL_NOTE_TEXT, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT, REVIEW_ROOT, SOURCE_GROUPS,
   SOURCE_GROUP_NOTE, docCount, hasDoc, pesoFull, pesoShort, readerText,
+  type ReviewProject,
 } from '../lib/hgab-review';
 import { QUESTION_OF_FLAG, RATINGS, TEAM_FLAGS, VERDICT_LABEL } from '../lib/hgab-redflags-team';
 import {
@@ -24,6 +25,11 @@ import { fetchSenateStatus, senatePath, type SenateCopyStatus } from '../lib/hga
 import { useReport } from '../lib/hgab-report-data';
 import { Card, GroupBar, PageHead, Pill, ProjectLinks, ProjectTable, ReviewEntry, StatusTable } from './HgabReportParts';
 import { LateNote, LateProjectBox } from './HgabReportLate';
+import { MOVE_LABEL, type BicamMove } from '../lib/bicam';
+import { BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, HOUSE_SNAPSHOT_DATE, OUT_OF_BICAM, PORTAL_SOURCE, keyDelta } from '../lib/hgab-house-portal';
+import { longDate } from '../lib/page-changes';
+import { AutoStageCompare, HouseStageFiles, StageSwitch } from './HgabReportBicam';
+import { filesNote, useDocStage } from '../lib/hgab-report-bicam';
 
 const MEMBER_GROUPS: readonly ProjectGroup[] = ['needs_immediate_attention', 'needs_attention', 'satisfactory', 'none'];
 const total = (c: GroupCounts, gs: readonly ProjectGroup[]) => gs.reduce((s, g) => s + c[g].projects, 0);
@@ -45,6 +51,7 @@ export function Overview() {
       <PageHead title="Overview">
         <p>The DPWH projects in the FY2027 House bill (HB 10858): the red flags applied to every project, the documents found for each, and what members found when they reviewed them.</p>
         <LateNote what="overview" />
+        <BicamStageNote />
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
@@ -109,6 +116,7 @@ export function AutomaticPage() {
         <p>What we applied to every project before anyone read it. A project a rule marks shows as “{PROJECT_GROUP_LABEL.auto}” until a member reviews it; the member’s final status then takes over.</p>
         <LateNote what="automatic" />
       </PageHead>
+      <AutoStageCompare />
       {!auto ? <section className="rr-sec"><p className="rr-muted">This build of the project list has no automatic review.</p></section> : auto.rules.map((r) => {
         const ps = all.filter((p) => p.auto?.rules.includes(r.code));
         const counts = groupCounts(ps, groupOf);
@@ -183,11 +191,22 @@ export function AutomaticPage() {
 
 export function FlagsPage() {
   const { all, index, groupOf } = useReport();
-  const tallies = useMemo(() => flagTallies(index.flags, all, groupOf), [index.flags, all, groupOf]);
+  // The bicam stage (2026-12-28): the projects still in the bicam version, with the House portal's documents counted;
+  // beside them, each flag's count at the House stage.
+  const staged = all.some((p) => p.bicam);
+  const inBicam = useMemo(() => (staged ? all.filter((p) => !OUT_OF_BICAM.has(p.bicam?.move ?? '')) : all), [all, staged]);
+  const tallies = useMemo(() => flagTallies(index.flags, inBicam, groupOf), [index.flags, inBicam, groupOf]);
   return (
     <>
       <PageHead title="Red flags">
         <p>Every red flag on the House bill’s DPWH projects, by kind, with how many projects carry it and where their review stands. A red flag is a candidate for follow-up, not a finding. Open one for its projects.</p>
+        {staged && (
+          <p>
+            <b>House bill</b> is each flag’s count at the House stage (documents as of {longDate((index.bicam?.house_stage.built_at ?? '').slice(0, 10))}). <b>Bicam</b> counts the{' '}
+            {n(inBicam.length)} projects still in the bicam version, with the documents the House transparency portal lists ({longDate(index.bicam?.as_of ?? '')}); the
+            budget, attention and review columns are theirs. The missing-document flags fall most: the portal lists documents the Senate copies didn’t have.
+          </p>
+        )}
       </PageHead>
       {FAMILY_ORDER.map((fam) => {
         const rows = tallies.filter((t) => t.flag.family === fam);
@@ -197,12 +216,13 @@ export function FlagsPage() {
             <h3 className="rr-h3 is-first">{FAMILY_LABEL[fam]}</h3>
             <div className="rr-table-wrap">
               <table className="rr-table rr-flagtable">
-                <colgroup><col /><col className="rr-w-from" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-bar" /></colgroup>
+                <colgroup><col /><col className="rr-w-from" />{staged && <col className="rr-w-num" />}<col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-bar" /></colgroup>
                 <thead>
                   <tr>
                     <th scope="col">Red flag</th>
                     <th scope="col">From</th>
-                    <th scope="col" className="num">Projects</th>
+                    {staged && <th scope="col" className="num" title="Projects carrying it at the House stage">House bill</th>}
+                    <th scope="col" className="num" title={staged ? 'Projects in the bicam version carrying it now' : undefined}>{staged ? 'Bicam' : 'Projects'}</th>
                     <th scope="col" className="num">Budget</th>
                     <th scope="col" className="num">Needs attention</th>
                     <th scope="col" className="num">Reviewed by members</th>
@@ -214,7 +234,8 @@ export function FlagsPage() {
                     <tr key={t.flag.code}>
                       <th scope="row"><Link to={flagPath(t.flag.code)}>{readerText(t.flag.label)}</Link></th>
                       <td className="rr-muted">{flagSource(t.flag)}</td>
-                      <td className="num">{n(t.projects)}</td>
+                      {staged && <td className="num rr-muted">{n(t.flag.n_house ?? 0)}</td>}
+                      <td className="num"><b>{n(t.projects)}</b>{staged && t.projects !== (t.flag.n_house ?? 0) && <small className={`rr-delta ${t.projects < (t.flag.n_house ?? 0) ? 'is-down' : 'is-up'}`}> {t.projects < (t.flag.n_house ?? 0) ? '−' : '+'}{n(Math.abs(t.projects - (t.flag.n_house ?? 0)))}</small>}</td>
                       <td className="num" title={pesoFull(t.amount)}>{pesoShort(t.amount)}</td>
                       <td className={`num${total(t.groups, ATTENTION_GROUPS) ? ' is-needs_attention' : ' is-zero'}`}>{n(total(t.groups, ATTENTION_GROUPS))}</td>
                       <td className="num">{n(total(t.groups, MEMBER_GROUPS))}</td>
@@ -289,7 +310,9 @@ const loadDatasetManifest = () => cached('dataset-manifest', () => getJson<Datas
 const mb = (b: number) => `${(b / 1e6).toFixed(1)} MB`;
 
 export function DocumentsPage() {
-  const { all } = useReport();
+  // The projects counted: the bicam version (default), the whole House bill, or the House bill stage's snapshot.
+  const { stage, projects: staged, error: stageError, setStage } = useDocStage();
+  const all = useMemo(() => staged ?? [], [staged]);
   const [params, setParams] = useSearchParams();
   const from: DocFrom = (DOC_FROM as readonly string[]).includes(params.get('from') ?? '') ? params.get('from') as DocFrom : 'either';
   const setFrom = (f: DocFrom) => setParams((prev) => { const next = new URLSearchParams(prev); if (f === 'either') next.delete('from'); else next.set('from', f); return next; }, { replace: true });
@@ -306,24 +329,45 @@ export function DocumentsPage() {
   const byRegion = useMemo(() => docTallies(all, (p) => [p.region, p.region], from), [all, from]);
   const split = all.some((p) => p.bySource);
   const projects = reportPath('projects');
+  // Links open today's project list: in the bicam version, only its projects; none for the snapshot (other data).
+  const listTo = (q = ''): string | undefined => (stage === 'snapshot' ? undefined
+    : `${projects}${q || stage === 'bicam' ? '?' : ''}${q}${stage === 'bicam' ? `${q ? '&' : ''}bc=in` : ''}`);
   const budget = by.either.amount;
+  const whose = stage === 'bicam' ? 'bicam' : 'House bill';
   // A count with its share of all projects, and the budget of those projects with its share of the whole budget.
   const cell = (f: DocFrom, v: number, amount: number) => <td key={f} className="num"><Stat count={v} of={all.length} amount={amount} ofAmount={budget} /></td>;
+  const head = (
+    <PageHead title="Documents">
+      <p>
+        The documents found for each DPWH project in the House bill, from two sources kept apart here: the <b>House bill</b>’s (the Senate copies, what DPWH gave the
+        Senate for the House bill’s projects, with signatures redacted; DPWH’s amendment documents; and, since {longDate(PORTAL_SOURCE.received)}, the House transparency
+        portal’s other files, redacted by Congress) and the <b>NEP</b>’s (DPWH Transparency, what DPWH published for the NEP proposal). Five of them are the key documents
+        the team checks first.
+      </p>
+      <LateNote what="documents" />
+    </PageHead>
+  );
+  if (!staged) {
+    return (
+      <>
+        {head}
+        <StageSwitch stage={stage} setStage={setStage} />
+        <section className="rr-sec">{stageError ? <p className="rr-error">{stageError}</p> : <p className="rr-muted" role="status">Loading the House bill stage…</p>}</section>
+      </>
+    );
+  }
   return (
     <>
-      <PageHead title="Documents">
-        <p>The documents found for each DPWH project in the House bill, from two sources kept apart here: the <b>House bill</b>’s (the Senate copies, what DPWH gave the Senate for the House bill’s projects, with signatures redacted) and the <b>NEP</b>’s (DPWH Transparency, what DPWH published for the NEP proposal). Five of them are the key documents the team checks first.</p>
-        <LateNote what="documents" />
-      </PageHead>
+      {head}
+      <StageSwitch stage={stage} setStage={setStage} />
       <section className="rr-sec">
         <div className="rr-cards is-4">
-          <Card label="Documents found" value={n(docs?.files.total ?? by.either.files)}
-            note={`${n(docs?.senate.files_tied ?? by.senate.files)} House bill (Senate copies)${docs?.late ? ` · ${n(docs.late.files_tied)} House bill (DPWH amendment, came late)` : ''} · ${n(docs?.proposal.files ?? by.nep.files)} NEP (DPWH Transparency)`} />
+          <Card label="Documents found" value={n(by.either.files)} note={filesNote(all)} />
           <Card label="Senate copies open" value={dataset ? n(dataset.totals.senate_copies_redacted) : '…'}
             note={dataset ? `of ${n(dataset.totals.senate_copies)}: redacted, as of ${dataset.as_of}; the rest stay closed` : undefined} />
           <Card label="Projects with a file" value={n(by.either.withFile)}
             note={`${pesoShort(by.either.amounts.withFile)} · ${pct(by.either.withFile, all.length)} of ${n(all.length)} projects (${pesoShort(budget)})`} />
-          <Card label={DOC_LEVEL_LABEL.complete} value={n(by.either.levels.complete)} to={`${projects}?docs=complete`}
+          <Card label={DOC_LEVEL_LABEL.complete} value={n(by.either.levels.complete)} to={listTo('docs=complete')}
             note={`${pesoShort(by.either.amounts.levels.complete)} · ${pct(by.either.levels.complete, all.length)} of the projects, either source`} />
         </div>
       </section>
@@ -341,7 +385,7 @@ export function DocumentsPage() {
             </thead>
             <tbody>
               <tr className="rr-total">
-                <th scope="row">DPWH projects in the House bill</th>
+                <th scope="row">{stage === 'bicam' ? 'House bill projects in the bicam version' : 'DPWH projects in the House bill'}</th>
                 {(['senate', 'nep', 'either'] as const).map((f) => cell(f, all.length, budget))}
               </tr>
               <tr>
@@ -366,9 +410,9 @@ export function DocumentsPage() {
           </table>
         </div>
         <p className="rr-note">
-          Each cell: projects and their share of all {n(all.length)}, then their House bill budget and its share of {pesoShort(budget)}. Most House insertions have only House bill documents, and most NEP projects only NEP ones.
+          Each cell: projects and their share of all {n(all.length)}, then their {whose} budget and its share of {pesoShort(budget)}. Most House insertions have only House bill documents, and most NEP projects only NEP ones.
           A key document counts where its source lists it, even if we haven’t found the file
-          {docs ? ` (${n(docs.proposal.rows_types_without_files)} projects on DPWH Transparency, ${n(docs.senate.rows_matched_without_files)} in the Senate copies)` : ''}.
+          {docs && stage === 'house' ? ` (${n(docs.proposal.rows_types_without_files)} projects on DPWH Transparency, ${n(docs.senate.rows_matched_without_files)} in the Senate copies)` : ''}.
         </p>
         <h4 className="rr-h4">Where each project’s files come from</h4>
         <div className="rr-table-wrap">
@@ -377,7 +421,7 @@ export function DocumentsPage() {
             <tbody>
               {SOURCE_GROUPS.map((g) => (
                 <tr key={g}>
-                  <th scope="row"><Link to={`${projects}?from=${g}`}>{FILES_FROM_LABEL[g]}</Link></th>
+                  <th scope="row"><To to={listTo(`from=${g}`)}>{FILES_FROM_LABEL[g]}</To></th>
                   <td className="num">{n(by.either.sources[g])} <small>{pct(by.either.sources[g], all.length)}</small></td>
                   <td className="num" title={pesoFull(by.either.amounts.sources[g])}>{pesoShort(by.either.amounts.sources[g])} <small>{pct(by.either.amounts.sources[g], budget)}</small></td>
                   <td className="rr-muted">{SOURCE_GROUP_NOTE[g]}</td>
@@ -385,7 +429,7 @@ export function DocumentsPage() {
               ))}
               {by.either.levels.unchecked > 0 && (
                 <tr>
-                  <th scope="row"><Link to={`${projects}?docs=unchecked`}>{DOC_LEVEL_LABEL.unchecked}</Link></th>
+                  <th scope="row"><To to={listTo('docs=unchecked')}>{DOC_LEVEL_LABEL.unchecked}</To></th>
                   <td className="num">{n(by.either.levels.unchecked)} <small>{pct(by.either.levels.unchecked, all.length)}</small></td>
                   <td className="num" title={pesoFull(by.either.amounts.levels.unchecked)}>{pesoShort(by.either.amounts.levels.unchecked)} <small>{pct(by.either.amounts.levels.unchecked, budget)}</small></td>
                   <td className="rr-muted">Outside research.bettergov.ph’s document check (foreign-assisted projects, small facility lines): nobody has looked for their documents yet</td>
@@ -425,14 +469,14 @@ export function DocumentsPage() {
                   <td className="num">{n(t.byType[i])}</td>
                   <td className="num"><Meter value={t.byType[i]} of={t.projects} /></td>
                   <td className="num" title={pesoFull(t.amounts.byType[i])}>{pesoShort(t.amounts.byType[i])} <small>{pct(t.amounts.byType[i], t.amount)}</small></td>
-                  <td className="num">{from === 'either' ? <Link to={flagPath(missingCode(type))}>{n(t.projects - t.byType[i])}</Link> : n(t.projects - t.byType[i])}</td>
+                  <td className="num">{from === 'either' && stage === 'house' ? <Link to={flagPath(missingCode(type))}>{n(t.projects - t.byType[i])}</Link> : n(t.projects - t.byType[i])}</td>
                   <td className="num" title={pesoFull(t.amount - t.amounts.byType[i])}>{pesoShort(t.amount - t.amounts.byType[i])} <small>{pct(t.amount - t.amounts.byType[i], t.amount)}</small></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {from === 'either' && <p className="rr-note">“Without it” opens the projects missing it in both sources.</p>}
+        {from === 'either' && stage === 'house' && <p className="rr-note">“Without it” opens the projects missing it in both sources.</p>}
         <h4 className="rr-h4">How many of the five each project has</h4>
         {t.levels.unchecked > 0 && <p className="rr-note">Not counting the {n(t.levels.unchecked)} projects whose documents weren’t checked.</p>}
         <div className="rr-table-wrap">
@@ -453,13 +497,13 @@ export function DocumentsPage() {
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">House insertions and NEP only <span className="rr-muted">· {DOC_FROM_LABEL[from]}</span></h3>
         <p className="rr-note">House insertions are projects in the House bill but not in the NEP, by our comparison.</p>
-        <DocTable rows={bySource} head="Projects" link={(k) => `${projects}?src=${k}`} />
+        <DocTable rows={bySource} head="Projects" link={(k) => listTo(`src=${k}`)} />
       </section>
 
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">By region <span className="rr-muted">· {DOC_FROM_LABEL[from]}</span></h3>
         <p className="rr-note">Fewest projects with 4 or 5 key documents first.</p>
-        <DocTable rows={byRegion} head="Region" link={(k) => `${projects}?region=${encodeURIComponent(k)}`} />
+        <DocTable rows={byRegion} head="Region" link={(k) => listTo(`region=${encodeURIComponent(k)}`)} />
       </section>
 
       <section className="rr-sec">
@@ -475,6 +519,7 @@ export function DocumentsPage() {
             </li>
           ))}
           <li><a href={dataUrl(`${DOCUMENTS_DIR}/downloads/README.md`)} target="_blank" rel="noopener noreferrer">What each column means (README)</a></li>
+          <li><Link to={reportPath('bicam')}>The House bill stage’s data (the {longDate(HOUSE_SNAPSHOT_DATE)} snapshot)</Link></li>
         </ul>
       </section>
     </>
@@ -483,7 +528,7 @@ export function DocumentsPage() {
 
 /** Where a project's files come from (SOURCE_GROUPS), in the report's words. */
 const FILES_FROM_LABEL: Record<(typeof SOURCE_GROUPS)[number], string> = {
-  senate: 'House bill only (Senate copies)', nep: 'NEP only (DPWH Transparency)', both: 'Both', none: 'No file found',
+  senate: 'House bill only', nep: 'NEP only (DPWH Transparency)', both: 'Both', none: 'No file found',
 };
 
 /** A count and its share, over the budget of those projects and its share. */
@@ -517,7 +562,12 @@ const TYPE_SHORT: Record<(typeof NAMED_TYPES)[number], string> = {
   POW: 'POW', 'BP 202': 'BP 202', 'Development Council': 'Council', 'Geotagged photos': 'Photos', 'Certificate of Implementability': 'Cert. impl.',
 };
 
-function DocTable({ rows, head, link }: { rows: DocTally[]; head: string; link: (key: string) => string }) {
+/** A link, or plain text where there's nowhere to go (the snapshot's figures). */
+function To({ to, children }: { to: string | undefined; children: ReactNode }) {
+  return to ? <Link to={to}>{children}</Link> : <span>{children}</span>;
+}
+
+function DocTable({ rows, head, link }: { rows: DocTally[]; head: string; link: (key: string) => string | undefined }) {
   return (
     <div className="rr-table-wrap">
       <table className="rr-table">
@@ -533,7 +583,7 @@ function DocTable({ rows, head, link }: { rows: DocTally[]; head: string; link: 
         <tbody>
           {rows.map((r) => (
             <tr key={r.key}>
-              <th scope="row"><Link to={link(r.key)}>{r.label}</Link></th>
+              <th scope="row"><To to={link(r.key)}>{r.label}</To></th>
               <td className="num">{n(r.projects)}</td>
               <td className="num" title={pesoFull(r.amount)}>{pesoShort(r.amount)}</td>
               {DOC_LEVELS.map((d) => (
@@ -676,6 +726,7 @@ const NEP_NOTES = ['proposal_documents_via_nep_counterpart', 'proposal_types_wit
 const DOC_SECTIONS = [
   { src: 'copies', kind: 'senate', label: 'House bill (Senate copies)', note: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.', none: 'the Senate copies' },
   { src: 'late', kind: 'late', label: 'House bill (DPWH amendment documents, came late)', note: 'Files of DPWH’s amendment workbooks, which reached the team after the review began (see the late update above); signatures redacted.', none: 'the amendment workbooks' },
+  { src: 'portal', kind: 'portal', label: 'House bill (House transparency portal)', note: 'Files the House transparency portal lists for this project that aren’t among the Senate copies, redacted by Congress. They open on the portal, which may ask your browser to confirm you’re human.', none: 'the House portal' },
   { src: 'nep', kind: 'proposal', label: DOC_FROM_LABEL.nep, note: DOC_FROM_NOTE.nep, none: 'DPWH Transparency' },
 ] as const;
 const fileOrder = (files: readonly DetailFile[]) => {
@@ -747,6 +798,7 @@ export function ProjectPage() {
       </section>
 
       <LateProjectBox hgabId={hgabId} />
+      {p.bicam && <BicamProjectBox p={p} houseAt={index.bicam?.house_stage.built_at ?? ''} now={d ? d.files : p.files ? null : []} />}
 
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">Members’ reviews {r?.reviews.length ? <span className="rr-muted">({n(r.reviews.length)})</span> : null}</h3>
@@ -784,7 +836,7 @@ export function ProjectPage() {
           : <p className="rr-note">{DETAIL_NOTE_TEXT.documents_not_checked(null as never, [])}</p>)}
         {detail?.id === hgabId && detail.error && <p className="rr-error">{detail.error}</p>}
         {!d && !(detail?.id === hgabId && detail.error) && p.files > 0 && <p className="rr-muted" role="status">Loading the documents…</p>}
-        {!p.unchecked && DOC_SECTIONS.filter((x) => x.src !== 'late' || (p.bySource?.late.files ?? 0) > 0).map(({ src, kind, label, note, none }) => {
+        {!p.unchecked && DOC_SECTIONS.filter((x) => (x.src !== 'late' && x.src !== 'portal') || (p.bySource?.[x.src].files ?? 0) > 0).map(({ src, kind, label, note, none }) => {
           const mask = p.bySource?.[src].docs ?? null;
           const list = files.filter((f) => f[0] === kind);
           const notes = d ? d.notes.filter((k) => (src === 'copies' ? SENATE_NOTES : src === 'nep' ? NEP_NOTES : []).includes(k)).map((k) => DETAIL_NOTE_TEXT[k]?.(d, d.files)).filter(Boolean) : [];
@@ -810,8 +862,8 @@ export function ProjectPage() {
                       {list.map((f) => {
                         const path = f[0] === 'senate' ? senatePath(f[5]) : null;
                         const status = path ? st?.[path] : undefined;
-                        // DPWH Transparency's files and the late ones (redacted before upload) open as they are.
-                        const open = f[0] === 'proposal' || f[0] === 'late' || status === 'available';
+                        // DPWH Transparency's files, the late ones (redacted before upload) and Congress's copies open as they are.
+                        const open = f[0] === 'proposal' || f[0] === 'late' || f[0] === 'portal' || status === 'available';
                         return (
                           <tr key={f[5]}>
                             <td>{f[2] === 'Other' ? <span className="rr-muted">Other</span> : NAMED_SHORT[f[2]]}{f[7] && <small className="rr-muted"> · earlier copy</small>}</td>
@@ -833,6 +885,51 @@ export function ProjectPage() {
         })}
       </section>
     </>
+  );
+}
+
+/**
+ * The bicam stage in a line, for the overview: the House portal's documents counted, what they changed, and where to
+ * see it (the projects list's Bicam filter, the red flags' two columns).
+ */
+function BicamStageNote() {
+  const { all, index } = useReport();
+  const c = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of all) if (p.bicam) m.set(p.bicam.change, (m.get(p.bicam.change) ?? 0) + 1);
+    return m;
+  }, [all]);
+  const B = index.bicam;
+  if (!B) return null;
+  const before = Object.values(B.rows).filter((v) => v[3] === 1).length, after = Object.keys(index.auto?.rows ?? {}).length;
+  const projects = reportPath('projects');
+  return (
+    <p className="rr-bicamnote">
+      <b>Bicam stage ({longDate(B.as_of)}).</b> The House transparency portal’s documents are counted now. The automatic red flag went from {n(before)} projects to{' '}
+      {n(after)}: <Link to={`${projects}?bc=cleared`}>{n(c.get('cleared') ?? 0)} cleared</Link>, and{' '}
+      <Link to={`${projects}?bc=key_added`}>{n(c.get('key_added') ?? 0)} more projects gained key documents</Link>. The projects list’s <b>Bicam</b> column says what changed for
+      each, and the red flags compare the House bill with the bicam.
+    </p>
+  );
+}
+
+/** The bicam stage on a project's page: what the House portal changed, and what the bicam report did to it. */
+function BicamProjectBox({ p, houseAt, now }: { p: ReviewProject; houseAt: string; now: readonly DetailFile[] | null }) {
+  const b = p.bicam!;
+  const d = keyDelta(b.before, { docs: p.docs, files: p.files, auto: !!p.auto });
+  const removed = OUT_OF_BICAM.has(b.move ?? '');
+  return (
+    <section className="rr-sec rr-bicambox">
+      <h3 className="rr-h3 is-first">Bicam stage <span className={`rr-bicam is-${b.change}`}>{BICAM_CHANGE_LABEL[b.change]}</span></h3>
+      <p className="rr-note">{BICAM_CHANGE_NOTE[b.change]}</p>
+      <dl className="rr-facts">
+        <div><dt>House stage</dt><dd>{docCount(b.before.docs)} of 5 key documents · {n(b.before.files)} file{b.before.files === 1 ? '' : 's'}{b.before.auto ? ' · automatic red flag' : ''}</dd></div>
+        <div><dt>Now</dt><dd>{docCount(p.docs)} of 5 key documents · {n(p.files)} file{p.files === 1 ? '' : 's'}{p.auto ? ' · automatic red flag' : ''}{d.gained ? ` (+${d.gained} key)` : ''}{d.lost ? ` (−${d.lost} key)` : ''}</dd></div>
+        <div><dt>Bicam report</dt><dd>{removed ? <b>{MOVE_LABEL[b.move as BicamMove]}</b> : b.move ? MOVE_LABEL[b.move as BicamMove] ?? b.move : 'As in the House bill'}{b.bicamPhp != null && !removed ? ` · ${pesoFull(b.bicamPhp)}` : ''}</dd></div>
+      </dl>
+      <p className="rr-muted">Now: with the House transparency portal’s documents ({longDate(PORTAL_SOURCE.received)}). House stage: the review data of {longDate(houseAt.slice(0, 10))}.</p>
+      {!p.unchecked && <HouseStageFiles p={p} now={now} />}
+    </section>
   );
 }
 

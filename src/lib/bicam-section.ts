@@ -79,6 +79,8 @@ export interface Versions { nep: number; house: number; senate: number; bicam: n
 export interface Count extends Versions { n: number }
 export type Followed = 'house' | 'senate' | 'between' | 'neither' | 'same' | 'both_changed';
 export interface BicamProgram extends Count {
+  /** Its projects with an amount in each version, as its program page counts them (build_report.py, 2026-12-28). */
+  count?: Versions;
   kept: Count; raised: Count; cut: Count; removed: Count; senate_added_kept: Count; senate_added_dropped: Count; new: Count;
   house_inserted: Count; house_inserted_removed: Count;
 }
@@ -88,11 +90,20 @@ type ByKind = Record<'all' | BicamProgramKey, Count>;
 export interface BicamFigures {
   built_at: string;
   totals: Record<'total' | 'programmed' | 'unprogrammed', Versions>;
+  /** Projects (the four lists) and printed lines with an amount in each version (build_report.py, 2026-12-28). The NEP's
+   *  five unprogrammed lines are the ones it prints (Volume III); our NEP data has none. */
+  counts?: {
+    programmed: { projects: Versions; lines: Versions; lines_changed: number };
+    unprogrammed: { lines: Versions };
+    total: { projects: Versions; lines: Versions };
+  };
   departments: Array<Versions & { id: string; roman: string | null; name: string }>;
   dept_followed: Record<string, Followed>;
   followed: Record<'lines' | 'activities' | BicamProgramKey, Record<Followed, { n: number; amount: number }>>;
   programs: Record<BicamProgramKey, BicamProgram>;
   foreign_assisted: Count & {
+    /** Its lines with an amount in each version (build_report.py, 2026-12-28). */
+    count?: Versions;
     by_department: Array<Count & { department: string }>;
     unprogrammed: Versions;
     largest: FapProject[];

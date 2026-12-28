@@ -13,6 +13,7 @@ import {
   type CaseReview, type Rating, type Verdict,
 } from './hgab-redflags-team';
 import { COMPLETE_AT, NAMED_TYPES, type ReviewIndexFlag } from './hgab-documents';
+import { OUT_OF_BICAM } from './hgab-house-portal';
 import {
   LIST_STATUS_LABEL, REVIEW_ROOT, REVIEW_STATUS_LABEL, SOURCE_GROUPS, docCount, hasDoc,
   type ReviewProject, type ReviewStatus, type SourceGroup,
@@ -27,9 +28,11 @@ export const REPORT_PAGES = [
   { slug: '', label: 'Overview', note: 'Every project’s final status, from members and the automatic review.' },
   { slug: 'automatic', label: 'Automatic red flags', note: 'The rule applied to every project before anyone read it, and the projects it marked.' },
   { slug: 'flags', label: 'Red flags', note: 'Each red flag on the projects, with its projects.' },
-  { slug: 'documents', label: 'Documents', note: 'The documents found for each project, from the House bill (Senate copies) and the NEP (DPWH Transparency).' },
+  { slug: 'documents', label: 'Documents', note: 'The documents found for each project in the bicam version, the whole House bill, or the House bill stage: the House bill’s (Senate copies, House portal, amendments) and the NEP’s (DPWH Transparency).' },
   // The late documents (Jason, 2026-12-06: below Documents, named "Addtl Documents").
   { slug: 'late', label: 'Addtl Documents', note: 'DPWH’s amendment workbooks and lump-sum request, which came after the review began, and what they changed.' },
+  // The House portal's files at the bicam stage (Jason, 2026-12-28: "a snapshot so we can see what was changed and fixed").
+  { slug: 'bicam', label: 'Bicam update', note: 'What the House transparency portal’s files changed and fixed, against a snapshot of the House bill stage (6 December 2026).' },
   { slug: 'regions', label: 'By region', note: 'Final status by House insertion, region and DPWH office.' },
   { slug: 'questions', label: 'Questions', note: 'How members answered the team’s 16 questions.' },
   { slug: 'projects', label: 'Projects', note: 'Every project, with filters: final status, region, documents, search.' },
@@ -325,11 +328,11 @@ export function flagTallies(flags: readonly ReviewIndexFlag[], all: readonly Rev
  */
 export const DOC_FROM = ['either', 'senate', 'nep'] as const;
 export type DocFrom = (typeof DOC_FROM)[number];
-export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies, amendments)', nep: 'NEP (DPWH Transparency)' };
+export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies, House portal, amendments)', nep: 'NEP (DPWH Transparency)' };
 export const DOC_FROM_SHORT: Record<DocFrom, string> = { either: 'Either', senate: 'House bill', nep: 'NEP' };
 export const DOC_FROM_NOTE: Record<DocFrom, string> = {
-  either: 'Found in the Senate copies or on DPWH Transparency.',
-  senate: 'What DPWH gave the Senate for the House bill’s projects, and the files of its amendment workbooks, which came late; signatures redacted.',
+  either: 'Found in any source: the Senate copies, DPWH’s amendment documents, the House transparency portal or DPWH Transparency.',
+  senate: 'What DPWH gave the Senate for the House bill’s projects, the files of its amendment workbooks, which came late, and (since 2026-12-28) the House transparency portal’s other files, redacted by Congress; signatures redacted.',
   nep: 'What DPWH published for the NEP proposal on DPWH Transparency, some through the project’s NEP counterpart.',
 };
 /**
@@ -339,8 +342,34 @@ export const DOC_FROM_NOTE: Record<DocFrom, string> = {
  */
 export const SENATE_REPORT_DOC_FROM_LABEL: Record<DocFrom, string> = { ...DOC_FROM_LABEL, senate: 'House bill (Senate copies)' };
 export const SENATE_REPORT_DOC_FROM_NOTE: Record<DocFrom, string> = {
-  ...DOC_FROM_NOTE, senate: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.',
+  ...DOC_FROM_NOTE, either: 'Found in the Senate copies or on DPWH Transparency.', senate: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.',
 };
+/**
+ * Which projects the Documents page counts (Jason, 2026-12-28: "update /review/report/documents with the numbers from
+ * the bicam"): the bicam version (the House bill's DPWH projects the bicam kept, at the bicam's amounts, with today's
+ * documents), the whole House bill (today's documents), or the House bill stage as published on 2026-12-06 (the
+ * snapshot, before the House transparency portal's files).
+ */
+export const DOC_STAGES = ['bicam', 'house', 'snapshot'] as const;
+export type DocStage = (typeof DOC_STAGES)[number];
+export const DOC_STAGE_LABEL: Record<DocStage, string> = { bicam: 'Bicam version', house: 'Whole House bill', snapshot: 'House bill stage, 6 Dec' };
+export const docStage = (v: string | null, hasBicam = true): DocStage =>
+  ((DOC_STAGES as readonly string[]).includes(v ?? '') ? v as DocStage : hasBicam ? 'bicam' : 'house');
+/** Still in the bicam version: the bicam report didn't remove it (OUT_OF_BICAM). */
+export const inBicam = (p: Pick<ReviewProject, 'bicam'>) => !!p.bicam && !OUT_OF_BICAM.has(p.bicam.move ?? '');
+/** The House bill's DPWH projects in the bicam version, each at the bicam's amount. */
+export const bicamVersion = (all: readonly ReviewProject[]): ReviewProject[] =>
+  all.filter(inBicam).map((p) => ({ ...p, amount: p.bicam!.bicamPhp ?? p.amount }));
+/** Files by where they come from, summed over projects: the Senate copies, the amendment documents, the House portal, DPWH Transparency. */
+export function filesBySource(ps: readonly ReviewProject[]): { total: number; copies: number; late: number; portal: number; nep: number } {
+  const t = { total: 0, copies: 0, late: 0, portal: 0, nep: 0 };
+  for (const p of ps) {
+    t.total += p.files;
+    t.copies += p.bySource?.copies.files ?? 0; t.late += p.bySource?.late.files ?? 0; t.portal += p.bySource?.portal.files ?? 0; t.nep += p.bySource?.nep.files ?? 0;
+  }
+  return t;
+}
+
 /** A project's key documents (bitmask) and files from one source, or both. Zero for a source when review.json predates it. */
 export function docsFrom(p: Pick<ReviewProject, 'docs' | 'files' | 'bySource'>, from: DocFrom): { docs: number; files: number } {
   if (from === 'either') return { docs: p.docs, files: p.files };

@@ -1,5 +1,5 @@
 {
- "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included.",
+ "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included. `senate_annex` (2026-12-27): report lines the Senate's version has but our Senate parse had missed (an agency renumbered \"A.[7]8.\", and the government-corporation Annexes A-6 and A-7 that Annex A only points to); fixed in scripts/senate-cr (parse_annex_a.py, parse_gocc_annex.py). 2026-12-28 (Jason: “a lot of our bicam only insertions are existing in this file”, the 3rd reading's Annex A): 18 more, lines our parse had filed under the project before them (Annex A prints an inserted project's amount on the project, the region and the office lines), under the department before (a heading printed without its numeral), with no name (an instruction with no colon), in a misspelt agency, or as a change to a House line (a misprinted amount). build_report.py leaves them out: its change report (2026-12-23) predates the Senate lines. 2026-12-27, a fuzzy re-check of the DPWH projects only the report has (Jason: “Fuzzy search to make sure we didn't misclassify”; /data/bicam-report-2027/work/checks/dpwh-added-fuzzy-20261227.csv): 16 more `reworded` lines, 5 of them Senate insertions. `office`, when present, is the office the report prints the line under where it differs from the project's (4 lines); add_pages.py adds it to the wording, and the project keeps its office.",
  "lines": [
   {
    "line": "dpwh:gaa:5947bcb26a",
@@ -679,6 +679,636 @@
    "t": "Construction of Multi Purpose Building (Socio-Civic Center), Banga Pantar, Marantao, Lanao del Sur (124.2265866667°, 7.9614497222°)",
    "item_t": "Construction of Multi Purpose Building, Barangay Banga Pantar, Marantao, Lanao Del Sur",
    "why": "The House bill prints this project as two ₱75,000,000 lines (Barangay Banga Pantar, and Banga Pantar, ~60 m apart) and the House dataset merged them into one ₱150,000,000 line; the report prints both lines again on p.727. Added 2026-12-24: the project was shown cut to ₱75,000,000 and the second line as new in the report."
+  },
+  {
+   "line": "g:be6311da83",
+   "item": "s:328c4ebf70",
+   "kind": "senate_annex",
+   "b": 50000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    649
+   ],
+   "t": "Integrated Pest Control for Red-Striped Soft Scale Insect (RSSI) Infestation and El Nino Mitigation and Response Activities for Sugarcane Industry",
+   "item_t": "Integrated Pest Control for Red-Striped Soft Scale Insect (RSSI) Infestation and El Niño Mitigation and Response Activities for Sugarcane Industry",
+   "why": "The Senate's line (Annex A, 2nd and 3rd reading, page 220: ₱350,000,000 for the Sugar Regulatory Administration, printed \"A.[7]8.\" as the Senate renumbered the agencies after the one it added); our parse had filed it under the National Tobacco Administration, so the bicam's ₱50,000,000 line looked like its own insertion. The report prints \"El Nino\"."
+  },
+  {
+   "line": "g:d54cd89b31",
+   "item": "s:7be7140a7f",
+   "kind": "senate_annex",
+   "b": 300000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    642
+   ],
+   "t": "Construction of National Tobacco Administration Building Brgy. Paligsahan, Quezon City",
+   "item_t": "Construction of National Tobacco Administration Building Brgy. Paligsahan, Quezon City",
+   "why": "The Senate's line: it adds the National Tobacco Administration (Annex A, page 219: ₱300,000,000, \"SEE ANNEX A-6 FOR THE DETAILS\") and Annex A-6 prints this one project; we hadn't read Annex A-6, so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:9a84e4487c",
+   "item": "s:6b8ceb5192",
+   "kind": "senate_annex",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    672
+   ],
+   "t": "Rehabilitation of Pink Mosque, Datu Saudi Ampatuan, Maguindanao del Sur",
+   "item_t": "Rehabilitation of Pink Mosque, Datu Saudi Ampatuan Maguindanao del Sur",
+   "why": "The Senate's line: it adds TIEZA (Annex A, page 223: ₱5,000,000) and Annex A-7 prints this one project; we hadn't read Annex A-7, so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:645ac46ba6",
+   "item": "s:ab11535fd7",
+   "kind": "senate_annex",
+   "b": 15000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    673
+   ],
+   "t": "MARKETING AND PROMOTIONS PROGRAM",
+   "item_t": "MARKETING AND PROMOTIONS PROGRAM",
+   "why": "The Senate's line: it adds the Tourism Promotions Board (Annex A, page 223: ₱15,000,000) and Annex A-7 prints this one program; we hadn't read Annex A-7, so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:bf538d5881",
+   "item": "s:5f63511efe",
+   "kind": "senate_annex",
+   "b": 300000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "Mati Airport",
+   "item_t": "MATI AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱300,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:653291eb7d",
+   "item": "s:d8863b5905",
+   "kind": "senate_annex",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "Camiguin Airport",
+   "item_t": "CAMIGUIN AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 193: ₱100,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:09fc56c4f1",
+   "item": "s:6e5aae9ba8",
+   "kind": "senate_annex",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "New Siargao Airport",
+   "item_t": "NEW SIARGAO AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱100,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:33eb52d6cb",
+   "item": "s:5f5286cba4",
+   "kind": "senate_annex",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "Daet Airport",
+   "item_t": "DAET AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 193: ₱100,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:21fc7d345c",
+   "item": "s:a7d6400b28",
+   "kind": "senate_annex",
+   "b": 40000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    400
+   ],
+   "t": "Construction of Three-Storey LTFRB Regional Office II Building, Tuguegarao City, Cagayan",
+   "item_t": "CONSTRUCTION OF THREE-STOREY LTFRB REGIONAL OFFICE II BUILDING, TUGUEGARAO CITY, CAGAYAN",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱40,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Navotas Feeder Route), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:0b587c658d",
+   "item": "s:342daf3930",
+   "kind": "senate_annex",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    399
+   ],
+   "t": "Libreng Sakay Para sa mga Batang Ilonggo, Iloilo",
+   "item_t": "LIBRENG SAKAY PARA SA MGA BATANG ILONGGO, ILOILO",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱25,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Service Contracting Program for Public Transport (Intermodal and Multimodal)), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:8f9598c164",
+   "item": "s:6d31a16f63",
+   "kind": "senate_annex",
+   "b": 235044000,
+   "gp": [
+    "gaa2027-vol-ib",
+    478
+   ],
+   "t": "Financial Support for Related Learning Experience Requirements in Allied Health Sciences Programs",
+   "item_t": "FINANCIAL SUPPORT FOR RELATED LEARNING EXPERIENCE REQUIREMENTS IN ALLIED HEALTH SCIENCES PROGRAMS",
+   "why": "The Senate's line (Annex A, 3rd reading, page 200: ₱235,044,000 for the Commission on Higher Education). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Implementation of the Information Systems Strategic Plan (ISSP)), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:8d52bd5541",
+   "item": "s:005687477f",
+   "kind": "senate_annex",
+   "b": 20000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    479
+   ],
+   "t": "Support for Participating Student Athletes and for the Conduct of the National Tertiary Games: Friendship Games",
+   "item_t": "SUPPORT FOR PARTICIPATING STUDENT ATHLETES AND FOR THE CONDUCT OF THE NATIONAL TERTIARY GAMES: FRIENDSHIP GAMES",
+   "why": "The Senate's line (Annex A, 3rd reading, page 201: ₱20,000,000 for the Commission on Higher Education). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Implementation of the Information Systems Strategic Plan (ISSP)), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:1987381764",
+   "item": "s:143002f341",
+   "kind": "senate_annex",
+   "b": 225000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    535
+   ],
+   "t": "Construction of a 5-Storey Building for the National Capital Region Office",
+   "item_t": "CONSTRUCTION OF A 5-STOREY BUILDING FOR THE NATIONAL CAPITAL REGIONAL OFFICE",
+   "why": "The Senate's line (Annex A, 3rd reading, page 208: ₱225,000,000 for the National Intelligence Coordinating Agency). The page says \"insert the following\" with no colon, and our parse read the project's name as part of that instruction, so the Senate's line had no name (only \"CO\") and the bicam's line looked like its own insertion. The report prints \"Region Office\"; the Senate, \"Regional Office\"."
+  },
+  {
+   "line": "g:3da8b54076",
+   "item": "s:bbc289b244",
+   "kind": "senate_annex",
+   "b": 65000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    21
+   ],
+   "t": "Labor Attorney's Office",
+   "item_t": "LABOR ATTORNEY'S OFFICE",
+   "why": "The Senate's line (Annex A, 3rd reading, page 168: ₱65,000,000 for the Department of Labor and Employment). Annex A prints this new activity, under the Employment Preservation and Regulation Program, with its amount on the activity, the region and the office lines; our parse filed it as an office under Case Management's last region (Region X), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:a3b62536b5",
+   "item": "s:5841dc5ebd",
+   "kind": "senate_annex",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    21
+   ],
+   "t": "Labor Attorney's Office",
+   "item_t": "LABOR ATTORNEY'S OFFICE",
+   "why": "The Senate's line (Annex A, 3rd reading, page 168: ₱10,000,000 for the Department of Labor and Employment). Annex A prints this new activity, under the Employment Preservation and Regulation Program, with its amount on the activity, the region and the office lines; our parse filed it as an office under Case Management's last region (Region X), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:13e85988e9",
+   "item": "s:94a7d6a11f",
+   "kind": "senate_annex",
+   "b": 60000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    333
+   ],
+   "t": "Construction of a Multi-Purpose Building and Auditorium, Barangay Pacita 2, San Pedro City, Laguna",
+   "item_t": "Construction of a Multi-Purpose Building and Auditorium, Barangay Pacita 2, San Pedro City, Laguna",
+   "why": "The Senate's line (Annex A, 3rd reading, page 189: ₱60,000,000 for the Department of Tourism). The page prints the department's name without its numeral (\"DEPARTMENT OF TOURISM\", not \"XXX. DEPARTMENT OF TOURISM\"), so our parse filed the line under the Department of Social Welfare and Development, the department before it, and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:a5a8fb5da8",
+   "item": "s:d82ee47b7c",
+   "kind": "senate_annex",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    1176
+   ],
+   "t": "Renovation of Cayetano Bangoy Sr. Fire Station",
+   "item_t": "RENOVATION OF CAYETANO BANGOY SR. FIRE STATION",
+   "why": "The Senate's line (Annex A, 3rd reading, page 159: ₱25,000,000 for the Bureau of Fire Protection). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Procurement of Collapsed Structure Search and Rescue Truck), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:742bca5dda",
+   "item": "s:1a505bc267",
+   "kind": "senate_annex",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    889
+   ],
+   "t": "Continuation of Three-Storey Student Center Building, MSU-Marawi",
+   "item_t": "CONTINUATION OF THREE-STOREY STUDENT CENTER BUILDING, MSU-MARAWI",
+   "why": "The Senate's line (Annex A, 3rd reading, page 136: ₱25,000,000 for Mindanao State University). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Construction of MSUN-iFISH Research Complex, MSU-Naawan), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:e70bc254b5",
+   "item": "s:48a8d21401",
+   "kind": "senate_annex",
+   "b": 6000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    889
+   ],
+   "t": "Smart Campus 2.0, MSU-Marawi",
+   "item_t": "SMART CAMPUS 2.0, MSU-MARAWI",
+   "why": "The Senate's line (Annex A, 3rd reading, page 136: ₱6,000,000 for Mindanao State University). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Construction of MSUN-iFISH Research Complex, MSU-Naawan), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:0fd5bf87b3",
+   "item": "s:b278349636",
+   "kind": "senate_annex",
+   "b": 1500000,
+   "gp": [
+    "gaa2027-vol-ia",
+    889
+   ],
+   "t": "Smart Campus 2.0, MSU-Marawi",
+   "item_t": "SMART CAMPUS 2.0, MSU-MARAWI",
+   "why": "The Senate's line (Annex A, 3rd reading, page 136: ₱1,500,000 for Mindanao State University). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Construction of MSUN-iFISH Research Complex, MSU-Naawan), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:58ea755fc7",
+   "item": "s:3a75e0d348",
+   "kind": "senate_annex",
+   "b": 7000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    1180
+   ],
+   "t": "Construction of Multipurpose Building and a Guard Tower - Lupon District Jail",
+   "item_t": "Construction of Multipurpose Building and a Guard Tower - Lupon District Jail",
+   "why": "The Senate's line (Annex A, 3rd reading, page 160: ₱7,000,000 for the Bureau of Jail Management and Penology). The page spells the agency \"BUREAU OF JAIL MANAGMENT AND PENOLOGY\", so our build kept the line apart, in an agency of its own, and the bicam's line under the bureau looked like its own insertion."
+  },
+  {
+   "line": "g:c2665d9505",
+   "item": "s:ced413ff5e",
+   "kind": "senate_annex",
+   "b": 4000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    1156
+   ],
+   "t": "General Management and Supervision",
+   "item_t": "General Management and Supervision",
+   "why": "The Senate's line (Annex A, 3rd reading, page 158: ₱4,000,000 for the National Privacy Commission). The page prints the House bill's ₱119,341,000 (the activity's MOOE) on the Capital Outlays line, so our parse read the Senate's ₱4,000,000 as a change to a House line; it is a new Capital Outlays line, and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "dpwh:gaa:f0a113c193",
+   "item": "dpwh:senate-r2-dpwh-16444",
+   "kind": "reworded",
+   "b": 33000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Basil Br. (B00086LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "BASIL BRIDGE, PANIQUI, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“BASIL BRIDGE, PANIQUI, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:5ff609e259",
+   "item": "dpwh:senate-r2-dpwh-16442",
+   "kind": "reworded",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Balaoang Br. 2 (B00085LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "BALAOANG BRIDGE 2, BALAOANG, PANIQUI, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“BALAOANG BRIDGE 2, BALAOANG, PANIQUI, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:30f8c291d1",
+   "item": "dpwh:senate-r2-dpwh-16443",
+   "kind": "reworded",
+   "b": 22000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Barang Br. (B01369LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "BARANG BRIDGE, PANIQUI, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“BARANG BRIDGE, PANIQUI, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:dbe6e2e7ae",
+   "item": "dpwh:senate-r2-dpwh-16445",
+   "kind": "reworded",
+   "b": 18000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Cadaoang Br. (B01374LZ) along Paniqui-Camiling-Wawa Rd",
+   "item_t": "CADAOANG BRIDGE, CAMILING, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“CADAOANG BRIDGE, CAMILING, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:8f9d7ee9d0",
+   "item": "dpwh:senate-r2-dpwh-16446",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    268
+   ],
+   "t": "Camiling Br. (B05013LZ) along Romulo H-way",
+   "item_t": "CAMILING BRIDGE, CAMILING, TARLAC",
+   "why": "The Senate's insertion in other words: its Annex A-5 (p. 29) prints it in capitals (“CAMILING BRIDGE, CAMILING, TARLAC”), the report by its DPWH bridge code; same office and amount. The original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:e6793e6377",
+   "item": "dpwh:house-reading:11935",
+   "kind": "reworded",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    794
+   ],
+   "t": "Rehabilitation of Multi-Purpose Building (Rescue Office Building) at Antonino, Alicia, Isabela (16.787042, 121.698731)",
+   "item_t": "Rehabilitation of Multi-Purpose Building at Antonio, Alicia, Isabela",
+   "why": "The same project in other words (same office and amount; the House bill’s “Antonio” is Barangay Antonino, Alicia); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:14323fe665",
+   "item": "dpwh:house-reading:14223",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    917
+   ],
+   "t": "Construction of Multi-Purpose Building (Learning Center) at Barangay Poblacion, Barotac Nuevo, Iloilo, (10.897961,122.698536)",
+   "item_t": "Construction of Multi-Purpose Building at Barangay Pobloacion, Barotac Nuevo, Iloilo",
+   "why": "The same project in other words (same office and amount; the House bill misspells Poblacion “Pobloacion”); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:71822af646",
+   "item": "dpwh:house-reading:14222",
+   "kind": "reworded",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    917
+   ],
+   "t": "Construction of Multi-Purpose Building (Senior Citizen Center) at Barangay Poblacion, Anilao, Iloilo , (10.979767,122.750666)",
+   "item_t": "Construction of Multi-Purpose Building at Barangay Pobloacion, Anilao, Iloilo",
+   "why": "The same project in other words (same office and amount; the House bill misspells Poblacion “Pobloacion”); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:e93baa03e6",
+   "item": "dpwh:house-reading:5811",
+   "kind": "reworded",
+   "b": 7000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    774
+   ],
+   "t": "Construction of Sitio Dengao Multi-purpose Building, Barangay Ahin, Tinoc, Ifugao, 16.824612, 120.888242",
+   "item_t": "Construction of Sitio Dengao-Barangay Ahin (Tinoc) MPB, Barangay Ahin, Tinoc, Ifugao",
+   "pap": "BIP - Multi-Purpose Buildings/ Facilities to support Social Services",
+   "why": "The same project in other words (same sitio and barangay; the House bill’s “MPB”, ₱5,000,000, under access roads; the report ₱7,000,000 under multi-purpose buildings); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:83aedf2d68",
+   "item": "dpwh:house-reading:5810",
+   "kind": "reworded",
+   "b": 7000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    774
+   ],
+   "t": "Construction of Sitio Cocoy , Barangay Tocucan Multi- Purpose Building, Barangay Tocucan, Tinoc, Ifugao, 16.735878, 120.925457",
+   "item_t": "Construction of Sitio Cocoy-Barangay Tucucan (Tinoc) MPB, Barangay Tucucan, Tinoc, Ifugao",
+   "pap": "BIP - Multi-Purpose Buildings/ Facilities to support Social Services",
+   "why": "The same project in other words (same sitio; the House bill’s “Tucucan” and “MPB”, ₱5,000,000, under access roads; the report ₱7,000,000 under multi-purpose buildings); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:e91de2978c",
+   "item": "dpwh:house-reading:9767",
+   "kind": "reworded",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    461
+   ],
+   "t": "Construction of Road, Diversion Road Sta. 0+000 – Sta. 0+210; Sta. 1+344 – Sta. 1+834, Oroquieta City, Misamis Occidental",
+   "item_t": "Construction of Road, DiversionRoad, Oroquieta City, Misamis Occidental",
+   "why": "The same project in other words (same road, office and amount; the report adds its stations); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:deeb6a80d1",
+   "item": "dpwh:house-reading:8652",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    664
+   ],
+   "t": "Construction of Concrete Road, Logoy Grande, Brgy. Talon-Talon, Zamboanga City, Segment 1: Sta. 0+000 - Sta. 0+160, Segment 2: Sta. 0+000 - Sta. 0+090",
+   "item_t": "Construction of Road at Barangay Talon-Talon Main Rd, Torres Drive, and Logoy Grande, Zamboanga City",
+   "why": "The same project in other words (same office and amount; the House project names Logoy Grande with Talon-Talon Main Rd and Torres Drive, the report Logoy Grande’s two segments; the other Talon-Talon line is kept); the original was shown as removed by the bicam (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:b1ff8e9b98",
+   "item": "dpwh:house-reading:14129",
+   "kind": "reworded",
+   "b": 30000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    915
+   ],
+   "t": "Construction (Completion) of Multi-Purpose Building, Guimbal Iloilo (10.664527, 122.325960)",
+   "item_t": "Construction (Completion) of Multi-Purpose Building, Guimbal Iloilo (10.673400, 122.314056)",
+   "office": "Iloilo 1st District Engineering Office",
+   "why": "The same project, which the report prints under another office (the same wording and amount; the House bill files it under the Capiz 2nd District Engineering Office, the report under the Iloilo 1st; coordinates about 1.2 km apart). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:c24062bb06",
+   "item": "dpwh:house-reading:3515",
+   "kind": "reworded",
+   "b": 5000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    325
+   ],
+   "t": "Construction of Box Culvert along East Bank Road Open Channel, Pasig City Start: 121.098028, 14.58142143, End: 121.0980888, 14.5812544",
+   "item_t": "Construction of Box Culvert along East Bank Road Open Channel, Pasig City",
+   "office": "Metro Manila 1st District Engineering Office",
+   "why": "The same project, which the report prints under another office (the same wording; the House bill ₱55,000,000 under the Central Office, the report ₱5,000,000 under the Metro Manila 1st District Engineering Office, with coordinates). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:4f3ea1b1d3",
+   "item": "dpwh:house-reading:9858",
+   "kind": "reworded",
+   "b": 150000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    462
+   ],
+   "t": "Construction of Road, (Barangay Colambutan Settlement - Mitugas - Gala Road), Sta. 0+000 - Sta. 1+200 (Section I), Sta. 0+000 - Sta. 0+300 (Section II), Tudela, Misamis Occidental",
+   "item_t": "Construction of Road, (Barangay Mitugas - Gala Road), Sta. 0+000 - Sta. 1+500, Tudela, Misamis Occidental",
+   "office": "Central Office",
+   "why": "The same project, which the report prints under another office (the same road in Tudela, 1.5 km in both; the House bill ₱100,000,000 under the Misamis Occidental 2nd District Engineering Office, the report ₱150,000,000 under the Central Office, from Barangay Colambutan Settlement). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "dpwh:gaa:ca259bb249",
+   "item": "dpwh:house-reading:12420",
+   "kind": "reworded",
+   "b": 20000000,
+   "gp": [
+    "gaa2027-vol-ic",
+    823
+   ],
+   "t": "Construction of Multi-Purpose Building, Barangay Batasan Bata, San Miguel, Bulacan, 15.139207, 120.945125",
+   "item_t": "Construction of Multi-Purpose Building (Evacuation Center), Barangay Batasan Bata, San Miguel, Bulacan, 15.142378, 120.944243",
+   "office": "Bulacan 3rd District Engineering Office",
+   "why": "The same project, which the report prints under another office (Barangay Batasan Bata, San Miguel; the NEP and House bill ₱60,000,000 for an evacuation center under the Central Office, the report ₱20,000,000 under the Bulacan 3rd District Engineering Office; coordinates about 350 m apart). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "g:e6de30d422",
+   "item": "s:38c8929233",
+   "kind": "senate_annex",
+   "b": 849000,
+   "gp": [
+    "gaa2027-vol-ib",
+    891
+   ],
+   "t": "Don Victorville National High School",
+   "item_t": "Don Victorville National High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱849,000 MOOE for Don Victorville National High School, a non-implementing-unit junior high school of the Division of Lucena City). Annex A (page 54) prints it inside the division office's MOOE increase of ₱849,000 (Vol I-A p. 335, line 37), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:eca29abd6d",
+   "item": "s:0cd3ffbb55",
+   "kind": "senate_annex",
+   "b": 413000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Dapdap Cultural Integrated School",
+   "item_t": "Dapdap Cultural Integrated School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱413,000 MOOE for Dapdap Cultural Integrated School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:dae6f02b8e",
+   "item": "s:353ea9315d",
+   "kind": "senate_annex",
+   "b": 426000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Hinango Integrated School",
+   "item_t": "Hinango Integrated School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱426,000 MOOE for Hinango Integrated School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:ccf7eaf192",
+   "item": "s:e5fce0c5a1",
+   "kind": "senate_annex",
+   "b": 770000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Magarang High School",
+   "item_t": "Magarang High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱770,000 MOOE for Magarang High School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:9c2de717b2",
+   "item": "s:496df7b38b",
+   "kind": "senate_annex",
+   "b": 259000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Poblacion Integrated School",
+   "item_t": "Poblacion Integrated School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱259,000 MOOE for Poblacion Integrated School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:ddb9ac3937",
+   "item": "s:c80408ae88",
+   "kind": "senate_annex",
+   "b": 651000,
+   "gp": [
+    "gaa2027-vol-ib",
+    887
+   ],
+   "t": "Biñan City Science and Technology High School",
+   "item_t": "Biñan City Science and Technology High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱651,000 MOOE for Biñan City Science and Technology High School, a non-implementing-unit senior high school of the Division of Biñan City). Annex A (page 54) prints it inside the division office's MOOE increase of ₱651,000 (Vol I-A p. 397, line 43), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:83cfbb2b90",
+   "item": "s:d6d13adb55",
+   "kind": "senate_annex",
+   "b": 241000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Barahan National High School - Sinagtala Annex",
+   "item_t": "Barahan National High School - Sinagtala Annex",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱241,000 MOOE for Barahan National High School - Sinagtala Annex, a non-implementing-unit senior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱482,000 (Vol I-A p. 403, line 9), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:17b91a4e69",
+   "item": "s:03e34b5593",
+   "kind": "senate_annex",
+   "b": 241000,
+   "gp": [
+    "gaa2027-vol-ib",
+    897
+   ],
+   "t": "Victoria National High School",
+   "item_t": "Victoria National High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱241,000 MOOE for Victoria National High School, a non-implementing-unit senior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱482,000 (Vol I-A p. 403, line 9), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:596d0334b8",
+   "item": "s:b314cd7bd8",
+   "kind": "senate_annex",
+   "b": 361000,
+   "gp": [
+    "gaa2027-vol-ib",
+    902
+   ],
+   "t": "San Andres Cultural High School",
+   "item_t": "San Andres Cultural High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱361,000 MOOE for San Andres Cultural High School, a non-implementing-unit senior high school of the Division of Romblon). Annex A (page 54) prints it inside the division office's MOOE increase of ₱737,000 (Vol I-A p. 405, line 3), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:c8cf4a4fb4",
+   "item": "s:33a7ab5ce6",
+   "kind": "senate_annex",
+   "b": 376000,
+   "gp": [
+    "gaa2027-vol-ib",
+    902
+   ],
+   "t": "Tranquilino Cawaling, Sr. National High School",
+   "item_t": "Tranquilino Cawaling, Sr. National High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱376,000 MOOE for Tranquilino Cawaling, Sr. National High School, a non-implementing-unit senior high school of the Division of Romblon). Annex A (page 54) prints it inside the division office's MOOE increase of ₱737,000 (Vol I-A p. 405, line 3), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
   }
  ],
  "printed": [
