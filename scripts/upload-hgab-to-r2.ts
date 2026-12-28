@@ -19,6 +19,7 @@
  *   npm run upload:hgab -- --only=mpb-years --skip-verify    # one folder of the tree (after a full verify)
  *   npm run upload:hgab -- --only=locations.json --skip-verify    # one file
  *   npm run upload:senate                                         # data/senate/2027 -> senate/2027/ (--out, --prefix)
+ *   npm run upload:gaa-roads -- --only=bicam.json,bicam.csv       # data/gaa/roads -> gaa/roads/
  *
  * --only=<path>[,<path>] uploads just those folders or files of the tree: the data folder is shared between
  * branches, and a plain run would publish whatever else is in it.
@@ -30,7 +31,10 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { letterDownloadName } from "../src/lib/hgab-letter";
-import { MPB_CSV_NAME, MPB_SENATE_CSV_NAME } from "../src/lib/hgab-mpb-years";
+import { MPB_BICAM_CSV_NAME, MPB_CSV_NAME, MPB_SENATE_CSV_NAME } from "../src/lib/hgab-mpb-years";
+import { MPB_POPULATION_CSV_NAME } from "../src/lib/mpb-population";
+import { FLOOD_BICAM_CSV_NAME, FLOOD_CSV_NAME } from "../src/lib/mpb-compare";
+import { ROADS_BICAM_CSV_NAME, ROADS_CSV_NAME, ROADS_REPEATS_CSV_NAME } from "../src/lib/gaa-roads";
 import { CONTRACTORS_CSV_NAME } from "../src/lib/hgab-contractors";
 import { FAP_CSV_NAME } from "../src/lib/hgab-fap";
 import { MPB_DOCS_CSV_NAME } from "../src/lib/mpb-documents";
@@ -125,6 +129,16 @@ function contentDispositionFor(path: string): string | undefined {
   if (/[\\/]mpb-documents[\\/]projects\.csv$/.test(path)) return `attachment; filename="${MPB_DOCS_CSV_NAME}"`;
   // mpb-years/senate.csv: the Senate committee report's amount for each 2027 House-bill multi-purpose building line.
   if (/[\\/]mpb-years[\\/]senate\.csv$/.test(path)) return `attachment; filename="${MPB_SENATE_CSV_NAME}"`;
+  // The bicam report's lists and the per-person table (the pages link them by these names).
+  if (/[\\/]mpb-years[\\/]bicam\.csv$/.test(path)) return `attachment; filename="${MPB_BICAM_CSV_NAME}"`;
+  if (/[\\/]mpb-years[\\/]population\.csv$/.test(path)) return `attachment; filename="${MPB_POPULATION_CSV_NAME}"`;
+  if (/[\\/]flood-compare[\\/]bicam\.csv$/.test(path)) return `attachment; filename="${FLOOD_BICAM_CSV_NAME}"`;
+  if (/[\\/]flood-compare[\\/]lines\.csv$/.test(path)) return `attachment; filename="${FLOOD_CSV_NAME}"`;
+  // data/gaa/roads (upload:gaa-roads): every road line, the lines funded again, and the bicam report's road lines.
+  if (PREFIX === "gaa/roads/") {
+    const roads: Record<string, string> = { "lines.csv": ROADS_CSV_NAME, "repeats.csv": ROADS_REPEATS_CSV_NAME, "bicam.csv": ROADS_BICAM_CSV_NAME };
+    if (roads[name]) return `attachment; filename="${roads[name]}"`;
+  }
   return `attachment; filename="bettergov-house-bill-2027-${name}"`;
 }
 function fmtBytes(n: number): string {
@@ -175,7 +189,8 @@ async function uploadOne(localPath: string, key: string): Promise<{ skipped: boo
 }
 
 async function main() {
-  if (!existsSync(resolve(opts.root, "overview.json"))) {
+  // The House bill tree must be imported first; other trees (data/gaa/roads) have no overview.json.
+  if (PREFIX === "hgab/2027/" && !existsSync(resolve(opts.root, "overview.json"))) {
     console.error(`${opts.root}/overview.json not found — run \`npm run import:hgab\` first.`);
     process.exit(1);
   }
@@ -187,7 +202,10 @@ async function main() {
     }
     console.log("");
   }
-  const manifest = JSON.parse(readFileSync(resolve(opts.root, "manifest.json"), "utf8")) as { source_commit: string; built_at: string };
+  const manifestPath = resolve(opts.root, "manifest.json");
+  const manifest = existsSync(manifestPath)
+    ? JSON.parse(readFileSync(manifestPath, "utf8")) as { source_commit: string; built_at: string }
+    : null;
   const roots = opts.only.length ? opts.only.map((d) => resolve(opts.root, d)) : [opts.root];
   for (const r of roots) {
     if (!existsSync(r) || relative(opts.root, r).startsWith("..")) {
@@ -202,7 +220,7 @@ async function main() {
   console.log(`Endpoint: ${endpoint}`);
   console.log(`Bucket:   ${Bucket}`);
   console.log(`Prefix:   ${PREFIX}`);
-  console.log(`Source:   ${opts.root} (commit ${manifest.source_commit.slice(0, 12)}, built ${manifest.built_at})`);
+  console.log(`Source:   ${opts.root}${manifest ? ` (commit ${manifest.source_commit.slice(0, 12)}, built ${manifest.built_at})` : " (no manifest.json)"}`);
   if (opts.only.length) console.log(`Only:     ${opts.only.join(", ")}`);
   console.log(`Files:    ${items.length} · ${fmtBytes(totalBytes)}`);
   console.log(`Mode:     ${opts.dryRun ? `DRY RUN${haveCreds ? "" : " (no credentials; skip checks disabled)"}` : opts.force ? "force-overwrite" : "skip identical (size + ETag/MD5)"}`);
