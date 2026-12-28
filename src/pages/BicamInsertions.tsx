@@ -41,6 +41,14 @@ import '../bicam-insertions.css';
 const PAGE_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-28',
+    text: 'An expense class a version adds to a line the NEP already funds is no longer counted as an insertion: the line is the NEP’s. The last other line first in the bicam report, Davao Regional Medical Center’s ₱50M of capital outlays, is one: the NEP, the House bill and the Senate’s version fund the hospital’s Personnel Services and MOOE. The same holds for 28 House bill lines and 112 of the Senate’s, now under “Not counted here” with their rows. In the report: 9,521 (₱331.94B), was 9,654 (₱343.98B). First in the House bill and in the report: 6,879 (₱210.17B), was 6,907; first in the Senate’s version: 2,058 (₱102.31B), was 2,162, and 161 left out (₱19.89B), was 169; first in the bicam report: 584 (₱19.46B), was 585.',
+  },
+  {
+    date: '2026-12-28',
+    text: '10 DepEd high schools counted as first in the bicam report are in the Senate’s version: non-implementing-unit schools its third reading adds (Annex A-2.a), ₱4.59M of MOOE in all: Don Victorville National High School in Lucena City (₱849,000); Magarang High School, Hinango, Dapdap Cultural and Poblacion Integrated Schools, Barahan National High School - Sinagtala Annex and Victoria National High School in Occidental Mindoro; Biñan City Science and Technology High School (₱651,000); and San Andres Cultural and Tranquilino Cawaling, Sr. National High Schools in Romblon. Annex A prints them inside each division office’s MOOE increase, and our House data has a division office as its schools, so the increase had no line to land on. First in the bicam report: 585 (₱19.51B), was 595 (₱19.52B). First in the Senate’s version and in the report: 2,162 (₱109.13B), was 2,152. Senate insertions: 2,331, was 2,321. The total, 9,654 (₱343.98B), doesn’t change.',
+  },
+  {
+    date: '2026-12-28',
     text: '18 other budget lines counted as first in the bicam report are in the Senate’s version (its third reading’s Annex A): four Department of Transportation airports (Mati ₱300M; Camiguin, Daet and New Siargao ₱100M each), the LTFRB Region II building (₱40M) and Libreng Sakay in Iloilo (₱25M); CHED’s support for allied health students’ related learning experience (₱235.04M) and for student athletes (₱20M); NICA’s National Capital Region office building (₱225M); DOLE’s Labor Attorney’s Office (₱75M); a multi-purpose building and auditorium in San Pedro, Laguna (Department of Tourism, ₱60M); the Cayetano Bangoy Sr. fire station (₱25M); MSU-Marawi’s student center and Smart Campus 2.0 (₱32.5M); the Lupon district jail (₱7M); and the National Privacy Commission’s ₱4M. Annex A prints a project the Senate inserts with its amount on the project, its region and its office; our reading of it had filed most of these under the project printed before them, and a few under the wrong department or agency or with no name. First in the bicam report: 595 (₱19.52B), was 613 (₱20.87B). First in the Senate’s version and in the report: 2,152 (₱109.13B), was 2,134 (₱107.78B). Senate insertions left out: 169 (₱20.17B), was 202 (₱22.61B); 15 of those were the same lines counted twice. Senate insertions: 2,321, was 2,336. The total, 9,654 (₱343.98B), doesn’t change.',
   },
   {
@@ -72,9 +80,9 @@ type Row = {
   office: string | null; line: string | null; dept: string; agency: string | null; house: number; senate: number; bicam: number;
   doc: string; page: number; exp: string | null;
 };
-function decode(d: Data): Row[] {
+function decode(d: Data, raw: Data['rows'] = d.rows): Row[] {
   const s = (i: number | null) => (i == null ? null : d.strs[i]);
-  return d.rows.map((r) => ({
+  return raw.map((r) => ({
     id: r[0], tab: r[1], from: r[2], status: r[3], title: r[4], region: d.strs[r[5]], office: s(r[6]), line: s(r[7]), dept: d.strs[r[8]],
     agency: s(r[9]), house: r[10], senate: r[11], bicam: r[12], doc: d.strs[r[13]], page: r[14], exp: r[15],
   }));
@@ -206,6 +214,10 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
   const sn = d.not_counted.senate_nep;
   const na = d.not_counted.new_amount;
   const ua = d.not_counted.left_out['ua:house'];
+  const nc = d.not_counted.new_class;
+  const ncRows = useMemo(() => decode(d, nc.rows), [d, nc.rows]);
+  const ncIn = fundedAll(nc.origins, null);
+  const [ncOpen, setNcOpen] = useState(false);
   const listNames = (tabs: Partial<Record<InsertionTab, Tally>>) => INSERTION_TABS.filter((k) => tabs[k]?.n).map((k) => `${INSERTION_TAB_LABEL[k]} ${tabs[k]!.n}`).join(', ');
   return (
     <div role="tabpanel" aria-label="Overview">
@@ -363,6 +375,17 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
               <Link to={bicamProgramList('dpwh', 'mv', 'new_amount')}>See them</Link>
             </p>
           </div>
+          {ncRows.length > 0 && (
+            <div>
+              <h3>A new expense class on an NEP line: {count(ncRows.length)} lines</h3>
+              <p>
+                A version adds an expense class to a line the NEP already funds, such as Capital Outlays beside the NEP’s Personnel Services
+                and MOOE. The line is the NEP’s, so it isn’t an insertion: {count(nc.origins.house.n)} from the House bill,{' '}
+                {count(nc.origins.senate.n)} from the Senate’s version and {count(nc.origins.bicam.n)} from the bicam report;{' '}
+                {count(ncIn.n)} are in the report, {B(ncIn.bicam)}. <a href="#bci-apart-classes" onClick={() => setNcOpen(true)}>See them</a>
+              </p>
+            </div>
+          )}
           {ua?.n > 0 && (
             <div>
               <h3>Unprogrammed appropriations</h3>
@@ -373,6 +396,12 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
             </div>
           )}
         </div>
+        {ncRows.length > 0 && (
+          <details className="bci-apart-rows" id="bci-apart-classes" open={ncOpen} onToggle={(e) => setNcOpen(e.currentTarget.open)}>
+            <summary>The {count(ncRows.length)} new expense classes on NEP lines, largest first</summary>
+            <RowsTable rows={ncRows} d={d} />
+          </details>
+        )}
       </section>
     </div>
   );
@@ -705,11 +734,12 @@ export default function BicamInsertions() {
               <b>The four project lists</b> are the ones the report prints project by project: DPWH’s programs and projects (Volume I-C), and the
               farm-to-market roads, the Health Facilities Enhancement Program and the National Irrigation Administration’s projects (Volume I-B).
               <b> Other lines</b> are the rest of the department budgets: an expense class under a heading (a program, a project, a school’s
-              allocation) with no NEP amount. A new line can be budget moved from another heading, not new budget.
+              allocation) the NEP has no amount for. A new line can be budget moved from another heading, not new budget.
             </li>
             <li>
               <b>Not counted:</b> unprogrammed appropriations (our NEP data doesn’t itemize them), the Senate’s change to an agency’s total that we can’t
-              place on a line, and projects the NEP had that a later version restored.
+              place on a line, projects the NEP had that a later version restored, and an expense class a version adds to a line the NEP already
+              funds (the line is the NEP’s).
             </li>
             <li>
               <b>Amounts</b> are allocations, not spending. Page numbers are the PDF pages of each document.

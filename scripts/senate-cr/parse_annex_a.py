@@ -196,6 +196,7 @@ def main(pdf_path, out_path):
     instruction = None
     instr_open = False
     in_note = False
+    open_obj = None   # an object row whose bracketed (deleted) name wraps below its amounts: (its record, its indent)
     started = False
     toc = {}          # department name (letters only) -> its numeral, from the table of contents
     for pi, page in enumerate(pdf.pages):
@@ -291,6 +292,21 @@ def main(pdf_path, out_path):
             if not amts:
                 if not text and pref is None and lref is None:
                     continue
+                # A deleted object's name wraps below its amounts, its line numbers printed between ("[Sta. Fe National
+                # High School (Guinbirayan National" / "25-26" / "High School - Sta. Fe Extension)]", 3rd reading
+                # p. 54): the lines at its indent up to the closing bracket finish it.
+                if open_obj is not None:
+                    orec, ox0 = open_obj
+                    if not text and lref:
+                        orec["hb_line"] = orec["hb_line"] or lref
+                        continue
+                    if text and x0 is not None and abs(x0 - ox0) < 3:
+                        orec["label"] = (orec["label"] + " " + text.strip("[]")).strip()
+                        orec["hb_line"] = orec["hb_line"] or lref
+                        if "]" in text:
+                            open_obj = None
+                        continue
+                    open_obj = None
                 # Instructions are in sentence case; a line in capitals is a heading even when it starts like one
                 # ("UNDERSTANDING, LEADERSHIP, AND ...", the 2nd line of a UP Diliman project, p. 42), and it ends an
                 # instruction printed without its colon ("insert the following" above "PROJECT(S)", p. 208).
@@ -317,6 +333,7 @@ def main(pdf_path, out_path):
                 continue
             # An amount row.
             instr_open = False
+            open_obj = None
             bare = text.strip("[]").upper()
             deleted = text.startswith("[")
             refs_l = [b["line_ref"] for b in buf if b["line_ref"]]
@@ -345,6 +362,8 @@ def main(pdf_path, out_path):
                 item = None
                 recs.append(rec("object", dept, agency, volume, hb_page, lr, ctx_parts, name.strip("[]"), amts, pi,
                                 label, instruction, deleted or name.startswith("[")))
+                if name.startswith("[") and "]" not in name and x0 is not None:
+                    open_obj = (recs[-1], x0)
     nested = nest_inserted(recs)
     json.dump(recs, open(out_path, "w"), indent=1, ensure_ascii=False)
     n = sum(1 for r in recs if r["kind"] != "section")

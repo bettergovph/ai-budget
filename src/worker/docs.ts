@@ -1011,6 +1011,37 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 
 <h3>28 December 2026</h3>
 <ul>
+  <li><b>Insertions: a new expense class on an NEP line isn't one</b>: on the
+      <a href="${SITE}/bicam/2027/insertions">insertions page</a>, an expense class a version adds to a line the NEP
+      already funds (Capital Outlays beside the NEP's Personnel Services and MOOE) is no longer counted as an insertion,
+      as the line is the NEP's. A reader pointed to the last other line first in the bicam report, Davao Regional Medical
+      Center's ₱50M of capital outlays: the NEP, the House bill and the Senate's version fund the hospital. The same rule
+      takes out 28 House bill lines (₱5.17B in the report) and 112 of the Senate's (104 in the report, ₱6.82B); the
+      overview's "Not counted here" lists all 141. In the report: 9,521 (₱331.94B), was 9,654 (₱343.98B); first in the
+      House bill 6,879 (was 6,907), in the Senate's version 2,058 (was 2,162; left out 161, was 169), in the bicam report
+      584 (was 585). The four project lists don't change. Data: <code>bicam/2027/insertions.json</code> (its
+      <code>not_counted.new_class</code>: the tallies by origin and the rows) and <code>.csv</code>. The API did not
+      change.</li>
+  <li><b>Correction: DepEd high schools the Senate adds, and three more Senate changes on their lines</b>: a reader asked
+      about the high-school MOOE lines counted as first in the bicam report. The ten DepEd schools (₱4.59M; the entry
+      below says they stay the bicam's) are the Senate's: its third reading adds them as non-implementing-unit schools
+      (Annex A-2.a), and Annex A prints them inside each division office's MOOE increase (Lucena City +₱849,000,
+      Occidental Mindoro +₱1.868M and +₱482,000, Biñan City +₱651,000, Romblon +₱737,000; page 54). Our House data has a
+      division office as its schools, so those increases had no line to land on; each school is now a Senate line under
+      its division. Also on page 54, Annex A's deletion of Sta. Fe National High School (Guinbirayan National High School -
+      Sta. Fe Extension), ₱1.653M of MOOE in the House bill, wraps its name around its line numbers; it is now read, so the
+      Senate's version, like the bicam report, has it at 0. Together these were DepEd's ₱2.934M "rest of the Senate's
+      change", which is gone. And the Light Rail Transit Authority's and the Philippine National Railways' General
+      Management and Supervision MOOE (−₱40M and +₱40M, pages 223–224), printed without "MOOE", are now on their lines,
+      not a "rest" line. On the <a href="${SITE}/senate/2027">Senate pages</a>: Annex A rows matched to a House line 2,694
+      in the second and third readings (was 2,691), unmatched 34 (was 37); the amounts per department don't change. On
+      the <a href="${SITE}/bicam/2027/insertions">insertions page</a>: first in the bicam report 585 (₱19.51B, was 595,
+      ₱19.52B), first in the Senate's version 2,162 (was 2,152), Senate insertions 2,331 (was 2,321); the total doesn't
+      change. Data: <code>senate/2027/</code> (the second and third readings' <code>lines/</code>,
+      <code>explorer/</code> and <code>downloads/</code> for DepEd and budgetary support to government corporations,
+      <code>leaderboard.json</code>, <code>overview.json</code>, <code>compare/lines/</code>) and <code>bicam/2027/</code>
+      (those two department files, <code>insertions.json</code> and <code>.csv</code>, <code>leaderboard.json</code>,
+      <code>overview.json</code>). The API did not change.</li>
   <li><b>Correction: lines the Senate inserts, Senate and bicam</b>: a reader found bicam-only insertions printed in the
       Senate's third reading (Annex A). Annex A prints a project the Senate inserts with its amount three times, on the
       project, its region and its office; our reading took the region and office lines as more lines of the project printed

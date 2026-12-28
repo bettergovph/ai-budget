@@ -456,6 +456,76 @@ def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], sena
             a["tree"].append(node)
 
 
+def place_deped_niu(agencies: list[dict], rows: list[dict], senate_version: str, path: str) -> None:
+    """DepEd's non-implementing-unit schools the Senate adds (Annex A-2.a), as lines under their division.
+
+    Annex A prints the Senate's change as the division office's MOOE increase ("Division of Lucena City > Division
+    Office - Proper" MOOE +849, 3rd reading p. 54, Vol I-A p. 335 line 37). The House bill's division office line is,
+    in our House data, its Volume I-B detail (the office's own PS and its schools, each a line), so that increase has no
+    line to land on. Annex A-2.a names the schools the increase is for, with their amounts: each is a Senate line here,
+    under the division office's activity, region and division, and a division's schools must add up to Annex A's
+    increase."""
+    if not os.path.exists(path):
+        return
+    recs = load(path)
+    dop = {}  # (junior|senior, division) -> the Annex A row's Senate figures
+    for r in rows:
+        b = r["by"].get(senate_version)
+        ctx = norm(r.get("context"))
+        if b and r["kind"] == "class" and r["label"] == "MOOE" and b["status"] in ("exact", "exact_nearby") \
+                and ctx.endswith("divisionofficeproper") and ("juniorhigh" in ctx or "seniorhigh" in ctx):
+            div = (r["context"] or "").split(" > ")[-2]
+            dop[("junior" if "juniorhigh" in ctx else "senior", norm(div))] = b
+    level = lambda prog: "junior" if "juniorhigh" in norm(prog) else "senior" if "seniorhigh" in norm(prog) else None
+    region = division = None
+    schools = collections.defaultdict(list)
+    divisions = {}
+    for r in recs:
+        if r["kind"] == "region":
+            region = r["name"]
+        elif r["kind"] == "division":
+            division = r["name"]
+            divisions[(level(r["program"]), region, division)] = r["increase"]
+        elif r["kind"] == "school":
+            schools[(level(r["program"]), region, division)].append(r)
+    placed = 0
+    for key, inc in divisions.items():
+        lv, reg, div = key
+        b = dop.get((lv, norm(div)))
+        got = sum(x["increase"] or 0 for x in schools.get(key, []))
+        check(b is not None and b["net"] == inc == got,
+              f"department-of-education: Annex A-2.a's {div} ({lv} high school) schools add up to Annex A's division office "
+              f"MOOE increase ({got:,} / {inc:,} / {(b or {}).get('net')})")
+        if b is None:
+            continue
+        # The division's node: activity (Operation of Schools - Junior/Senior High School) > region > division.
+        node = None
+        for path_, _x in walk_lines(agencies[0]["tree"]):
+            labels = [norm(n["l"]) for n in path_]
+            for i, n in enumerate(path_):
+                if n.get("k") == "activity" and level(n["l"]) == lv and i + 2 < len(path_) \
+                        and labels[i + 1] == norm(reg) and labels[i + 2] == norm(div):
+                    node = path_[i + 2]
+                    break
+            if node is not None:
+                break
+        check(node is not None, f"department-of-education: {div} ({lv} high school) is in the House tree")
+        if node is None:
+            continue
+        kids = node.setdefault("c", [])
+        for x in schools[key]:
+            name = x["name"]
+            check(not any(norm(k["l"]) == norm(name) for k in kids),
+                  f"department-of-education: Annex A-2.a's {name} is not already a House line under {div}")
+            line = {"id": f"s:{h10('department-of-education', 'deped-niu', lv, div, name)}", "e": "2", "n": 0, "h": 0,
+                    "s": x["increase"], "o": "senate", "sp": b.get("senate_page")}
+            # The House bill lists a division's schools by name, after the division office.
+            j = next((i for i, k in enumerate(kids) if i and k["l"].casefold() > name.casefold()), len(kids))
+            kids.insert(j, {"k": "senate", "l": name, "x": [line]})
+            placed += 1
+    checks.append(f"department-of-education: {placed} Annex A-2.a schools placed under their divisions")
+
+
 # --------------------------------------------------------------------------------------------------------------------
 # Projects (the annexes)
 
@@ -801,6 +871,8 @@ def main() -> None:
         check(not missing, f"{did}: every Senate line amount lands on a House line ({len(missing)} don't)", blocking=bool(missing))
 
         place_senate_rows(did, agencies, cl["rows"], sv, sx.get("agencies", {}))
+        if did == "department-of-education":
+            place_deped_niu(agencies, cl["rows"], sv, os.path.join(args.senate_build, "annex_deped_niu.json"))
 
         # Projects under their lines.
         for key, z, adept, *_ in ANNEXES:

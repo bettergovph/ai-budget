@@ -55,6 +55,8 @@
 .bci-apart > div { padding: 12px 14px; border: 1px solid var(--rule); border-left: 3px solid var(--ink-3); border-radius: 6px; background: var(--paper, #fff); }
 .bci-apart h3 { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
 .bci-apart p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.bci-apart-rows { margin-top: 16px; }
+.bci-apart-rows > summary { cursor: pointer; font-size: 14px; color: var(--ink-2); margin-bottom: 8px; }
 
 .bci-how { margin: 0 0 12px; padding-left: 18px; max-width: 80ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
 .bci-how li { margin-bottom: 6px; }

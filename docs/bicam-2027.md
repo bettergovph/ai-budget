@@ -989,6 +989,17 @@ senate, bicam against the NEP"). `src/pages/BicamInsertions.tsx`, `src/lib/bicam
   Senate (109: DPWH 23, FMR 71, NIA 9, HFEP 6) or the bicam (`put_back_nep`, 41) restored, and `new_amount` (both chambers
   had it, the bicam's own amount; the DPWH page's short label "New", 102 DPWH projects: 54 below both chambers, 48 above;
   ₱19.83B against the Senate's ₱76.77B). Readers took the 102 for the bicam's insertions.
+- **A new expense class on an NEP line** (2026-12-28; Jason, of Davao Regional Medical Center's ₱50M of capital outlays,
+  the last other line first in the bicam: "do actually exist in the house bill and the senate with just 0 entry. We can now
+  consider it as a non-insertions because there is a line item for its parent there", and the same rule for every
+  version): a line in a department's tree with no NEP amount whose printed line has another expense class with one (`x`
+  on the same node with `n` > 0) is not an insertion. `build_insertions.py` puts it in `apart`, written as
+  `not_counted.new_class` (`origins`, tallied as `all`, and `rows`, as `rows`); the overview's "Not counted here" counts
+  them and lists them, largest first. 141: House 28 (₱5,166,657,000 in the report), Senate 112 (104 in the report,
+  ₱6,820,749,000; 8 left out), bicam 1 (₱50,000,000). report.json's new items still count the bicam's; the check
+  subtracts it. After: in the report 9,521, ₱331,941,767,000 (House 6,879 ₱210,166,739,000, 3,269 restored; Senate 2,058
+  ₱102,311,775,000; bicam 584 ₱19,463,253,000); left out House 361, Senate 161 (₱19.89B); other lines House 269, Senate
+  678 (661 in the report), bicam 0.
 - **Caveat on the page**: a difference between documents, not an accusation and not proof of wrongdoing; some may be a
   project renamed or moved that our matching didn't find (`relink-2027.json` links the ones checked). A rough same-office,
   same-amount comparison with projects the report dropped suggests a share of the bicam's 475 DPWH ones are swaps; not on
@@ -1130,6 +1141,27 @@ prints an inserted project's amount on the project, its region and its office, a
   lines no longer under the Metro Arakan Valley Complex. Department totals, DPWH, FMR, NIA, HFEP and districts don't
   change. Checks: `add_final` 43 departments equal the report, 90 relinked report lines on 89 projects;
   `build_insertions.py` all checks; `verify_bicam` 1,000/1,000, page links 67,955/67,955, samples 1,000/1,000 both ways.
+
+### DepEd's Annex A-2.a schools (2026-12-28)
+
+Jason: "Can we check the High school MOOEs? I reckon they're probably parsing errors too?" They were: the ten DepEd
+school lines counted as the bicam's own (₱4,587,000; the section above left them unlinked) are the Senate's
+non-implementing-unit schools (Annex A-2.a, third reading), and DepEd's ₱2,934,000 "rest" line was them less the Sta. Fe
+deletion the parse had missed (docs/senate-cr-2027.md, "Wrapped and unlabelled rows").
+
+- **`build_bicam.py` `place_deped_niu`** reads `annex_deped_niu.json` from `--senate-build` and puts each school under
+  its activity (Operation of Schools - Junior/Senior High School), region and division as a `senate` node, by name after
+  the division office (`s:` id from department, level, division and name; `sp` the Annex A page of the division office's
+  row, 54). Blocking checks: a division's schools add up to Annex A-2.a's division increase and to Annex A's division
+  office MOOE increase; the division is in the House tree; no school is already a House line there.
+- **`relink-2027.json`** `senate_annex`, 10 more (32 now; 100 relinks): the report's school lines to those Senate lines
+  (same division, name and amount). `report-2027/pages.py` moves a relinked report line's page to the Senate line's id.
+- **Changed**: DepEd's rest line gone (Sta. Fe ₱1,653,000 → 0 in the Senate's version too, so the bicam keeps the Senate's
+  deletion); LRTA's and PNR's rest lines gone (their GMS MOOE lines carry the Senate's −₱40M and +₱40M). Insertions:
+  bicam 585 (₱19,513,253,000, was 595), Senate kept 2,162 (was 2,152), Senate 2,331 (was 2,321); other lines from the
+  bicam 1 (was 11: Davao Regional Medical Center, ₱50M, is left). Department totals don't change. Checks: `add_final`
+  43 departments, 100 relinked report lines on 99 projects; `build_insertions.py` all checks; `verify_bicam` 1,000/1,000,
+  page links 67,955/67,955, samples 1,000/1,000 both ways.
 
 ### Fuzzy re-check of the report-only DPWH projects (2026-12-27)
 
