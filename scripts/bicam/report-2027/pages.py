@@ -134,6 +134,20 @@ PAGE_FIX = {
     's:ced413ff5e': ('gaa2027-vol-ia', 1156),  # National Privacy Commission, GMS, CO 4,000,000 (was g:c2665d9505)
 }
 PAGE_DROP = {'dpwh:stage:17422'}
+# HFEP, 2026-12-28 (docs/bicam-2027.md, "HFEP per component"): the Senate's Ospital ng Maynila line is infrastructure and
+# the report prints equipment (its own line, gaa-2027.json), so the Senate line has no page; the side-by-side list now
+# pairs each facility's rows by component, so Lung Center of the Philippines' infrastructure line (senate-hfep-718,
+# which took in senate-r2-hfep-771) is on page 1201 and its equipment line is senate-r2-hfep-754; Tabuelan, Cebu
+# Polyclinic is the Senate's restored line (senate-hfep-599), not the NEP's row; and the Senate rows for Teresita L.
+# Jalandoni Provincial Hospital, Lanao del Norte Provincial Hospital - Baroy and Dauis Super Health Center are the
+# House lines' raises (scripts/senate-cr/map_hfep.py), whose pages those lines have.
+PAGE_DROP |= {'hfep:senate-r2-hfep-632', 'hfep:senate-r2-hfep-771', 'hfep:nep_hfep:p4:r22|medical_equipment',
+              'hfep:senate-hfep-665', 'hfep:senate-hfep-677', 'hfep:senate-r2-hfep-608'}
+PAGE_FIX.update({
+    'hfep:senate-hfep-718': ('gaa2027-vol-ib', 1201),
+    'hfep:senate-r2-hfep-754': ('gaa2027-vol-ib', 1196),
+    'hfep:senate-hfep-599': ('gaa2027-vol-ib', 1185),
+})
 # A report line relinked to the Senate's line (relink-2027.json `senate_annex`: DepEd's Annex A-2.a schools, 2026-12-28)
 # keeps its page, on the Senate line's id.
 for o in json.load(open('scripts/bicam/relink-2027.json'))['lines']:

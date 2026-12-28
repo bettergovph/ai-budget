@@ -79,15 +79,17 @@ def rename_pairs(inserted, removed, region, title_a, title_b, amount_a, amount_b
 
 def restore_pairs(inserted, nep_only, hfep=False):
     """Pairs (i, j, score): a Senate insertion that is an NEP project the House dropped. Same region; a name >= 90
-    similar, or >= 85 with the NEP amount; for HFEP the same facility and component."""
+    similar, or >= 85 with the NEP amount; for HFEP the same facility and component (the facility's name, letters and
+    digits, the same or >= 95 alike: the annex's "Tagbuelan Cebu Polyclinic" is the NEP's "Tabuelan, Cebu Polyclinic",
+    2026-12-28; the next closest pair, 89 alike, is two facilities)."""
     cands = []
     for i, a in enumerate(inserted):
         for j, b in enumerate(nep_only):
             if a["region"] != b["region"]:
                 continue
             if hfep:
-                if facility(a["title"]) == facility(b["title"]) and a["pap"] == b["pap"]:
-                    cands.append((100.0, a["senate_php"] == b["nep_php"], i, j))
+                if a["pap"] == b["pap"] and fuzz.ratio(facility(a["title"]), facility(b["title"])) >= 95:
+                    cands.append((fuzz.ratio(facility(a["title"]), facility(b["title"])), a["senate_php"] == b["nep_php"], i, j))
                 continue
             s = score(a["title"], b["title"])
             same = a["senate_php"] == b["nep_php"]

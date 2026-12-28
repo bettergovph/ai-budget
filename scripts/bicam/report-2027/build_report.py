@@ -102,6 +102,40 @@ for r in RELINK:
 gone = {r['line'] for r in RELINK}
 items = [it for it in items if it['id'] not in gone]
 print('relinked report lines folded into their projects:', len(gone))
+# HFEP facilities as the program page has them (programs/hfep/projects.parquet). This change report predates the
+# 2026-12-28 fixes (docs/bicam-2027.md, "HFEP per component"): the Senate's HFEP rows read per facility and category
+# (scripts/senate-cr/map_hfep.py), the versions paired by component, and the report's lines per component (Montevista's
+# infrastructure and Ospital ng Maynila's equipment its own lines; two Senate lines relinked). So their amounts follow
+# the data, facilities it no longer has go, and its new ones come in under the HFEP line.
+import pyarrow.parquet as _pq
+REFRESH = ('hfep',)
+_tmpl = {t: next(it for it in items if it['type'] == t) for t in REFRESH}
+_pj_parent = {}
+for _a in ov['annexes']:
+    def _walk_pj(nodes):
+        for nd in nodes:
+            for x in nd.get('x') or []:
+                for pp in x.get('pj') or []: _pj_parent[pp['id']] = x['id']
+            _walk_pj(nd.get('c') or [])
+    for ag in json.load(open(os.path.join(args.data, 'd', _a['dept'] + '.json')))['agencies']: _walk_pj(ag['tree'])
+for t in REFRESH:
+    now = {r['id']: r for r in _pq.read_table(os.path.join(args.data, 'programs', t, 'projects.parquet')).to_pylist()}
+    have = {it['id'] for it in items if it['type'] == t}
+    items = [it for it in items if it['type'] != t or it['id'] in now]
+    for it in items:
+        if it['type'] == t:
+            r = now[it['id']]
+            it.update(nep=r['nep_php'] or 0, house=r['house_php'] or 0, senate=r['senate_php'] or 0, bicam=r['bicam_php'] or 0)
+    for i in now.keys() - have:
+        r = now[i]
+        if not any(r[f'{v}_php'] for v in ('nep', 'house', 'senate', 'bicam')): continue
+        base = _tmpl[t]
+        items.append({**{k: base[k] for k in ('dept', 'department', 'agency', 'type')}, 'id': i, 'label': r['title'], 'context': '',
+                      'where': '', 'path': [], 'region': r['region'], 'office': r['office'], 'parent': _pj_parent[i],
+                      'nep': r['nep_php'] or 0, 'house': r['house_php'] or 0, 'senate': r['senate_php'] or 0, 'bicam': r['bicam_php'] or 0,
+                      'before': 0, 'before_state': '', 'overrode': False, 'new': not (r['nep_php'] or r['house_php'] or r['senate_php']),
+                      'artifact': False})
+    print(f'{t}: facilities as the program page has them: {len(have - now.keys())} gone, {len(now.keys() - have)} new')
 # lines whose amount is the sum of their projects (FMR regional lines, the HFEP line, NIA's): the House's plus the projects' changes
 pj_delta = collections.Counter()
 for it in items:

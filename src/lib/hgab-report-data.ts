@@ -5,13 +5,19 @@
  */
 import { createContext, useContext } from 'react';
 import type { ReviewIndex } from './hgab-documents';
+import type { ScicomIndex } from './hgab-scicom';
 import type { ReviewProject } from './hgab-review';
 import type { ProjectGroup, ReportProject, ReportResponse } from './hgab-review-report';
+
+/** SCICOM's flags (documents/scicom.json), for this report only: null while loading or if it failed. */
+export interface ScicomLoad { s: ScicomIndex | null; error: string | null }
 
 export type ReviewsLoad = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; res: ReportResponse };
 
 export interface ReportData {
+  /** The project list, with SCICOM's flags added once scicom.json loads (withScicom). */
   index: ReviewIndex;
+  scicom: ScicomLoad;
   all: ReviewProject[];
   byId: ReadonlyMap<string, ReviewProject>;
   /** The members' reviews; while they load or if they fail, the report shows the automatic review only. */

@@ -288,7 +288,8 @@ const tables: Table[] = [
       { name: "hgab_id", type: "VARCHAR", about: "The project (projects file)." },
       { name: "flag_code", type: "VARCHAR", about: "Stable code of the flag." },
       { name: "flag", type: "VARCHAR", about: "The flag, in words." },
-      { name: "family", type: "VARCHAR", about: `Kind of flag: ${FLAG_FAMILIES.map((f) => `${f.key} (${f.label})`).join(", ")}.` },
+      // The families the data has (FLAG_FAMILIES also names SCICOM's, which only the team's report shows).
+      { name: "family", type: "VARCHAR", about: `Kind of flag: ${FLAG_FAMILIES.filter((f) => flags.some((x) => x.family === f.key)).map((f) => `${f.key} (${f.label})`).join(", ")}.` },
       { name: "source", type: "VARCHAR", about: "research.bettergov.ph, or budget.bettergov.ph for ours." },
       { name: "value_php", type: "BIGINT", about: "An amount the flag is about, in pesos, where it has one." },
       { name: "evidence", type: "VARCHAR", about: "The source's evidence or note for the flag; several separated by \" | \"." },

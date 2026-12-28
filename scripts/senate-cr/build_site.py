@@ -140,6 +140,9 @@ def main(src, hgab, out):
                 from '{hgab}/{key}/projects.parquet'""", [same.get("extracted"), same.get("third")]).fetchall()}
         recs = []
         for i, r in enumerate(csv.DictReader(open(f"{src}/{key}_senate.csv"))):
+            # A placeholder keeping a published row's place (its id is its place): build_versions.py, HFEP.
+            if r["status"] == "folded":
+                continue
             h = hb.get(r["id"]) if r["id"] else None
             house = int(r["hb_php"] or 0)
             senate = int(r["senate_php"] or 0)

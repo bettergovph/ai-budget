@@ -28,6 +28,8 @@ export const REPORT_PAGES = [
   { slug: '', label: 'Overview', note: 'Every project’s final status, from members and the automatic review.' },
   { slug: 'automatic', label: 'Automatic red flags', note: 'The rule applied to every project before anyone read it, and the projects it marked.' },
   { slug: 'flags', label: 'Red flags', note: 'Each red flag on the projects, with its projects.' },
+  // SCICOM's flags (Jason, 2026-12-28: "have a separate label 'Flagged by SCICOM'").
+  { slug: 'scicom', label: 'Flagged by SCICOM', note: 'SCICOM’s flagged DPWH projects, the House bill lines we tie them to, and the entries the House bill doesn’t have.' },
   { slug: 'documents', label: 'Documents', note: 'The documents found for each project in the bicam version, the whole House bill, or the House bill stage: the House bill’s (Senate copies, House portal, amendments) and the NEP’s (DPWH Transparency).' },
   // The late documents (Jason, 2026-12-06: below Documents, named "Addtl Documents").
   { slug: 'late', label: 'Addtl Documents', note: 'DPWH’s amendment workbooks and lump-sum request, which came after the review began, and what they changed.' },
@@ -304,7 +306,7 @@ export function groupCounts(projects: readonly ReviewProject[], groupOf: (hgabId
 export const sumAmount = (projects: readonly ReviewProject[]) => projects.reduce((s, p) => s + p.amount, 0);
 
 /** Who computes a red flag: research.bettergov.ph's detectors, or ours (our NEP comparison, our document matching). */
-export const flagSource = (f: Pick<ReviewIndexFlag, 'source'>) => (f.source === 'bettergov' ? 'BetterGov' : 'research.bettergov.ph');
+export const flagSource = (f: Pick<ReviewIndexFlag, 'source'>) => (f.source === 'bettergov' ? 'BetterGov' : f.source === 'scicom' ? 'SCICOM' : 'research.bettergov.ph');
 
 export interface FlagTally {
   index: number;
