@@ -11,7 +11,7 @@ import {
   NAMED_TYPES, detailShardPath, missingCode, scoreBand, type DetailFile, type ReviewDetail, type ReviewDetailShard,
 } from '../lib/hgab-documents';
 import {
-  DETAIL_NOTE_TEXT, SCICOM_LABEL, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT, REVIEW_ROOT, SOURCE_GROUPS,
+  DETAIL_NOTE_TEXT, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT, REVIEW_ROOT, SOURCE_GROUPS,
   SOURCE_GROUP_NOTE, docCount, hasDoc, pesoFull, pesoShort, readerText,
   type ReviewProject,
 } from '../lib/hgab-review';
@@ -28,7 +28,7 @@ import { LateNote, LateProjectBox } from './HgabReportLate';
 import { MOVE_LABEL, type BicamMove } from '../lib/bicam';
 import { BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, HOUSE_SNAPSHOT_DATE, OUT_OF_BICAM, PORTAL_SOURCE, keyDelta } from '../lib/hgab-house-portal';
 import { longDate } from '../lib/page-changes';
-import { SCICOM_HOW_LABEL } from '../lib/hgab-scicom';
+import { SCICOM_HOW_LABEL, SCICOM_LABEL } from '../lib/hgab-scicom';
 import { AutoStageCompare, HouseStageFiles, StageSwitch } from './HgabReportBicam';
 import { filesNote, useDocStage } from '../lib/hgab-report-bicam';
 
@@ -741,7 +741,7 @@ const fileOrder = (files: readonly DetailFile[]) => {
 
 export function ProjectPage() {
   const { hgabId = '' } = useParams();
-  const { byId, rowById, index, groupOf } = useReport();
+  const { byId, rowById, index, groupOf, scicom } = useReport();
   const p = byId.get(hgabId);
   const [detail, setDetail] = useState<{ id: string; d: ReviewDetail | null; error?: string } | null>(null);
   useEffect(() => {
@@ -752,6 +752,8 @@ export function ProjectPage() {
     return () => { live = false; };
   }, [p]);
   const d = detail?.id === hgabId ? detail.d : null;
+  // SCICOM's entries tied to this project (this report only).
+  const scicomEntries = useMemo(() => scicom.s?.entries.filter((x) => x.hgab_id === hgabId) ?? [], [scicom.s, hgabId]);
   // Which Senate copies can open: only redacted ones (the Worker's status route); never a link to any other.
   const [senate, setSenate] = useState<{ id: string; st: Record<string, SenateCopyStatus> } | null>(null);
   useEffect(() => {
@@ -779,7 +781,7 @@ export function ProjectPage() {
           <span>{officeLine(p.office.name, p.office.districts)}</span>
           <span>{p.region}</span>
           <span className={p.insertion ? 'rr-tag is-ins' : 'rr-tag'}>{p.insertion ? 'House insertion' : 'NEP only'}</span>
-          {p.scicom && <Link className="rr-tag is-scicom" to={reportPath('scicom')}>{SCICOM_LABEL}</Link>}
+          {scicomEntries.length > 0 && <Link className="rr-tag is-scicom" to={reportPath('scicom')}>{SCICOM_LABEL}</Link>}
         </p>
       </PageHead>
       <section className="rr-sec">
@@ -821,10 +823,10 @@ export function ProjectPage() {
               {g.flags.map((f) => {
                 const ev = d?.flags.find((x) => x.code === f.code);
                 const label = readerText(f.label) + (ev?.value != null ? `: ${pesoFull(ev.value)}` : '');
-                // SCICOM's flags: its entries (the detail shard), not the general note.
-                const sc = f.source === 'scicom' ? (d?.scicom ?? []).filter((x) => x.flag === f.code) : [];
+                // SCICOM's flags: its entries (scicom.json), not the general note.
+                const sc = f.source === 'scicom' ? scicomEntries.filter((x) => x.flag === f.code) : [];
                 const why = sc.length
-                  ? sc.map((x) => `SCICOM’s entry ${x.code}: ${x.title} (${pesoFull(x.amount)}). Tied to this line ${SCICOM_HOW_LABEL[x.how]}${x.note ? `. ${x.note}` : '.'}`)
+                  ? sc.map((x) => `SCICOM’s entry ${x.code}: ${x.title} (${pesoFull(x.amount)}). Tied to this line ${x.how ? SCICOM_HOW_LABEL[x.how] : ''}${x.note ? `. ${x.note}` : '.'}`)
                   : [...(f.note ? [f.note] : []), ...(ev?.evidence ?? []).map(readerText)];
                 return (
                   <li key={f.code}>

@@ -11,7 +11,6 @@
  *   supporting-documents-file-links.jsonl   every Senate-provided file, in folders named 2027DPWH-HGAB-<code>
  *   R4A_FY 2027 DPWH HGAB Tracker and List.xlsx   Region IV-A's own list of folder codes, titles and amounts
  */
-import type { ScicomDetail } from "./hgab-scicom";
 
 export const DOCUMENTS_SCHEMA = 1;
 export const DOCUMENTS_DIR = "documents";
@@ -289,7 +288,7 @@ export const FLAG_FAMILIES = [
   { key: "cost", label: "Amount and cost", re: /^(repeated-allocation-amount|high-|extreme-|cost-per-meter|uniform-rcs|very-short-)/ },
   { key: "location", label: "Location and map", re: /(map-review|doppelganger|coordinate|mpb-location|mpb-same-|conflicting-deo)/ },
   { key: "history", label: "Repeats and history", re: /^(historical-|mpb-historical|within-hgab-repeat|explicit-historical|rehabilitation-on|road-rehabilitation|bridge-rated)/ },
-  // SCICOM's flags (src/lib/hgab-scicom.ts; since 2026-12-28).
+  // SCICOM's flags (src/lib/hgab-scicom.ts; since 2026-12-28): the team's report adds them from scicom.json; review.json has none.
   { key: "scicom", label: "Flagged by SCICOM", re: /^scicom-/ },
 ] as const;
 export type FlagFamily = (typeof FLAG_FAMILIES)[number]["key"];
@@ -317,7 +316,7 @@ export interface ReviewIndexFlag {
   n_bicam?: number;
   /**
    * Whose flag: research.bettergov.ph's (absent), ours ("bettergov": our matching or our NEP comparison), or SCICOM's
-   * ("scicom": its workbook, tied to the House bill by us; since 2026-12-28).
+   * ("scicom": its workbook, tied to the House bill by us; added by the team's report only, `withScicom`, since 2026-12-28).
    */
   source?: "bettergov" | "scicom";
   /** What our flag means, in a sentence, for the page. */
@@ -467,8 +466,6 @@ export interface ReviewDetail {
   missing_upstream: string[];
   notes: string[];
   files: DetailFile[];
-  /** SCICOM's entries tied to this row (src/lib/hgab-scicom.ts; absent when none, and in files built before 2026-12-28). */
-  scicom?: ScicomDetail[];
 }
 /** A detail shard: hgab_id → detail. */
 export type ReviewDetailShard = Record<string, ReviewDetail>;

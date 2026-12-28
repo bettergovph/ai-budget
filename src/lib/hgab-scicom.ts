@@ -4,14 +4,20 @@
  *
  * SCICOM's workbook (received 2026-12-28, kept in data/hgab/2027/documents/sources/scicom/) lists DPWH projects it
  * eliminated, each with its reason, DPWH Transparency's proposal code (or its own number), title and amount. It names
- * a House bill row for each, by title similarity alone, which is wrong for some (a retarding basin given a
+ * a House bill row for each ("from code" or "from exact title"), which is wrong for some (a retarding basin given a
  * multi-purpose building's row). So we tie each entry to a House bill DPWH row on our own evidence (tieScicom): the
  * proposal code our DPWH Transparency pairing gives the row, the title without its program heading, the amount and the
  * stations; the rest are settled by hand (SCICOM_REVIEWS), each with its reason, or left untied when the House bill
  * has no such project. A tied row carries the reason's flag (SCICOM_FLAGS, family "Flagged by SCICOM").
  *
- * Pure: the builder, the verifier, the pages and the tests use it (the workbook is read by scripts/hgab-scicom/).
+ * Shown in the team's report only (the maintainer, 2026-12-28: "Only display it in the review report"): the builder
+ * writes documents/scicom.json and nothing else, and the report adds the flags to its own copy of the project list
+ * (withScicom). The public reviewer, review.json, the detail shards and the dataset have none of it.
+ *
+ * Pure: the builder, the verifier, the report and the tests use it (the workbook is read by scripts/hgab-scicom/).
  */
+import type { ReviewIndex, ReviewIndexFlag } from './hgab-documents';
+import type { PageChange } from './page-changes';
 
 export const SCICOM_SOURCE = {
   name: 'SCICOM',
@@ -27,6 +33,8 @@ export const SCICOM_SOURCE = {
 
 /** documents/scicom.json (ScicomIndex): every entry, the row it ties to (or why none), and the counts by reason. */
 export const SCICOM_INDEX_PATH = 'documents/scicom.json';
+/** The label, on the report's pages (FLAG_FAMILIES has the same for the family). */
+export const SCICOM_LABEL = 'Flagged by SCICOM';
 export const SCICOM_SCHEMA = 1;
 
 /** One flag per SCICOM reason, in the workbook's words; the family's label is "Flagged by SCICOM". */
@@ -237,8 +245,6 @@ export interface ScicomIndex {
   totals: { entries: number; tied: number; untied: number; rows: number; php: number; reviewed: number; agree_with_workbook: number };
   entries: ScicomIndexEntry[];
 }
-/** A project's SCICOM entries in its detail shard (ReviewDetail.scicom). */
-export type ScicomDetail = Pick<ScicomIndexEntry, 'flag' | 'reason' | 'batch' | 'code' | 'title' | 'amount' | 'similarity' | 'note'> & { how: ScicomHow };
 /** How we tied it, for the pages. */
 export const SCICOM_HOW_LABEL: Record<ScicomHow, string> = {
   proposal_code: 'by DPWH’s proposal code and the title',
@@ -246,3 +252,42 @@ export const SCICOM_HOW_LABEL: Record<ScicomHow, string> = {
   title: 'by the title',
   reviewed: 'by hand',
 };
+
+/**
+ * The project list with SCICOM's flags, for the team's report: the five flags (family "scicom", source "scicom") after
+ * the others, each on the rows its entries are tied to. A new index; the one given (shared with the public reviewer
+ * through the page cache) is left as it is. `n_house` is absent: SCICOM's list came after the House stage.
+ */
+export function withScicom(ix: ReviewIndex, s: Pick<ScicomIndex, 'entries'>): ReviewIndex {
+  if (ix.flags.some((f) => f.family === 'scicom')) return ix;
+  const at = new Map(SCICOM_FLAGS.map((f, i) => [f.code as string, ix.flags.length + i]));
+  const add = new Map<string, number[]>();
+  for (const x of s.entries) if (x.hgab_id) add.set(x.hgab_id, [...new Set([...(add.get(x.hgab_id) ?? []), at.get(x.flag)!])]);
+  const flags: ReviewIndexFlag[] = SCICOM_FLAGS.map((f) => ({
+    code: f.code, label: f.label, family: 'scicom', source: 'scicom', note: scicomFlagNote(f.reason),
+    n: [...add.values()].filter((xs) => xs.includes(at.get(f.code)!)).length,
+  }));
+  const rows = ix.rows.map((r) => {
+    const xs = add.get(r[0]);
+    if (!xs) return r;
+    const out = [...r] as typeof r;
+    out[7] = [...r[7], ...xs];
+    return out;
+  });
+  return { ...ix, flags: [...ix.flags, ...flags], rows };
+}
+
+/** The report's change note for SCICOM's flags (shown in the report only; the verifier checks its figures). */
+export const SCICOM_REPORT_CHANGES: readonly PageChange[] = [
+  {
+    date: '2026-12-28',
+    text:
+      'Added: SCICOM’s flagged DPWH projects, in this report only, under “Flagged by SCICOM” (its workbook, received 2026-12-28). ' +
+      'We tied 243 of its 267 entries to 233 House bill lines (₱14.6B), by DPWH’s proposal code, the title and the amount, or by ' +
+      'hand; the other 24 aren’t in the House bill as SCICOM describes them. Each of its reasons is a red flag of its own: no spatial ' +
+      'data provided (78 projects), calculated to have zero population served (96), duplicate (18), not related to flood mitigation ' +
+      '(1) and problematic reference documents (43). Construction (Completion) of Flood Control and Drainage Structure (FCDS) along ' +
+      'Sta. Cruz River, Barat Section (Sta. 0+000 - Sta. 0+700), Bambang, Nueva Vizcaya (₱233.0M) is one, under zero population ' +
+      'served. The public reviewer and the dataset don’t show them; the automatic review and members’ reviews are unchanged.',
+  },
+];

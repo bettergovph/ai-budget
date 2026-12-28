@@ -177,8 +177,6 @@ test("the funnel on review.json", { skip: !ix && "review.json not built" }, () =
   assert.equal(n("complete"), all.filter((p) => docCount(p.docs) >= 4).length);
   // Every preset's flags exist, and every preset keeps some projects.
   for (const p of PRESETS) {
-    // The code ships before the data: a review.json from before SCICOM's flags (2026-12-28) has nothing for its preset.
-    if (p.key === "scicom" && !ix!.flags.some((f) => f.family === "scicom")) continue;
     for (const s of p.steps) if (s.kind === "flag") assert.ok(flagIndex.has(s.code), `${p.key}: ${s.code}`);
     assert.ok(runFunnel(all, p.steps, ctx).at(-1)!.projects.length > 0, p.key);
   }

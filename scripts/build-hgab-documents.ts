@@ -52,8 +52,8 @@ import { readLate, type LateRead } from "./hgab-late-documents/late";
 import { readPortal, tiePortal } from "./hgab-house-portal/portal";
 import { readScicom } from "./hgab-scicom/read-workbook";
 import {
-  SCICOM_FLAGS, SCICOM_INDEX_PATH, SCICOM_SCHEMA, SCICOM_SOURCE, scicomFlag, scicomFlagNote, tieScicom,
-  type ScicomDetail, type ScicomEntry as ScicomEntryT, type ScicomIndex, type ScicomRow, type ScicomTie,
+  SCICOM_FLAGS, SCICOM_INDEX_PATH, SCICOM_SCHEMA, SCICOM_SOURCE, scicomFlag, tieScicom,
+  type ScicomEntry as ScicomEntryT, type ScicomIndex, type ScicomRow,
 } from "../src/lib/hgab-scicom";
 import {
   BICAM_CHANGES, BICAM_DOCUMENTS_PATH, BICAM_UPDATE_PATH, HOUSE_SNAPSHOT_DIR, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange, type BicamUpdate,
@@ -612,6 +612,7 @@ async function main(): Promise<void> {
   const bicamLines = (await (await c.run(`SELECT id, move, bicam_php FROM read_parquet('${resolve(portalDir, PORTAL_SOURCE.bicam)}') ORDER BY id`)).getRowObjectsJson())
     .map((r) => ({ id: String(r.id), move: String(r.move), bicam_php: r.bicam_php == null ? null : Number(r.bicam_php) }));
   // SCICOM's flagged projects (src/lib/hgab-scicom.ts): each entry tied to a House bill row, or left untied with why.
+  // For the team's report only (the maintainer, 2026-12-28): scicom.json, never review.json, the shards or the dataset.
   const scicomEntries = await readScicom(resolve(src, SCICOM_SOURCE.dir, SCICOM_SOURCE.file));
   const unknownReason = scicomEntries.filter((e) => !scicomFlag(e.reason)).map((e) => e.reason);
   ensure(unknownReason.length === 0, `SCICOM reasons with no flag in SCICOM_FLAGS: ${uniq(unknownReason).join("; ")}`);
@@ -622,7 +623,7 @@ async function main(): Promise<void> {
   const scicom = tieScicom(scicomEntries, scicomRows);
   const reviewer = writeReviewer(args.out, projects, files, joined, namedBySource, uncovered, {
     coverage: cov.generatedAtUtc, flags: flags.generatedAtUtc, in_depth: inDepth.generatedAtUtc,
-  }, { before, beforeMd5: md5(resolve(portalDir, PORTAL_SOURCE.before)), bicamLines, bicamMd5: md5(resolve(portalDir, PORTAL_SOURCE.bicam)) }, scicom.ties);
+  }, { before, beforeMd5: md5(resolve(portalDir, PORTAL_SOURCE.before)), bicamLines, bicamMd5: md5(resolve(portalDir, PORTAL_SOURCE.bicam)) });
   const scicomIndex = writeScicom(args.out, scicomEntries, scicom, new Map(scicomRows.map((r) => [r.hgab_id, r.amount])));
   await writeParquet(c, resolve(args.out, BICAM_DOCUMENTS_PATH), reviewer.bicamDocs, {
     id: "VARCHAR", hgab_ids: "VARCHAR[]", key_docs: "INTEGER", docs_mask: "INTEGER", files: "INTEGER", portal_files: "INTEGER",
@@ -760,7 +761,7 @@ const namedMask = (types: readonly string[]) => NAMED_TYPES.reduce((m, t, i) => 
 
 function writeReviewer(
   out: string, projects: DocumentProject[], files: DocumentFile[], joined: Map<string, { row: OurRow }>, namedBySource: ReadonlyMap<string, NamedBySource>,
-  uncovered: readonly Uncovered[], generated: Record<string, string>, stage: StageInput, scicomTies: readonly ScicomTie[],
+  uncovered: readonly Uncovered[], generated: Record<string, string>, stage: StageInput,
 ) {
   const districts = readJson<{ districts: { id: string; label: string }[]; offices: Record<string, { name: string; district_ids: string[]; tier: string | null }> }>(resolve(out, "districts.json"));
   const label = new Map(districts.districts.map((d) => [d.id, d.label]));
@@ -815,21 +816,6 @@ function writeReviewer(
     flagsIdx.push({ code, label: lab, family: "documents", n: projects.filter((p) => p.missing_flags.includes(lab)).length,
       computed: true, n_upstream: projects.filter((p) => p.missing_flags_upstream.includes(lab)).length, source: "bettergov" });
   }
-  // SCICOM's flags: one per reason, on the rows its entries are tied to (src/lib/hgab-scicom.ts; since 2026-12-28).
-  const scicomBy = new Map<string, ScicomTie[]>();
-  for (const t of scicomTies) scicomBy.set(t.hgab_id, [...(scicomBy.get(t.hgab_id) ?? []), t]);
-  const scicomCodes = (id: string): string[] => uniq((scicomBy.get(id) ?? []).map((t) => scicomFlag(t.entry.reason)!.code));
-  for (const f of SCICOM_FLAGS) {
-    const n = [...scicomBy.keys()].filter((id) => scicomCodes(id).includes(f.code)).length;
-    flagsIdx.push({ code: f.code, label: f.label, family: "scicom", n, source: "scicom", note: scicomFlagNote(f.reason) });
-  }
-  const scicomDetail = (id: string): ScicomDetail[] | undefined => {
-    const ts = scicomBy.get(id);
-    return ts?.map((t) => ({
-      flag: scicomFlag(t.entry.reason)!.code, reason: t.entry.reason, batch: t.entry.batch, code: t.entry.code, title: t.entry.title,
-      amount: t.entry.amount, how: t.how, similarity: Math.round(t.similarity * 1000) / 1000, note: t.note ?? null,
-    }));
-  };
   const flagAt = idx(flagsIdx, (f) => f.code), officeAt = idx(offices, (o) => o.name), regionAt = idx(regions, (r) => r), programAt = idx(programs, (r) => r);
 
   const filesBy = new Map<string, DocumentFile[]>();
@@ -837,7 +823,7 @@ function writeReviewer(
   const ordered = [...projects].sort((a, b) => a.seq - b.seq);
   const rows: ReviewIndexRow[] = ordered.map((p) => [
     p.hgab_id, p.project_id, p.title, officeAt(p.office), regionAt(p.region), programAt(joined.get(p.hgab_id)!.row.program), p.amount_php,
-    uniq([...p.review_flags.map((f) => flagAt(f.code)), ...ourNep(p).map(flagAt), ...p.missing_flags.map((l) => flagAt(flagCode(l).code)), ...scicomCodes(p.hgab_id).map(flagAt)]),
+    uniq([...p.review_flags.map((f) => flagAt(f.code)), ...ourNep(p).map(flagAt), ...p.missing_flags.map((l) => flagAt(flagCode(l).code))]),
     namedMask(p.named_present),
     filesBy.get(p.hgab_id)?.length ?? 0,
     (p.senate_files > 0 ? FROM_SENATE : 0) | (p.proposal_files > 0 ? FROM_PROPOSAL : 0) | (p.late_files > 0 ? FROM_LATE : 0) | (p.portal_files > 0 ? FROM_PORTAL : 0),
@@ -848,7 +834,7 @@ function writeReviewer(
     namedMask(namedBySource.get(p.hgab_id)!.portal), p.portal_files,
   ] as ReviewIndexRow).concat(uncovered.map((u): ReviewIndexRow => [
     u.hgab_id, u.row.id, u.row.title, officeAt(u.row.office), regionAt(u.row.region), programAt(u.row.program), u.row.amount,
-    [...uncoveredNep(u), ...scicomCodes(u.hgab_id)].map(flagAt), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    uncoveredNep(u).map(flagAt), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   ])).sort((a, b) => parseHgabId(a[0])!.seq - parseHgabId(b[0])!.seq);
   const unchecked = new Set(uncovered.map((u) => u.hgab_id));
   // Automatic review (AUTO_REVIEW): every rule each row meets, and its score.
@@ -945,7 +931,6 @@ function writeReviewer(
       proposal_types_without_files: p.notes.includes("proposal_types_without_files"),
       flags: p.review_flags, missing_upstream: p.missing_flags_upstream, notes: p.notes,
       files: (filesBy.get(p.hgab_id) ?? []).map((f): DetailFile => [f.source, f.link_method, f.doc_type, f.source_type, f.name, f.url, f.bytes, f.archived, f.folder_code]),
-      ...(scicomBy.has(p.hgab_id) ? { scicom: scicomDetail(p.hgab_id) } : {}),
     };
     shards.set(path, shard);
   }
@@ -955,7 +940,6 @@ function writeReviewer(
     shard[u.hgab_id] = {
       page: u.row.page, bill_doc: u.row.doc, bill_page: u.row.page, pap: u.row.pap, join_method: "not_covered", proposal_code: null,
       proposal_types_without_files: false, flags: [], missing_upstream: [], notes: ["documents_not_checked"], files: [],
-      ...(scicomBy.has(u.hgab_id) ? { scicom: scicomDetail(u.hgab_id) } : {}),
     };
     shards.set(path, shard);
   }
@@ -967,7 +951,6 @@ function writeReviewer(
   const autoById = new Set(Object.keys(autoRows));
   return {
     rowsById, autoById, bicamDocs, stage: stageSummary,
-    scicom: { rows: scicomBy.size, by_flag: Object.fromEntries(SCICOM_FLAGS.map((f) => [f.code, flagsIdx[flagAt(f.code)].n])) },
     auto_review: {
       method: AUTO_REVIEW.method,
       projects: Object.keys(index.auto!.rows).length,

@@ -25,17 +25,6 @@ export const REVIEW_DATA_CHANGES: readonly PageChange[] = [
   {
     date: '2026-12-28',
     text:
-      'Added: a label, “Flagged by SCICOM”, for the DPWH projects in SCICOM’s workbook of flagged projects (received 2026-12-28). ' +
-      'We tied 243 of its 267 entries to 233 House bill lines (₱14.6B), by DPWH’s proposal code, the title and the amount, or by ' +
-      'hand; the other 24 aren’t in the House bill as SCICOM describes them. Each of its reasons is a red flag of its own: no spatial ' +
-      'data provided (78 projects), calculated to have zero population served (96), duplicate (18), not related to flood mitigation ' +
-      '(1) and problematic reference documents (43). Construction (Completion) of Flood Control and Drainage Structure (FCDS) along ' +
-      'Sta. Cruz River, Barat Section (Sta. 0+000 - Sta. 0+700), Bambang, Nueva Vizcaya (₱233.0M) is one, under zero population ' +
-      'served. A red flag is a reason to look, not a finding. The automatic review and members’ reviews are unchanged.',
-  },
-  {
-    date: '2026-12-28',
-    text:
       'Updated for the bicam stage: the House transparency portal’s documents are counted. Its index lists 44,630 files in 7,302 ' +
       'DPWH folders, redacted by Congress. 10,406 of them aren’t among the Senate copies and are now listed, linked to Congress’s copy; ' +
       'its listing also tied 2,261 Senate folders we couldn’t place, and moved 70 the research site had put on the wrong project. ' +
@@ -124,8 +113,6 @@ export interface ReviewProject {
   senateTags?: ReviewSenateStatus[] | null;
   /** Where the newest Senate version removes it: "the Senate version on second reading (Annex A-5, page 40)". */
   senateWhere?: string | null;
-  /** SCICOM flags it (a flag of the family "Flagged by SCICOM", src/lib/hgab-scicom.ts; since 2026-12-28). */
-  scicom?: boolean;
 }
 
 /**
@@ -179,7 +166,6 @@ export function decodeIndex(ix: ReviewIndex, senate?: ReviewSenateIndex | null, 
     return t;
   };
   const ins = ix.flags.findIndex((f) => f.code === INSERTION_FLAG);
-  const scicomFlags = new Set(ix.flags.flatMap((f, i) => (f.family === 'scicom' ? [i] : [])));
   const unchecked = new Set(ix.unchecked?.rows ?? []);
   const B = ix.bicam;
   return ix.rows.map(([hgabId, projectId, title, oi, ri, pi, amount, flags, docs, files, from, sDocs, pDocs, sFiles, pFiles, lDocs, lFiles, oDocs, oFiles]) => {
@@ -203,7 +189,7 @@ export function decodeIndex(ix: ReviewIndex, senate?: ReviewSenateIndex | null, 
       hgabId, seq, page, projectId, title, office: ix.offices[oi], region: ix.regions[ri], program: ix.programs[pi], amount, flags, docs, files,
       source: sourceGroup(from ?? 0), insertion: ins >= 0 && flags.includes(ins), auto, bySource, senate: senateStatus, senatePage: removed?.get(hgabId) ?? null,
       senateTags: tagsOf(hgabId), senateWhere: senateStatus === 'removed' ? where(removed?.get(hgabId)) : null,
-      unchecked: unchecked.has(hgabId), bicam, scicom: flags.some((i) => scicomFlags.has(i)),
+      unchecked: unchecked.has(hgabId), bicam,
     };
   });
 }
@@ -216,9 +202,6 @@ export const hasDoc = (mask: number, i: number) => ((mask >> i) & 1) === 1;
 export type DocsFilter = 'none' | 'incomplete' | 'complete' | 'unchecked';
 /** Filters where checking several values keeps projects matching any of them (one funnel step each). */
 export type MultiKind = 'region' | 'office' | 'program' | 'docs' | 'team' | 'status' | 'source' | 'senate';
-/** The label on a project SCICOM flags (Jason, 2026-12-28: "have a separate label 'Flagged by SCICOM'"). */
-export const SCICOM_LABEL: string = FLAG_FAMILIES.find((f) => f.key === 'scicom')!.label;
-
 export type Step =
   | { kind: 'flag'; code: string; not?: boolean }
   | { kind: 'region'; values: string[] }
@@ -236,9 +219,7 @@ export type Step =
   /** What the Senate committee report did to it (SENATE_STATUSES). */
   | { kind: 'senate'; values: ReviewSenateStatus[] }
   /** The signed-in member's own reviews ("Show my reviews"). */
-  | { kind: 'mine' }
-  /** Any of SCICOM's flags ("Flagged by SCICOM"; since 2026-12-28). */
-  | { kind: 'scicom' };
+  | { kind: 'mine' };
 
 export const DOCS_FILTERS: readonly DocsFilter[] = ['none', 'incomplete', 'complete', 'unchecked'];
 
@@ -418,7 +399,6 @@ export function stepToParam(s: Step): string {
     case 'flag': return `${s.not ? '-' : ''}flag:${s.code}`;
     case 'region': case 'office': case 'program': case 'docs': case 'team': case 'status': case 'source': case 'senate': return `${s.kind}:${s.values.join(SEP)}`;
     case 'mine': return 'mine:yes';
-    case 'scicom': return 'scicom:yes';
     default: return `${s.kind}:${s.value}`;
   }
 }
@@ -443,7 +423,6 @@ export function stepFromParam(p: string): Step | null {
     case 'senate': { const ok = values.filter((v): v is ReviewSenateStatus => (SENATE_STATUSES as readonly string[]).includes(v)); return ok.length ? { kind, values: ok } : null; }
     case 'q': return value.trim() ? { kind, value } : null;
     case 'mine': return value === 'yes' ? { kind } : null;
-    case 'scicom': return value === 'yes' ? { kind } : null;
     case 'min': { const n = Number(value); return Number.isFinite(n) && n > 0 ? { kind, value: n } : null; }
     case 'status': {
       // Links from the two-way scale: "unsatisfactory" is now either attention status; "in progress" is now "reviewed".
@@ -526,7 +505,6 @@ export function stepTest(s: Step, ctx: StepContext): (p: ReviewProject) => boole
     // Without the Senate file no project has a Senate status, so the step keeps none.
     case 'senate': { const v = new Set<string>(s.values); return (p) => (p.senateTags ? p.senateTags.some((t) => v.has(t)) : !!p.senate && v.has(p.senate)); }
     case 'mine': return (p) => !!ctx.isMine?.(p.hgabId);
-    case 'scicom': return (p) => !!p.scicom;
   }
 }
 
@@ -652,12 +630,6 @@ export const PRESETS: readonly { key: string; label: string; note: string; steps
     steps: [{ kind: 'status', values: ['auto_red_flag'] }],
   },
   {
-    key: 'scicom',
-    label: SCICOM_LABEL,
-    note: 'Projects SCICOM flags (its workbook, received 2026-12-28): no spatial data, zero population served, duplicates, problematic reference documents, or not flood mitigation.',
-    steps: [{ kind: 'scicom' }],
-  },
-  {
     key: 'inserted-no-docs',
     label: 'House additions without documents',
     note: 'In the House bill, not matched to the NEP, and no documents found.',
@@ -733,7 +705,6 @@ export function stepLabel(s: Step, flags: readonly ReviewIndexFlag[], offices: r
     case 'min': return `Budget of at least ${pesoShort(s.value)}`;
     case 'q': return `Search: “${s.value}”`;
     case 'mine': return 'My reviews';
-    case 'scicom': return SCICOM_LABEL;
     case 'source': return s.values.map((v) => SOURCE_GROUP_LABEL[v]).join(' or ');
     case 'senate': return s.values.length === 1 && s.values[0] === 'removed' ? SENATE_REMOVED_LABEL : `Senate: ${s.values.map((v) => SENATE_STATUS_LABEL[v]).join(' or ')}`;
     case 'status':

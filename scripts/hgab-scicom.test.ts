@@ -6,12 +6,11 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import {
-  SCICOM_FLAGS, SCICOM_REVIEWS, SCICOM_SOURCE, normTitle, otherStretch, programless, scicomFlag, scicomKey, similarity, stations, tieScicom,
-  type ScicomEntry, type ScicomRow,
+  SCICOM_FLAGS, SCICOM_LABEL, SCICOM_REVIEWS, SCICOM_SOURCE, normTitle, otherStretch, programless, scicomFlag, scicomKey, similarity, stations, tieScicom, withScicom,
+  type ScicomEntry, type ScicomIndexEntry, type ScicomRow,
 } from "../src/lib/hgab-scicom";
 import { readScicom } from "./hgab-scicom/read-workbook";
-import { FLAG_FAMILIES } from "../src/lib/hgab-documents";
-import { PRESETS, SCICOM_LABEL, stepFromParam, stepLabel, stepToParam } from "../src/lib/hgab-review";
+import { FLAG_FAMILIES, type ReviewIndex, type ReviewIndexRow } from "../src/lib/hgab-documents";
 
 const entry = (over: Partial<ScicomEntry>): ScicomEntry => ({
   sheet_row: 2, batch: 1, reason: "Duplicates", code: "2027DPWH-Proposal-99999", title: "", amount: 0, their_hgab_id: null, their_method: null, ...over,
@@ -106,12 +105,17 @@ test("the pinned workbook: every hand review is one of its entries", { skip: !ex
   for (const e of entries) assert.ok(scicomFlag(e.reason), `row ${e.sheet_row}: reason ${e.reason} has a flag`);
 });
 
-test("the reviewer: one label, a link step and a preset", () => {
-  assert.equal(SCICOM_LABEL, "Flagged by SCICOM");
-  assert.equal(FLAG_FAMILIES.find((f) => f.re.test("scicom-duplicate"))?.key, "scicom");
-  assert.equal(stepToParam({ kind: "scicom" }), "scicom:yes");
-  assert.deepEqual(stepFromParam("scicom:yes"), { kind: "scicom" });
-  assert.equal(stepFromParam("scicom:no"), null);
-  assert.equal(stepLabel({ kind: "scicom" }, []), SCICOM_LABEL);
-  assert.deepEqual(PRESETS.find((p) => p.key === "scicom")?.steps, [{ kind: "scicom" }]);
+test("the report's project list: SCICOM's flags added to a copy, the public one untouched", () => {
+  assert.equal(FLAG_FAMILIES.find((f) => f.re.test("scicom-duplicate"))?.label, SCICOM_LABEL);
+  const r = (id: string, flags: number[]): ReviewIndexRow => [id, id, `title ${id}`, 0, 0, 0, 1, flags, 0, 0];
+  const ix = { flags: [{ code: "missing-pow", label: "Missing POW", family: "documents", n: 1 }], rows: [r("A", [0]), r("B", []), r("C", [])] } as unknown as ReviewIndex;
+  const before = JSON.stringify(ix);
+  const at = (x: Partial<ScicomIndexEntry>) => ({ ...entry({}), flag: "scicom-duplicate", hgab_id: null, how: null, similarity: 1, note: null, ...x }) as ScicomIndexEntry;
+  const R = withScicom(ix, { entries: [at({ hgab_id: "A" }), at({ hgab_id: "A", flag: "scicom-zero-population" }), at({ hgab_id: "A" }), at({ hgab_id: "C" }), at({})] });
+  assert.equal(JSON.stringify(ix), before, "the given index is left as it is");
+  assert.deepEqual(R.flags.slice(1).map((f) => [f.code, f.n, f.family, f.source]), SCICOM_FLAGS.map((f) => [f.code, { "scicom-duplicate": 2, "scicom-zero-population": 1 }[f.code as string] ?? 0, "scicom", "scicom"]));
+  const idx = (code: string) => R.flags.findIndex((f) => f.code === code);
+  assert.deepEqual(R.rows.map((x) => x[7]), [[0, idx("scicom-duplicate"), idx("scicom-zero-population")], [], [idx("scicom-duplicate")]]);
+  assert.equal(R.rows[1], ix.rows[1], "rows without SCICOM entries are the same objects");
+  assert.equal(withScicom(R, { entries: [at({ hgab_id: "B" })] }), R, "never added twice");
 });

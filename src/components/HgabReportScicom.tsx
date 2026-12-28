@@ -2,21 +2,20 @@
  * The team report's SCICOM page (Jason, 2026-12-28: "These are some feedback/flags by the scientific community, can we
  * factor these in if you can find them? Then have a separate label 'Flagged by SCICOM'"): SCICOM's entries by reason,
  * the House bill lines they reach, the entries the House bill doesn't have, the ties settled by hand, and where the
- * workbook names another line than ours.
+ * workbook names another line than ours. Shown in this report only (Jason, 2026-12-28: "Only display it in the review
+ * report"): scicom.json comes from the report's shell (useReport().scicom), never the public reviewer.
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { pesoShort, REVIEW_ROOT, SCICOM_LABEL } from '../lib/hgab-review';
-import { SCICOM_HOW_LABEL, SCICOM_SOURCE, type ScicomIndexEntry } from '../lib/hgab-scicom';
+import { pesoShort } from '../lib/hgab-review';
+import { SCICOM_HOW_LABEL, SCICOM_LABEL, SCICOM_SOURCE, type ScicomIndexEntry } from '../lib/hgab-scicom';
 import { flagPath, inBicam, n, projectPath } from '../lib/hgab-review-report';
-import { useScicom } from '../lib/hgab-report-scicom';
 import { longDate } from '../lib/page-changes';
 import { useReport } from '../lib/hgab-report-data';
 import { PageHead } from './HgabReportParts';
 
 export function ScicomPage() {
-  const { byId } = useReport();
-  const { s, error } = useScicom();
+  const { byId, scicom: { s, error } } = useReport();
   const [showAll, setShowAll] = useState(false);
   const who = (h: string | null) => {
     if (!h) return <span className="rr-muted">—</span>;
@@ -43,7 +42,7 @@ export function ScicomPage() {
         <p>
           On {longDate(SCICOM_SOURCE.received)} SCICOM sent us its list of flagged DPWH projects, each with its reason. We tied each entry to a House bill line ourselves: by DPWH’s
           proposal code, the title without its program heading, the amount and the stations, or by hand. The lines tied carry the reason as a red flag, under “{SCICOM_LABEL}”,
-          and the reviewer shows the label on them.
+          on this report’s pages only: the public project reviewer and the dataset don’t show them.
         </p>
       </PageHead>
       {error && <p className="rr-error">{error}</p>}
@@ -71,7 +70,7 @@ export function ScicomPage() {
                   <tr className="rr-total">
                     <th scope="row">All</th>
                     <td className="num">{n(s.totals.entries)}</td><td className="num">{pesoShort(s.entries.reduce((t, x) => t + x.amount, 0))}</td><td className="num">{n(s.totals.tied)}</td>
-                    <td className="num"><a href={`${REVIEW_ROOT}?s=scicom:yes`}>{n(s.totals.rows)}</a></td><td className="num">{pesoShort(s.totals.php)}</td><td className="num">{n(groups.bicam)}</td>
+                    <td className="num">{n(s.totals.rows)}</td><td className="num">{pesoShort(s.totals.php)}</td><td className="num">{n(groups.bicam)}</td>
                   </tr>
                 </tbody>
               </table>
