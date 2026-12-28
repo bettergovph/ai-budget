@@ -150,14 +150,21 @@ function ListRow({ name, whole, o, origins, max, unit, total }: {
 }) {
   const all = fundedAll(o, origins.length === 1 ? origins[0] : null);
   const c = whole.count;
+  // The amount, then the count under it, as in the whole list's columns.
+  const cell = (f: Tally, label: string, key?: string) => (f.n
+    ? <td key={key} className="num" data-label={label} title={full(f.bicam)}>{amt(f.bicam)}<small className="bci-cell-amt">{unit(f.n)}</small></td>
+    : <td key={key} className="num" data-label={label}><span className="bci-none">—</span></td>);
   return (
     <tr className={total ? 'is-total' : undefined}>
       <td className="name">{name}</td>
-      <td className="num bci-whole" data-label="NEP" title={full(whole.nep)}>{amt(whole.nep)}{c && <small className="bci-cell-amt">{unit(c.nep)}</small>}</td>
-      <td className="num bci-whole" data-label="Bicam report" title={full(whole.bicam)}>{amt(whole.bicam)}{c && <small className="bci-cell-amt">{unit(c.bicam)}</small>}</td>
-      <td className="num bci-whole-end" data-label="Change from the NEP"><SignedChange v={whole.bicam - whole.nep} base={whole.nep} /></td>
-      {origins.map((k) => { const f = funded(o[k]); return <Num key={k} n={f.n} v={f.bicam} label={ORIGIN_LABEL[k]} />; })}
-      {origins.length > 1 && <Num n={all.n} v={all.bicam} label="All insertions" />}
+      <td className="num bci-whole" data-label="NEP" title={full(whole.nep)}>{amt(whole.nep)}<small className="bci-cell-amt">{unit(c.nep)}</small></td>
+      <td className="num bci-whole" data-label="Bicam report" title={full(whole.bicam)}>{amt(whole.bicam)}<small className="bci-cell-amt">{unit(c.bicam)}</small></td>
+      <td className="num bci-whole-end" data-label="Change from the NEP">
+        <SignedChange v={whole.bicam - whole.nep} base={whole.nep} />
+        <small className="bci-cell-amt">{unit(whole.changed)} changed</small>
+      </td>
+      {origins.map((k) => cell(funded(o[k]), ORIGIN_LABEL[k], k))}
+      {origins.length > 1 && cell(all, 'All insertions')}
       <td className="bci-bar-td">{max != null && <StackBar parts={Object.fromEntries(origins.map((k) => [k, funded(o[k]).bicam]))} max={max} />}</td>
       <td className="num" data-label="Share of the list in the report">{all.bicam ? pct(all.bicam, whole.bicam) : '—'}</td>
     </tr>
@@ -175,6 +182,7 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
   const lf = fundedAll(d.lists, null);
   const nepOwn = lw.bicam - lf.bicam - lw.nep;
   const projects = (n: number) => `${count(n)} ${n === 1 ? 'project' : 'projects'}`;
+  const items = (n: number) => `${count(n)} ${n === 1 ? 'item' : 'items'}`;
   const shown = useMemo(() => rows.filter((r) => inReport(r) && (!from || r.from === from)), [rows, from]);
   const senateRemoved = useMemo(() => rows.filter((r) => r.from === 'house' && r.senate <= 0).length, [rows]);
   const largest = useMemo(() => shown.slice().sort((a, b) => b.bicam - a.bicam).slice(0, 15), [shown]);
@@ -263,7 +271,7 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
                   {from ? <>Insertions first in {FIRST_IN[from]}, in the report</> : <>Insertions in the report, first in</>}
                 </th>
                 <th scope="col" rowSpan={2}><span className="visually-hidden">Bar</span></th>
-                <th scope="col" rowSpan={2} className="num">Share of the list in the report</th>
+                <th scope="col" rowSpan={2} className="num bci-th-share">Share of the list in the report</th>
               </tr>
               <tr>
                 <th scope="col" className="num">NEP</th>
@@ -280,15 +288,16 @@ function Overview({ d, rows, from, go }: { d: Data; rows: Row[]; from: Insertion
               ))}
               <ListRow total name="The four project lists" whole={d.whole.lists} o={d.lists} origins={origins} unit={projects} />
               <ListRow name={<button type="button" className="bci-linkbtn" onClick={() => go('other')}>{LIST_NAME.other}</button>}
-                whole={other.whole} o={other.origins} origins={origins} max={max} unit={projects} />
-              <ListRow total name="All: the programmed budget" whole={d.whole.all} o={d.all} origins={origins} unit={projects} />
+                whole={other.whole} o={other.origins} origins={origins} max={max} unit={(n) => things('other', n)} />
+              <ListRow total name="All: the programmed budget" whole={d.whole.all} o={d.all} origins={origins} unit={items} />
             </tbody>
           </table>
         </div>
         <p className="bci-table-note">
-          The whole list: its budget, and its projects with an amount, in each version. Other budget lines are the rest of the
-          programmed budget, {B(d.whole.all.nep)} in the NEP and {B(d.whole.all.bicam)} in the bicam report; they are lines, so they
-          aren’t counted. Unprogrammed appropriations aren’t in this table.
+          The whole list: its budget, and its projects with an amount, in each version. Changed: projects whose amount in the
+          bicam report isn’t the NEP’s (added, removed, raised or cut). Other budget lines are the rest of the programmed
+          budget, {B(d.whole.all.nep)} in the NEP and {B(d.whole.all.bicam)} in the bicam report, counted by printed line; the
+          last row’s items are projects and lines. Unprogrammed appropriations aren’t in this table.
         </p>
       </section>
 

@@ -1018,18 +1018,27 @@ budget, its projects with an amount, the change), then the insertions the report
 then their share of the list in the report. `insertions.json` `tabs[].whole` and `whole.{lists,all}` (build_insertions.py):
 each list's `summary.json` amounts and its projects with an amount in each version (checked against report.json's
 `programs.<key>.count`); the other lines' is the rest of the programmed budget, ₱4,494,082,001,000 in all four versions
-(report.json `totals.programmed`), and `count` is null (lines, not projects). Unprogrammed appropriations stay out, as
-everywhere on the page.
+(report.json `totals.programmed`). Unprogrammed appropriations stay out, as everywhere on the page.
 
-| List | NEP | Bicam report | Change | Insertions in the report | Share |
+Then the same day (Jason: "In the insertions in the report columns. You have the count above the number. Can we make it
+consistent", "In the change column, let's add the number of projects/line-items changed"): every cell of the table gives
+the amount, then the count under it, and Change gives the projects (lines) whose amount in the report isn't the NEP's:
+added, removed, raised or cut (`whole.changed`; DPWH 9,601 = 7,562 added, 1,540 removed, 239 raised, 260 cut). The other
+lines are counted by printed line (a department tree's `x`): outside DPWH's project section (`pj: 1`), leaving out the 24
+lines that carry the other lists' projects (`x.pj`: NIA 7, farm-to-market roads 16, HFEP 1), unprogrammed appropriations
+and the 26 bookkeeping rows (`r:`, `u:`). The counted lines, what those 24 lines have beyond their projects (NIA's lines are
+₱12.19B over its projects in the NEP) and the bookkeeping rows make up the other lines' budget to the peso in all four
+versions; the build checks it. The All row's items are projects and lines.
+
+| List | NEP | Bicam report | Change (changed) | Insertions in the report | Share |
 |---|---|---|---|---|---|
-| DPWH | ₱572.92B, 11,420 | ₱609.08B, 17,442 | +₱36.15B | 7,562, ₱234.36B | 38.5% |
-| Farm-to-market roads | ₱16.00B, 704 | ₱17.44B, 892 | +₱1.44B | 377, ₱7.17B | 41.1% |
-| NIA | ₱17.60B, 791 | ₱18.84B, 842 | +₱1.24B | 240, ₱8.22B | 43.7% |
-| HFEP | ₱14.47B, 545 | ₱18.03B, 780 | +₱3.56B | 412, ₱10.36B | 57.5% |
-| The four lists | ₱620.99B, 13,460 | ₱663.39B, 19,956 | +₱42.40B | 8,591, ₱260.11B | 39.2% |
-| Other lines | ₱3,873.09B | ₱3,830.69B | −₱42.40B | 1,063, ₱83.87B | 2.2% |
-| All (programmed) | ₱4,494.08B | ₱4,494.08B | 0 | 9,654, ₱343.98B | 7.7% |
+| DPWH | ₱572.92B, 11,420 | ₱609.08B, 17,442 | +₱36.15B (9,601) | 7,562, ₱234.36B | 38.5% |
+| Farm-to-market roads | ₱16.00B, 704 | ₱17.44B, 892 | +₱1.44B (580) | 377, ₱7.17B | 41.1% |
+| NIA | ₱17.60B, 791 | ₱18.84B, 842 | +₱1.24B (437) | 240, ₱8.22B | 43.7% |
+| HFEP | ₱14.47B, 545 | ₱18.03B, 780 | +₱3.56B (696) | 412, ₱10.36B | 57.5% |
+| The four lists | ₱620.99B, 13,460 | ₱663.39B, 19,956 | +₱42.40B (11,314) | 8,591, ₱260.11B | 39.2% |
+| Other lines | ₱3,873.09B, 47,535 lines | ₱3,830.69B, 48,337 | −₱42.40B (2,162) | 1,063, ₱83.87B | 2.2% |
+| All (programmed) | ₱4,494.08B, 60,995 | ₱4,494.08B, 68,293 | 0 (13,476) | 9,654, ₱343.98B | 7.7% |
 
 The section's lede reads the four lists against the NEP: a list in the report is its insertions plus the NEP's own
 projects, so the NEP's projects get ₱217.71B less than the NEP gave them (₱663.39B − ₱260.11B − ₱620.99B; DPWH

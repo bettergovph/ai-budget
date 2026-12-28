@@ -51,11 +51,13 @@ export interface OriginTally extends Record<InsertionStatus, StatusTally> {
 }
 export type OriginTallies = Record<InsertionOrigin, OriginTally>;
 /** A list's whole budget in each version, the NEP the baseline (Jason, 2026-12-28: "add the NEP values as it's our baseline
- *  of comparison on how things moved"); `count`, its projects with an amount in each version, is null for budget lines. The
- *  other lines' is the rest of the programmed budget, which is the same in all four versions. */
+ *  of comparison on how things moved"). The other lines' is the rest of the programmed budget, which is the same in all four
+ *  versions. `count`: its projects (the other lines: printed lines) with an amount in each version; `changed`: those whose
+ *  amount in the report isn't the NEP's (added, removed, raised or cut). */
 export interface Whole {
   nep: number; house: number; senate: number; bicam: number;
-  count: { nep: number; house: number; senate: number; bicam: number } | null;
+  count: { nep: number; house: number; senate: number; bicam: number };
+  changed: number;
 }
 export interface InsertionTabSummary {
   key: InsertionTab;

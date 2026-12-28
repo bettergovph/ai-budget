@@ -1012,9 +1012,9 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
 <h3>28 December 2026</h3>
 <ul>
   <li><b>Bicam insertions against the NEP</b>: the <a href="${SITE}/bicam/2027/insertions">Insertions</a> page's "By list"
-      table now starts with each list's whole budget and projects in the NEP, the baseline, and in the bicam report, then
-      the insertions the report funds. The DPWH list is ₱572.92B (11,420 projects) in the NEP and ₱609.08B (17,442) in the
-      report; ₱234.36B of it goes to insertions. Across the four project lists, the projects the NEP had get ₱217.71B less
+      table now starts with each list's whole budget and projects in the NEP, the baseline, and in the bicam report, and how
+      many projects changed, then the insertions the report funds. The DPWH list is ₱572.92B (11,420 projects) in the NEP
+      and ₱609.08B (17,442) in the report; 9,601 projects changed, and ₱234.36B of the list goes to insertions. Across the four project lists, the projects the NEP had get ₱217.71B less
       than the NEP gave them. The other budget lines are the rest of the programmed budget, ₱4,494.08B in the NEP and in the
       report. <code>insertions.json</code> adds <code>tabs[].whole</code> and <code>whole</code>.</li>
   <li><b>Project counts on the bicam overview</b>: "From the NEP to the bicam report" on the
