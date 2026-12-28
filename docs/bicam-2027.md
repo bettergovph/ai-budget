@@ -937,7 +937,7 @@ heading's projects add up to its printed total, whole projects included. `build_
 Foreign-Assisted Projects; Local Program and National Building Program as Locally-Funded Projects). `build_report.py`'s
 `dpwh.programs` (the hidden exec report) uses the same. The NEP, House and Senate columns move with their projects:
 Foreign-Assisted Projects reads NEP ₱117.7B, House ₱44.7B, Senate ₱70.9B, bicam ₱15.65B, as on the Foreign-assisted page.
-`pap` (activity) and the department files' headings are unchanged. verify_bicam.py's `dpwh-programs` rows now count:
+`pap` (activity) stays the House/Senate one; the department file's headings followed since 2026-12-28 (below, "DPWH department page under the report's headings"). verify_bicam.py's `dpwh-programs` rows now count:
 1,000 of 1,000 checks pass. Backup: `/data/bicam-report-2027/backup/bicam-data-before-programs-20261224/`.
 
 ## Insertions (2026-12-27)
@@ -1097,3 +1097,52 @@ Occidental 2nd +₱150M, Capiz 2nd +₱30M, Iloilo 1st −₱30M, Bulacan 3rd �
 report-insertions.json were rebuilt (`build_report.py`, which folds the relinks; new items 633 → 617, DPWH 475 → 459;
 before the relinks it reproduced the published file exactly). Built in run.sh's order except `build_report.py` after
 `build_programs.py`. Checks: add_final 43 departments equal; verify_bicam 1,000/1,000; page links 67,955/67,955.
+
+### DPWH department page under the report's headings (2026-12-28)
+
+Jason, with a Volume I-B screenshot: "can you verify if the Multi-Purpose Buildings/Facilities to support Social
+Services because it's showing us 83,546,744,000 on our end". The report prints ₱98,714,674,000 (Volume I-B p. 201,
+Volume I-C p. 702; National Capital Region ₱44,230,055,000, of which Central Office ₱41,329,455,000), and our DPWH
+projects add up to exactly that when grouped where the report prints them. The department page (`/bicam/2027/d/department-of-public-works-and-highways`,
+also `/bicam/2027/annex/dpwh`) grouped them by the House/Senate headings instead: a second, all-capitals "CONVERGENCE AND
+SPECIAL SUPPORT PROGRAM" heading held ₱14,757,930,000 of MPB (₱98.30B together), and the report prints 17 projects of
+other House activities under MPB (₱538M; Taguig JLO ₱300M "Buildings and Other Structures", Wawandue, Subic ₱100M water
+supply) and 6 of ours elsewhere (₱128M; the Gatchalian detention basin ₱78M). Network Development read ₱113.75B, the
+report ₱100.98B (#172 fixed the DPWH list's `program`, not this page).
+
+Jason: "yeah make the fix upload and send PR". Now:
+
+- `scripts/bicam/report-2027/headings.py` (a generator, reads `/data/bicam-report-2027/work/dpwh/enrolled-projects.csv`,
+  the parsed Volume I-C: 17,446 printed rows with program, activity, region, office, Central Office sub-region, amount,
+  page) matches each printed line of each DPWH project with a bicam budget (`dpwh_sections.printed_parts`) to its row:
+  same page and amount, then the closest title (difflib), each row once; it stops if a line or a row is left. Writes
+  `scripts/bicam/report-headings-2027.json`: `paths` ([program, sub-program, activity, region, office, sub-region], in
+  the report's order) and `items` (id → path index, or [[index, pesos], …] for a project printed as several lines). The
+  activity is the printed name without its description ("This/These …"). Foreign-Assisted Projects: (program, activity
+  = the inner program, National Capital Region, Central Office). `REGION_FIX`: Olutanga's ₱35M circumferential road
+  (Zamboanga Sibugay 1st DEO), which Volume I-C p. 241 prints under Region XI and Volume I-B under Region IX, follows
+  Volume I-B. Last run: 17,446 rows → 17,442 projects (3 printed as several lines) under 1,856 headings.
+- `scripts/bicam/regroup_dpwh.py` (run.sh, right after `build_programs.py`, so the DPWH list keeps the House/Senate
+  `pap`, region and office) rebuilds the department file's DPWH section, "PROGRAMS AND PROJECTS (as the bicam report
+  prints them, Volume I-C)": program → activity → region → office (→ Central Office's sub-region), in the report's order.
+  A project the report doesn't print (b = 0: cut, left out, NEP-only) goes under its program (`dpwh_sections.fallback`),
+  the report's activity when its name matches (BIP prefix and ordinals normalised), and its House/Senate region and
+  office (Central Office under National Capital Region; the report's spelling of the office under the same activity and
+  region, since it spells some three ways: "Las Piñas Muntinlupa", "Las Piñas-Muntinlupa", "Las-Piñas Muntinlupa"). The
+  matrix's "not yet itemized" rows sit under their program. Checks (the build stops otherwise): every project placed
+  once, a split project's parts add up to its bicam amount, the section's NEP/House/Senate/bicam totals unchanged, no
+  heading twice under one heading however it is spelled, each program equal to Volume I-C's printed total and to
+  `dpwh_sections.place()` for every project, and every activity (38), region (415) and office (1,442) equal to Volume
+  I-B's DPWH Operations table (pp. 133–212, read from its PDF; it combines Water Supply/Septage/Rainwater and
+  PWD/Elderlies/Gender, prints some offices its own way — "Cavite District Engineering Office" for Cavite 1st,
+  "Misamis Occidental District" for 1st, "Third District District", "Region XII - Caraga" for Region XIII — paired by
+  name, then by a unique equal total). Then `overview.json`'s byte count.
+- Result: Asset Preservation ₱84,099,512,000; Network Development ₱100,980,889,000; Bridge ₱37,001,329,000; Flood
+  Management ₱87,849,783,000; Convergence and Special Support ₱275,406,885,000 (MPB ₱98,714,674,000); Locally-Funded
+  Projects ₱8,090,749,000; Foreign-Assisted Projects ₱15,649,011,000. Activities the report doesn't print stay as
+  their own rows with no bicam budget (Bridge: Replacement of Bridges (Temporary to Permanent), NEP ₱200M; Locally-Funded:
+  Buildings and Other Structures, House ₱2.91B).
+- Unchanged: every project's amounts, labels and links; the DPWH list, districts, leaderboards, insertions, report.json
+  (the rebuild differs from the live files only in timestamps, except the department file and overview.json's byte
+  count); verify_bicam 1,000/1,000; page links 67,955/67,955. "Changes to this page" on the department view
+  (`PAGE_CHANGES` in `BicamApp.tsx`), What's new 2026-12-28. Backup: `/tmp/senate-fix/bicam-prev4`.
