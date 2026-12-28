@@ -5,7 +5,7 @@
  *   npm run build:indicators       # areas and regions (data/indicators/)
  *   npm run build:mpb-population   # this script
  *
- * Every MPB line in mpb-years/lines.json is tallied by region, by area (province with its HUCs, or a Metro Manila
+ * Every MPB line in mpb-years/lines.json (and the lines only the bicam report has, from mpb-years/bicam.json) is tallied by region, by area (province with its HUCs, or a Metro Manila
  * district) and by city or municipality, for each budget, the FY2020–2026 GAA combined and all years. Every place
  * carries its 2015, 2020 and 2024 census counts, so the page can measure each budget against its own year's
  * population (popInYear). Contract: src/lib/mpb-population.ts. Checks: every budget's region tally + unplaced = its
@@ -14,10 +14,10 @@
  */
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 // @ts-expect-error: plain JS module shared with the stats pipeline
 import { clean, key, mapGeography, unitOf } from './stats-psa/geo.mjs';
-import { ALL_HOUSE_KEY, ALL_NEP_KEY, ALL_SENATE_KEY, COMBINED_KEY, SENATE_KEY, MPB_POPULATION_CSV_PATH, peopleIn, type Census, type MpbPopBudget, type MpbPopTown, type MpbPopulationFile, type PopLevel, type Tally } from '../src/lib/mpb-population';
+import { ALL_BICAM_KEY, ALL_HOUSE_KEY, ALL_NEP_KEY, ALL_SENATE_KEY, BICAM_KEY, COMBINED_KEY, SENATE_KEY, MPB_POPULATION_CSV_PATH, peopleIn, type Census, type MpbPopBudget, type MpbPopTown, type MpbPopulationFile, type PopLevel, type Tally } from '../src/lib/mpb-population';
 import { REGION_NAMES, REGION_ORDER, type RegionBudgetFile } from '../src/lib/budget-regions';
 import { STATISTICS_SITE, type IndicatorsFile } from '../src/lib/indicators';
 
@@ -37,6 +37,16 @@ const summary = read<{ budgets: { key: string; lines: number; php: number }[] }>
 // The Senate committee report on the 2027 House bill lines (npm run build:mpb-senate): id → its amount, when it keeps the line.
 const senateFile = read<{ rows: [string, number, number, number | null][]; totals: { senate: { lines: number; php: number } } }>('hgab/2027/mpb-years/senate.json');
 const senateOf = new Map(senateFile.rows.filter((x) => x[1] > 0).map((x) => [x[0], x[1]]));
+// The bicam report (npm run build:infra-bicam), when built: id → its amount for the map's 2027 lines it funds, and the
+// lines only it has (`extra`, in lines.json's shape and dictionaries) with their amounts (`extra_rows`[k][0]).
+type BicamFile = {
+  rows: [string, number, number, number | null, number | null][];
+  extra: { regions: string[]; districts: unknown[]; places: Lines['places']; cols: string[]; rows: unknown[][] };
+  extra_rows: [number, number, number, number | null, number | null][];
+  totals: { bicam: { lines: number; php: number }; extra: { lines: number; php: number } };
+};
+const bicamFile = existsSync(`${DATA}/hgab/2027/mpb-years/bicam.json`) ? read<BicamFile>('hgab/2027/mpb-years/bicam.json') : null;
+const bicamOf = new Map((bicamFile?.rows ?? []).filter((x) => x[1] > 0).map((x) => [x[0], x[1]]));
 type Raw = { id: string; title: string; source: string; sourceUpdated: string; retrieved: string; values: Record<string, { code: string; label: string }[]>; rows: { codes: string[]; labels: string[]; value: number }[] };
 const T = read<Raw>('stats-psa/raw/census2024_towns.json');
 const T15 = read<Raw>('stats-psa/raw/census2024_towns_2015.json'), T20 = read<Raw>('stats-psa/raw/census2024_towns_2020.json');
@@ -160,7 +170,9 @@ const BUDGET_LABEL = (k: string) => (k === COMBINED_KEY ? 'FY2020–2026 GAA, se
   : k === ALL_NEP_KEY ? 'All years: FY2015–2026 GAA and the 2027 NEP'
   : k === ALL_HOUSE_KEY ? 'All years: FY2015–2026 GAA and the 2027 House bill'
   : k === ALL_SENATE_KEY ? 'All years: FY2015–2026 GAA and the 2027 Senate committee report'
+  : k === ALL_BICAM_KEY ? 'All years: FY2015–2026 GAA and the 2027 bicam report'
   : k === SENATE_KEY ? '2027 Senate committee report'
+  : k === BICAM_KEY ? '2027 bicam report'
   : k.startsWith('gaa-') ? `FY${k.slice(4)} GAA` : k === 'nep-2027' ? '2027 NEP' : '2027 House bill');
 const tally = (bk: string, level: PopLevel, unit: string | null, php: number) => {
   const b = budgets.get(bk)!;
@@ -170,29 +182,24 @@ const tally = (bk: string, level: PopLevel, unit: string | null, php: number) =>
   b.placed[level][0]++; b.placed[level][1] += php;
 };
 const yearsOf = (k: string) => (k === COMBINED_KEY ? [2020, 2021, 2022, 2023, 2024, 2025, 2026]
-  : k === ALL_NEP_KEY || k === ALL_HOUSE_KEY || k === ALL_SENATE_KEY ? Array.from({ length: 13 }, (_, i) => 2015 + i)
-  : k === SENATE_KEY ? [2027]
+  : k === ALL_NEP_KEY || k === ALL_HOUSE_KEY || k === ALL_SENATE_KEY || k === ALL_BICAM_KEY ? Array.from({ length: 13 }, (_, i) => 2015 + i)
+  : k === SENATE_KEY || k === BICAM_KEY ? [2027]
   : [L.budgets.find((b) => b.key === k)!.fy]);
-for (const k of [...L.budgets.map((b) => b.key), SENATE_KEY, COMBINED_KEY, ALL_NEP_KEY, ALL_HOUSE_KEY, ALL_SENATE_KEY]) {
+const BICAM_KEYS = bicamFile ? [BICAM_KEY, ALL_BICAM_KEY] : [];
+for (const k of [...L.budgets.map((b) => b.key), SENATE_KEY, ...BICAM_KEYS.slice(0, 1), COMBINED_KEY, ALL_NEP_KEY, ALL_HOUSE_KEY, ALL_SENATE_KEY, ...BICAM_KEYS.slice(1)]) {
   budgets.set(k, { key: k, label: BUDGET_LABEL(k), years: yearsOf(k), lines: 0, php: 0, placed: { region: [0, 0], area: [0, 0], town: [0, 0] } });
   by[k] = emptyBy();
 }
-for (const r of L.rows) {
-  const fy = r[c.fy] as number;
-  const amounts: [string, number | null][] = fy <= 2026
-    ? [[`gaa-${fy}`, r[c.gaa_php] as number | null]]
-    : [['nep-2027', r[c.nep_php] as number | null], ['house-2027', r[c.house_php] as number | null], [SENATE_KEY, senateOf.get(r[c.id] as string) ?? null]];
-  if (fy >= 2020 && fy <= 2026) amounts.push([COMBINED_KEY, r[c.gaa_php] as number | null]);
-  if (fy <= 2026) amounts.push([ALL_NEP_KEY, r[c.gaa_php] as number | null], [ALL_HOUSE_KEY, r[c.gaa_php] as number | null], [ALL_SENATE_KEY, r[c.gaa_php] as number | null]);
-  else amounts.push([ALL_NEP_KEY, r[c.nep_php] as number | null], [ALL_HOUSE_KEY, r[c.house_php] as number | null], [ALL_SENATE_KEY, senateOf.get(r[c.id] as string) ?? null]);
-  const place = r[c.place] == null ? null : L.places[r[c.place] as number];
+/** Count one line's amounts where it is placed (`places` and `regions`: lines.json's, or the bicam sidecar's extra lines'). */
+function count(r: unknown[], places: Lines['places'], regions: string[], amounts: [string, number | null][]) {
+  const place = r[c.place] == null ? null : places[r[c.place] as number];
   let town: string | null = null, area: string | null = null;
   if (place && place[1] <= 3) { town = townCodeOf(place[0]); area = town ? townByCode.get(town)!.area : null; }
   if (!area && place && place[1] === 4) area = provinceAreaOf(place[0]);
   if (!area && place && place[1] === 5) area = areaOfDistricts(place[6]);
   // The region the documents give (index -1 = none), else the region of the place.
   const ri = r[c.region] as number | null;
-  const region = ri != null && ri >= 0 ? L.regions[ri] : area ? areaById.get(area)!.region : null;
+  const region = ri != null && ri >= 0 ? regions[ri] : area ? areaById.get(area)!.region : null;
   for (const [bk, php] of amounts) {
     if (php == null) continue;
     const b = budgets.get(bk)!;
@@ -201,6 +208,32 @@ for (const r of L.rows) {
     tally(bk, 'area', area, php);
     tally(bk, 'town', town, php);
   }
+}
+for (const r of L.rows) {
+  const fy = r[c.fy] as number;
+  const id = r[c.id] as string;
+  const amounts: [string, number | null][] = fy <= 2026
+    ? [[`gaa-${fy}`, r[c.gaa_php] as number | null]]
+    : [['nep-2027', r[c.nep_php] as number | null], ['house-2027', r[c.house_php] as number | null], [SENATE_KEY, senateOf.get(id) ?? null]];
+  if (fy >= 2020 && fy <= 2026) amounts.push([COMBINED_KEY, r[c.gaa_php] as number | null]);
+  if (fy <= 2026) amounts.push([ALL_NEP_KEY, r[c.gaa_php] as number | null], [ALL_HOUSE_KEY, r[c.gaa_php] as number | null], [ALL_SENATE_KEY, r[c.gaa_php] as number | null]);
+  else amounts.push([ALL_NEP_KEY, r[c.nep_php] as number | null], [ALL_HOUSE_KEY, r[c.house_php] as number | null], [ALL_SENATE_KEY, senateOf.get(id) ?? null]);
+  if (bicamFile) {
+    if (fy <= 2026) amounts.push([ALL_BICAM_KEY, r[c.gaa_php] as number | null]);
+    else amounts.push([BICAM_KEY, bicamOf.get(id) ?? null], [ALL_BICAM_KEY, bicamOf.get(id) ?? null]);
+  }
+  count(r, L.places, L.regions, amounts);
+}
+// The lines only the bicam report has: placed by the sidecar the way lines.json places every line (same dictionaries,
+// its own places).
+if (bicamFile) {
+  const x = bicamFile.extra;
+  check(x.cols.join() === L.cols.join() && x.regions.join() === L.regions.join() && JSON.stringify(x.districts) === JSON.stringify(L.districts),
+    'bicam.json extra lines share lines.json\'s columns, regions and districts');
+  x.rows.forEach((r, k) => {
+    const php = bicamFile.extra_rows[k][0] > 0 ? bicamFile.extra_rows[k][0] : null;
+    count(r, x.places, x.regions, [[BICAM_KEY, php], [ALL_BICAM_KEY, php]]);
+  });
 }
 
 // ---- checks against the MPB build's own totals ----
@@ -223,6 +256,13 @@ const sen = budgets.get(SENATE_KEY)!;
 check(sen.lines === senateFile.totals.senate.lines && sen.php === senateFile.totals.senate.php, `${SENATE_KEY}: ${sen.lines} lines ₱${sen.php} = senate.json (${senateFile.totals.senate.lines}, ₱${senateFile.totals.senate.php})`);
 check(budgets.get(ALL_SENATE_KEY)!.php === gaaAll.reduce((a, s) => a + s.php, 0) + sen.php && budgets.get(ALL_SENATE_KEY)!.lines === gaaAll.reduce((a, s) => a + s.lines, 0) + sen.lines, `${ALL_SENATE_KEY} = FY2015–2026 GAA + ${SENATE_KEY}`);
 check(sen.placed.town[1] / sen.php > 0.8 && sen.placed.region[1] / sen.php > 0.88, `${SENATE_KEY}: placed like the House bill (town ${((100 * sen.placed.town[1]) / sen.php).toFixed(1)}%)`);
+// The bicam report: its lines and amount are the sidecar's; all years = FY2015–2026 GAA + it.
+if (bicamFile) {
+  const bc = budgets.get(BICAM_KEY)!, want = bicamFile.totals.bicam;
+  check(bc.lines === want.lines && bc.php === want.php, `${BICAM_KEY}: ${bc.lines} lines ₱${bc.php} = bicam.json (${want.lines}, ₱${want.php})`);
+  check(budgets.get(ALL_BICAM_KEY)!.php === gaaAll.reduce((a, s) => a + s.php, 0) + bc.php && budgets.get(ALL_BICAM_KEY)!.lines === gaaAll.reduce((a, s) => a + s.lines, 0) + bc.lines, `${ALL_BICAM_KEY} = FY2015–2026 GAA + ${BICAM_KEY}`);
+  check(bc.placed.town[1] / bc.php > 0.8 && bc.placed.region[1] / bc.php > 0.88, `${BICAM_KEY}: placed like the House bill (town ${((100 * bc.placed.town[1]) / bc.php).toFixed(1)}%)`);
+}
 for (const t of Object.keys(by['house-2027'].town)) check(townByCode.has(t), `town ${t} is a census town`);
 for (const bk of budgets.keys()) for (const [t, v] of Object.entries(by[bk].town)) {
   const area = townByCode.get(t)!.area;
@@ -241,7 +281,8 @@ if (failures.length) {
 const regions = REGION_ORDER.map((k) => ({ key: k, label: REGION_NAMES[k].label, plain: REGION_NAMES[k].plain, population: rb.regions.find((r) => r.key === k)!.population_2024, census: censusOfRegion.get(k)! }));
 const areas = ind.areas.map((a) => ({ id: a.id, name: a.name, region: a.region, population: popOfArea.get(a.id)!, census: sumCensus(towns.filter((t) => t.area === a.id)), psgc: a.psgc }));
 const order = [...L.budgets.map((b) => b.key)].reverse(); // newest first
-const budgetList = [budgets.get(SENATE_KEY)!, ...order.map((k) => budgets.get(k)!), comb, budgets.get(ALL_NEP_KEY)!, budgets.get(ALL_HOUSE_KEY)!, budgets.get(ALL_SENATE_KEY)!];
+const budgetList = [...(bicamFile ? [budgets.get(BICAM_KEY)!] : []), budgets.get(SENATE_KEY)!, ...order.map((k) => budgets.get(k)!), comb,
+  budgets.get(ALL_NEP_KEY)!, budgets.get(ALL_HOUSE_KEY)!, budgets.get(ALL_SENATE_KEY)!, ...(bicamFile ? [budgets.get(ALL_BICAM_KEY)!] : [])];
 const esc = (v: unknown) => (v == null ? '' : typeof v === 'string' ? `"${v.replace(/"/g, '""')}"` : String(v));
 // One row per budget and place. `people` is the population in the budget's year (the average over its years for the
 // combined and all-years budgets); the three rates are per year: totals ÷ years ÷ people.
@@ -272,7 +313,8 @@ const file: MpbPopulationFile = {
     'Each budget is measured against the population in its own year: PSA’s 2015, 2020 and 2024 censuses (the earlier two restated on today’s boundaries), filled in between them at a steady rate. Budgets after 2024 use the 2024 count; we do not project.',
     'The combined and all-years budgets are a yearly average: their projects and budget divided by the number of years and by the average population over those years.',
     'A province includes its highly urbanized cities; Metro Manila is its four districts, as in the Indicators section.',
-    'The 2027 Senate committee report is the Senate Committee on Finance’s amendments to the House bill; the Senate still votes on it. It counts the House bill lines it keeps, at its amounts, where those lines are placed.',
+    'The 2027 Senate committee report is the Senate Committee on Finance’s amendments to the House bill. It counts the House bill lines it keeps, at its amounts, where those lines are placed.',
+    ...(bicamFile ? [`The 2027 bicam report is the bicameral conference committee report on House Bill 10858, the text both chambers ratified on 23 December 2026; the President signs it into law and may veto items. It counts the lines it funds, at its amounts. The ${bicamFile.totals.extra.lines.toLocaleString('en-US')} lines the House bill doesn’t have (added by the Senate, or new in the report) are placed the same way as every other line.`] : []),
     'Amounts are allocations in the budget documents, not spending; a building funded over several years has a line in each year.',
   ],
 };

@@ -1,6 +1,6 @@
 /**
  * Multi-purpose buildings per person (`/gaa/multi-purpose/per-person`): every MPB line (FY2015 GAA to the
- * 2027 House bill, `mpb-years/lines.json`) set against the population of its region, its province and its city or
+ * 2027 bicam report, `mpb-years/lines.json` and its Senate and bicam sidecars) set against the population of its region, its province and its city or
  * municipality in the budget's own year (PSA's 2015, 2020 and 2024 censuses; see popInYear). Budgets of several
  * years are read as a yearly average.
  *
@@ -18,18 +18,26 @@ export const MPB_POPULATION_CSV_NAME = 'bettergov-multi-purpose-buildings-per-pe
 /** The combined budget: the seven enacted budgets FY2020–2026. */
 export const COMBINED_KEY = 'gaa-2020-2026';
 /**
- * All years: the twelve enacted budgets FY2015–2026 and one 2027 document (the NEP, the House bill or the Senate
- * committee report; never two, which would count 2027 twice). Enacted budgets and a proposal are added together; the
+ * All years: the twelve enacted budgets FY2015–2026 and one 2027 document (the NEP, the House bill, the Senate
+ * committee report or the bicam report; never two, which would count 2027 twice). Enacted budgets and a proposal are added together; the
  * page reads it as a yearly average over thirteen years.
  */
 export const ALL_NEP_KEY = 'all-2015-2027-nep';
 export const ALL_HOUSE_KEY = 'all-2015-2027-house';
 export const ALL_SENATE_KEY = 'all-2015-2027-senate';
+export const ALL_BICAM_KEY = 'all-2015-2027-bicam';
 /**
  * The 2027 Senate committee report (2026-11-23): the House bill lines it keeps, at its amounts (mpb-years/senate.json,
  * npm run build:mpb-senate), placed where the House bill lines are.
  */
 export const SENATE_KEY = 'senate-2027';
+/**
+ * The 2027 bicam report (2026-12-27): the lines it funds, at its amounts (mpb-years/bicam.json, npm run build:infra-bicam),
+ * the House bill's and the NEP's where they are placed, and the lines only it has where the sidecar places them.
+ */
+export const BICAM_KEY = 'bicam-2027';
+/** The all-years budgets, one per 2027 document. */
+export const ALL_KEYS: readonly string[] = [ALL_NEP_KEY, ALL_HOUSE_KEY, ALL_SENATE_KEY, ALL_BICAM_KEY];
 
 export type PopLevel = 'region' | 'area' | 'town';
 

@@ -20,7 +20,7 @@ import { HISTORY_ROOT, HISTORY_TITLE } from '../lib/hgab-history';
 import { MPB_MAP_ROOT } from '../lib/hgab-mpb-years';
 import { MPB_CARD_DISCLAIMER } from '../lib/hgab-disclaimers';
 import {
-  ALL_HOUSE_KEY, ALL_SENATE_KEY, SENATE_KEY, ALL_NEP_KEY, COMBINED_KEY, MPB_POPULATION_CSV_NAME, MPB_POPULATION_PATH, MPB_POPULATION_ROOT,
+  ALL_BICAM_KEY, ALL_KEYS, BICAM_KEY, ALL_SENATE_KEY, SENATE_KEY, ALL_NEP_KEY, COMBINED_KEY, MPB_POPULATION_CSV_NAME, MPB_POPULATION_PATH, MPB_POPULATION_ROOT,
   peopleIn, populationBasis, type MpbPopBudget, type MpbPopulationFile, type PopLevel, type Tally,
 } from '../lib/mpb-population';
 import { INDICATORS_ROOT, areaPath } from '../lib/indicators';
@@ -198,13 +198,14 @@ export default function HgabMpbPopulation() {
   if (err) return <HgabError message={err} />;
   if (!f || !geo) return <HgabLoading what="multi-purpose buildings per person" />;
 
-  const budget = f.budgets.find((b) => b.key === params.get('budget'))?.key ?? 'house-2027';
+  // The 2027 bicam report first, the newest stage (Jason, 2026-12-28: "it should default to the bicam now"), else the House bill.
+  const budget = f.budgets.find((b) => b.key === params.get('budget'))?.key ?? (f.budgets.some((b) => b.key === BICAM_KEY) ? BICAM_KEY : 'house-2027');
   const level = (LEVELS.find((l) => l.key === params.get('level'))?.key ?? 'region') as PopLevel;
   const measure: Measure = params.get('measure') === 'count' || params.get('measure') === 'lines' ? 'count' : 'php';
   const q = params.get('q') ?? '';
   const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
   const b = f.budgets.find((x) => x.key === budget)!;
-  const allYears = budget === ALL_NEP_KEY || budget === ALL_HOUSE_KEY || budget === ALL_SENATE_KEY;
+  const allYears = ALL_KEYS.includes(budget);
   const senate = budget === SENATE_KEY || budget === ALL_SENATE_KEY;
   const yrs = b.years.length;
   const units = unitsOf(f, b, level);
@@ -253,8 +254,8 @@ export default function HgabMpbPopulation() {
         </div>
         {allYears && (
           <p className="bpr-warn">
-            All years adds the twelve enacted budgets (FY2015–2026) and the {budget === ALL_NEP_KEY ? '2027 NEP' : budget === ALL_SENATE_KEY ? '2027 Senate committee report' : '2027 House bill'}, a proposal that is
-            not yet law, and shows them as a yearly average: the projects and budget of the thirteen years, divided by thirteen
+            All years adds the twelve enacted budgets (FY2015–2026) and the {budget === ALL_NEP_KEY ? '2027 NEP' : budget === ALL_SENATE_KEY ? '2027 Senate committee report' : budget === ALL_BICAM_KEY ? '2027 bicam report' : '2027 House bill'},{' '}
+            {budget === ALL_BICAM_KEY ? 'which both chambers ratified but is not yet signed into law,' : 'a proposal that is not yet law,'} and shows them as a yearly average: the projects and budget of the thirteen years, divided by thirteen
             and by the average population over those years. A building funded over several years is a project in each of
             those years.
           </p>
@@ -307,7 +308,7 @@ export default function HgabMpbPopulation() {
         </section>
         <DisclaimerNotice mpb />
       </main>
-      <SiteFooter source="SOURCES: GAA FY2015–2026, FY2027 NEP, HOUSE BILL 10858 AND THE SENATE COMMITTEE REPORT ON IT (MULTI-PURPOSE BUILDING LINES); PSA 2015, 2020 AND 2024 CENSUSES OF POPULATION" />
+      <SiteFooter source="SOURCES: GAA FY2015–2026, FY2027 NEP, HOUSE BILL 10858, THE SENATE COMMITTEE REPORT AND THE BICAMERAL CONFERENCE COMMITTEE REPORT ON IT (MULTI-PURPOSE BUILDING LINES); PSA 2015, 2020 AND 2024 CENSUSES OF POPULATION" />
     </>
   );
 }

@@ -4,8 +4,9 @@
  * map and in a list. Jason (2026-11-07): "We need a roads page to browse the road projects", then "We need to support
  * multi year". Its leaderboards: GaaRoadsBoards (`/gaa/roads/leaderboards`).
  *
- * Any set of years, as the multi-purpose map picks them (its year bars): 2027 at one stage, the NEP or the House bill,
- * never both added. Each year's file loads when it is picked.
+ * Any set of years, as the multi-purpose map picks them (its year bars): 2027 at one stage, the NEP, the House bill or the
+ * bicam report (Jason, 2026-12-28: the infrastructure pages with the bicam data), never two added. Each year's file
+ * loads when it is picked. The bicam's file and figures come from npm run build:infra-bicam (bicam.json).
  *
  * Data: `roads/` (npm run build:gaa-roads, npm run draw:gaa-roads; contract in src/lib/gaa-roads.ts; docs/gaa-roads.md).
  * Every figure in the copy is computed from it. The URL holds the years, the 2027 stage, the filters and the sort.
@@ -22,11 +23,15 @@ import { loadRoadsBudget, loadRoadsSummary, REGION_LABELS, REGION_ORDER, type Re
 import { dataUrl } from '../lib/data-url';
 import { billions, bn, count, fullPeso } from '../lib/hgab-history-view';
 import { asOfText } from '../lib/hgab-leaderboard';
+import { MOVE_LABEL, MOVE_TITLE } from '../lib/bicam';
+import { BICAM_ORIGIN_LABEL } from '../lib/hgab-mpb-years';
+import { PROGRAM_DEPT, bicamItemPath } from '../lib/bicam-programs';
 import { DPWH_LINK_NOTE, MATCH_NOTE } from '../lib/hgab-contractors';
 import {
-  FLAG_TEXT, LEVEL_TEXT, PART_SHORT, ROADS_BOARDS_ROOT, ROADS_CSV_NAME, ROADS_TITLE, ROADS_YEARS, budgetLabel, filterRoads, lengthText,
-  roadSource, roadsBudgetKey, roadsCsvPath, sortRoads, stationText, type RoadFilters, type RoadLine, type RoadPart,
-  type RoadSort, type RoadsBudget, type RoadsDrawSummary, type RoadsSummary, type Stage2027,
+  FLAG_TEXT, LEVEL_TEXT, PART_SHORT, ROADS_BICAM_CSV_NAME, ROADS_BOARDS_ROOT, ROADS_CSV_NAME, ROADS_TITLE, ROADS_YEARS, budgetLabel,
+  filterRoads, lengthText, roadSource, roadsBicamCsvPath, roadsBudgetKey, roadsCsvPath, sortRoads, stationText, type RoadFilters,
+  type RoadLine, type RoadPart, type RoadSort, type RoadsBicamFile, type RoadsBudget, type RoadsDrawSummary, type RoadsSummary,
+  type Stage2027,
 } from '../lib/gaa-roads';
 import '../nep2027.css';
 import '../hgab-history.css';
@@ -54,19 +59,22 @@ const DRAWN_HOW = {
 } as const;
 const GAA_YEARS = ROADS_YEARS.filter((y) => y < 2027);
 const PARTS: RoadPart[] = ['national', 'drainage', 'bridges', 'access', 'road_fund', 'bip', 'sipag', 'local', 'ppp', 'former'];
-const yearLabel = (fy: number, stage: Stage2027) => (fy < 2027 ? String(fy) : stage === 'house' ? '2027 House bill' : '2027 NEP');
+const STAGE_LABEL: Record<Stage2027, string> = { house: '2027 House bill', nep: '2027 NEP', bicam: '2027 bicam' };
+const STAGE_SHORT: Record<Stage2027, string> = { house: '2027 House', nep: '2027 NEP', bicam: '2027 Bicam' };
+const yearLabel = (fy: number, stage: Stage2027) => (fy < 2027 ? String(fy) : STAGE_LABEL[stage]);
 
 interface View { years: Set<number>; stage: Stage2027; f: RoadFilters; sort: RoadSort }
 type ViewPatch = Partial<Omit<View, 'f'>> & { f?: Partial<RoadFilters> };
 
-function readView(p: URLSearchParams): View {
+function readView(p: URLSearchParams, hasBicam: boolean): View {
   const part = p.get('part') as RoadPart | null;
   const region = p.get('region') as RegionKey | null;
   const sort = p.get('sort');
   const ys = (p.get('years') ?? '').split(',').map(Number).filter((y) => ROADS_YEARS.includes(y));
   return {
     years: new Set(ys.length ? ys : ROADS_YEARS),
-    stage: p.get('stage') === 'nep' ? 'nep' : 'house',
+    // The bicam report's 2027 first, the newest stage (Jason, 2026-12-28: "it should default to the bicam now"), else the House bill's.
+    stage: p.get('stage') === 'nep' ? 'nep' : p.get('stage') === 'house' || !hasBicam ? 'house' : 'bicam',
     f: {
       q: p.get('q') ?? '',
       part: part && PARTS.includes(part) ? part : '',
@@ -78,10 +86,10 @@ function readView(p: URLSearchParams): View {
   };
 }
 
-function writeView(v: View): URLSearchParams {
+function writeView(v: View, hasBicam: boolean): URLSearchParams {
   const p = new URLSearchParams();
   if (v.years.size !== ROADS_YEARS.length) p.set('years', [...v.years].sort().join(','));
-  if (v.stage === 'nep') p.set('stage', 'nep');
+  if (v.stage !== (hasBicam ? 'bicam' : 'house')) p.set('stage', v.stage);
   if (v.f.q) p.set('q', v.f.q);
   if (v.f.part) p.set('part', v.f.part);
   if (v.f.region) p.set('region', v.f.region);
@@ -92,7 +100,7 @@ function writeView(v: View): URLSearchParams {
 }
 
 export default function GaaRoads() {
-  const [state, setState] = useState<{ summary: RoadsSummary; draw: RoadsDrawSummary | null } | null>(null);
+  const [state, setState] = useState<{ summary: RoadsSummary; draw: RoadsDrawSummary | null; bicam: RoadsBicamFile | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -101,19 +109,19 @@ export default function GaaRoads() {
   }, []);
   if (error) return <HgabError message={error} />;
   if (!state) return <HgabLoading what="the road and bridge lines" />;
-  return <Roads summary={state.summary} draw={state.draw} />;
+  return <Roads summary={state.summary} draw={state.draw} bicam={state.bicam} />;
 }
 
-function Roads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummary | null }) {
+function Roads({ summary, draw, bicam }: { summary: RoadsSummary; draw: RoadsDrawSummary | null; bicam: RoadsBicamFile | null }) {
   const [params, setParams] = useSearchParams();
   // The view lives in state and is mirrored to the URL (rapid clicks outrun the router's own updates).
-  const [view, setViewState] = useState<View>(() => readView(params));
+  const [view, setViewState] = useState<View>(() => readView(params, bicam != null));
   const setView = useCallback((patch: ViewPatch) => {
     setViewState((v) => ({ ...v, ...patch, f: { ...v.f, ...(patch.f ?? {}) } }));
   }, []);
   useEffect(() => {
-    setParams(writeView(view), { replace: true });
-  }, [view, setParams]);
+    setParams(writeView(view, bicam != null), { replace: true });
+  }, [view, bicam, setParams]);
 
   const keys = useMemo(() => [...view.years].sort().map((y) => roadsBudgetKey(y, view.stage)), [view.years, view.stage]);
   const budgets = useMemo(() => keys.map((k) => summary.budgets.find((b) => b.key === k)!), [keys, summary]);
@@ -193,7 +201,7 @@ function Roads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummar
       <InfraHeader crumb={ROADS_TITLE} />
       <InfraPageHead
         trail={[{ label: ROADS_TITLE }]}
-        title={<>Roads and bridges in every budget, {first} to the 2027 House bill</>}
+        title={<>Roads and bridges in every budget, {first} to the 2027 {bicam ? 'bicam report' : 'House bill'}</>}
         dek={
           <>
             Every DPWH road and bridge line: national roads, bridges, access roads, and the district roads under BIP, SIPAG and
@@ -213,7 +221,7 @@ function Roads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummar
       />
       <main className="nep-main hgab-mpbm-main hgab-roads-main">
         <div className="hgab-mpbm-controls" role="group" aria-label="Choose what the map and the list show">
-          <YearBars summary={summary} view={view} setView={(v) => { setPicked(null); setView(v); }} />
+          <YearBars summary={summary} view={view} hasBicam={bicam != null} setView={(v) => { setPicked(null); setView(v); }} />
           <div className="hgab-mpbm-filters hgab-roads-filters" role="group" aria-label="Filter the lines">
             <label className="hgab-mpbm-search">
               <span className="visually-hidden">Search</span>
@@ -247,6 +255,7 @@ function Roads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummar
 
         <BudgetStrip budgets={budgets} lines={lines.length} php={totalPhp} lengthM={totalM}
           drawn={new Set(drawn.features.map((f) => f.properties!.uid)).size} filtered={filtered} pending={pending} />
+        {bicam && view.stage === 'bicam' && view.years.has(2027) && <BicamNote bicam={bicam} />}
 
         <section className="nep-section hgab-mpbm-section" id="roads-map" aria-label="Map">
           {loadError && <p role="alert">{loadError}</p>}
@@ -270,7 +279,7 @@ function Roads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummar
           setPicked(null);
           setView({ years: new Set([b.fy]), ...(b.fy === 2027 ? { stage: b.stage as Stage2027 } : {}) });
         }} />
-        <AboutRoads summary={summary} draw={draw} />
+        <AboutRoads summary={summary} draw={draw} bicam={bicam} />
         <DisclaimerNotice compact contractors />
       </main>
       <SiteFooter />
@@ -278,7 +287,7 @@ function Roads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummar
   );
 }
 
-function YearBars({ summary, view, setView }: { summary: RoadsSummary; view: View; setView: (v: ViewPatch) => void }) {
+function YearBars({ summary, view, hasBicam, setView }: { summary: RoadsSummary; view: View; hasBicam: boolean; setView: (v: ViewPatch) => void }) {
   const stat = (fy: number) => summary.budgets.find((x) => x.key === roadsBudgetKey(fy, view.stage))!;
   const max = Math.max(...summary.budgets.map((x) => x.php));
   const toggle = (fy: number) => {
@@ -300,6 +309,10 @@ function YearBars({ summary, view, setView }: { summary: RoadsSummary; view: Vie
           <span>2027:</span>
           <button type="button" aria-pressed={view.stage === 'house'} onClick={() => setView({ stage: 'house' })}>House bill</button>
           <button type="button" aria-pressed={view.stage === 'nep'} onClick={() => setView({ stage: 'nep' })}>NEP</button>
+          {hasBicam && (
+            <button type="button" aria-pressed={view.stage === 'bicam'} onClick={() => setView({ stage: 'bicam' })}
+              title="The bicameral conference committee report, ratified by both chambers">Bicam</button>
+          )}
         </div>
       </div>
       <ol className="hgab-mpbm-bars">
@@ -307,13 +320,13 @@ function YearBars({ summary, view, setView }: { summary: RoadsSummary; view: Vie
           const s = stat(fy);
           const on = view.years.has(fy);
           const h = Math.max(2, Math.round((s.php / max) * 64));
-          const stageCls = fy < 2027 ? 'is-gaa' : view.stage === 'house' ? 'is-house' : 'is-nep';
+          const stageCls = fy < 2027 ? 'is-gaa' : `is-${view.stage}`;
           return (
             <li key={fy}>
               <button type="button" className={`${stageCls} ${on ? 'is-on' : 'is-off'}`} aria-pressed={on}
                 title={`${yearLabel(fy, view.stage)}: ${count(s.lines)} lines, ${fullPeso(s.php)}`} onClick={() => toggle(fy)}>
                 <span className="hgab-mpbm-bar" style={{ height: h }} aria-hidden="true" />
-                <strong>{fy < 2027 ? fy : view.stage === 'house' ? '2027 House' : '2027 NEP'}</strong>
+                <strong>{fy < 2027 ? fy : STAGE_SHORT[view.stage]}</strong>
                 <span>{bn(s.php)}</span>
                 <span>{count(s.lines)} lines</span>
               </button>
@@ -366,8 +379,9 @@ function LineMeta({ l }: { l: RoadLine }) {
         {PART_SHORT[l.part]}
         {l.stations && <> · {l.stations.slice(0, 3).map(stationText).join(', ')}{l.stations.length > 3 ? ` and ${l.stations.length - 3} more` : ''}</>}
         {l.sections && <> · DPWH section {l.sections.join(', ')}</>}
-        {l.cls === 'house_only' && <> · House bill only</>}
-        {l.cls === 'nep_only' && <> · NEP only</>}
+        {!l.bicamStatus && l.cls === 'house_only' && <> · House bill only</>}
+        {!l.bicamStatus && l.cls === 'nep_only' && <> · NEP only</>}
+        <BicamTag l={l} />
       </span>
       {l.contract && (
         <span className="hgab-mpbm-sub">
@@ -378,6 +392,40 @@ function LineMeta({ l }: { l: RoadLine }) {
         <span className="hgab-mpbm-sub hgab-roads-flag">{l.flags.map((f) => FLAG_TEXT[f]).filter(Boolean).join(' ')}</span>
       )}
     </>
+  );
+}
+
+/**
+ * What the bicam did to a line on the bicam's 2027 budget (as the multi-purpose map tags it, HgabMpbYears BicamTag): the
+ * same amount, a new one (from its House bill amount), restored, or new to the report. Opens its row in the bicam's DPWH list.
+ */
+function BicamTag({ l }: { l: RoadLine }) {
+  const st = l.bicamStatus;
+  if (!st) return null;
+  const label = l.bicamOrigin ? BICAM_ORIGIN_LABEL[l.bicamOrigin] : st === 'same' ? 'Same in the bicam' : st === 'nep_only' ? 'NEP only' : MOVE_LABEL[st];
+  const title = st === 'same' ? 'The House bill, the Senate’s version and the bicam report give it the same amount.'
+    : st === 'nep_only' ? 'In the NEP only.' : MOVE_TITLE[st];
+  const from = l.house != null && l.house !== l.amount ? ` from ${fullPeso(l.house)}` : '';
+  return (
+    <Link className={`hgab-mpbm-tag is-bicam is-bicam-${st === 'same' ? 'same' : 'changed'}`} to={bicamItemPath(PROGRAM_DEPT.dpwh, `dpwh:${l.id}`)}
+      title={`${title} Open its row in the bicam report’s DPWH list.`}>
+      {label}{from}
+    </Link>
+  );
+}
+
+/** Under the strip on the bicam's 2027: what it did to the House bill's road lines, and its new ones. */
+function BicamNote({ bicam }: { bicam: RoadsBicamFile }) {
+  const t = bicam.totals;
+  return (
+    <p className="hgab-roads-bicam-note">
+      The bicam report, ratified by both chambers, keeps {count(t.kept_house.lines)} of the House bill’s road and bridge lines
+      ({billions(t.kept_house.php)}) and restores {count(t.kept_nep_only.lines)} NEP lines. It leaves out{' '}
+      {count(t.dropped_house.lines)} House bill lines ({billions(t.dropped_house.php)} in the House bill), not shown here, and
+      has {count(t.extra.lines)} new ones ({billions(t.extra.php)}): {count(t.by_origin.senate.lines)} added by the Senate and{' '}
+      {count(t.by_origin.report.lines)} new in the report. New lines are placed by their titles; none is drawn along its road yet.{' '}
+      <a href={dataUrl(roadsBicamCsvPath(bicam))} download={ROADS_BICAM_CSV_NAME}>Download them all, with the lines left out (CSV)</a>.
+    </p>
   );
 }
 
@@ -439,7 +487,7 @@ function LinesList({ lines, view, setView, onShow, ready }: {
           <tbody>
             {lines.slice(0, shown).map((l) => (
               <tr key={l.uid}>
-                <td className="hgab-mpbm-yr">{yearLabel(l.fy, view.stage)}{l.cls === 'house_only' && view.stage === 'house' && <span className="hgab-mpbm-tag">House bill only</span>}</td>
+                <td className="hgab-mpbm-yr">{yearLabel(l.fy, view.stage)}{l.cls === 'house_only' && view.stage === 'house' && l.fy === 2027 && <span className="hgab-mpbm-tag">House bill only</span>}</td>
                 <td>
                   <span className="hgab-mpbm-title"><SourceTitle l={l} /></span>
                   <LineMeta l={l} />
@@ -537,7 +585,7 @@ function BudgetsTable({ summary, draw, current, onPick }: {
   );
 }
 
-function AboutRoads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawSummary | null }) {
+function AboutRoads({ summary, draw, bicam }: { summary: RoadsSummary; draw: RoadsDrawSummary | null; bicam: RoadsBicamFile | null }) {
   return (
     <section className="nep-section hgab-mpbm-section" id="about" aria-labelledby="roads-about-h">
       <h2 id="roads-about-h" className="hgab-mpbm-h2">About this data</h2>
@@ -549,9 +597,13 @@ function AboutRoads({ summary, draw }: { summary: RoadsSummary; draw: RoadsDrawS
         'Length comes from the stations a title prints, such as K0029+690 to K0031+087. A title without stations has no length.',
         'Red lines follow the road on OpenStreetMap. Most are placed at their own stations: DPWH contracts on the same road, each printing its stations and carrying a point, serve as kilometre posts. The rest are their length centred on the line’s own point, so where along the road is approximate.',
         'Every check the build runs passed: the BIP, SIPAG and Local Program parts equal the multi-purpose page’s chart, and 2020 to 2026 each part equals DPWH’s budget extract to the peso.',
+        ...(bicam ? [
+          `The 2027 bicam report: every 2027 road and bridge line at the amount the bicameral conference committee report’s DPWH list gives it, only those it funds, and the report’s road lines neither the NEP nor the House bill has (added by the Senate, or new in the report), by the report’s own program. A new line is placed by GPS in its title, the place its title names, its DPWH office’s area, else its region. Its total, ${fullPeso(bicam.budget.php)}, equals the report’s DPWH projects in these programs to the peso.`,
+        ] : []),
       ]} />
       <p className="hgab-mpbm-more">
         <a href={dataUrl(roadsCsvPath(summary))} download={ROADS_CSV_NAME}>Download every line, every budget (CSV)</a>.{' '}
+        {bicam && <><a href={dataUrl(roadsBicamCsvPath(bicam))} download={ROADS_BICAM_CSV_NAME}>The bicam report’s road lines (CSV)</a>.{' '}</>}
         {draw && <>Roads drawn along © OpenStreetMap contributors, under the Open Database License (extract of {draw.osm.downloaded.slice(0, 10)}).</>}
       </p>
     </section>

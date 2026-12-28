@@ -1,7 +1,8 @@
 /**
  * /infrastructure: the Infrastructure section's hub (src/lib/infrastructure.ts). DPWH projects in the 2027 budget
- * first, with the Senate committee report's list as the main one to browse (Jason, 2026-12-01: "With highlighting
- * Senate as the main one to browse"), the House bill's and the NEP's beside it; then the topics that span the years.
+ * first, with the newest stage's list as the main one to browse (Jason, 2026-12-01: "With highlighting Senate as the
+ * main one to browse"; the bicam report's since 2026-12-27), the earlier stages' beside it; then the topics that span
+ * the years.
  * No data is fetched: every number lives on the pages it links to.
  */
 import { Link } from 'react-router-dom';
@@ -14,9 +15,9 @@ import '../infrastructure.css';
 
 /** One line per topic, in the words of the topic's own page. */
 const TOPIC_BLURB: Record<string, string> = {
-  roads: 'Every DPWH road and bridge line in the enacted budgets and the 2027 House bill, on a map by year, and ranked by type, region and contractor.',
+  roads: 'Every DPWH road and bridge line in the enacted budgets and the 2027 House bill and bicam report, on a map by year, and ranked by type, region and contractor.',
   'multi-purpose': 'Multi-purpose buildings from the 2015 budget to 2027: by year, on a map of every line, per person, the 2027 stages side by side, and what the project documents say.',
-  'flood-control': 'Flood control lines in the 2025 and 2026 budgets and 2027’s NEP and House bill, side by side, with every line on the map.',
+  'flood-control': 'Flood control lines in the 2025 and 2026 budgets and 2027’s NEP, House bill and bicam report, side by side, with every line on the map.',
   schools: 'DepEd’s classroom shortages, the 2026 School Building Program, the 2027 LGU proposal, and what DPWH built at school facilities.',
 };
 
@@ -37,7 +38,7 @@ export default function Infrastructure() {
           <div className="infra-dpwh">
             <Link to={main.to} className="infra-card infra-card-main">
               <span className="infra-eyebrow">Start here · {main.label}</span>
-              <span className="infra-card-title">Browse the DPWH projects in the Senate committee report</span>
+              <span className="infra-card-title">{main.title ?? `Browse the DPWH projects in the ${main.label}`}</span>
               <span className="infra-card-note">{main.note}</span>
               <span className="infra-cta">Browse the projects <span aria-hidden="true">→</span></span>
             </Link>

@@ -75,7 +75,11 @@ export async function renderCompareImage(input: {
   const kickerY = 28;
   const titleTop = kickerY + 19;
   const stripTop = titleTop + Math.round(titleSize * 1.1 * copy.title.length) + 18;
-  const stripH = 66;
+  // The change strip: a cell's small line wraps when four cells (with the bicam) leave it too little room.
+  const cellW = (W - PAD * 2 - (copy.cells.length - 1)) / copy.cells.length;
+  measure.font = `400 12.5px ${body}`;
+  const spanLines = copy.cells.map((c) => wrap(measure, c.span, cellW - 28));
+  const stripH = 66 + 16 * (Math.max(...spanLines.map((l) => l.length)) - 1);
   const np = copy.panels.length;
   const stacked = np > 2;
   // A stacked label: name, sub, amounts (with their names when two), lines.
@@ -128,8 +132,7 @@ export async function renderCompareImage(input: {
   }
 
   // The change strip: one cell per figure.
-  const cells = copy.cells.length;
-  const cw = (W - PAD * 2 - (cells - 1)) / cells;
+  const cw = cellW;
   ctx.fillStyle = C.cellRule;
   ctx.fillRect(PAD, stripTop, W - PAD * 2, stripH);
   copy.cells.forEach((cell, i) => {
@@ -143,7 +146,7 @@ export async function renderCompareImage(input: {
     ctx.fillText(cell.strong, cx + 14, stripTop + 32);
     ctx.font = `400 12.5px ${body}`;
     ctx.fillStyle = C.ink2;
-    ctx.fillText(cell.span, cx + 14, stripTop + 52);
+    spanLines[i].forEach((line, j) => ctx.fillText(line, cx + 14, stripTop + 52 + 16 * j));
   });
 
   // The maps: two with their labels on the open sea, three with their labels above.
@@ -158,23 +161,27 @@ export async function renderCompareImage(input: {
     drawCompareMap(ctx, frame, provinces, placeDots(panelDots(data, p.key), frame));
     ctx.restore();
     ctx.textAlign = 'left';
-    if (stacked) drawLabel(p, mx, mapTop - labelH, { name: 22, php: 40, lines: 16 });
-    else drawLabel(p, mx + 14, mapTop + 14, { name: 26, php: 58, lines: 22 });
+    if (stacked) drawLabel(p, mx, mapTop - labelH, { name: 22, php: 40, lines: 16 }, mw - 12);
+    else drawLabel(p, mx + 14, mapTop + 14, { name: 26, php: 58, lines: 22 }, mw - 28);
   });
 
-  function drawLabel(p: ComparePanelCopy, x: number, top: number, size: { name: number; php: number; lines: number }) {
+  function drawLabel(p: ComparePanelCopy, x: number, top: number, size: { name: number; php: number; lines: number }, maxW: number) {
     let y = top;
+    // Two amounts side by side (flood control's 2027 NEP and House bill) shrink to stay in their column (four maps, with the bicam).
+    let php = size.php;
+    const amountsW = (s: number) => { ctx.font = `700 ${s}px ${hero}`; return p.amounts.reduce((a, x) => a + ctx.measureText(x.php).width, 0) + 18 * (p.amounts.length - 1); };
+    while (php > 24 && amountsW(php) > maxW) php -= 1;
     ctx.font = `700 ${size.name}px ${hero}`; ctx.fillStyle = C.ink; ctx.fillText(p.name, x, y + size.name * 0.92); y += size.name + 6;
     ctx.font = `400 12.5px ${body}`; ctx.fillStyle = C.ink3; ctx.fillText(p.sub, x, y + 12); y += 24;
     let ax = x;
     const labelled = p.amounts.some((a) => a.label);
     for (const a of p.amounts) {
-      ctx.font = `700 ${size.php}px ${hero}`; ctx.fillStyle = a.tone === 'red' ? C.red : C.ink;
-      ctx.fillText(a.php, ax, y + size.php * 0.9);
+      ctx.font = `700 ${php}px ${hero}`; ctx.fillStyle = a.tone === 'red' ? C.red : C.ink;
+      ctx.fillText(a.php, ax, y + php * 0.9);
       const w = ctx.measureText(a.php).width;
       if (a.label) {
         ctx.font = `600 12.5px ${body}`; ctx.fillStyle = C.ink2;
-        ctx.fillText(a.label, ax, y + size.php + 12);
+        ctx.fillText(a.label, ax, y + php + 12);
       }
       ax += w + 18;
     }

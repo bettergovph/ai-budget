@@ -8,9 +8,9 @@
  * their codes, so a mapping bug in scripts/stats-psa/geo.mjs would show up here. Exits 1 on any failure.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { INDICATORS, INDICATORS_CSV_PATH, INDICATORS_DATA_PATH, THEMES, type IndicatorsFile } from '../src/lib/indicators';
-import { ALL_HOUSE_KEY, ALL_NEP_KEY, ALL_SENATE_KEY, COMBINED_KEY, SENATE_KEY, peopleIn, popInYear, type MpbPopulationFile } from '../src/lib/mpb-population';
+import { ALL_BICAM_KEY, ALL_HOUSE_KEY, ALL_NEP_KEY, ALL_SENATE_KEY, BICAM_KEY, COMBINED_KEY, SENATE_KEY, peopleIn, popInYear, type MpbPopulationFile } from '../src/lib/mpb-population';
 import { BUDGET_YEARS, REGION_BUDGET_CSV_PATH, REGION_BUDGET_PATH, REGION_BY_CODE, REGION_ORDER, type RegionBudgetFile } from '../src/lib/budget-regions';
 import { DuckDBInstance } from '@duckdb/node-api';
 
@@ -220,6 +220,20 @@ check(near(cebuU15.values['under-15'], (100 * cebuU15.needs.age_under15_2024!) /
     const levels = ['region', 'area', 'town'] as const;
     check(levels.every((lv) => Object.entries(mp.by[SENATE_KEY][lv]).every(([u, t]) => t[0] <= (mp.by['house-2027'][lv][u]?.[0] ?? 0) && t[1] <= (mp.by['house-2027'][lv][u]?.[1] ?? 0))),
       'MPB per person: no region, province or town holds more in the Senate committee report than in the House bill');
+  }
+  // The bicam report (2026-12-27), when its sidecar is built: its totals are the sidecar's (the House bill's and the NEP's
+  // lines it funds, and the lines only it has), its regions add up, it lists 2027 (all years 2015–2027). It adds lines,
+  // so a place may hold more of it than of the House bill.
+  if (existsSync(`${DATA}/hgab/2027/mpb-years/bicam.json`)) {
+    const bc = JSON.parse(readFileSync(`${DATA}/hgab/2027/mpb-years/bicam.json`, 'utf8')) as { totals: { bicam: { lines: number; php: number } } };
+    const b = mp.budgets.find((x) => x.key === BICAM_KEY);
+    const allB = mp.budgets.find((x) => x.key === ALL_BICAM_KEY);
+    const gaaAll = ms.budgets.filter((x) => x.key.startsWith('gaa-'));
+    check(!!b && b.lines === bc.totals.bicam.lines && b.php === bc.totals.bicam.php && b.years.join() === '2027', 'MPB per person: the bicam report = bicam.json, in 2027');
+    check(!!b && (['region', 'area', 'town'] as const).every((lv) => Object.values(mp.by[BICAM_KEY][lv]).reduce((a, t) => a + t[1], 0) === b.placed[lv][1]),
+      'MPB per person: the bicam report’s regions, provinces and towns each add up to what is placed');
+    check(!!allB && !!b && allB.php === gaaAll.reduce((a, x) => a + x.php, 0) + b.php && allB.lines === gaaAll.reduce((a, x) => a + x.lines, 0) + b.lines
+      && allB.years.join() === yearsOf(ALL_HOUSE_KEY), 'MPB per person: all years with the bicam = FY2015–2026 GAA + the bicam report');
   }
   // All years as a yearly average equals the thirteen budgets' lines over the thirteen years' people.
   const all = mp.budgets.find((b) => b.key === ALL_HOUSE_KEY)!;

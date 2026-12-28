@@ -23,6 +23,10 @@
  * full for each partner, as on the contractor pages. The kept rows are the top 500 over all years and the top 300 of
  * each year; `count` has every contractor.
  *
+ * The 2027 bicam report (Jason, 2026-12-28, with the infrastructure pages' bicam data): its road and bridge lines
+ * (lines-bicam-2027.json, npm run build:infra-bicam, run it first) ranked by type and by region on their own, in `bicam`.
+ * Ratified but not yet signed, it is never added to the enacted budgets' figures, and it has no contracts yet.
+ *
  * Contract: src/lib/gaa-roads.ts (RoadsBoardsFile, RoadsRepeatsFile, RoadsRegionsFile). The build stops on any failed check.
  */
 import { createHash } from 'node:crypto';
@@ -30,8 +34,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
   ROADS_YEARS, decodeRoadGeom, decodeRoadLines, placeByStations,
   type ByYear, type RoadLine, type RoadPart, type RoadRepeatLine, type RoadsBoardsFile, type RoadsGeomFile, type RoadsLinesFile,
-  type RoadsRegionsFile, type RoadsRepeatsFile, type RoadsSummary,
+  type RoadsBicamFile, type RoadsRegionsFile, type RoadsRepeatsFile, type RoadsSummary,
 } from '../src/lib/gaa-roads';
+import { existsSync } from 'node:fs';
 import type { RegionKey } from '../src/lib/hgab';
 
 const DATA = process.argv.find((a) => a.startsWith('--data='))?.slice(7) ?? 'data';
@@ -200,6 +205,59 @@ YEARS.forEach((fy, i) => {
     `FY${fy}: the regions add up to ₱${totals.php[i]} in ${totals.lines[i]} lines`);
 });
 
+// ---- the 2027 bicam report, on its own ----
+let bicam: RoadsBoardsFile['bicam'] = null;
+if (existsSync(`${OUT}/lines-bicam-2027.json`) && existsSync(`${OUT}/bicam.json`)) {
+  const file = read<RoadsBicamFile>(`${OUT}/bicam.json`);
+  const data = decodeRoadLines(read<RoadsLinesFile>(`${OUT}/lines-bicam-2027.json`));
+  let geom: RoadsGeomFile | null;
+  try { geom = read<RoadsGeomFile>(`${OUT}/geom-bicam-2027.json`); } catch { geom = null; }
+  placeByStations(data, geom ? decodeRoadGeom(geom) : new Map());
+  const bl = data.lines;
+  const one = (): Tally => tally(1);
+  const bParts = new Map<RoadPart, Tally & { programs: Map<string, Tally & { spellings: Map<string, number> }> }>();
+  const bRegions = new Map<RegionKey | null, Tally>();
+  const bTotals = one();
+  for (const l of bl) {
+    add(bTotals, 0, l.amount);
+    const p = bParts.get(l.part) ?? { ...one(), programs: new Map() };
+    bParts.set(l.part, p);
+    add(p, 0, l.amount);
+    const label = tidyProgram(l.pap);
+    const g = p.programs.get(label.toLowerCase()) ?? { ...one(), spellings: new Map() };
+    p.programs.set(label.toLowerCase(), g);
+    add(g, 0, l.amount);
+    g.spellings.set(label, (g.spellings.get(label) ?? 0) + 1);
+    const r = bRegions.get(l.region) ?? one();
+    bRegions.set(l.region, r);
+    add(r, 0, l.amount);
+  }
+  const bTypes: RoadsBoardsFile['types'] = [...bParts].map(([part, t]) => ({
+    part, php: t.php, lines: t.lines,
+    programs: [...t.programs.values()]
+      .map((g) => ({ label: [...g.spellings].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0], php: g.php, lines: g.lines }))
+      .sort((a, b) => b.php[0] - a.php[0] || a.label.localeCompare(b.label)),
+  })).sort((a, b) => b.php[0] - a.php[0]);
+  const bRegionRows: RoadsBoardsFile['regions'] = [...bRegions].map(([region, r]) => ({ region, php: r.php, lines: r.lines, road_php: [0], road_lines: [0] }))
+    .sort((a, b) => (a.region == null ? 1 : 0) - (b.region == null ? 1 : 0) || b.php[0] - a.php[0]);
+  const house = summary.budgets.find((b) => b.key === 'house-2027');
+  check('bicam_lines', bTotals.php[0] === file.budget.php && bTotals.lines[0] === file.budget.lines,
+    `2027 bicam: ${bl.length} lines, ₱${bTotals.php[0]} (bicam.json: ${file.budget.lines} lines, ₱${file.budget.php})`);
+  check('bicam_types', sum(bTypes.map((t) => t.php[0])) === bTotals.php[0] && bTypes.every((t) => sum(t.programs.map((g) => g.php[0])) === t.php[0]),
+    `2027 bicam: the parts and their programs add up to ₱${bTotals.php[0]}`);
+  check('bicam_regions', sum(bRegionRows.map((r) => r.php[0])) === bTotals.php[0] && sum(bRegionRows.map((r) => r.lines[0])) === bTotals.lines[0],
+    `2027 bicam: the regions add up to ₱${bTotals.php[0]} in ${bTotals.lines[0]} lines`);
+  check('bicam_house', !!house, 'the House bill road budget is in the roads summary');
+  bicam = {
+    key: 'bicam-2027', label: '2027 bicam report', totals: bTotals, types: bTypes, regions: bRegionRows,
+    house: { lines: house?.lines ?? 0, php: house?.php ?? 0 },
+    dropped_house: file.totals.dropped_house,
+    extra: { ...file.totals.extra, senate: file.totals.by_origin.senate.lines, report: file.totals.by_origin.report.lines },
+  };
+} else {
+  console.log('no lines-bicam-2027.json (npm run build:infra-bicam): the boards have no 2027 bicam');
+}
+
 // ---- by contractor ----
 interface IndexFile { cols: string[]; rows: unknown[][] }
 const index = read<IndexFile>(`${DATA}/hgab/2027/contractors/index.json`);
@@ -347,6 +405,7 @@ const boards: RoadsBoardsFile = {
   regions,
   region_fix: fix,
   contractors,
+  bicam,
   repeats,
   checks,
   outputs,

@@ -20,6 +20,9 @@
   .hgab-roads-strip > div:nth-child(3) { border-left: 0; }
 }
 
+/* The bicam's 2027: what it did to the House bill's road lines (GaaRoads BicamNote), in the bicam's yellow. */
+.hgab-roads-bicam-note { margin: -4px 0 14px; padding: 8px 12px; border-left: 3px solid var(--hgab-hy-bicam, #d9a400); background: #fdf8e6; font-size: 13px; color: var(--ink-2); max-width: 980px; }
+
 .hgab-roads-map { position: relative; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
 .hgab-roads-mapbox { width: 100%; height: min(70vh, 620px); background: #eef1f5; }
 
@@ -49,6 +52,9 @@
 .gaa-rb-main { padding-bottom: 40px; }
 .gaa-rb-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 10px 0; background: var(--paper, #fff); border-bottom: 1px solid var(--rule); }
 .gaa-rb-years { flex-wrap: wrap; }
+/* The 2027 bicam report's button: apart from the enacted years, in the bicam's yellow. */
+.gaa-rb-years .gaa-rb-bicam { margin-left: 10px; border-color: var(--hgab-hy-bicam, #d9a400); }
+.gaa-rb-years .gaa-rb-bicam[aria-pressed='true'] { background: var(--hgab-hy-bicam, #d9a400); border-color: var(--hgab-hy-bicam, #d9a400); color: #1a1a1a; }
 .gaa-rb-jump { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
 .gaa-rb-jump a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .gaa-rb-scope { margin: 14px 0 0; font-size: 15px; color: var(--ink-2); }
