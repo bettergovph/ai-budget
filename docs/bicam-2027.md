@@ -1131,6 +1131,27 @@ prints an inserted project's amount on the project, its region and its office, a
   change. Checks: `add_final` 43 departments equal the report, 90 relinked report lines on 89 projects;
   `build_insertions.py` all checks; `verify_bicam` 1,000/1,000, page links 67,955/67,955, samples 1,000/1,000 both ways.
 
+### DepEd's Annex A-2.a schools (2026-12-28)
+
+Jason: "Can we check the High school MOOEs? I reckon they're probably parsing errors too?" They were: the ten DepEd
+school lines counted as the bicam's own (₱4,587,000; the section above left them unlinked) are the Senate's
+non-implementing-unit schools (Annex A-2.a, third reading), and DepEd's ₱2,934,000 "rest" line was them less the Sta. Fe
+deletion the parse had missed (docs/senate-cr-2027.md, "Wrapped and unlabelled rows").
+
+- **`build_bicam.py` `place_deped_niu`** reads `annex_deped_niu.json` from `--senate-build` and puts each school under
+  its activity (Operation of Schools - Junior/Senior High School), region and division as a `senate` node, by name after
+  the division office (`s:` id from department, level, division and name; `sp` the Annex A page of the division office's
+  row, 54). Blocking checks: a division's schools add up to Annex A-2.a's division increase and to Annex A's division
+  office MOOE increase; the division is in the House tree; no school is already a House line there.
+- **`relink-2027.json`** `senate_annex`, 10 more (32 now; 100 relinks): the report's school lines to those Senate lines
+  (same division, name and amount). `report-2027/pages.py` moves a relinked report line's page to the Senate line's id.
+- **Changed**: DepEd's rest line gone (Sta. Fe ₱1,653,000 → 0 in the Senate's version too, so the bicam keeps the Senate's
+  deletion); LRTA's and PNR's rest lines gone (their GMS MOOE lines carry the Senate's −₱40M and +₱40M). Insertions:
+  bicam 585 (₱19,513,253,000, was 595), Senate kept 2,162 (was 2,152), Senate 2,331 (was 2,321); other lines from the
+  bicam 1 (was 11: Davao Regional Medical Center, ₱50M, is left). Department totals don't change. Checks: `add_final`
+  43 departments, 100 relinked report lines on 99 projects; `build_insertions.py` all checks; `verify_bicam` 1,000/1,000,
+  page links 67,955/67,955, samples 1,000/1,000 both ways.
+
 ### Fuzzy re-check of the report-only DPWH projects (2026-12-27)
 
 Jason: "I want to cross check again the recent bicam additions (bicam only records) here

@@ -134,6 +134,14 @@ PAGE_FIX = {
     's:ced413ff5e': ('gaa2027-vol-ia', 1156),  # National Privacy Commission, GMS, CO 4,000,000 (was g:c2665d9505)
 }
 PAGE_DROP = {'dpwh:stage:17422'}
+# A report line relinked to the Senate's line (relink-2027.json `senate_annex`: DepEd's Annex A-2.a schools, 2026-12-28)
+# keeps its page, on the Senate line's id.
+for o in json.load(open('scripts/bicam/relink-2027.json'))['lines']:
+    if o.get('kind') == 'senate_annex':
+        for d in out:
+            if o['line'] in out[d]:
+                out[d].setdefault(o['item'], out[d].pop(o['line']))
+                why['relinked'] += 1
 for i, (doc, pg) in PAGE_FIX.items():
     for d in out:
         out[d].pop(i, None)

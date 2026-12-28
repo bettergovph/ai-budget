@@ -1179,6 +1179,136 @@
    "item_t": "Construction of Multi-Purpose Building (Evacuation Center), Barangay Batasan Bata, San Miguel, Bulacan, 15.142378, 120.944243",
    "office": "Bulacan 3rd District Engineering Office",
    "why": "The same project, which the report prints under another office (Barangay Batasan Bata, San Miguel; the NEP and House bill ₱60,000,000 for an evacuation center under the Central Office, the report ₱20,000,000 under the Bulacan 3rd District Engineering Office; coordinates about 350 m apart). The project keeps the House bill's office, so the report's office lists read the amount at the other office (fuzzy check, 2026-12-27)."
+  },
+  {
+   "line": "g:e6de30d422",
+   "item": "s:38c8929233",
+   "kind": "senate_annex",
+   "b": 849000,
+   "gp": [
+    "gaa2027-vol-ib",
+    891
+   ],
+   "t": "Don Victorville National High School",
+   "item_t": "Don Victorville National High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱849,000 MOOE for Don Victorville National High School, a non-implementing-unit junior high school of the Division of Lucena City). Annex A (page 54) prints it inside the division office's MOOE increase of ₱849,000 (Vol I-A p. 335, line 37), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:eca29abd6d",
+   "item": "s:0cd3ffbb55",
+   "kind": "senate_annex",
+   "b": 413000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Dapdap Cultural Integrated School",
+   "item_t": "Dapdap Cultural Integrated School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱413,000 MOOE for Dapdap Cultural Integrated School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:dae6f02b8e",
+   "item": "s:353ea9315d",
+   "kind": "senate_annex",
+   "b": 426000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Hinango Integrated School",
+   "item_t": "Hinango Integrated School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱426,000 MOOE for Hinango Integrated School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:ccf7eaf192",
+   "item": "s:e5fce0c5a1",
+   "kind": "senate_annex",
+   "b": 770000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Magarang High School",
+   "item_t": "Magarang High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱770,000 MOOE for Magarang High School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:9c2de717b2",
+   "item": "s:496df7b38b",
+   "kind": "senate_annex",
+   "b": 259000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Poblacion Integrated School",
+   "item_t": "Poblacion Integrated School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱259,000 MOOE for Poblacion Integrated School, a non-implementing-unit junior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱1,868,000 (Vol I-A p. 339, line 26), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:ddb9ac3937",
+   "item": "s:c80408ae88",
+   "kind": "senate_annex",
+   "b": 651000,
+   "gp": [
+    "gaa2027-vol-ib",
+    887
+   ],
+   "t": "Biñan City Science and Technology High School",
+   "item_t": "Biñan City Science and Technology High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱651,000 MOOE for Biñan City Science and Technology High School, a non-implementing-unit senior high school of the Division of Biñan City). Annex A (page 54) prints it inside the division office's MOOE increase of ₱651,000 (Vol I-A p. 397, line 43), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:83cfbb2b90",
+   "item": "s:d6d13adb55",
+   "kind": "senate_annex",
+   "b": 241000,
+   "gp": [
+    "gaa2027-vol-ib",
+    896
+   ],
+   "t": "Barahan National High School - Sinagtala Annex",
+   "item_t": "Barahan National High School - Sinagtala Annex",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱241,000 MOOE for Barahan National High School - Sinagtala Annex, a non-implementing-unit senior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱482,000 (Vol I-A p. 403, line 9), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:17b91a4e69",
+   "item": "s:03e34b5593",
+   "kind": "senate_annex",
+   "b": 241000,
+   "gp": [
+    "gaa2027-vol-ib",
+    897
+   ],
+   "t": "Victoria National High School",
+   "item_t": "Victoria National High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱241,000 MOOE for Victoria National High School, a non-implementing-unit senior high school of the Division of Occidental Mindoro). Annex A (page 54) prints it inside the division office's MOOE increase of ₱482,000 (Vol I-A p. 403, line 9), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:596d0334b8",
+   "item": "s:b314cd7bd8",
+   "kind": "senate_annex",
+   "b": 361000,
+   "gp": [
+    "gaa2027-vol-ib",
+    902
+   ],
+   "t": "San Andres Cultural High School",
+   "item_t": "San Andres Cultural High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱361,000 MOOE for San Andres Cultural High School, a non-implementing-unit senior high school of the Division of Romblon). Annex A (page 54) prints it inside the division office's MOOE increase of ₱737,000 (Vol I-A p. 405, line 3), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:c8cf4a4fb4",
+   "item": "s:33a7ab5ce6",
+   "kind": "senate_annex",
+   "b": 376000,
+   "gp": [
+    "gaa2027-vol-ib",
+    902
+   ],
+   "t": "Tranquilino Cawaling, Sr. National High School",
+   "item_t": "Tranquilino Cawaling, Sr. National High School",
+   "why": "The Senate's line (Annex A-2.a, 3rd reading: ₱376,000 MOOE for Tranquilino Cawaling, Sr. National High School, a non-implementing-unit senior high school of the Division of Romblon). Annex A (page 54) prints it inside the division office's MOOE increase of ₱737,000 (Vol I-A p. 405, line 3), and our House data has that division office as its schools, so the increase had no line to land on and the bicam's line looked like its own insertion."
   }
  ],
  "printed": [
