@@ -43,6 +43,10 @@ const SITE: LeaderboardSite = { boards: BICAM_BOARDS, path: (id, opts) => bicamL
 /** Corrections to figures these boards have shown, newest first. */
 const PAGE_CHANGES: readonly PageChange[] = [
   {
+    date: '2026-12-28',
+    text: 'On the whole bill’s boards, lines the Senate inserts now stand on their own. Our reading of the Senate’s Annex A had filed many of them under the item printed before them, and counted some two or three times (Annex A prints an inserted project’s amount on the project, its region and its office). Biggest new items: the DOH Universal Health Care Fund for Zero Balance Billing in LGU hospitals, ₱11.44B in the bicam report (₱1B in the Senate’s version), was inside the Medical Assistance Program, which is now a ₱7.84B cut (₱48.19B in the House bill, ₱40.36B in the bicam), was a ₱3.60B increase; the Department of Agriculture’s livestock program lines (PSS ₱1.52B, PAEF ₱897M and ₱627M) and the Benguet postharvest facility (₱1B) were under the Metro Arakan Valley Complex. 18 lines counted as new in the bicam report are the Senate’s. Budget items: 994, was 978.',
+  },
+  {
     date: '2026-12-27',
     text: 'Placed in legislative districts, after the same 16 projects: Misamis Occidental 2nd district ₱2.99B, was ₱2.84B (Colambutan–Mitugas–Gala Road, ₱150M); Misamis Occidental 1st ₱2.11B, was ₱2.01B (Oroquieta City diversion road, ₱100M); Isabela 3rd ₱963M, was ₱938M (Antonino, Alicia, ₱25M); Pasig City ₱945.6M, was ₱940.6M (East Bank Road, ₱5M). As lines only in the report, under the Central Office or an office that serves more than one district, they were placed in no district; as House bill projects they sit where the House bill’s cards place them. Iloilo 1st district stays at ₱3.75B: Guimbal’s ₱30M building, which the House bill printed under the Capiz 2nd DEO and its cards hold back, is placed in Iloilo 1st, because the report prints it under the Iloilo 1st DEO.',
   },

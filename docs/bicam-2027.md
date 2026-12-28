@@ -1088,6 +1088,49 @@ government corporations' annexes"). After rebuilding the Senate data:
   three annex lines are no longer "Bicam report only". Checks: `add_final` 43 departments equal the report, `verify_bicam`
   1,000/1,000, page links 67,955/67,955.
 
+### Senate inserted blocks (2026-12-28)
+
+Jason: "It seems like a lot of our bicam only insertions are existing in this file" (the Senate's third reading, Annex
+A), then "we should be using the 3rd reading for the insertions" (it does: `build_bicam.py` reads the `r3` build). Annex A
+prints an inserted project's amount on the project, its region and its office, and the parse had made each a row
+(docs/senate-cr-2027.md, "Inserted blocks"). After rebuilding the Senate data (cr, r2, r3):
+
+- **`build_bicam.py` placement.** A Senate line whose context has a place heading (`PLACE_HEAD`: a region, "CENTRAL
+  OFFICE", "REGIONAL OFFICE") nests as Annex A prints it: project → region → office, reusing a node with the same label
+  or making a `senate` node, after the House line its instruction names; section headings ("PROJECT(S)", "Locally-Funded
+  Project(s)", `PLACE_SECTION`, spaces allowed: BJMP's "PROJECT (S)") are left out of the title. A line with no place
+  goes after the House line it follows at that line's own level (a new activity beside DOLE's Case Management, not inside
+  its last office). `agency_for` falls back to the closest agency name at ratio 0.95 for a misspelt one ("BUREAU OF JAIL
+  MANAGMENT AND PENOLOGY", 0.985; unrelated names score about 0.76).
+- **`senate-ids-2027.json`**: a Senate line's id hashes its context and row position, which the fix changes for most
+  lines; 544 mappings keep every published id (`/data/bicam-report-2027/work/checks/senate_ids_20261228.py`: matched by department, agency, class, amounts and Senate page; the old id
+  that carries a final amount wins; DOT's San Pedro line kept across departments). One new line: the National Privacy
+  Commission's CO, `s:ced413ff5e`.
+- **`relink-2027.json`** `senate_annex`, 18 more (22 now; 90 relinks): report lines that are these Senate lines, found by
+  `/data/bicam-report-2027/work/checks/annex_relinks_20261228.py` (same department, agency, class and amount; title score ≥ 95) and read on the
+  report's and Annex A's pages: the Mati (₱300M), Camiguin, Daet and New Siargao (₱100M each) airports, the LTFRB Region II
+  building (₱40M) and Libreng Sakay, Iloilo (₱25M), DOTr; CHED's related learning experience support (₱235.044M) and
+  student athletes (₱20M); NICA's NCR office building (₱225M; the report prints "Region Office", so the line keeps the
+  report's wording); DOLE's Labor Attorney's Office (MOOE ₱65M, PS ₱10M); DOT's multi-purpose building and auditorium,
+  Pacita 2, San Pedro (₱60M); BFP's Cayetano Bangoy Sr. fire station (₱25M); MSU-Marawi's student center (₱25M) and
+  Smart Campus 2.0 (CO ₱6M, MOOE ₱1.5M); BJMP's Lupon district jail (₱7M); NPC's CO (₱4M). ₱1,348,544,000 in all. The NPC
+  line's page pin in `report-2027/pages.py` moves to the Senate line. Not relinked: ten DepEd school lines (₱4.587M,
+  Annex A-2.a) whose names Annex A doesn't print (it raises the division offices), Davao Regional Medical Center (₱50M),
+  and three FMR roads the Senate pairs with a House road of another name (Lidong ₱52M, Amontoc ₱30M, Sta. Clara ₱14M; the
+  report prints both).
+- **Place patterns, any case**: the Senate's nested headings are Annex A's capitals, and `build_leaderboard.py`,
+  `report-2027/build_report.py` and `build_insertions.py` matched places case-sensitively, so 151 whole-bill lines and 144
+  insertion rows were named by their region or office ("REGION IVA - CALABARZON" for DepEd's textbooks). `PLACE` (and
+  `build_insertions.py`'s `REGION`) now take any case.
+- **Changed**: "rest of the Senate's change" lines DOTr −₱665M, CHED −₱255.044M, DOST −₱80M, DSWD −₱60M / DOT +₱60M, MSU
+  −₱32.5M, TUP −₱7.5M, NPC +₱4M, BJMP +₱7M / DILG −₱7M gone; DepEd's ₱2.934M (was ₱1.892B). Insertions: bicam 595
+  (₱19,517,840,000, was 613), Senate kept 2,152 (was 2,134), Senate left out 169 (₱20.17B, was 202: the 18, and 15 copies
+  of lines counted twice); other lines from the bicam 11 (was 29). Whole-bill boards: 994 budget items (was 978); DOH's
+  zero balance billing fund (₱11.44B) a new item, the Medical Assistance Program −₱7.84B (was +₱3.60B); DA's livestock
+  lines no longer under the Metro Arakan Valley Complex. Department totals, DPWH, FMR, NIA, HFEP and districts don't
+  change. Checks: `add_final` 43 departments equal the report, 90 relinked report lines on 89 projects;
+  `build_insertions.py` all checks; `verify_bicam` 1,000/1,000, page links 67,955/67,955, samples 1,000/1,000 both ways.
+
 ### Fuzzy re-check of the report-only DPWH projects (2026-12-27)
 
 Jason: "I want to cross check again the recent bicam additions (bicam only records) here

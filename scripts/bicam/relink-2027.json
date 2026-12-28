@@ -1,5 +1,5 @@
 {
- "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included. `senate_annex` (2026-12-27): report lines the Senate's version has but our Senate parse had missed (an agency renumbered \"A.[7]8.\", and the government-corporation Annexes A-6 and A-7 that Annex A only points to); fixed in scripts/senate-cr (parse_annex_a.py, parse_gocc_annex.py). build_report.py leaves them out: its change report (2026-12-23) predates the Senate lines. 2026-12-27, a fuzzy re-check of the DPWH projects only the report has (Jason: “Fuzzy search to make sure we didn't misclassify”; /data/bicam-report-2027/work/checks/dpwh-added-fuzzy-20261227.csv): 16 more `reworded` lines, 5 of them Senate insertions. `office`, when present, is the office the report prints the line under where it differs from the project's (4 lines); add_pages.py adds it to the wording, and the project keeps its office.",
+ "_": "Bicam report lines (Volume I-C) that are a project the NEP, the House bill or the Senate’s version already has: printed in other words, km posts or stations (`reworded`), or as one of several lines (`split`). The report matching (report-2027/dpwh_verify.py) left them unmatched, so the build added them as report-only projects and showed the original with no bicam amount. Checked one by one against the PDF on 2026-12-23 (Jason: \"Fix those reworded and split\"); see report-2027/README.md. add_gaa.py skips `line`; add_final.py adds `b` to `item`; add_pages.py gives `item` the line's page when it has none and the report's wording (`gt`); build_report.py folds them the same way. `pap`, when present, is the activity the report prints the line under where it differs from the original project’s; add_pages.py adds it to the wording. The project keeps the House heading in the department file; its program line on the DPWH page is the report’s (dpwh_sections.py). `printed`: projects a version already has whose report lines all matched another way but that the report prints as several lines; add_pages.py sets `gs` on them; `lines`: [document, PDF page, amount] of each printed line (verify_bicam.py checks each on its page). `titles`: projects whose name in our data is wrong where the report prints it right; add_pages.py sets the name (`t`) to the report's, as printed, typos included. `senate_annex` (2026-12-27): report lines the Senate's version has but our Senate parse had missed (an agency renumbered \"A.[7]8.\", and the government-corporation Annexes A-6 and A-7 that Annex A only points to); fixed in scripts/senate-cr (parse_annex_a.py, parse_gocc_annex.py). 2026-12-28 (Jason: “a lot of our bicam only insertions are existing in this file”, the 3rd reading's Annex A): 18 more, lines our parse had filed under the project before them (Annex A prints an inserted project's amount on the project, the region and the office lines), under the department before (a heading printed without its numeral), with no name (an instruction with no colon), in a misspelt agency, or as a change to a House line (a misprinted amount). build_report.py leaves them out: its change report (2026-12-23) predates the Senate lines. 2026-12-27, a fuzzy re-check of the DPWH projects only the report has (Jason: “Fuzzy search to make sure we didn't misclassify”; /data/bicam-report-2027/work/checks/dpwh-added-fuzzy-20261227.csv): 16 more `reworded` lines, 5 of them Senate insertions. `office`, when present, is the office the report prints the line under where it differs from the project's (4 lines); add_pages.py adds it to the wording, and the project keeps its office.",
  "lines": [
   {
    "line": "dpwh:gaa:5947bcb26a",
@@ -731,6 +731,240 @@
    "t": "MARKETING AND PROMOTIONS PROGRAM",
    "item_t": "MARKETING AND PROMOTIONS PROGRAM",
    "why": "The Senate's line: it adds the Tourism Promotions Board (Annex A, page 223: ₱15,000,000) and Annex A-7 prints this one program; we hadn't read Annex A-7, so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:bf538d5881",
+   "item": "s:5f63511efe",
+   "kind": "senate_annex",
+   "b": 300000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "Mati Airport",
+   "item_t": "MATI AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱300,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:653291eb7d",
+   "item": "s:d8863b5905",
+   "kind": "senate_annex",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "Camiguin Airport",
+   "item_t": "CAMIGUIN AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 193: ₱100,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:09fc56c4f1",
+   "item": "s:6e5aae9ba8",
+   "kind": "senate_annex",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "New Siargao Airport",
+   "item_t": "NEW SIARGAO AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱100,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:33eb52d6cb",
+   "item": "s:5f5286cba4",
+   "kind": "senate_annex",
+   "b": 100000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    398
+   ],
+   "t": "Daet Airport",
+   "item_t": "DAET AIRPORT",
+   "why": "The Senate's line (Annex A, 3rd reading, page 193: ₱100,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Borongan Airport), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:21fc7d345c",
+   "item": "s:a7d6400b28",
+   "kind": "senate_annex",
+   "b": 40000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    400
+   ],
+   "t": "Construction of Three-Storey LTFRB Regional Office II Building, Tuguegarao City, Cagayan",
+   "item_t": "CONSTRUCTION OF THREE-STOREY LTFRB REGIONAL OFFICE II BUILDING, TUGUEGARAO CITY, CAGAYAN",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱40,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Navotas Feeder Route), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:0b587c658d",
+   "item": "s:342daf3930",
+   "kind": "senate_annex",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    399
+   ],
+   "t": "Libreng Sakay Para sa mga Batang Ilonggo, Iloilo",
+   "item_t": "LIBRENG SAKAY PARA SA MGA BATANG ILONGGO, ILOILO",
+   "why": "The Senate's line (Annex A, 3rd reading, page 194: ₱25,000,000 for the Department of Transportation). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Service Contracting Program for Public Transport (Intermodal and Multimodal)), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:8f9598c164",
+   "item": "s:6d31a16f63",
+   "kind": "senate_annex",
+   "b": 235044000,
+   "gp": [
+    "gaa2027-vol-ib",
+    478
+   ],
+   "t": "Financial Support for Related Learning Experience Requirements in Allied Health Sciences Programs",
+   "item_t": "FINANCIAL SUPPORT FOR RELATED LEARNING EXPERIENCE REQUIREMENTS IN ALLIED HEALTH SCIENCES PROGRAMS",
+   "why": "The Senate's line (Annex A, 3rd reading, page 200: ₱235,044,000 for the Commission on Higher Education). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Implementation of the Information Systems Strategic Plan (ISSP)), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:8d52bd5541",
+   "item": "s:005687477f",
+   "kind": "senate_annex",
+   "b": 20000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    479
+   ],
+   "t": "Support for Participating Student Athletes and for the Conduct of the National Tertiary Games: Friendship Games",
+   "item_t": "SUPPORT FOR PARTICIPATING STUDENT ATHLETES AND FOR THE CONDUCT OF THE NATIONAL TERTIARY GAMES: FRIENDSHIP GAMES",
+   "why": "The Senate's line (Annex A, 3rd reading, page 201: ₱20,000,000 for the Commission on Higher Education). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Implementation of the Information Systems Strategic Plan (ISSP)), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:1987381764",
+   "item": "s:143002f341",
+   "kind": "senate_annex",
+   "b": 225000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    535
+   ],
+   "t": "Construction of a 5-Storey Building for the National Capital Region Office",
+   "item_t": "CONSTRUCTION OF A 5-STOREY BUILDING FOR THE NATIONAL CAPITAL REGIONAL OFFICE",
+   "why": "The Senate's line (Annex A, 3rd reading, page 208: ₱225,000,000 for the National Intelligence Coordinating Agency). The page says \"insert the following\" with no colon, and our parse read the project's name as part of that instruction, so the Senate's line had no name (only \"CO\") and the bicam's line looked like its own insertion. The report prints \"Region Office\"; the Senate, \"Regional Office\"."
+  },
+  {
+   "line": "g:3da8b54076",
+   "item": "s:bbc289b244",
+   "kind": "senate_annex",
+   "b": 65000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    21
+   ],
+   "t": "Labor Attorney's Office",
+   "item_t": "LABOR ATTORNEY'S OFFICE",
+   "why": "The Senate's line (Annex A, 3rd reading, page 168: ₱65,000,000 for the Department of Labor and Employment). Annex A prints this new activity, under the Employment Preservation and Regulation Program, with its amount on the activity, the region and the office lines; our parse filed it as an office under Case Management's last region (Region X), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:a3b62536b5",
+   "item": "s:5841dc5ebd",
+   "kind": "senate_annex",
+   "b": 10000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    21
+   ],
+   "t": "Labor Attorney's Office",
+   "item_t": "LABOR ATTORNEY'S OFFICE",
+   "why": "The Senate's line (Annex A, 3rd reading, page 168: ₱10,000,000 for the Department of Labor and Employment). Annex A prints this new activity, under the Employment Preservation and Regulation Program, with its amount on the activity, the region and the office lines; our parse filed it as an office under Case Management's last region (Region X), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:13e85988e9",
+   "item": "s:94a7d6a11f",
+   "kind": "senate_annex",
+   "b": 60000000,
+   "gp": [
+    "gaa2027-vol-ib",
+    333
+   ],
+   "t": "Construction of a Multi-Purpose Building and Auditorium, Barangay Pacita 2, San Pedro City, Laguna",
+   "item_t": "Construction of a Multi-Purpose Building and Auditorium, Barangay Pacita 2, San Pedro City, Laguna",
+   "why": "The Senate's line (Annex A, 3rd reading, page 189: ₱60,000,000 for the Department of Tourism). The page prints the department's name without its numeral (\"DEPARTMENT OF TOURISM\", not \"XXX. DEPARTMENT OF TOURISM\"), so our parse filed the line under the Department of Social Welfare and Development, the department before it, and the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:a5a8fb5da8",
+   "item": "s:d82ee47b7c",
+   "kind": "senate_annex",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    1176
+   ],
+   "t": "Renovation of Cayetano Bangoy Sr. Fire Station",
+   "item_t": "RENOVATION OF CAYETANO BANGOY SR. FIRE STATION",
+   "why": "The Senate's line (Annex A, 3rd reading, page 159: ₱25,000,000 for the Bureau of Fire Protection). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Procurement of Collapsed Structure Search and Rescue Truck), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:742bca5dda",
+   "item": "s:1a505bc267",
+   "kind": "senate_annex",
+   "b": 25000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    889
+   ],
+   "t": "Continuation of Three-Storey Student Center Building, MSU-Marawi",
+   "item_t": "CONTINUATION OF THREE-STOREY STUDENT CENTER BUILDING, MSU-MARAWI",
+   "why": "The Senate's line (Annex A, 3rd reading, page 136: ₱25,000,000 for Mindanao State University). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Construction of MSUN-iFISH Research Complex, MSU-Naawan), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:e70bc254b5",
+   "item": "s:48a8d21401",
+   "kind": "senate_annex",
+   "b": 6000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    889
+   ],
+   "t": "Smart Campus 2.0, MSU-Marawi",
+   "item_t": "SMART CAMPUS 2.0, MSU-MARAWI",
+   "why": "The Senate's line (Annex A, 3rd reading, page 136: ₱6,000,000 for Mindanao State University). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Construction of MSUN-iFISH Research Complex, MSU-Naawan), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:0fd5bf87b3",
+   "item": "s:b278349636",
+   "kind": "senate_annex",
+   "b": 1500000,
+   "gp": [
+    "gaa2027-vol-ia",
+    889
+   ],
+   "t": "Smart Campus 2.0, MSU-Marawi",
+   "item_t": "SMART CAMPUS 2.0, MSU-MARAWI",
+   "why": "The Senate's line (Annex A, 3rd reading, page 136: ₱1,500,000 for Mindanao State University). Annex A prints a project the Senate inserts with its amount on the project, the region and the office lines; our parse read the region and office lines as more lines of the project printed before it (Construction of MSUN-iFISH Research Complex, MSU-Naawan), so the bicam's line looked like its own insertion."
+  },
+  {
+   "line": "g:58ea755fc7",
+   "item": "s:3a75e0d348",
+   "kind": "senate_annex",
+   "b": 7000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    1180
+   ],
+   "t": "Construction of Multipurpose Building and a Guard Tower - Lupon District Jail",
+   "item_t": "Construction of Multipurpose Building and a Guard Tower - Lupon District Jail",
+   "why": "The Senate's line (Annex A, 3rd reading, page 160: ₱7,000,000 for the Bureau of Jail Management and Penology). The page spells the agency \"BUREAU OF JAIL MANAGMENT AND PENOLOGY\", so our build kept the line apart, in an agency of its own, and the bicam's line under the bureau looked like its own insertion."
+  },
+  {
+   "line": "g:c2665d9505",
+   "item": "s:ced413ff5e",
+   "kind": "senate_annex",
+   "b": 4000000,
+   "gp": [
+    "gaa2027-vol-ia",
+    1156
+   ],
+   "t": "General Management and Supervision",
+   "item_t": "General Management and Supervision",
+   "why": "The Senate's line (Annex A, 3rd reading, page 158: ₱4,000,000 for the National Privacy Commission). The page prints the House bill's ₱119,341,000 (the activity's MOOE) on the Capital Outlays line, so our parse read the Senate's ₱4,000,000 as a change to a House line; it is a new Capital Outlays line, and the bicam's line looked like its own insertion."
   },
   {
    "line": "dpwh:gaa:f0a113c193",

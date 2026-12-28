@@ -57,7 +57,8 @@ GENERIC = {'REGULAR PROGRAMS', 'A. REGULAR PROGRAMS', 'Operations', 'General Adm
            'Locally-Funded Project(s)', 'Locally - Funded Project(s)', 'PROJECT(S)', 'B. PROJECT(S)', 'PROJECTS',
            'Foreign-Assisted Project(s)', 'PURPOSE(S)'}
 FUNDS = {'Loan Proceeds', 'GOP Counterpart', 'Grant Proceeds'}
-PLACE = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region|Nationwide|Central Office$)|\((NCR|CAR|BARMM|NIR)\)')
+# Any case: the Senate's inserted headings are Annex A's capitals ("REGION III - CENTRAL LUZON", "CENTRAL OFFICE"; 2026-12-28).
+PLACE = re.compile(r'^(National Capital Region|Cordillera Administrative Region|Region\b|Bangsamoro|Negros Island Region|Nationwide|Central Office$)|\((NCR|CAR|BARMM|NIR)\)', re.I)
 CLASS = {'1': 'PS', '2': 'MOOE', '3': 'FinEx', '6': 'CO'}
 def split_path(r):
     """(the path above the place, the place, fund source, expense class) of a line."""
@@ -71,7 +72,7 @@ def line_name(r, fallback):
     above, where, fund, cls = split_path(r)
     prog = [x for x in above if x not in GENERIC]
     name = re.sub(r'^\d+\.\s*', '', prog[-1]) if prog else (above or where)[-1]
-    if where[:1] == ['National Capital Region (NCR)'] and where[1:] == ['Central Office']: where = ['Central Office']
+    if [w.lower() for w in where] == ['national capital region (ncr)', 'central office']: where = ['Central Office']
     extra = [x for x in (fund, cls) if x]
     return name + (f' ({", ".join(extra)})' if extra else ''), (prog[-2] if len(prog) > 1 else ''), ' › '.join(where)
 

@@ -355,6 +355,16 @@ Every amount reconciles with the report's printed totals. Docs: `docs/senate-cr-
   (4 lines), `senate-ids-2027.json` (keeps published Senate line ids whose row position shifted); `build_report.py`
   skips `senate_annex` relinks, so `report.json` still counts the 4 as new and `build_insertions.py` subtracts them. Docs: docs/senate-cr-2027.md, "Renumbered agencies and the government
   corporations' annexes"; docs/bicam-2027.md, "Senate annex lines".
+- Inserted blocks (2026-12-28, Jason: bicam-only insertions found in the third reading's Annex A): Annex A prints an
+  inserted project's amount on the project, its region and its office; `parse_annex_a.py` `nest_inserted` makes it one
+  line (the levels above are `subtotal`s with the name in the row's context), puts the numeral on a department heading
+  printed without one (DOT, p. 189), and ends an instruction at a capitals line; `map_annex_a.py` `MISPRINTS` corrects
+  two rows (DepEd RO-X PS printed as MOOE, NPC CO). Bicam: `build_bicam.py` nests such lines project → region → office
+  (`PLACE_HEAD`, `PLACE_SECTION`) and matches a misspelt agency at ratio 0.95; `senate-ids-2027.json` keeps every
+  published id (544 more); `relink-2027.json` `senate_annex` 22 lines (18 added: DOTr airports, CHED, NICA, DOLE, DOT,
+  BFP, MSU, BJMP, NPC). The place patterns in `build_leaderboard.py`, `build_report.py`, `build_insertions.py` take any
+  case (the Senate's headings are capitals). The Senate build for `r3` lives on /data and is rebuilt in place. Docs:
+  docs/senate-cr-2027.md, "Inserted blocks"; docs/bicam-2027.md, "Senate inserted blocks".
 - **DPWH:** 3,479 projects cut to zero (−₱99.30B), 13 foreign-assisted raised (+₱33.10B), 5,182 renamed.
 - Our House data's Taysan, Batangas MPB row is two printed lines (₱15M + ₱10M); the doc has the details.
 - **Primary nav** (Jason, 2026-11-25: "NEP 2027, House Bill 2027, Senate CR 2027 (let's now make the senate link
@@ -471,7 +481,8 @@ report), with what became of it (`status`: kept, restored = a House insertion th
 dropped). Tabs by `?view=` (Overview: where they came from, by list, by region, the 15 largest, "Not counted here"; DPWH,
 Farm-to-market roads, Irrigation (NIA), Health facilities, Other lines); origin filter `?from=house|senate|bicam`; each tab
 has an "in the bicam report / not / every" select. In the report: 9,654, ₱343.98B (House 6,907 ₱215.33B, 3,269 of them
-restored; Senate 2,134 ₱107.78B; bicam 613 ₱20.87B); left out: House 361, Senate 202 (when first published: 9,655, Senate
+restored; Senate 2,152 ₱109.13B; bicam 595 ₱19.52B); left out: House 361, Senate 169 (Senate 2,134, bicam 613, left out
+202 before the inserted blocks fix of 2026-12-28; when first published: 9,655, Senate
 2,125, bicam 633, left out 371 and 208; see the Senate annex lines below and docs/bicam-2027.md, "Fuzzy re-check of the
 report-only DPWH projects": 16 more relinks on 2026-12-27, `office` for a line the report prints under another office;
 `build_districts.py` `place` also places a House bill project its cards hold back at its title's district when that

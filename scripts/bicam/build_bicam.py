@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import collections
 import copy
+import difflib
 import hashlib
 import json
 import os
@@ -209,6 +210,13 @@ def sum_tree(nodes):
 INSTR_LINE = re.compile(r"(?:between|after|before)\s+lines?\s+(\d+)", re.I)
 
 
+# A place heading Annex A prints under a line the Senate inserts (as parse_annex_a.py's PLACE_REGION, PLACE_OFFICE), and
+# the section headings above it.
+PLACE_HEAD = re.compile(r"^(REGION\s*[IVX\d]|NATIONAL CAPITAL REGION|CORDILLERA ADMINISTRATIVE|NEGROS ISLAND REGION|"
+                        r"BANGSAMORO AUTONOMOUS|AUTONOMOUS REGION|CARAGA\b|MIMAROPA\b|CENTRAL OFFICE\b|REGIONAL OFFICE\b)", re.I)
+PLACE_SECTION = re.compile(r"^([A-Z]\.\s*)?(PROJECT\s*\(S\)|PROJECTS|LOCALLY-FUNDED PROJECT\s*\(S\)|FOREIGN-ASSISTED PROJECT\s*\(S\))$", re.I)
+
+
 REGION_HEAD = re.compile(r"^(REGION\b|NATIONAL CAPITAL REGION|CORDILLERA ADMINISTRATIVE|NEGROS ISLAND REGION|BANGSAMORO|"
                          r"AUTONOMOUS REGION|CENTRAL OFFICE\b|NATIONWIDE)", re.I)
 
@@ -275,6 +283,11 @@ def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], sena
         name = re.sub(r"^\s*\d+\.\s*", "", r["agency"] or "")
         k = norm(name)
         if k in by_name:
+            return by_name[k]
+        # A misspelt name ("Bureau of Jail Managment and Penology", p. 160) is the House agency it nearly is.
+        near = difflib.get_close_matches(k, [n for n, x in by_name.items() if not x.get("new")], n=1, cutoff=0.95)
+        if near:
+            by_name[k] = by_name[near[0]]
             return by_name[k]
         if not k or k == "officeofthesecretary":
             return agencies[0]
@@ -379,13 +392,44 @@ def place_senate_rows(dept_id: str, agencies: list[dict], rows: list[dict], sena
                     continue
                 if (p[2], int(p[3])) <= (page, at_line):
                     last = path
-        title = " ".join(ctx) if ctx else row.get("label")
+        # A line Annex A prints with its place (parse_annex_a.py nests an inserted block: "CAMIGUIN AIRPORT" >
+        # "NATIONAL CAPITAL REGION (NCR)" > "CENTRAL OFFICE"; or a region above its regional office): its headings,
+        # the line under the deepest, as deep as the House line it follows, after that line's own headings.
+        parts = [c for c in ctx if not PLACE_SECTION.match(c)]
+        at = next((i for i, c in enumerate(parts) if PLACE_HEAD.match(c)), None)
+        if last is not None and at is not None:
+            chain = ([" ".join(parts[:at])] if at else []) + parts[at:]
+            if len(last) > len(chain):
+                nodes, after = last[-len(chain) - 1].setdefault("c", []), last[-len(chain)]
+            else:
+                nodes, after = a["tree"], last[0]
+            for depth, label in enumerate(chain):
+                nd = next((n for n in nodes if norm(n["l"]) == norm(label)), None)
+                if nd is None:
+                    nd = {"k": "senate", "l": label}
+                    if depth == 0 and after in nodes:
+                        j = nodes.index(after) + 1
+                        while j < len(nodes) and nodes[j].get("k") == "senate":
+                            j += 1
+                        nodes.insert(j, nd)
+                    else:
+                        nodes.append(nd)
+                if depth == len(chain) - 1:
+                    nd.setdefault("x", []).append(line)
+                else:
+                    nodes = nd.setdefault("c", [])
+            continue
+        # Its name without the section headings Annex A prints above it ("PROJECT(S)", "LOCALLY-FUNDED PROJECT(S)").
+        title = " ".join(parts) if parts else " ".join(ctx) if ctx else row.get("label")
         node = {"k": "senate", "l": title, "x": [line]}
         if last is not None and len(last) >= 2:
-            parent = last[-2]
-            kids = parent["c"]
+            # Beside the House line it follows; when that line is an activity's region and office, beside the activity
+            # (DOLE's "LABOR ATTORNEY'S OFFICE", inserted after Case Management's last region, p. 168).
+            up = 3 if len(last) >= 3 and last[-1].get("k") == "office" and last[-2].get("k") == "region" else 1
+            parent, here = (last[-up - 1], last[-up]) if len(last) > up else (None, last[0])
+            kids = parent["c"] if parent is not None else a["tree"]
             # Consecutive rows under the same heading share one node.
-            pos = kids.index(last[-1]) if last[-1] in kids else len(kids) - 1
+            pos = kids.index(here) if here in kids else len(kids) - 1
             j = pos + 1
             while j < len(kids) and kids[j].get("k") == "senate":
                 if kids[j]["l"] == title:
