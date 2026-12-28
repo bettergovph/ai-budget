@@ -524,10 +524,7 @@ def main():
         level_words = {'gps': 'GPS in the title', 'barangay': 'barangay named in the title', 'municipality': 'municipality named in the title',
                        'city': 'city named in the title', 'province': 'province named in the title', 'deo': 'DPWH office (DEO)',
                        'region': 'region', 'none': 'not placed'}
-        labels = {'same': 'Same in all three', 'put_back': 'Restored from House', 'stays_removed': 'Stays removed in the bicam',
-                  'removed': 'Removed in the bicam', 'new_amount': 'New amount in the bicam', 'house_amount': 'House amount in the bicam',
-                  'senate_amount': 'Senate amount in the bicam', 'nep_only': 'NEP only', 'put_back_nep': 'Restored from NEP',
-                  'kept_insertion': 'Kept in the bicam', 'insertion_new_amount': 'Kept in the bicam, new amount', 'added': 'Bicam report only'}
+        labels = CSV_STATUS_LABELS
         buf = io.StringIO()
         w = csv.writer(buf, lineterminator='\n')
         w.writerow(CSV_COLUMNS)
@@ -580,7 +577,292 @@ def main():
             f"placed {t['extra_levels']}")
         log(f"  wrote {out / 'bicam.json'} ({(out / 'bicam.json').stat().st_size / 1e3:.0f} KB) and bicam.csv ({len(csv_bytes) / 1e3:.0f} KB)")
 
+    # ------------------------------------------------------------------ roads and bridges (data/gaa/roads)
+    # Jason, 2026-12-28: "have we done work on updating our infrastructure pages with bicam data? … /gaa/roads/leaderboards".
+    # The roads page's 2027 lines are the House bill's and the NEP's files (scripts/gaa-roads/build.py); the bicam is one
+    # more budget file in their format, lines-bicam-2027.json: every 2027 road line at its bicam amount (only those with
+    # one), then the report's road lines neither file has, placed by the map's chain. Their drawings come from the House
+    # bill's and the NEP's files; a new line has none (no DPWH contract on its road is matched yet).
+    roads_dir = data / 'gaa/roads'
+    if not (roads_dir / 'lines-house-2027.json').exists():
+        log('roads: no data/gaa/roads/lines-house-2027.json (npm run build:gaa-roads): skipped')
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('roads_build', HERE.parent / 'gaa-roads/build.py')
+    RB = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(HERE.parent / 'gaa-roads'))
+    spec.loader.exec_module(RB)
+    from stations import SECTION_ID, length_of, stations  # noqa: E402  scripts/gaa-roads/stations.py
 
+    places.clear()
+    files = {k: json.loads((roads_dir / f'lines-{k}-2027.json').read_text()) for k in ('house', 'nep')}
+    H, N = files['house'], files['nep']
+    ensure(H['regions'] == N['regions'] and H['districts'] == N['districts'] and H['cols'] == N['cols']
+           and H['levels'] == N['levels'] and H['parts'] == N['parts'], 'roads: the House bill and NEP files differ in their lists')
+    RC = {k: i for i, k in enumerate(H['cols'])}
+    rat = lambda row, k: row[RC[k]] if len(row) > RC[k] else None
+    rchecks = []
+
+    def rcheck(key, ok, detail):
+        rchecks.append({'key': key, 'ok': bool(ok), 'detail': detail})
+        ensure(ok, f'roads: check {key} failed: {detail}')
+
+    # Each 2027 line once, decoded (the House bill's row where both files have it: same title and place, checked).
+    def decode(f, row):
+        v = {k: rat(row, k) for k in f['cols']}
+        v['office'] = f['offices'][v['office']] if v['office'] is not None and v['office'] >= 0 else None
+        v['pap'] = f['paps'][v['pap']] if v['pap'] is not None and v['pap'] >= 0 else ''
+        p = f['places'][v['place']] if v['place'] is not None and v['place'] >= 0 else None
+        v['place'] = p
+        return v
+    base = {}
+    for k in ('house', 'nep'):
+        for row in files[k]['rows']:
+            v = decode(files[k], row)
+            if v['id'] in base:
+                b = base[v['id']]
+                ensure(b['title'] == v['title'] and (b['place'] or [None])[0] == (v['place'] or [None])[0],
+                       f"roads: {v['id']} differs between the House bill's and the NEP's files")
+                continue
+            base[v['id']] = v
+    rows_bicam, missing, amount_diff, dropped = [], [], [], []
+    for rid, v in base.items():
+        r = report.get(f'dpwh:{rid}')
+        if r is None:
+            missing.append(rid)
+            continue
+        if (r['nep_php'] or None) != v['nep_php'] or (r['house_php'] or None) != v['house_php']:
+            amount_diff.append(rid)
+        if (r['bicam_php'] or 0) > 0:
+            rows_bicam.append((v, r, None))
+        elif v['house_php']:
+            dropped.append((v, r))
+    rcheck('every-line', not missing, f"every 2027 road line ({len(base):,}) is a row of the report's list; missing: {missing[:5] or 'none'}")
+    rcheck('amounts', not amount_diff, f"each row's NEP and House bill amounts equal the roads page's: {len(amount_diff)} differ {amount_diff[:5]}")
+
+    def road_part(r):
+        program, pap = r['program'], r['pap'] or ''
+        if program == 'Asset Preservation Program' and RB.DRAINAGE_2027.match(pap):
+            return 'drainage'
+        return (RB.PROGRAM_PART.get(program)
+                or ('bip' if program == 'Convergence and Special Support Program' and RB.BIP_2027.match(pap) else None)
+                or ('ppp' if RB.PPP_2027.match(pap) else None))
+    new = [r for k, r in report.items() if k.split(':', 1)[1] not in base and road_part(r)]
+    house_new = [r for r in new if (r['house_php'] or 0) > 0]
+    rcheck('house-refiled', not house_new, f"no House bill project is outside the roads page: {[(r['id'], r['program'], r['pap']) for r in house_new][:5] or 'none'}")
+    extras = []
+    for r in sorted((r for r in new if (r['bicam_php'] or 0) > 0), key=lambda r: r['id']):
+        p = place_line(r['title'], r['office'], r['region'])
+        ranges, review = stations(r['title'])
+        flags = p['flags'] | (RB.FLAGS['stations_review'] if review else 0)
+        extras.append({
+            'id': r['id'].split(':', 1)[1], 'fy': 2027, 'title': PAP_IN_TITLE.sub('', p['title']), 'office': r['office'],
+            'pap': r['pap'] or '', 'part': road_part(r), 'level': p['level'], 'place_key': p['place'], 'district_id': p['district'],
+            'basis': p['basis'], 'region_key': p['region'], 'flags': flags, 'pts': p['pts'], 'stations': ranges or None,
+            'length_m': length_of(ranges), 'sections': SECTION_ID.findall(r['title'] or '') or None, 'report': r,
+        })
+    log(f"roads: {len(base):,} 2027 lines, {len(rows_bicam):,} with a bicam amount; {len(dropped):,} House bill lines left out; "
+        f"{len(new):,} report road lines outside them ({len(extras):,} with a bicam amount)")
+
+    # The file: lines-house-2027.json's lists, merged, and the bicam's columns after its own.
+    r_regions, r_districts = H['regions'], H['districts']
+    region_ix = {r: i for i, r in enumerate(r_regions)}
+    district_ix = {d[0]: i for i, d in enumerate(r_districts)}
+    for e in extras:
+        ensure(e['region_key'] is None or e['region_key'] in region_ix, f"roads: {e['id']}: region {e['region_key']} unknown")
+        ensure(e['district_id'] is None or e['district_id'] in district_ix, f"roads: {e['id']}: district {e['district_id']} unknown")
+    out_places, place_ix = [], {}
+
+    def add_place(p):
+        if p[0] not in place_ix:
+            place_ix[p[0]] = len(out_places)
+            out_places.append(p)
+        return place_ix[p[0]]
+    for e in extras:
+        if e['place_key']:
+            q = places[e['place_key']]
+            key = e['place_key'].removeprefix('psgc:')
+            e['place_tuple'] = [key, H['levels'].index(q['level']), q['label'], q['lng'], q['lat'], region_ix[q['region']] if q['region'] else -1,
+                                [district_ix[d] for d in q['district_ids']]]
+    lines_out = [(v, r, None) for v, r, _ in rows_bicam] + [(None, e['report'], e) for e in extras]
+    offices_out = sorted({(v['office'] if v else e['office']) for v, r, e in lines_out if (v['office'] if v else e['office'])})
+    paps_out = sorted({(v['pap'] if v else e['pap']) for v, r, e in lines_out})
+    office_ix = {o: i for i, o in enumerate(offices_out)}
+    pap_ix = {p: i for i, p in enumerate(paps_out)}
+    docs = sorted({r['bicam_doc'] for _, r, _ in lines_out if r['bicam_doc'] and r['bicam_page']})
+    doc_ix = {d: i for i, d in enumerate(docs)}
+    bcols = H['cols'] + ['senate_php', 'bicam_php', 'bicam_status', 'bicam_origin', 'bicam_page', 'bicam_doc']
+    rflag = lambda bits: sum(RB.FLAGS[name] for name, bit in FLAGS.items() if bits & bit and name in RB.FLAGS)
+    out_rows = []
+    for v, r, e in sorted(lines_out, key=lambda t: t[1]['id']):
+        page = r['bicam_page'] if r['bicam_doc'] else None
+        tail = [r['senate_php'] or None, r['bicam_php'], STATUSES.index(r['move']), None if v else ORIGINS.index(origin_of(r)),
+                page, doc_ix[r['bicam_doc']] if page else None]
+        if v:
+            row = [v[k] for k in H['cols']]
+            row[RC['office']] = office_ix[v['office']] if v['office'] else -1
+            row[RC['pap']] = pap_ix[v['pap']]
+            row[RC['place']] = add_place(v['place']) if v['place'] else -1
+        else:
+            vals = {'id': e['id'], 'fy': 2027, 'title': e['title'], 'office': office_ix[e['office']] if e['office'] else -1,
+                    'pap': pap_ix[e['pap']], 'part': H['parts'].index(e['part']), 'level': H['levels'].index(e['level']),
+                    'place': add_place(e['place_tuple']) if e['place_key'] else -1,
+                    'district': district_ix[e['district_id']] if e['district_id'] else -1,
+                    'basis': H['bases'].index(e['basis']), 'region': region_ix[e['region_key']] if e['region_key'] else -1,
+                    'flags': rflag(e['flags']), 'gaa_php': None, 'pts': e['pts'], 'contract': None, 'contractor': None,
+                    'stations': e['stations'], 'length_m': e['length_m'], 'sections': e['sections'], 'nep_php': r['nep_php'] or None,
+                    'house_php': None, 'class': None, 'gaa_page': None, 'nep_page': None, 'house_page': None}
+            row = [vals[k] for k in H['cols']]
+        out_rows.append(row + tail)
+    lines_file = {
+        'schema': 1, 'built_at': built_at, 'source_commit': COMMIT, 'budget': {'key': 'bicam-2027', 'fy': 2027, 'stage': 'bicam'},
+        'levels': H['levels'], 'bases': H['bases'], 'parts': H['parts'], 'classes': H['classes'], 'flag_bits': H['flag_bits'],
+        'regions': r_regions, 'districts': r_districts, 'offices': offices_out, 'paps': paps_out, 'place_cols': H['place_cols'],
+        'places': out_places, 'statuses': STATUSES, 'origins': ORIGINS, 'docs': docs, 'cols': bcols, 'rows': out_rows,
+    }
+    lines_path = roads_dir / 'lines-bicam-2027.json'
+    write_json(lines_path, lines_file)
+
+    # Drawings: the House bill's, else the NEP's, for each line the bicam funds.
+    geoms = {k: json.loads((roads_dir / f'geom-{k}-2027.json').read_text()) for k in ('house', 'nep')}
+    ensure(geoms['house']['cols'] == geoms['nep']['cols'], 'roads: the drawings differ in their columns')
+    out_ids = {row[RC['id']] for row in out_rows}
+    grows, seen = [], set()
+    for k in ('house', 'nep'):
+        for g in geoms[k]['rows']:
+            if g[0] in out_ids and g[0] not in seen:
+                seen.add(g[0])
+                grows.append(g)
+    geom_file = {**{k: v for k, v in geoms['house'].items() if k != 'rows'}, 'budget': 'bicam-2027', 'rows': grows}
+    geom_path = roads_dir / 'geom-bicam-2027.json'
+    write_json(geom_path, geom_file)
+
+    # The budget's figures, as summary.json gives the other budgets (src/lib/gaa-roads.ts RoadsBudget), and the bicam's own.
+    R_LEVELS = H['levels']
+    total_php = sum(row[bcols.index('bicam_php')] for row in out_rows)
+    part_tot = defaultdict(lambda: {'lines': 0, 'php': 0})
+    levels = Counter()
+    st_lines, st_m, st_review = 0, 0, 0
+    classes = Counter()
+    for row in out_rows:
+        php = row[bcols.index('bicam_php')]
+        pt = part_tot[H['parts'][row[RC['part']]]]
+        pt['lines'] += 1
+        pt['php'] += php
+        levels[R_LEVELS[row[RC['level']]]] += 1
+        if row[RC['stations']]:
+            st_lines += 1
+            st_m += row[RC['length_m']] or 0
+        if (row[RC['flags']] or 0) & RB.FLAGS['stations_review']:
+            st_review += 1
+        cl = row[RC['class']]
+        classes[H['classes'][cl] if cl else 'bicam_report'] += 1
+    house_sum = json.loads((roads_dir / 'summary.json').read_text())
+    part_label = {p['key']: p['label'] for b in house_sum['budgets'] for p in b['parts']}
+    elsewhere = [r for k, r in report.items() if k.split(':', 1)[1] not in base and not road_part(r) and (r['bicam_php'] or 0) > 0
+                 and RB.ROAD_WORDS.search(r['title'] or '')]
+    budget = {
+        'key': 'bicam-2027', 'fy': 2027, 'stage': 'bicam', 'lines': len(out_rows), 'php': total_php,
+        'source': f'{REPORT}, its DPWH project list',
+        'parts': [{'key': p, 'label': part_label.get(p, p), **part_tot[p]} for p in H['parts'] if p in part_tot],
+        'levels': {k: levels.get(k, 0) for k in R_LEVELS}, 'contracts': {'linked': 0, 'placed': 0},
+        'stations': {'lines': st_lines, 'length_m': st_m, 'review': st_review}, 'classes': dict(classes),
+        'road_titled_elsewhere': {'lines': len(elsewhere), 'php': sum(r['bicam_php'] for r in elsewhere)},
+    }
+    T = lambda: {'lines': 0, 'php': 0}
+    tot = {k: T() for k in ('kept_house', 'kept_nep_only', 'dropped_house', 'extra')}
+    by_status = {s: T() for s in STATUSES}
+    by_origin = {o: T() for o in ORIGINS}
+    dropped_parts = defaultdict(T)
+    for v, r, _ in rows_bicam:
+        t = tot['kept_house'] if v['house_php'] else tot['kept_nep_only']
+        t['lines'] += 1
+        t['php'] += r['bicam_php']
+        by_status[r['move']]['lines'] += 1
+        by_status[r['move']]['php'] += r['bicam_php']
+    for v, r in dropped:
+        tot['dropped_house']['lines'] += 1
+        tot['dropped_house']['php'] += v['house_php']
+        dp = dropped_parts[H['parts'][v['part']]]
+        dp['lines'] += 1
+        dp['php'] += v['house_php']
+        by_status[r['move']]['lines'] += 1
+    for e in extras:
+        r = e['report']
+        tot['extra']['lines'] += 1
+        tot['extra']['php'] += r['bicam_php']
+        by_status[r['move']]['lines'] += 1
+        by_status[r['move']]['php'] += r['bicam_php']
+        by_origin[origin_of(r)]['lines'] += 1
+        by_origin[origin_of(r)]['php'] += r['bicam_php']
+    rcheck('total', total_php == tot['kept_house']['php'] + tot['kept_nep_only']['php'] + tot['extra']['php'],
+           f"the file's lines (₱{total_php:,}) = House bill and NEP lines kept + the report's new road lines")
+    in_scope_php = sum(r['bicam_php'] or 0 for k, r in report.items() if k.split(':', 1)[1] in base or road_part(r))
+    rcheck('report-list', total_php == in_scope_php,
+           f"₱{total_php:,} = the report's DPWH projects on the roads page or in its road programs (₱{in_scope_php:,})")
+    rcheck('places', all(e['pts'] if e['level'] == 'gps' else e['level'] == 'none' or e['place_key'] for e in extras),
+           f"every new road line has a GPS point or a place, or is counted as not placed: {dict(Counter(e['level'] for e in extras))}")
+    rcheck('drawings', all(g[0] in out_ids for g in grows), f'{len(grows):,} drawings, each of a line in the file')
+
+    # CSV: every bicam road line and every House bill road line it leaves out
+    level_words = {'gps': 'GPS in the title', 'barangay': 'barangay named in the title', 'municipality': 'municipality named in the title',
+                   'city': 'city named in the title', 'province': 'province named in the title', 'deo': 'DPWH office (DEO)',
+                   'region': 'region', 'none': 'not placed', 'contract': 'DPWH contract'}
+    page_url = lambda doc, page: f'https://budget-assets.bettergov.ph/bicam/2027/pdf/{doc}.pdf#page={page}' if doc and page else ''
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator='\n')
+    w.writerow(ROADS_CSV_COLUMNS)
+    csv_rows = [(v, r, None) for v, r, _ in rows_bicam] + [(v, r, None) for v, r in dropped] + [(None, e['report'], e) for e in extras]
+    for v, r, e in sorted(csv_rows, key=lambda t: t[1]['id']):
+        page = r['bicam_page'] if r['bicam_doc'] else None
+        if v:
+            pl, pts = v['place'], v['pts']
+            lvl, part = R_LEVELS[v['level']], H['parts'][v['part']]
+            dist = r_districts[v['district']][1] if v['district'] is not None and v['district'] >= 0 else ''
+            reg = r_regions[v['region']] if v['region'] is not None and v['region'] >= 0 else ''
+            title, office, src, first = v['title'], v['office'] or '', 'house_bill_or_nep', ''
+            st, lm = v['stations'], v['length_m']
+        else:
+            pl, pts = e.get('place_tuple'), e['pts']
+            lvl, part = e['level'], e['part']
+            dist = our_districts[e['district_id']]['label'] if e['district_id'] else ''
+            reg, title, office, src, first = e['region_key'] or '', e['title'], e['office'] or '', 'bicam_report', origin_of(r)
+            st, lm = e['stations'], e['length_m']
+        w.writerow([r['id'].split(':', 1)[1], title, part, office, reg, src, r['nep_php'] or '', r['house_php'] or '', r['senate_php'] or '',
+                    r['bicam_php'] or '', r['move'], CSV_STATUS_LABELS[r['move']], first, level_words[lvl], pl[2] if pl else '',
+                    pts[0][0] if pts else (pl[3] if pl else ''), pts[0][1] if pts else (pl[4] if pl else ''), dist,
+                    '; '.join(f'{a}-{b}' for a, b in st) if st else '', lm or '', page or '', page_url(r['bicam_doc'], page)])
+    csv_bytes = ('\ufeff' + buf.getvalue()).encode('utf-8')
+    (roads_dir / 'bicam.csv').write_bytes(csv_bytes)
+    hx = lambda b: __import__('hashlib').sha256(b).hexdigest()
+    summary_file = {
+        'schema': 1, 'built_at': built_at, 'report': REPORT,
+        'source': {'file': str(pq.relative_to(data.parent)) if pq.is_relative_to(data.parent) else str(pq), 'sha256': sha256(pq),
+                   'lines_built_at': H['built_at']},
+        'budget': budget, 'statuses': STATUSES, 'origins': ORIGINS,
+        'totals': {**tot, 'by_status': by_status, 'by_origin': by_origin, 'dropped_parts': dict(dropped_parts),
+                   'extra_levels': dict(Counter(e['level'] for e in extras))},
+        'draw': {'key': 'bicam-2027', 'drawn': len(grows)},
+        'checks': rchecks,
+        'outputs': {'lines-bicam-2027.json': {'sha256': sha256(lines_path), 'bytes': lines_path.stat().st_size},
+                    'geom-bicam-2027.json': {'sha256': sha256(geom_path), 'bytes': geom_path.stat().st_size},
+                    'bicam.csv': {'sha256': hx(csv_bytes), 'bytes': len(csv_bytes)}},
+    }
+    write_json(roads_dir / 'bicam.json', summary_file)
+    log(f"  bicam ₱{total_php:,} in {len(out_rows):,} road lines: kept ₱{tot['kept_house']['php']:,} ({tot['kept_house']['lines']:,}) "
+        f"+ NEP-only {tot['kept_nep_only']['lines']}, left out {tot['dropped_house']['lines']:,} (₱{tot['dropped_house']['php']:,} in the House bill), "
+        f"new {tot['extra']['lines']:,} ₱{tot['extra']['php']:,} {dict((k, v['lines']) for k, v in by_origin.items())}; placed {summary_file['totals']['extra_levels']}")
+    log(f"  wrote {lines_path} ({lines_path.stat().st_size / 1e3:.0f} KB), {geom_path.name} ({len(grows):,} drawn) and bicam.csv ({len(csv_bytes) / 1e3:.0f} KB)")
+
+
+CSV_STATUS_LABELS = {
+    'same': 'Same in all three', 'put_back': 'Restored from House', 'stays_removed': 'Stays removed in the bicam',
+    'removed': 'Removed in the bicam', 'new_amount': 'New amount in the bicam', 'house_amount': 'House amount in the bicam',
+    'senate_amount': 'Senate amount in the bicam', 'nep_only': 'NEP only', 'put_back_nep': 'Restored from NEP',
+    'kept_insertion': 'Kept in the bicam', 'insertion_new_amount': 'Kept in the bicam, new amount', 'added': 'Bicam report only'}
+ROADS_CSV_COLUMNS = ['line_id', 'title', 'road_part', 'dpwh_office', 'region', 'line_source', 'nep_php', 'house_bill_php',
+                     'senate_third_reading_php', 'bicam_php', 'bicam_status', 'bicam_status_label', 'first_in', 'placed_by', 'place',
+                     'longitude', 'latitude', 'legislative_district', 'stations_m', 'length_m', 'bicam_pdf_page', 'bicam_pdf_url']
 CSV_COLUMNS = ['line_id', 'title', 'dpwh_office', 'region', 'line_source', 'nep_php', 'house_bill_php', 'senate_third_reading_php',
                'bicam_php', 'bicam_status',
                'bicam_status_label', 'first_in', 'placed_by', 'place', 'longitude', 'latitude', 'legislative_district',

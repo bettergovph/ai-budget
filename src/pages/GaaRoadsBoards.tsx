@@ -6,6 +6,10 @@
  * Data: boards.json and repeats.json (npm run build:gaa-roads-boards; contract in src/lib/gaa-roads.ts). Every figure
  * in the copy is computed from them. The URL holds the year picked (`year`; none: all twelve budgets) and the funded-again
  * board's filters (`region`, `part`). Each row links to its lines on the roads page.
+ *
+ * The 2027 bicam report (`year=2027`; Jason, 2026-12-28, the infrastructure pages with the bicam data): its road and bridge
+ * lines ranked by type and by region on their own (boards.json `bicam`). Ratified but not yet signed, it is not added to
+ * "All budgets", and it has no contracts yet.
  */
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -37,9 +41,10 @@ const billions = (v: number) => (v >= 1e12 ? `₱${(v / 1e12).toFixed(2)} trilli
   : v >= 1e9 ? `₱${(v / 1e9).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} billion`
     : `₱${Math.round(v / 1e6).toLocaleString('en-US')} million`);
 
-/** The roads page with these lines: the years (the GAA years, else all), and a part, region or search. */
+/** The roads page with these lines: the years (the GAA years, else all), and a part, region or search. 2027: the bicam's. */
 function linesHref(years: readonly number[], f: { part?: RoadPart; region?: RegionKey; q?: string }): string {
   const p = new URLSearchParams({ years: years.join(',') });
+  if (years.includes(2027)) p.set('stage', 'bicam');
   if (f.q) p.set('q', f.q);
   if (f.part) p.set('part', f.part);
   if (f.region) p.set('region', f.region);
@@ -62,7 +67,9 @@ export default function GaaRoadsBoards() {
 function Boards({ boards, repeats }: { boards: RoadsBoardsFile; repeats: RoadsRepeatsFile }) {
   const [params, setParams] = useSearchParams();
   const yearParam = Number(params.get('year'));
-  const year = boards.years.includes(yearParam) ? yearParam : null;
+  const bicam = boards.bicam ?? null;
+  const onBicam = yearParam === 2027 && bicam != null;
+  const year = boards.years.includes(yearParam) ? yearParam : onBicam ? 2027 : null;
   const setYear = (y: number | null) => {
     const p = new URLSearchParams(params);
     if (y == null) p.delete('year'); else p.set('year', String(y));
@@ -70,12 +77,14 @@ function Boards({ boards, repeats }: { boards: RoadsBoardsFile; repeats: RoadsRe
   };
   const first = boards.years[0];
   const last = boards.years[boards.years.length - 1];
-  const yi = year == null ? -1 : boards.years.indexOf(year);
-  /** A figure for the year picked, or all years. */
-  const at = (v: ByYear) => (yi < 0 ? sum(v) : v[yi]);
-  const scope = year == null ? `FY ${first}–${last}` : `FY ${year}`;
+  const yi = year == null || onBicam ? -1 : boards.years.indexOf(year);
+  /** A figure for the year picked, or all years; the bicam's tallies are one-year arrays. */
+  const at = (v: ByYear) => (onBicam ? v[0] : yi < 0 ? sum(v) : v[yi]);
+  const scope = onBicam ? bicam!.label : year == null ? `FY ${first}–${last}` : `FY ${year}`;
   const years = year == null ? boards.years : [year];
-  const total = at(boards.totals.php);
+  /** The boards by type and by region read the bicam's tallies on its button. */
+  const view: RoadsBoardsFile = onBicam ? { ...boards, totals: bicam!.totals, types: bicam!.types, regions: bicam!.regions } : boards;
+  const total = at(view.totals.php);
 
   return (
     <>
@@ -92,8 +101,11 @@ function Boards({ boards, repeats }: { boards: RoadsBoardsFile; repeats: RoadsRe
         }
         note={
           <>
-            Amounts are what each General Appropriations Act set aside, not what was spent. The 2027 budget is still a bill,
-            so it is left out. {asOfText({ built_at: boards.built_at })}.
+            Amounts are what each General Appropriations Act set aside, not what was spent.{' '}
+            {bicam
+              ? <>The 2027 bicam report, ratified by both chambers but not yet signed into law, is ranked on its own and not added to the enacted budgets.</>
+              : <>The 2027 budget is still a bill, so it is left out.</>}{' '}
+            {asOfText({ built_at: boards.built_at })}.
           </>
         }
       />
@@ -102,8 +114,12 @@ function Boards({ boards, repeats }: { boards: RoadsBoardsFile; repeats: RoadsRe
           <div className="hgab-ds-dims gaa-rb-years" role="group" aria-label="Budget year">
             <button type="button" aria-pressed={year == null} onClick={() => setYear(null)}>All {boards.years.length} budgets</button>
             {boards.years.map((y) => (
-              <button key={y} type="button" aria-pressed={year === y} onClick={() => setYear(y)}>{y}</button>
+              <button key={y} type="button" aria-pressed={!onBicam && year === y} onClick={() => setYear(y)}>{y}</button>
             ))}
+            {bicam && (
+              <button type="button" className="gaa-rb-bicam" aria-pressed={onBicam} onClick={() => setYear(2027)}
+                title="The bicameral conference committee report, ratified by both chambers, not yet signed">2027 bicam</button>
+            )}
           </div>
           <nav className="gaa-rb-jump" aria-label="Boards on this page">
             <a href="#by-type">By type</a>
@@ -114,12 +130,20 @@ function Boards({ boards, repeats }: { boards: RoadsBoardsFile; repeats: RoadsRe
         </div>
 
         <p className="gaa-rb-scope" aria-live="polite">
-          <strong>{scope}</strong>: {billions(total)} in {count(at(boards.totals.lines))} road and bridge lines.
+          <strong>{scope}</strong>: {billions(total)} in {count(at(view.totals.lines))} road and bridge lines.
+          {onBicam && (
+            <>
+              {' '}The House bill had {billions(bicam!.house.php)} in {count(bicam!.house.lines)}. The bicam leaves out{' '}
+              {count(bicam!.dropped_house.lines)} of its lines ({billions(bicam!.dropped_house.php)}) and has {count(bicam!.extra.lines)} new
+              ones ({billions(bicam!.extra.php)}): {count(bicam!.extra.senate)} added by the Senate, {count(bicam!.extra.report)} new in the
+              report. Not yet law, so it is not added to the enacted budgets.
+            </>
+          )}
         </p>
 
-        <TypeBoard boards={boards} at={at} total={total} years={years} scope={scope} />
-        <RegionBoard boards={boards} at={at} total={total} years={years} scope={scope} />
-        <ContractorBoard boards={boards} year={year} />
+        <TypeBoard boards={view} at={at} total={total} years={years} scope={scope} />
+        <RegionBoard boards={view} at={at} total={total} years={years} scope={scope} bicam={onBicam} />
+        <ContractorBoard boards={boards} year={onBicam ? null : year} bicam={onBicam} />
         <RepeatsBoard boards={boards} repeats={repeats} />
         <AboutBoards boards={boards} />
         <DisclaimerNotice compact contractors />
@@ -281,8 +305,8 @@ function TypeBoard({ boards, at, total, years, scope }: {
 // By region
 // ---------------------------------------------------------------------------
 
-function RegionBoard({ boards, at, total, years, scope }: {
-  boards: RoadsBoardsFile; at: (v: ByYear) => number; total: number; years: readonly number[]; scope: string;
+function RegionBoard({ boards, at, total, years, scope, bicam = false }: {
+  boards: RoadsBoardsFile; at: (v: ByYear) => number; total: number; years: readonly number[]; scope: string; bicam?: boolean;
 }) {
   const ranked = boards.regions.filter((r) => r.region && at(r.php) > 0).sort((a, b) => at(b.php) - at(a.php));
   const none = boards.regions.find((r) => r.region == null);
@@ -316,12 +340,19 @@ function RegionBoard({ boards, at, total, years, scope }: {
         Today’s regions are used for every year, so the Negros Island Region has the Negros provinces’ earlier lines too.
       </BoardHead>
       <RankTable rows={rows} max={max} nameHead="Region" shareHead="Share of roads" />
+      {bicam ? (
+        <p className="gaa-rb-note">
+          A 2027 line’s region is that of the place its title names or its DPWH office, as on the district pages. A line new in
+          the bicam report is placed by its title, else its office, else the region the report lists it under.
+        </p>
+      ) : (
       <p className="gaa-rb-note">
         DBM’s budget extract tags every DPWH Central Office line with the head office’s own region, Metro Manila. Here,{' '}
         {count(fix.lines)} head-office lines ({billions(fix.php)}) whose titles name no place take the region of the same
         road’s other lines instead: {count(fix.road_lines)} ({billions(fix.road_php)}) could be placed that way. The rest
         have no region.
       </p>
+      )}
     </section>
   );
 }
@@ -330,7 +361,7 @@ function RegionBoard({ boards, at, total, years, scope }: {
 // By contractor (FY2020–2026: the lines linked to a DPWH contract)
 // ---------------------------------------------------------------------------
 
-function ContractorBoard({ boards, year }: { boards: RoadsBoardsFile; year: number | null }) {
+function ContractorBoard({ boards, year, bicam = false }: { boards: RoadsBoardsFile; year: number | null; bicam?: boolean }) {
   const c = boards.contractors;
   const cy = boards.contract_years;
   const inYears = year != null && cy.includes(year);
@@ -361,6 +392,7 @@ function ContractorBoard({ boards, year }: { boards: RoadsBoardsFile; year: numb
         {pct(linkedPhp, ci < 0 ? sum(cy.map((y) => boards.totals.php[boards.years.indexOf(y)])) : boards.totals.php[boards.years.indexOf(year!)])}{' '}
         of the roads budget in {scope}, among {count(ci < 0 ? c.count_all : c.count[ci])} contractors.
         {year != null && !inYears && <> No contract is linked before FY {cy[0]}, so this board shows FY {cy[0]}–{cy[cy.length - 1]}.</>}
+        {bicam && <> The 2027 budget has no contracts yet, so this board shows FY {cy[0]}–{cy[cy.length - 1]}.</>}
       </BoardHead>
       <RankTable rows={rows} max={max} nameHead="Contractor" amountHead="Budget of their lines" shareHead="Share of linked" />
       <More shown={rows.length} total={all.length} cap={cap} onMore={() => setShown((n) => n + STEP)} what="contractors" />
@@ -506,6 +538,7 @@ function AboutBoards({ boards }: { boards: RoadsBoardsFile }) {
       <h2 id="gaa-rb-about-h" className="hgab-mpbm-h2">About these boards</h2>
       <Caveats items={[
         `Which lines: every DPWH road and bridge line in the FY ${boards.years[0]} to FY ${boards.years[boards.years.length - 1]} General Appropriations Acts, the same lines as the roads page. The 2027 NEP and House bill are proposals, so they are not counted.`,
+        ...(boards.bicam ? [`The 2027 bicam report: its road and bridge lines, the roads page’s 2027 bicam, ranked by type and by region on their own (${billions(boards.bicam.totals.php[0])} in ${count(boards.bicam.totals.lines[0])} lines). It is ratified by both chambers but not yet signed into law, so it is never added to the enacted budgets, and it has no contracts or repeats yet.`] : []),
         'Types are the budget’s own parts and the programs it lists under them. FY 2015 to 2017 use older codes that list national roads and bridges as one program.',
         'Regions: where the line’s DPWH contract point, the place its title names, or its district office puts it. Head-office lines whose titles name no place take the region of the same road’s other lines; the rest have no region.',
         `Contractors: FY ${cy[0]} to ${cy[cy.length - 1]} only, the years DPWH’s contract list can be matched to budget lines. Each amount is the budget line’s, counted for every contractor on the contract.`,

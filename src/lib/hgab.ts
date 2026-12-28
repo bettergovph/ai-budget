@@ -55,9 +55,9 @@ import {
   FLOOD_BICAM_CSV_NAME, FLOOD_BICAM_CSV_PATH, FLOOD_BICAM_PATH, floodBicamScope, withLinesColumn, withLinesDistrictColumn,
 } from './mpb-compare';
 import {
-  ROADS_BOARDS_PATH, ROADS_DRAW_SUMMARY_PATH, ROADS_REGIONS_PATH, ROADS_REPEATS_PATH, ROADS_SUMMARY_PATH, applyRegionReads,
+  ROADS_BICAM_PATH, ROADS_BOARDS_PATH, ROADS_DRAW_SUMMARY_PATH, ROADS_REGIONS_PATH, ROADS_REPEATS_PATH, ROADS_SUMMARY_PATH, applyRegionReads,
   decodeRoadGeom, decodeRoadLines, placeByStations, roadsGeomPath, roadsLinesPath,
-  type RoadsBoardsFile, type RoadsData, type RoadsDrawSummary, type RoadsGeomFile, type RoadsLinesFile, type RoadsRegionsFile,
+  type RoadsBicamFile, type RoadsBoardsFile, type RoadsData, type RoadsDrawSummary, type RoadsGeomFile, type RoadsLinesFile, type RoadsRegionsFile,
   type RoadsRepeatsFile, type RoadsSummary,
 } from './gaa-roads';
 
@@ -917,13 +917,23 @@ export function loadMpbYears(): Promise<{
 }
 
 /** The roads page's totals, and the drawing step's (null before `npm run draw:gaa-roads` has run). */
-export function loadRoadsSummary(): Promise<{ summary: RoadsSummary; draw: RoadsDrawSummary | null }> {
+/**
+ * The roads summary, its drawings' summary, and the bicam report's (bicam.json, npm run build:infra-bicam): its budget is
+ * added to the summary's and its drawn count to the drawings', so the page offers it as one more 2027 stage. Without
+ * bicam.json the page has the NEP and the House bill only.
+ */
+export function loadRoadsSummary(): Promise<{ summary: RoadsSummary; draw: RoadsDrawSummary | null; bicam: RoadsBicamFile | null }> {
   return cached('roads-summary', async () => {
-    const [summary, draw] = await Promise.all([
+    const [summary, draw, bicam] = await Promise.all([
       getJson<RoadsSummary>(dataUrl(ROADS_SUMMARY_PATH), 'Failed to load the roads summary'),
       getJson<RoadsDrawSummary>(dataUrl(ROADS_DRAW_SUMMARY_PATH), 'Failed to load the roads drawing summary').catch(() => null),
+      getJson<RoadsBicamFile>(dataUrl(ROADS_BICAM_PATH), 'Failed to load the bicam report’s roads').catch(() => null),
     ]);
-    return { summary, draw };
+    if (bicam && !summary.budgets.some((b) => b.key === bicam.budget.key)) {
+      summary.budgets = [...summary.budgets, bicam.budget];
+      if (draw) draw.budgets = [...draw.budgets, bicam.draw];
+    }
+    return { summary, draw, bicam };
   });
 }
 
