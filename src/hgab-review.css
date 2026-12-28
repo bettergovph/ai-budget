@@ -950,3 +950,8 @@ textarea.rf-input { resize: vertical; }
 .rv-changes li { margin-bottom: 6px; color: var(--ink-3); font-size: 12.5px; line-height: 1.5; }
 .rv-changes time { margin-right: 6px; color: var(--ink-2); font-weight: 600; }
 .rv-src.is-late { background: #e6ecf3; color: #2f4a68; }
+
+/* A House portal file (Congress's copy): it can't be framed, so the viewer links out (2026-12-28). */
+.rv-viewer-empty.rv-portal-doc { flex-direction: column; gap: 8px; padding: 24px; text-align: center; color: var(--ink-2); }
+.rv-viewer-empty.rv-portal-doc p { max-width: 46ch; margin: 0; }
+.rv-src.is-portal { background: #eef3ff; color: var(--accent); }

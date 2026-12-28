@@ -325,11 +325,11 @@ export function flagTallies(flags: readonly ReviewIndexFlag[], all: readonly Rev
  */
 export const DOC_FROM = ['either', 'senate', 'nep'] as const;
 export type DocFrom = (typeof DOC_FROM)[number];
-export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies, amendments)', nep: 'NEP (DPWH Transparency)' };
+export const DOC_FROM_LABEL: Record<DocFrom, string> = { either: 'Either source', senate: 'House bill (Senate copies, House portal, amendments)', nep: 'NEP (DPWH Transparency)' };
 export const DOC_FROM_SHORT: Record<DocFrom, string> = { either: 'Either', senate: 'House bill', nep: 'NEP' };
 export const DOC_FROM_NOTE: Record<DocFrom, string> = {
   either: 'Found in the Senate copies or on DPWH Transparency.',
-  senate: 'What DPWH gave the Senate for the House bill’s projects, and the files of its amendment workbooks, which came late; signatures redacted.',
+  senate: 'What DPWH gave the Senate for the House bill’s projects, the files of its amendment workbooks, which came late, and (since 2026-12-28) the House transparency portal’s other files, redacted by Congress; signatures redacted.',
   nep: 'What DPWH published for the NEP proposal on DPWH Transparency, some through the project’s NEP counterpart.',
 };
 /**

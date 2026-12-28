@@ -84,3 +84,12 @@ th.bco-col-bicam { background: #fff3c4; }
 .bco-why { list-style: none; margin: 6px 0 2px; padding: 0; font-size: 0.8rem; color: var(--ink-2, #444); }
 .bco-why li { padding: 2px 0; }
 .bco-why .num { display: inline-block; min-width: 9.5em; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.76rem; }
+
+/* The DPWH list's documents at the bicam stage (hgab/2027/documents/bicam.parquet, 2026-12-28). */
+.bco-docs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; }
+.bco-docs.is-quiet { color: var(--ink-3); }
+.bco-doc-flag { padding: 0 5px; border-radius: 4px; background: #fbeeeb; color: var(--negative); font-weight: 700; font-size: 11px; }
+.bco-doc-change { padding: 0 6px; border-radius: 999px; background: var(--paper-2); color: var(--ink-3); font-size: 11px; white-space: nowrap; }
+.bco-doc-change.is-cleared, .bco-doc-change.is-key_added, .bco-doc-change.is-more_files { background: #e7f0e7; color: var(--positive); font-weight: 600; }
+.bco-doc-change.is-still_flagged, .bco-doc-change.is-flagged, .bco-doc-change.is-key_lost, .bco-doc-change.is-fewer_files { background: #fbeeeb; color: var(--negative); font-weight: 600; }
+.rv-dd-h { margin: 10px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
