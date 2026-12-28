@@ -118,6 +118,21 @@ def main(annex, lines_dir, out):
             if len(hits) == 1:
                 best, have, page_used = hits[0], want, r["hb_page"]
                 lr = (best[2]["lineno"], best[2]["lineno"])
+        if not best and r["kind"] == "object" and lr and want and r["volume"] and r["hb_page"]:
+            # A row printed like an object (a name and amounts, no class) that is a House line of one expense class:
+            # DepEd's deleted "[Sta. Fe National High School (...)]" (3rd reading p. 54) is the bill's school line with
+            # MOOE ₱1,653,000 (Vol I-A p. 405, lines 25-26). That class's row, under the name.
+            hits = []
+            for kind, ctx, n, path in idx.get((r["volume"], r["hb_page"]), []):
+                a = {k: v for k, v in n.get("amounts", {}).items() if k != "Total"}
+                if kind != "O" and line_hit(n, lr) and len(a) == 1 and next(iter(a.values())) == want \
+                        and norm(n["label"]).startswith(norm(r["label"])[:40]):
+                    hits.append((kind, ctx, n, path, next(iter(a))))
+            if len(hits) == 1:
+                kind, ctx, n, path, c = hits[0]
+                r = {**r, "kind": "class", "context": r["context"] + [r["label"]], "label": c}
+                cls, best, have = c, (kind, ctx, n, path), want
+                stats["object row read as its class"] += 1
         if best and want is not None and have == want:
             status = "exact" if page_used == r["hb_page"] and line_hit(best[2], lr) else "exact_nearby"
         elif best and not want and have is None:

@@ -353,6 +353,31 @@ DepEd row (Sta. Fe NHS, −₱1.653M) read as an object; the bicam carries what 
 was ₱1.892B; PNP ₱266.706M, the House "Drugs" line's increase, not applied; Sorsogon State University −₱60M; Camarines
 Norte State College ₱1M; LRTA −₱40M, PNR +₱40M). The bicam side: docs/bicam-2027.md, "Senate inserted blocks".
 
+### Wrapped and unlabelled rows (2026-12-28)
+
+Jason: "Can we check the High school MOOEs? I reckon they're probably parsing errors too?" Two of the rows left open
+above, and the LRTA/PNR pair:
+
+- **A deleted name that wraps below its amounts** (`parse_annex_a.py`, `open_obj`): page 54 prints
+  "[Sta. Fe National High School (Guinbirayan National ... 1,653 (1,653) -", then the line numbers "25-26", then
+  "High School - Sta. Fe Extension)]". The row had half a name and no line, and the tail became the next rows' context
+  (PLUS-D's Loan Proceeds). A bracketed object name left open now takes the following lines at its indent, and a line
+  number printed between, up to the closing bracket. Only this row (and the two PLUS-D rows) change, in `r2` and `r3`.
+- **A House line of one expense class printed like an object** (`map_annex_a.py`): an object row (a name and amounts,
+  no class) that matches no object node is read as a class row when exactly one House node in its cited lines has that
+  name and one class with the printed House amount. Three rows in `r2` and `r3`: Sta. Fe (MOOE ₱1,653,000 → 0, Volume I-A
+  p. 405 lines 25-26), the Light Rail Transit Authority's General Management and Supervision (MOOE ₱182,720,000 → ₱142,720,000,
+  Volume I-B p. 551 line 40) and the Philippine National Railways' (MOOE ₱248,764,000 → ₱288,764,000, p. 553 line 5).
+  The row keeps the name as its last context line and takes the class as its label.
+- **DepEd's non-implementing-unit schools**: Annex A raises five division offices' MOOE (Lucena City +849, Occidental
+  Mindoro JHS +1,868 and SHS +482, Biñan City +651, Romblon +737, thousands; page 54), and Annex A-2.a
+  (`annex_deped_niu.json`, `parse_deped.py niu`) names the ten schools those increases are for. The House explorer has
+  a division office as its Volume I-B detail (the office's own PS and its schools), so `build_explorer_senate.py` finds no
+  line for the increases; the bicam places the schools (docs/bicam-2027.md, "DepEd's Annex A-2.a schools").
+
+Effect (`r2` and `r3`): Annex A exact 2,694 (was 2,691), unmatched 34 (was 37). `build_explorer_senate.py`: DepEd's
+lines −₱1,653,000; LRTA's and PNR's new_lines 0 (were ∓₱40M). The committee report doesn't change.
+
 ## The committee report (`cr`)
 
 What follows describes the committee report as first built (2026-11-20); the second reading is read the same way
