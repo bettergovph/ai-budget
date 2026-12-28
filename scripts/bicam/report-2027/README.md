@@ -38,3 +38,8 @@ Order:
     re-check (`work/checks/fuzzy_added.py`, `same_office.py`, `verify_pairs.py` → `dpwh-added-fuzzy-20261227.csv`) against
     every title version, nationwide: 16 more relinks; `office` when the report prints the line under another office
     (docs/bicam-2027.md, "Fuzzy re-check of the report-only DPWH projects").
+13. `headings.py` → `scripts/bicam/report-headings-2027.json` (2026-12-28): where Volume I-C prints each DPWH project
+    (program, activity, region, office, Central Office sub-region), from `work/dpwh/enrolled-projects.csv`, each printed
+    line matched by page, amount and title. `scripts/bicam/regroup_dpwh.py` (run.sh, after `build_programs.py`) builds
+    the department page's DPWH section from it and checks it against Volume I-C's program totals and Volume I-B's
+    activity, region and office totals. Rerun it after a relink or a page fix (regroup_dpwh says so when it is stale).
