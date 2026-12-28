@@ -1,7 +1,7 @@
 /**
  * `/hgab/2027/review/report/*` — the team's report, the hand-over site: one page each (2026-11-18, until then one
  * long page) for the overview, the automatic red flags, the red flags and each one's projects, the documents, the late
- * documents, the bicam update (2026-12-28: the House portal's files against the House stage's snapshot), final status by region, the questions, every project, and each project with its red flags, documents and reviews
+ * documents, the bicam update (2026-12-28: the House portal's files against the House stage's snapshot), SCICOM's flags (2026-12-28, shown here only), final status by region, the questions, every project, and each project with its red flags, documents and reviews
  * (src/components/HgabReportPages.tsx). Downloads as CSV (one row per review, or per answer).
  *
  * Hidden: no menu or page links to it, it is not in the sitemap, and it is noindex. Open to anyone for now, with no
@@ -21,7 +21,7 @@ import {
   REPORT_ANSWER_COLUMNS, REPORT_API, REPORT_PAGES, REPORT_REVIEW_COLUMNS, REPORT_ROOT, REPORT_TITLE, answerRows, groupIndex, memberNames,
   reportPath, reportProjects, reviewRows, stamp,
 } from '../lib/hgab-review-report';
-import { ReportDataContext, type ReportData, type ReviewsLoad } from '../lib/hgab-report-data';
+import { ReportDataContext, type ReportData, type ReviewsLoad, type ScicomLoad } from '../lib/hgab-report-data';
 import { ReviewsApiError } from '../lib/hgab-review-api';
 import { download } from '../lib/hgab-review-export';
 import {
@@ -29,12 +29,15 @@ import {
 } from '../components/HgabReportPages';
 import { LatePage } from '../components/HgabReportLate';
 import { BicamUpdatePage } from '../components/HgabReportBicam';
+import { ScicomPage } from '../components/HgabReportScicom';
 import { BICAM_REPORT_CHANGES } from '../lib/hgab-house-portal';
 import { LATE_REPORT_CHANGES } from '../lib/hgab-late-documents';
+import { SCICOM_REPORT_CHANGES, withScicom } from '../lib/hgab-scicom';
+import { loadScicom } from '../lib/hgab-report-scicom';
 import '../hgab-review-report.css';
 
-/** The report's change log: its own (the late update and the bicam update, named only here) and the project list's, newest first. */
-const REPORT_CHANGES = [...BICAM_REPORT_CHANGES, ...LATE_REPORT_CHANGES, ...REVIEW_DATA_CHANGES].sort((a, b) => b.date.localeCompare(a.date));
+/** The report's change log: its own (the late update, the bicam update and SCICOM's flags, named only here) and the project list's, newest first. */
+const REPORT_CHANGES = [...SCICOM_REPORT_CHANGES, ...BICAM_REPORT_CHANGES, ...LATE_REPORT_CHANGES, ...REVIEW_DATA_CHANGES].sort((a, b) => b.date.localeCompare(a.date));
 
 const loadIndex = () => cached('review-index', () => getJson<ReviewIndex>(dataUrl(`hgab/2027/${REVIEW_INDEX_PATH}`), 'Failed to load the project list'));
 
@@ -52,7 +55,7 @@ export default function HgabReviewReport() {
   const [reviews, setReviews] = useState<ReviewsLoad>({ state: 'loading' });
   // When the figures were read: the server's time for the members' reviews, else (if they failed) when we tried.
   const [readAt, setReadAt] = useState<string | null>(null);
-  const [index, setIndex] = useState<ReviewIndex | null>(null);
+  const [rawIndex, setIndex] = useState<ReviewIndex | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
   // Bumped to load the reviews again (Refresh, Try again).
   const [tick, setTick] = useState(0);
@@ -80,15 +83,21 @@ export default function HgabReviewReport() {
     loadIndex().then(setIndex).catch((e: unknown) => setIndexError(e instanceof Error ? e.message : String(e)));
   }, [indexTick]);
   const reload = useCallback(() => { setReviews({ state: 'loading' }); setTick((t) => t + 1); }, []);
+  // SCICOM's flags, for this report only: added to the report's own copy of the project list (the public one stays as it is).
+  const [scicom, setScicom] = useState<ScicomLoad>({ s: null, error: null });
+  useEffect(() => {
+    loadScicom().then((s) => setScicom({ s, error: null })).catch((e: unknown) => setScicom({ s: null, error: e instanceof Error ? e.message : String(e) }));
+  }, []);
+  const index = useMemo(() => (rawIndex && scicom.s ? withScicom(rawIndex, scicom.s) : rawIndex), [rawIndex, scicom.s]);
 
   const all = useMemo(() => (index ? decodeIndex(index) : null), [index]);
   const res = reviews.state === 'ready' ? reviews.res : null;
   const rows = useMemo(() => reportProjects(res?.data ?? [], all, true), [res, all]);
   const groups = useMemo(() => groupIndex(all ?? [], rows), [all, rows]);
   const data = useMemo((): ReportData | null => (index && all ? {
-    index, all, byId: new Map(all.map((p) => [p.hgabId, p])), reviews, reload, rows, rowById: new Map(rows.map((r) => [r.hgabId, r])),
+    index, scicom, all, byId: new Map(all.map((p) => [p.hgabId, p])), reviews, reload, rows, rowById: new Map(rows.map((r) => [r.hgabId, r])),
     names: memberNames(res?.data ?? []), groupOf: (h) => groups.get(h) ?? 'not_reviewed',
-  } : null), [index, all, reviews, reload, rows, res, groups]);
+  } : null), [index, scicom, all, reviews, reload, rows, res, groups]);
 
   // A new page starts at the top, and the tab says which page it is.
   const { pathname } = useLocation();
@@ -156,6 +165,7 @@ export default function HgabReviewReport() {
                 <Route path="project/:hgabId" element={<ProjectPage />} />
                 <Route path="late" element={<LatePage />} />
                 <Route path="bicam" element={<BicamUpdatePage />} />
+                <Route path="scicom" element={<ScicomPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
               <PageChanges changes={REPORT_CHANGES} className="rr-changes" title="Changes to this report" />

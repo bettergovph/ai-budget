@@ -23,6 +23,8 @@ import {
   BICAM_CHANGES, BICAM_DOCUMENTS_PATH, BICAM_REPORT_CHANGES, BICAM_UPDATE_PATH, HOUSE_SNAPSHOT_DIR, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange, type BicamUpdate,
 } from "../src/lib/hgab-house-portal";
 import { REVIEW_DATA_CHANGES } from "../src/lib/hgab-review";
+import { SCICOM_FLAGS, SCICOM_INDEX_PATH, SCICOM_REPORT_CHANGES, SCICOM_SOURCE, scicomFlag, tieScicom, withScicom, type ScicomIndex, type ScicomRow } from "../src/lib/hgab-scicom";
+import { readScicom } from "./hgab-scicom/read-workbook";
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
 interface Opts { out: string }
@@ -302,6 +304,64 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
     const nOff = ix.flags.filter((f, i) => f.n !== ix.rows.filter((r) => r[7].includes(i)).length || flagFamily(f.code) !== f.family);
     check(`review.json: all ${ix.flags.length} flags' counts and families hold`, nOff.length === 0, nOff.map((f) => f.code).join(", "));
     const nOf = (code: string) => ix.flags.find((f) => f.code === code)?.n ?? -1;
+    // SCICOM (src/lib/hgab-scicom.ts, 2026-12-28), for the team's report only: the pinned workbook, its entries tied again
+    // here from the Parquet's rows (the unchecked lines from review.json, which the unchecked check holds to the bill),
+    // against scicom.json; and none of it in the public project list.
+    const scEntries = await readScicom(resolve(dir, "sources", SCICOM_SOURCE.dir, SCICOM_SOURCE.file));
+    const scRows: ScicomRow[] = [
+      ...pFull.map((p) => ({ hgab_id: p.hgab_id, title: meta.get(p.hgab_id)?.title ?? "", amount: Number(meta.get(p.hgab_id)?.amount_php), proposal_code: p.proposal_code })),
+      ...ix.rows.filter((r) => unchecked.has(r[0])).map((r) => ({ hgab_id: r[0], title: r[2], amount: r[6], proposal_code: null })),
+    ];
+    const sc = tieScicom(scEntries, scRows);
+    const scTiedRows = new Set(sc.ties.map((t) => t.hgab_id));
+    check("SCICOM: not in the public project list (review.json has no SCICOM flag; the team's report adds them)",
+      ix.flags.every((f) => f.family !== "scicom" && f.source !== "scicom" && !f.code.startsWith("scicom-")));
+    const scPath = resolve(o.out, SCICOM_INDEX_PATH);
+    check("documents/scicom.json present", existsSync(scPath));
+    if (existsSync(scPath)) {
+      const S = readJson<ScicomIndex>(scPath);
+      const tieOf = new Map(sc.ties.map((t) => [t.entry.sheet_row, t])), untiedOf = new Map(sc.untied.map((u) => [u.entry.sheet_row, u]));
+      const entOff = S.entries.filter((x) => {
+        const t = tieOf.get(x.sheet_row), u = untiedOf.get(x.sheet_row), e = scEntries.find((y) => y.sheet_row === x.sheet_row);
+        return !e || !!t === !!u || (t?.hgab_id ?? null) !== x.hgab_id || (t?.how ?? null) !== x.how || x.flag !== scicomFlag(x.reason)?.code
+          || e.code !== x.code || e.title !== x.title || e.amount !== x.amount || e.reason !== x.reason || (!x.hgab_id && !x.note);
+      });
+      check(`SCICOM: the pinned workbook's ${scEntries.length} entries (sheet ${SCICOM_SOURCE.sheet}) are scicom.json's, each tied as recomputed here: ${sc.ties.length} to ${scTiedRows.size} House bill rows, ${sc.untied.length} untied, each with why`,
+        S.entries.length === scEntries.length && S.source.sha256 === SCICOM_SOURCE.sha256 && entOff.length === 0
+        && S.totals.entries === scEntries.length && S.totals.tied === sc.ties.length && S.totals.untied === sc.untied.length && S.totals.rows === scTiedRows.size,
+        entOff.slice(0, 3).map((x) => `row ${x.sheet_row}`).join(", "));
+      const amt = new Map(scRows.map((r) => [r.hgab_id, r.amount]));
+      const reasonOff = SCICOM_FLAGS.filter((f) => {
+        const r = S.reasons.find((x) => x.flag === f.code), xs = S.entries.filter((x) => x.flag === f.code);
+        const rows = new Set(xs.flatMap((x) => (x.hgab_id ? [x.hgab_id] : [])));
+        return !r || r.entries !== xs.length || r.tied !== xs.filter((x) => x.hgab_id).length || r.rows !== rows.size
+          || r.php !== [...rows].reduce((t, h) => t + (amt.get(h) ?? NaN), 0) || r.scicom_php !== xs.reduce((t, x) => t + x.amount, 0);
+      });
+      check("SCICOM: each reason's entries, ties, rows and budget hold", reasonOff.length === 0, reasonOff.map((f) => f.code).join(", "));
+      // The report's copy of the project list (withScicom): the five flags after the others, each on exactly its rows.
+      const R = withScicom(ix, S), rf = R.flags.slice(ix.flags.length);
+      const mergeOff = SCICOM_FLAGS.filter((f, k) => {
+        const i = ix.flags.length + k, want = new Set(S.entries.filter((x) => x.flag === f.code && x.hgab_id).map((x) => x.hgab_id!));
+        const got = new Set(R.rows.filter((r) => r[7].includes(i)).map((r) => r[0]));
+        return rf[k]?.code !== f.code || rf[k].family !== "scicom" || rf[k].source !== "scicom" || rf[k].n !== want.size || got.size !== want.size || [...want].some((h) => !got.has(h));
+      });
+      check("SCICOM: the report's project list (withScicom) has the five flags on exactly the rows tied, and leaves review.json's other rows and flags as they are",
+        mergeOff.length === 0 && R.rows.length === ix.rows.length && R.rows.every((r, j) => scTiedRows.has(r[0]) || r === ix.rows[j]) && ix.flags.every((f, j) => R.flags[j] === f),
+        mergeOff.map((f) => f.code).join(", "));
+      const ms = (man as { scicom?: { sha256: string; entries: number; tied: number; untied: number; rows: number } }).scicom;
+      check("SCICOM: the manifest's record is scicom.json's", !!ms && ms.entries === S.totals.entries && ms.tied === S.totals.tied && ms.untied === S.totals.untied && ms.rows === S.totals.rows);
+      // The report's change note gives these figures in words, and a tied line by its House bill title and amount.
+      const n0 = (v: number) => v.toLocaleString("en-US");
+      const scNote = SCICOM_REPORT_CHANGES.map((c) => c.text).join(" ");
+      const scWant = ["in this report only", `${n0(S.totals.tied)} of its ${n0(S.totals.entries)} entries`, `${n0(S.totals.rows)} House bill lines (₱${(S.totals.php / 1e9).toFixed(1)}B)`,
+        `the other ${n0(S.totals.untied)}`, ...S.reasons.map((r) => `${r.label.toLowerCase()} (${n0(r.rows)}`)];
+      const scExample = S.entries.some((x) => {
+        const r = x.hgab_id ? scRows.find((y) => y.hgab_id === x.hgab_id) : undefined;
+        return !!r && scNote.includes(`${r.title} (₱${(r.amount / 1e6).toFixed(1)}M) is one, under ${SCICOM_FLAGS.find((f) => f.code === x.flag)!.label.toLowerCase().replace(/^calculated to have /, "")}`);
+      });
+      check("SCICOM: the report's change note (SCICOM_REPORT_CHANGES) gives the build's figures, and a line it flags by its House bill title and amount",
+        scWant.every((w) => scNote.includes(w)) && scExample, [...scWant.filter((w) => !scNote.includes(w)), ...(scExample ? [] : ["the example"])].join("; "));
+    }
     // Ours counts the unchecked lines too; the comparison is on the research site's rows.
     const oursUnchecked = ix.rows.filter((r) => unchecked.has(r[0]) && r[7].some((i) => ix.flags[i].code === OUR_NEP_FLAGS.houseOnly.code)).length;
     const theirs = nOf('potential-nep-insertion'), ours = nOf(OUR_NEP_FLAGS.houseOnly.code) - oursUnchecked, dis = nOf(OUR_NEP_FLAGS.disagree.code);
@@ -479,6 +539,7 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
         || JSON.stringify(d.flags.map(norm)) !== JSON.stringify(p.review_flags.map(norm)) || d.missing_upstream.join() !== p.missing_flags_upstream.join();
     });
     check(`detail shards (${shardCache.size}): every row in its shard with exactly its files, flags and evidence`, detOff.length === 0, detOff.slice(0, 3).map((p) => p.hgab_id).join(", "));
+    check("detail shards: no SCICOM entries (the team's report reads them from scicom.json)", [...shardCache.values()].every((sh) => Object.values(sh ?? {}).every((d) => !("scicom" in d))));
     const uncheckedDetailOff = [...unchecked].filter((h) => {
       const d = shard(detailShardPath(parseHgabId(h)!.seq))?.[h];
       return !d || d.files.length > 0 || d.flags.length > 0 || d.join_method !== "not_covered" || !d.notes.includes("documents_not_checked");

@@ -28,6 +28,7 @@ import { LateNote, LateProjectBox } from './HgabReportLate';
 import { MOVE_LABEL, type BicamMove } from '../lib/bicam';
 import { BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, HOUSE_SNAPSHOT_DATE, OUT_OF_BICAM, PORTAL_SOURCE, keyDelta } from '../lib/hgab-house-portal';
 import { longDate } from '../lib/page-changes';
+import { SCICOM_HOW_LABEL, SCICOM_LABEL } from '../lib/hgab-scicom';
 import { AutoStageCompare, HouseStageFiles, StageSwitch } from './HgabReportBicam';
 import { filesNote, useDocStage } from '../lib/hgab-report-bicam';
 
@@ -204,7 +205,7 @@ export function FlagsPage() {
           <p>
             <b>House bill</b> is each flag’s count at the House stage (documents as of {longDate((index.bicam?.house_stage.built_at ?? '').slice(0, 10))}). <b>Bicam</b> counts the{' '}
             {n(inBicam.length)} projects still in the bicam version, with the documents the House transparency portal lists ({longDate(index.bicam?.as_of ?? '')}); the
-            budget, attention and review columns are theirs. The missing-document flags fall most: the portal lists documents the Senate copies didn’t have.
+            budget, attention and review columns are theirs. The missing-document flags fall most: the portal lists documents the Senate copies didn’t have. SCICOM’s flags came after the House stage, so they have no House bill count.
           </p>
         )}
       </PageHead>
@@ -230,18 +231,22 @@ export function FlagsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((t) => (
-                    <tr key={t.flag.code}>
-                      <th scope="row"><Link to={flagPath(t.flag.code)}>{readerText(t.flag.label)}</Link></th>
-                      <td className="rr-muted">{flagSource(t.flag)}</td>
-                      {staged && <td className="num rr-muted">{n(t.flag.n_house ?? 0)}</td>}
-                      <td className="num"><b>{n(t.projects)}</b>{staged && t.projects !== (t.flag.n_house ?? 0) && <small className={`rr-delta ${t.projects < (t.flag.n_house ?? 0) ? 'is-down' : 'is-up'}`}> {t.projects < (t.flag.n_house ?? 0) ? '−' : '+'}{n(Math.abs(t.projects - (t.flag.n_house ?? 0)))}</small>}</td>
-                      <td className="num" title={pesoFull(t.amount)}>{pesoShort(t.amount)}</td>
-                      <td className={`num${total(t.groups, ATTENTION_GROUPS) ? ' is-needs_attention' : ' is-zero'}`}>{n(total(t.groups, ATTENTION_GROUPS))}</td>
-                      <td className="num">{n(total(t.groups, MEMBER_GROUPS))}</td>
-                      <td className="rr-col-bar"><GroupBar counts={t.groups} /></td>
-                    </tr>
-                  ))}
+                  {rows.map((t) => {
+                    // SCICOM's flags came after the House stage (2026-12-28): no count then, so no change to show.
+                    const before = t.flag.source === 'scicom' ? null : (t.flag.n_house ?? 0);
+                    return (
+                      <tr key={t.flag.code}>
+                        <th scope="row"><Link to={flagPath(t.flag.code)}>{readerText(t.flag.label)}</Link></th>
+                        <td className="rr-muted">{flagSource(t.flag)}</td>
+                        {staged && <td className="num rr-muted" title={before === null ? 'Not a red flag at the House stage: SCICOM’s list came after it' : undefined}>{before === null ? '—' : n(before)}</td>}
+                        <td className="num"><b>{n(t.projects)}</b>{staged && before !== null && t.projects !== before && <small className={`rr-delta ${t.projects < before ? 'is-down' : 'is-up'}`}> {t.projects < before ? '−' : '+'}{n(Math.abs(t.projects - before))}</small>}</td>
+                        <td className="num" title={pesoFull(t.amount)}>{pesoShort(t.amount)}</td>
+                        <td className={`num${total(t.groups, ATTENTION_GROUPS) ? ' is-needs_attention' : ' is-zero'}`}>{n(total(t.groups, ATTENTION_GROUPS))}</td>
+                        <td className="num">{n(total(t.groups, MEMBER_GROUPS))}</td>
+                        <td className="rr-col-bar"><GroupBar counts={t.groups} /></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -736,7 +741,7 @@ const fileOrder = (files: readonly DetailFile[]) => {
 
 export function ProjectPage() {
   const { hgabId = '' } = useParams();
-  const { byId, rowById, index, groupOf } = useReport();
+  const { byId, rowById, index, groupOf, scicom } = useReport();
   const p = byId.get(hgabId);
   const [detail, setDetail] = useState<{ id: string; d: ReviewDetail | null; error?: string } | null>(null);
   useEffect(() => {
@@ -747,6 +752,8 @@ export function ProjectPage() {
     return () => { live = false; };
   }, [p]);
   const d = detail?.id === hgabId ? detail.d : null;
+  // SCICOM's entries tied to this project (this report only).
+  const scicomEntries = useMemo(() => scicom.s?.entries.filter((x) => x.hgab_id === hgabId) ?? [], [scicom.s, hgabId]);
   // Which Senate copies can open: only redacted ones (the Worker's status route); never a link to any other.
   const [senate, setSenate] = useState<{ id: string; st: Record<string, SenateCopyStatus> } | null>(null);
   useEffect(() => {
@@ -774,6 +781,7 @@ export function ProjectPage() {
           <span>{officeLine(p.office.name, p.office.districts)}</span>
           <span>{p.region}</span>
           <span className={p.insertion ? 'rr-tag is-ins' : 'rr-tag'}>{p.insertion ? 'House insertion' : 'NEP only'}</span>
+          {scicomEntries.length > 0 && <Link className="rr-tag is-scicom" to={reportPath('scicom')}>{SCICOM_LABEL}</Link>}
         </p>
       </PageHead>
       <section className="rr-sec">
@@ -815,7 +823,11 @@ export function ProjectPage() {
               {g.flags.map((f) => {
                 const ev = d?.flags.find((x) => x.code === f.code);
                 const label = readerText(f.label) + (ev?.value != null ? `: ${pesoFull(ev.value)}` : '');
-                const why = [...(f.note ? [f.note] : []), ...(ev?.evidence ?? []).map(readerText)];
+                // SCICOM's flags: its entries (scicom.json), not the general note.
+                const sc = f.source === 'scicom' ? scicomEntries.filter((x) => x.flag === f.code) : [];
+                const why = sc.length
+                  ? sc.map((x) => `SCICOM’s entry ${x.code}: ${x.title} (${pesoFull(x.amount)}). Tied to this line ${x.how ? SCICOM_HOW_LABEL[x.how] : ''}${x.note ? `. ${x.note}` : '.'}`)
+                  : [...(f.note ? [f.note] : []), ...(ev?.evidence ?? []).map(readerText)];
                 return (
                   <li key={f.code}>
                     <Link to={flagPath(f.code)}>{label}</Link> <small className="rr-muted">{flagSource(f)}</small>
