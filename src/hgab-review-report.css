@@ -331,6 +331,15 @@ a.rr-card:hover { border-color: var(--accent); }
 .rr-delta { font-weight: 600; white-space: nowrap; }
 .rr-delta.is-down { color: var(--rr-ok); }
 .rr-delta.is-up { color: var(--rr-imm); }
+/* The bicam update's before and after: green for the better, red for the worse (src/components/HgabReportBicam.tsx). */
+.rr-delta.is-good { color: var(--rr-ok); }
+.rr-delta.is-bad { color: var(--rr-imm); }
+.rr-stage { margin: 0 0 18px; }
+.rr-stage .rr-switch { margin-bottom: 6px; }
+.rr-stagefiles { margin-top: 10px; }
+.rr-gone { margin: 4px 0 8px 18px; padding: 0; font-size: 13px; }
+.rr-gone li { margin: 2px 0; }
+.rr-nowrap { white-space: nowrap; }
 .rr-bicamnote { margin-top: 8px; padding: 8px 12px; border-left: 4px solid var(--accent); border-radius: 4px; background: #eef3ff; }
 .rr-bicambox .rr-h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rr-flagtable thead th, .rr-flagtable thead th.num { white-space: normal; overflow: visible; text-overflow: clip; vertical-align: bottom; }

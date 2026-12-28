@@ -237,9 +237,9 @@ export const SOURCE_GROUP_LABEL: Record<SourceGroup, string> = {
   none: 'No file found',
 };
 export const SOURCE_GROUP_NOTE: Record<SourceGroup, string> = {
-  senate: 'DPWH’s documents for the House bill only (Senate copies, amendment documents); nearly all are House insertions',
+  senate: 'Documents for the House bill only (Senate copies, House portal, amendment documents); nearly all are House insertions',
   nep: 'DPWH Transparency documents only (the NEP proposal’s)',
-  both: 'Senate copies and DPWH Transparency documents',
+  both: 'House bill documents and DPWH Transparency documents',
   none: 'No file found; most are auto-reviewed',
 };
 /**

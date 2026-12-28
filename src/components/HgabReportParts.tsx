@@ -9,7 +9,7 @@ import { PAGE_SIZE, SOURCE_GROUPS, docCount, foldText, pageCount, pageWindow, pe
 import { VERDICT_LABEL } from '../lib/hgab-redflags-team';
 import { BICAM_CHANGES, BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, OUT_OF_BICAM, bicamColumn, type BicamChange } from '../lib/hgab-house-portal';
 import {
-  DOC_LEVELS, DOC_LEVEL_LABEL, PROJECT_GROUPS, PROJECT_GROUP_LABEL, PROJECT_GROUP_SHORT, answerLines, docLevel, n,
+  DOC_LEVELS, DOC_LEVEL_LABEL, PROJECT_GROUPS, PROJECT_GROUP_LABEL, PROJECT_GROUP_SHORT, answerLines, docLevel, inBicam, n,
   officeLine, projectPath, when, type DocLevel, type GroupCounts, type ProjectGroup, type ReportCase, type StatusTally,
 } from '../lib/hgab-review-report';
 
@@ -140,7 +140,7 @@ type Sort = keyof typeof SORTS;
 
 /** Where a project's files come from (SOURCE_GROUPS), as the report keeps the House bill's and the NEP's apart. */
 const FILES_FROM: Record<SourceGroup, string> = {
-  senate: 'Files: House bill only (Senate copies)', nep: 'Files: NEP only (DPWH Transparency)', both: 'Files: both', none: 'No file found',
+  senate: 'Files: House bill only', nep: 'Files: NEP only (DPWH Transparency)', both: 'Files: both', none: 'No file found',
 };
 /** The "bicam" column: what changed for the project at the bicam stage (src/lib/hgab-house-portal.ts). */
 export function BicamCell({ p }: { p: Pick<ReviewProject, 'bicam'> }) {
@@ -198,7 +198,7 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
     const words = foldText(q.trim()).split(/\s+/).filter(Boolean);
     const out = projects.filter((p) => (!groups.length || groups.includes(groupOf(p.hgabId))) && (!region || p.region === region)
       && (!source || (source === 'insertion') === p.insertion) && (!docs || docLevel(p) === docs) && (!filesFrom || p.source === filesFrom)
-      && (!bc || (bc === 'removed' ? OUT_OF_BICAM.has(p.bicam?.move ?? '') : p.bicam?.change === bc))
+      && (!bc || (bc === 'removed' ? OUT_OF_BICAM.has(p.bicam?.move ?? '') : bc === 'in' ? inBicam(p) : p.bicam?.change === bc))
       && (!words.length || (() => {
         const r = rowById.get(p.hgabId);
         const t = foldText(`${p.hgabId} ${p.title} ${p.office.name} ${p.office.districts.join(' ')} ${p.program} ${r?.reviews.map((c) => `${names.get(c.member_id)} ${c.review.notes}`).join(' ') ?? ''}`);
@@ -220,6 +220,7 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
       if (!p.bicam) continue;
       m.set(p.bicam.change, (m.get(p.bicam.change) ?? 0) + 1);
       if (OUT_OF_BICAM.has(p.bicam.move ?? '')) m.set('removed', (m.get('removed') ?? 0) + 1);
+      else m.set('in', (m.get('in') ?? 0) + 1);
     }
     return m;
   }, [projects]);
@@ -256,6 +257,7 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
         {hasBicam && (
           <select className="rr-select" value={bc} onChange={(e) => set({ bc: e.target.value })} aria-label="What changed at the bicam stage">
             <option value="">Bicam: any change</option>
+            {bicamCounts.get('in') ? <option value="in">In the bicam version ({n(bicamCounts.get('in') ?? 0)})</option> : null}
             {BICAM_CHANGES.filter((c) => bicamCounts.get(c)).map((c) => <option key={c} value={c}>{BICAM_CHANGE_LABEL[c]} ({n(bicamCounts.get(c) ?? 0)})</option>)}
             {bicamCounts.get('removed') ? <option value="removed">Removed in the bicam ({n(bicamCounts.get('removed') ?? 0)})</option> : null}
           </select>
