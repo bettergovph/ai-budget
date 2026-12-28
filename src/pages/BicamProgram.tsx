@@ -78,7 +78,13 @@ const PAGE_CHANGES: Partial<Record<BicamProgramKey, readonly PageChange[]>> = {
     },
   ],
   fmr: [{ date: '2026-12-24', text: 'The report page on the 50 farm-to-market roads only the report has opened the page after the one that prints them; they now open the right page. No amount changes.' }],
-  hfep: [{ date: '2026-12-24', text: 'The report page on the 4 projects only the report has opened the page after the one that prints them; they now open the right page. No amount changes.' }],
+  hfep: [
+    {
+      date: '2026-12-28',
+      text: 'Each facility now follows the report per component (infrastructure or medical equipment), after a colleague’s cross-check. Only in the report: 4 (₱325M), was 4 (₱310M), now under their program, not “Not recorded”: Lucena City Hospital (₱250M, equipment), Miagao Iloilo Dialysis Center (₱20M), Davao de Oro Provincial Hospital - Montevista’s ₱25M of infrastructure (the Senate’s version funds only its ₱75M of equipment, which the report keeps; we had ₱100M on the equipment) and Ospital ng Maynila’s ₱30M of equipment (the Senate’s ₱30M of infrastructure is now removed). Northwestern Cagayan District Hospital (₱30M) and Eversley Childs Sanitarium’s halfway house (₱10M), counted as only in the report, are Senate insertions kept: our reading of the Senate’s version had added them to Northwestern Cagayan General Hospital (Senate ₱80M, now ₱50M) and Eversley Childs Sanitarium and General Hospital (₱35M, now ₱25M). Four Senate lines shown as removed are raises to House bill facilities: Teresita L. Jalandoni Provincial Hospital (Senate ₱100M, was ₱50M; bicam ₱75M), Lanao del Norte Provincial Hospital - Baroy (₱51.75M, was ₱1.75M), Sta. Rosa City Community Hospital (₱50M, was ₱30M) and Dauis Super Health Center (₱6.75M, was ₱1.75M). Tagbuelan Cebu Polyclinic (₱2.5M) is the NEP’s Tabuelan line, now restored. Quezon Provincial Hospital Network’s ₱80M is its infrastructure and ₱100M its equipment, the other way around before. Projects: 960, was 963. The HFEP total doesn’t change.',
+    },
+    { date: '2026-12-24', text: 'The report page on the 4 projects only the report has opened the page after the one that prints them; they now open the right page. No amount changes.' },
+  ],
   nia: [{ date: '2026-12-24', text: 'The report page on the 71 projects only the report has opened the page after the one that prints them; they now open the right page. No amount changes.' }],
 };
 
