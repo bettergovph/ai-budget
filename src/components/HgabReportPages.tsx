@@ -13,6 +13,7 @@ import {
 import {
   DETAIL_NOTE_TEXT, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT, REVIEW_ROOT, SOURCE_GROUPS,
   SOURCE_GROUP_NOTE, docCount, hasDoc, pesoFull, pesoShort, readerText,
+  type ReviewProject,
 } from '../lib/hgab-review';
 import { QUESTION_OF_FLAG, RATINGS, TEAM_FLAGS, VERDICT_LABEL } from '../lib/hgab-redflags-team';
 import {
@@ -24,6 +25,9 @@ import { fetchSenateStatus, senatePath, type SenateCopyStatus } from '../lib/hga
 import { useReport } from '../lib/hgab-report-data';
 import { Card, GroupBar, PageHead, Pill, ProjectLinks, ProjectTable, ReviewEntry, StatusTable } from './HgabReportParts';
 import { LateNote, LateProjectBox } from './HgabReportLate';
+import { MOVE_LABEL, type BicamMove } from '../lib/bicam';
+import { BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, OUT_OF_BICAM, PORTAL_SOURCE, keyDelta } from '../lib/hgab-house-portal';
+import { longDate } from '../lib/page-changes';
 
 const MEMBER_GROUPS: readonly ProjectGroup[] = ['needs_immediate_attention', 'needs_attention', 'satisfactory', 'none'];
 const total = (c: GroupCounts, gs: readonly ProjectGroup[]) => gs.reduce((s, g) => s + c[g].projects, 0);
@@ -45,6 +49,7 @@ export function Overview() {
       <PageHead title="Overview">
         <p>The DPWH projects in the FY2027 House bill (HB 10858): the red flags applied to every project, the documents found for each, and what members found when they reviewed them.</p>
         <LateNote what="overview" />
+        <BicamStageNote />
       </PageHead>
       <section className="rr-sec">
         <div className="rr-cards is-4">
@@ -183,11 +188,22 @@ export function AutomaticPage() {
 
 export function FlagsPage() {
   const { all, index, groupOf } = useReport();
-  const tallies = useMemo(() => flagTallies(index.flags, all, groupOf), [index.flags, all, groupOf]);
+  // The bicam stage (2026-12-28): the projects still in the bicam version, with the House portal's documents counted;
+  // beside them, each flag's count at the House stage.
+  const staged = all.some((p) => p.bicam);
+  const inBicam = useMemo(() => (staged ? all.filter((p) => !OUT_OF_BICAM.has(p.bicam?.move ?? '')) : all), [all, staged]);
+  const tallies = useMemo(() => flagTallies(index.flags, inBicam, groupOf), [index.flags, inBicam, groupOf]);
   return (
     <>
       <PageHead title="Red flags">
         <p>Every red flag on the House bill’s DPWH projects, by kind, with how many projects carry it and where their review stands. A red flag is a candidate for follow-up, not a finding. Open one for its projects.</p>
+        {staged && (
+          <p>
+            <b>House bill</b> is each flag’s count at the House stage (documents as of {longDate((index.bicam?.house_stage.built_at ?? '').slice(0, 10))}). <b>Bicam</b> counts the{' '}
+            {n(inBicam.length)} projects still in the bicam version, with the documents the House transparency portal lists ({longDate(index.bicam?.as_of ?? '')}); the
+            budget, attention and review columns are theirs. The missing-document flags fall most: the portal lists documents the Senate copies didn’t have.
+          </p>
+        )}
       </PageHead>
       {FAMILY_ORDER.map((fam) => {
         const rows = tallies.filter((t) => t.flag.family === fam);
@@ -197,12 +213,13 @@ export function FlagsPage() {
             <h3 className="rr-h3 is-first">{FAMILY_LABEL[fam]}</h3>
             <div className="rr-table-wrap">
               <table className="rr-table rr-flagtable">
-                <colgroup><col /><col className="rr-w-from" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-bar" /></colgroup>
+                <colgroup><col /><col className="rr-w-from" />{staged && <col className="rr-w-num" />}<col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-num" /><col className="rr-w-bar" /></colgroup>
                 <thead>
                   <tr>
                     <th scope="col">Red flag</th>
                     <th scope="col">From</th>
-                    <th scope="col" className="num">Projects</th>
+                    {staged && <th scope="col" className="num" title="Projects carrying it at the House stage">House bill</th>}
+                    <th scope="col" className="num" title={staged ? 'Projects in the bicam version carrying it now' : undefined}>{staged ? 'Bicam' : 'Projects'}</th>
                     <th scope="col" className="num">Budget</th>
                     <th scope="col" className="num">Needs attention</th>
                     <th scope="col" className="num">Reviewed by members</th>
@@ -214,7 +231,8 @@ export function FlagsPage() {
                     <tr key={t.flag.code}>
                       <th scope="row"><Link to={flagPath(t.flag.code)}>{readerText(t.flag.label)}</Link></th>
                       <td className="rr-muted">{flagSource(t.flag)}</td>
-                      <td className="num">{n(t.projects)}</td>
+                      {staged && <td className="num rr-muted">{n(t.flag.n_house ?? 0)}</td>}
+                      <td className="num"><b>{n(t.projects)}</b>{staged && t.projects !== (t.flag.n_house ?? 0) && <small className={`rr-delta ${t.projects < (t.flag.n_house ?? 0) ? 'is-down' : 'is-up'}`}> {t.projects < (t.flag.n_house ?? 0) ? '−' : '+'}{n(Math.abs(t.projects - (t.flag.n_house ?? 0)))}</small>}</td>
                       <td className="num" title={pesoFull(t.amount)}>{pesoShort(t.amount)}</td>
                       <td className={`num${total(t.groups, ATTENTION_GROUPS) ? ' is-needs_attention' : ' is-zero'}`}>{n(total(t.groups, ATTENTION_GROUPS))}</td>
                       <td className="num">{n(total(t.groups, MEMBER_GROUPS))}</td>
@@ -676,6 +694,7 @@ const NEP_NOTES = ['proposal_documents_via_nep_counterpart', 'proposal_types_wit
 const DOC_SECTIONS = [
   { src: 'copies', kind: 'senate', label: 'House bill (Senate copies)', note: 'What DPWH gave the Senate for the House bill’s projects, with signatures redacted.', none: 'the Senate copies' },
   { src: 'late', kind: 'late', label: 'House bill (DPWH amendment documents, came late)', note: 'Files of DPWH’s amendment workbooks, which reached the team after the review began (see the late update above); signatures redacted.', none: 'the amendment workbooks' },
+  { src: 'portal', kind: 'portal', label: 'House bill (House transparency portal)', note: 'Files the House transparency portal lists for this project that aren’t among the Senate copies, redacted by Congress. They open on the portal, which may ask your browser to confirm you’re human.', none: 'the House portal' },
   { src: 'nep', kind: 'proposal', label: DOC_FROM_LABEL.nep, note: DOC_FROM_NOTE.nep, none: 'DPWH Transparency' },
 ] as const;
 const fileOrder = (files: readonly DetailFile[]) => {
@@ -747,6 +766,7 @@ export function ProjectPage() {
       </section>
 
       <LateProjectBox hgabId={hgabId} />
+      {p.bicam && <BicamProjectBox p={p} houseAt={index.bicam?.house_stage.built_at ?? ''} />}
 
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">Members’ reviews {r?.reviews.length ? <span className="rr-muted">({n(r.reviews.length)})</span> : null}</h3>
@@ -784,7 +804,7 @@ export function ProjectPage() {
           : <p className="rr-note">{DETAIL_NOTE_TEXT.documents_not_checked(null as never, [])}</p>)}
         {detail?.id === hgabId && detail.error && <p className="rr-error">{detail.error}</p>}
         {!d && !(detail?.id === hgabId && detail.error) && p.files > 0 && <p className="rr-muted" role="status">Loading the documents…</p>}
-        {!p.unchecked && DOC_SECTIONS.filter((x) => x.src !== 'late' || (p.bySource?.late.files ?? 0) > 0).map(({ src, kind, label, note, none }) => {
+        {!p.unchecked && DOC_SECTIONS.filter((x) => (x.src !== 'late' && x.src !== 'portal') || (p.bySource?.[x.src].files ?? 0) > 0).map(({ src, kind, label, note, none }) => {
           const mask = p.bySource?.[src].docs ?? null;
           const list = files.filter((f) => f[0] === kind);
           const notes = d ? d.notes.filter((k) => (src === 'copies' ? SENATE_NOTES : src === 'nep' ? NEP_NOTES : []).includes(k)).map((k) => DETAIL_NOTE_TEXT[k]?.(d, d.files)).filter(Boolean) : [];
@@ -810,8 +830,8 @@ export function ProjectPage() {
                       {list.map((f) => {
                         const path = f[0] === 'senate' ? senatePath(f[5]) : null;
                         const status = path ? st?.[path] : undefined;
-                        // DPWH Transparency's files and the late ones (redacted before upload) open as they are.
-                        const open = f[0] === 'proposal' || f[0] === 'late' || status === 'available';
+                        // DPWH Transparency's files, the late ones (redacted before upload) and Congress's copies open as they are.
+                        const open = f[0] === 'proposal' || f[0] === 'late' || f[0] === 'portal' || status === 'available';
                         return (
                           <tr key={f[5]}>
                             <td>{f[2] === 'Other' ? <span className="rr-muted">Other</span> : NAMED_SHORT[f[2]]}{f[7] && <small className="rr-muted"> · earlier copy</small>}</td>
@@ -833,6 +853,50 @@ export function ProjectPage() {
         })}
       </section>
     </>
+  );
+}
+
+/**
+ * The bicam stage in a line, for the overview: the House portal's documents counted, what they changed, and where to
+ * see it (the projects list's Bicam filter, the red flags' two columns).
+ */
+function BicamStageNote() {
+  const { all, index } = useReport();
+  const c = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of all) if (p.bicam) m.set(p.bicam.change, (m.get(p.bicam.change) ?? 0) + 1);
+    return m;
+  }, [all]);
+  const B = index.bicam;
+  if (!B) return null;
+  const before = Object.values(B.rows).filter((v) => v[3] === 1).length, after = Object.keys(index.auto?.rows ?? {}).length;
+  const projects = reportPath('projects');
+  return (
+    <p className="rr-bicamnote">
+      <b>Bicam stage ({longDate(B.as_of)}).</b> The House transparency portal’s documents are counted now. The automatic red flag went from {n(before)} projects to{' '}
+      {n(after)}: <Link to={`${projects}?bc=cleared`}>{n(c.get('cleared') ?? 0)} cleared</Link>, and{' '}
+      <Link to={`${projects}?bc=key_added`}>{n(c.get('key_added') ?? 0)} more projects gained key documents</Link>. The projects list’s <b>Bicam</b> column says what changed for
+      each, and the red flags compare the House bill with the bicam.
+    </p>
+  );
+}
+
+/** The bicam stage on a project's page: what the House portal changed, and what the bicam report did to it. */
+function BicamProjectBox({ p, houseAt }: { p: ReviewProject; houseAt: string }) {
+  const b = p.bicam!;
+  const d = keyDelta(b.before, { docs: p.docs, files: p.files, auto: !!p.auto });
+  const removed = OUT_OF_BICAM.has(b.move ?? '');
+  return (
+    <section className="rr-sec rr-bicambox">
+      <h3 className="rr-h3 is-first">Bicam stage <span className={`rr-bicam is-${b.change}`}>{BICAM_CHANGE_LABEL[b.change]}</span></h3>
+      <p className="rr-note">{BICAM_CHANGE_NOTE[b.change]}</p>
+      <dl className="rr-facts">
+        <div><dt>House stage</dt><dd>{docCount(b.before.docs)} of 5 key documents · {n(b.before.files)} file{b.before.files === 1 ? '' : 's'}{b.before.auto ? ' · automatic red flag' : ''}</dd></div>
+        <div><dt>Now</dt><dd>{docCount(p.docs)} of 5 key documents · {n(p.files)} file{p.files === 1 ? '' : 's'}{p.auto ? ' · automatic red flag' : ''}{d.gained ? ` (+${d.gained} key)` : ''}{d.lost ? ` (−${d.lost} key)` : ''}</dd></div>
+        <div><dt>Bicam report</dt><dd>{removed ? <b>{MOVE_LABEL[b.move as BicamMove]}</b> : b.move ? MOVE_LABEL[b.move as BicamMove] ?? b.move : 'As in the House bill'}{b.bicamPhp != null && !removed ? ` · ${pesoFull(b.bicamPhp)}` : ''}</dd></div>
+      </dl>
+      <p className="rr-muted">Now: with the House transparency portal’s documents ({longDate(PORTAL_SOURCE.received)}). House stage: the review data of {longDate(houseAt.slice(0, 10))}.</p>
+    </section>
   );
 }
 

@@ -14,12 +14,17 @@
  *                                           (the provenance explorer's update_oo2_dpwh/, pinned) and the manifest of
  *                                           their redacted files on R2 (late/uploads.json, upload-files.ts); see
  *                                           src/lib/hgab-late-documents.ts and scripts/hgab-late-documents/late.ts
+ *   house-portal/                           the House transparency portal's index (download_index.json, the team's,
+ *                                           received 2026-12-28), review.json as published at the House stage, and the
+ *                                           bicam report's DPWH lines (bicam/2027/programs/dpwh/projects.parquet); see
+ *                                           src/lib/hgab-house-portal.ts and scripts/hgab-house-portal/portal.ts
  * Writes data/hgab/2027/documents/
  *   projects.parquet   one row per House bill row (DocumentProject, src/lib/hgab-documents.ts), sorted by project_id
  *   files.parquet      one row per file tied to a row (DocumentFile), sorted by project_id
  *   manifest.json      sources with SHA-256, counts, and every reconciliation below
  *   late.json          the late documents for the team's report: every row of the four lists, the projects they reach
  *                      and each project's documents and automatic review before and after (LateIndex)
+ *   bicam.parquet      one row per bicam DPWH line: its documents and red flag at the bicam stage, and what changed
  *
  * Fails unless: every research row ties to exactly one of our rows (merged duplicates add up to the peso);
  * recomputing the missing-document flags from the research links alone reproduces flags.json on every row, and the
@@ -37,13 +42,17 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import {
-  AMOUNT_FLAG_RE, AUTO_REVIEW, FROM_LATE, FROM_PROPOSAL, FROM_SENATE, ourRegionName, uncoveredId, COMPLETE_AT, HOUSE_ONLY_TRACES, OUR_NEP_FLAGS, autoRules, autoScore, DETAIL_SHARD_ROWS, DOCUMENTS_DIR, DOCUMENTS_SCHEMA, FOLDER_CODE_RE, FOLDER_REVIEWS, NAMED_TYPES,
+  AMOUNT_FLAG_RE, AUTO_REVIEW, FROM_LATE, FROM_PORTAL, FROM_PROPOSAL, FROM_SENATE, ourRegionName, uncoveredId, COMPLETE_AT, HOUSE_ONLY_TRACES, OUR_NEP_FLAGS, autoRules, autoScore, DETAIL_SHARD_ROWS, DOCUMENTS_DIR, DOCUMENTS_SCHEMA, FOLDER_CODE_RE, FOLDER_REVIEWS, NAMED_TYPES,
   PROPOSAL_TYPE_MAP, REVIEW_INDEX_PATH, detailShardPath, flagCode, flagFamily, missingCode, parseHgabId, senateFileType,
   type DetailFile, type DocumentFile, type DocumentProject, type JoinMethod, type LinkMethod, type NamedType, type ProposalLink,
   type ReviewDetailShard, type ReviewFlag, type ReviewIndex, type ReviewIndexOffice, type ReviewIndexRow,
 } from "../src/lib/hgab-documents";
 import { LATE_INDEX_PATH, LATE_LISTS, LATE_RECEIVED, LATE_SCHEMA, LATE_SOURCE, lateSourceUrl, type LateIndex, type LateProject } from "../src/lib/hgab-late-documents";
 import { readLate, type LateRead } from "./hgab-late-documents/late";
+import { readPortal, tiePortal } from "./hgab-house-portal/portal";
+import {
+  BICAM_CHANGES, BICAM_DOCUMENTS_PATH, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange,
+} from "../src/lib/hgab-house-portal";
 
 const RESEARCH = "https://research.bettergov.ph/static/nep-preview";
 export const SOURCES = {
@@ -399,6 +408,44 @@ async function main(): Promise<void> {
   const P = linkProposals(cov.projects, joined, proposals);
   const linkById = new Map(links.map((l) => [l.id, l]));
 
+  // The House transparency portal (src/lib/hgab-house-portal.ts): each folder on its House bill row. Its listing names
+  // each folder's project, so it also ties our untied Senate folders and moves the few tied to another row.
+  const portalDir = resolve(src, PORTAL_SOURCE.dir);
+  for (const f of [PORTAL_SOURCE.index, PORTAL_SOURCE.before, PORTAL_SOURCE.bicam]) ensure(existsSync(resolve(portalDir, f)), `${f} not in ${portalDir}`);
+  const portal = readPortal(resolve(portalDir, PORTAL_SOURCE.index));
+  const hgabsByProject = new Map<string, string[]>();
+  for (const [h, j] of joined) hgabsByProject.set(j.row.id, [...(hgabsByProject.get(j.row.id) ?? []), h]);
+  for (const v of hgabsByProject.values()) v.sort((a, b) => parseHgabId(a)!.seq - parseHgabId(b)!.seq);
+  const senateTie = new Map([...F.links.values()].map((l) => [l.code, joined.get(l.hgabId)!.row.id]));
+  const PT = tiePortal(portal.folders, ours.filter((o) => o.amount > 0), senateTie);
+  const uncoveredIds = new Set(uncovered.map((u) => u.row.id));
+  const onUncovered = [...PT.ties.values()].filter((t) => uncoveredIds.has(t.projectId));
+  ensure(onUncovered.length === 0, `House portal folders on lines outside the document check (decide how to show them first): ${onUncovered.map((t) => t.code).join(", ")}`);
+  /** A portal folder's House bill row: our project's row (of a merged duplicate, the one our Senate copies chose, else the first). */
+  // A folder we settled by reading its program of work (FOLDER_REVIEWS) keeps that row: where the portal's label
+  // disagrees (pairs swapped between two neighbouring projects), the document inside is the better evidence.
+  const portalRow = new Map<string, string>();
+  const portalVsPow: { code: string; portal: string; pow: string }[] = [];
+  for (const t of PT.ties.values()) {
+    const hs = hgabsByProject.get(t.projectId);
+    ensure(hs?.length, `House portal folder ${t.code} names ${t.projectId}, which no research row has`);
+    const prior = F.links.get(t.code)?.hgabId;
+    const row = prior && hs.includes(prior) ? prior : hs[0];
+    const read = FOLDER_REVIEWS[t.code]?.hgabId;
+    if (read && read !== row) portalVsPow.push({ code: t.code, portal: row, pow: read });
+    portalRow.set(t.code, read ?? row);
+  }
+  const portalMoved: { code: string; from: string; to: string; method: string }[] = [];
+  let portalTiedSenate = 0;
+  for (const [code, hgabId] of portalRow) {
+    if (!F.folders.has(code)) continue;
+    const prior = F.links.get(code);
+    if (prior?.hgabId === hgabId) continue;
+    if (prior) portalMoved.push({ code, from: prior.hgabId, to: hgabId, method: prior.method });
+    else portalTiedSenate++;
+    F.links.set(code, { code, hgabId, method: "portal_listing" });
+  }
+
   // Files per row: the research site's own list for its folders, every file in the folder for the others, and the
   // Proposal record's links.
   const files: DocumentFile[] = [];
@@ -454,6 +501,24 @@ async function main(): Promise<void> {
     }
   }
 
+  // The House portal's files that aren't among our Senate copies of the same folder (same name: the same document;
+  // our copy stays, as it opens in the reviewer). Linked to Congress's redacted copy.
+  let portalSameAsSenate = 0;
+  for (const f of portal.folders) {
+    const hgabId = portalRow.get(f.code);
+    if (!hgabId) continue;
+    const copies = new Set((F.folders.get(f.code) ?? []).map((l) => l.path.split("/").pop()!.toLowerCase()));
+    for (const d of f.docs) {
+      if (copies.has(d.file_name.toLowerCase())) { portalSameAsSenate++; continue; }
+      const type = senateFileType(d.file_name);
+      files.push({
+        hgab_id: hgabId, project_id: projectId(hgabId), source: "portal", folder_code: f.code, file_link_id: null,
+        doc_type: type, source_type: d.label, name: d.file_name, url: d.document_url, path: d.path, bytes: d.size_bytes, sha256: d.sha256,
+        archived: /\/archive\//i.test(d.path), link_method: "portal",
+      });
+    }
+  }
+
   // Per row.
   const filesByRow = new Map<string, DocumentFile[]>();
   for (const f of files) filesByRow.set(f.hgab_id, [...(filesByRow.get(f.hgab_id) ?? []), f]);
@@ -471,11 +536,13 @@ async function main(): Promise<void> {
     const senate = rowFiles.filter((x) => x.source === "senate");
     const late = rowFiles.filter((x) => x.source === "late");
     const lateNamed = byNamedOrder(late.map((x) => x.doc_type));
+    const portalFiles = rowFiles.filter((x) => x.source === "portal");
+    const portalNamed = byNamedOrder(portalFiles.map((x) => x.doc_type));
     // A row that lost a folder on review counts only the Senate files it still has; otherwise the research site's
     // Senate types stand (170 rows have types but no file list).
-    const lostFolder = F.tracker.reviewed_moved.some((d) => d.from === r.hgabId);
-    const named = byNamedOrder([...proposalNamed, ...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type), ...lateNamed]);
-    namedBySource.set(r.hgabId, { senate: byNamedOrder([...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type)]), proposal: byNamedOrder(proposalNamed), late: lateNamed });
+    const lostFolder = F.tracker.reviewed_moved.some((d) => d.from === r.hgabId) || portalMoved.some((d) => d.from === r.hgabId);
+    const named = byNamedOrder([...proposalNamed, ...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type), ...lateNamed, ...portalNamed]);
+    namedBySource.set(r.hgabId, { senate: byNamedOrder([...(lostFolder ? [] : r.senateDocumentTypes), ...senate.map((x) => x.doc_type)]), proposal: byNamedOrder(proposalNamed), late: lateNamed, portal: portalNamed });
     const missingUpstream = missingOf(upstreamNamed);
     if (missingUpstream.join("|") !== f.missingDocumentFlags.join("|")) parityMisses.push(r.hgabId);
     const prop = P.links.get(r.hgabId);
@@ -491,10 +558,10 @@ async function main(): Promise<void> {
       hgab_id: r.hgabId, project_id: j.row.id, join_method: j.method, page, seq, title: r.title, office: r.office, region: j.row.region, region_upstream: r.region,
       amount_php: r.amountPesos, project_amount_php: j.row.amount,
       proposal_types: r.proposalDocumentTypes, proposal_sources: r.proposalDocumentSources, proposal_file_records: r.proposalMatchedFileRecords,
-      proposal_code: prop?.rec.code ?? null, proposal_link: prop?.how ?? null, proposal_files: rowFiles.length - senate.length - late.length,
+      proposal_code: prop?.rec.code ?? null, proposal_link: prop?.how ?? null, proposal_files: rowFiles.length - senate.length - late.length - portalFiles.length,
       senate_types: uniq(senate.map((x) => x.doc_type)).sort(), senate_folders: uniq(senate.map((x) => x.folder_code)).sort(),
       senate_files: senate.length, senate_matched_without_files: r.senateHgabDocumentsMatched && r.senateDocuments.length === 0,
-      late_files: late.length, late_types: lateNamed,
+      late_files: late.length, late_types: lateNamed, portal_files: portalFiles.length, portal_types: portalNamed,
       named_present: named, named_present_upstream: upstreamNamed,
       complete: named.length >= COMPLETE_AT, complete_upstream: upstreamNamed.length >= COMPLETE_AT,
       missing_flags: missingOf(named), missing_flags_upstream: missingUpstream,
@@ -523,7 +590,7 @@ async function main(): Promise<void> {
     region: "VARCHAR", region_upstream: "VARCHAR", amount_php: "BIGINT", project_amount_php: "BIGINT", proposal_types: "VARCHAR[]", proposal_sources: "VARCHAR[]",
     proposal_file_records: "INTEGER", proposal_code: "VARCHAR", proposal_link: "VARCHAR", proposal_files: "INTEGER",
     senate_types: "VARCHAR[]", senate_folders: "VARCHAR[]", senate_files: "INTEGER",
-    senate_matched_without_files: "BOOLEAN", late_files: "INTEGER", late_types: "VARCHAR[]", named_present: "VARCHAR[]", named_present_upstream: "VARCHAR[]", complete: "BOOLEAN",
+    senate_matched_without_files: "BOOLEAN", late_files: "INTEGER", late_types: "VARCHAR[]", portal_files: "INTEGER", portal_types: "VARCHAR[]", named_present: "VARCHAR[]", named_present_upstream: "VARCHAR[]", complete: "BOOLEAN",
     complete_upstream: "BOOLEAN", missing_flags: "VARCHAR[]", missing_flags_upstream: "VARCHAR[]",
     review_flags: "STRUCT(code VARCHAR, label VARCHAR, value BIGINT, evidence VARCHAR[])[]", flags_overview_match: "BOOLEAN",
     detailed_queue_match: "BOOLEAN", notes: "VARCHAR[]",
@@ -534,15 +601,24 @@ async function main(): Promise<void> {
     link_method: "VARCHAR",
   });
 
+  // The bicam stage: review.json as published at the House stage, and the bicam report's DPWH lines.
+  const before = readJson<ReviewIndex>(resolve(portalDir, PORTAL_SOURCE.before));
+  const bicamLines = (await (await c.run(`SELECT id, move, bicam_php FROM read_parquet('${resolve(portalDir, PORTAL_SOURCE.bicam)}') ORDER BY id`)).getRowObjectsJson())
+    .map((r) => ({ id: String(r.id), move: String(r.move), bicam_php: r.bicam_php == null ? null : Number(r.bicam_php) }));
   const reviewer = writeReviewer(args.out, projects, files, joined, namedBySource, uncovered, {
     coverage: cov.generatedAtUtc, flags: flags.generatedAtUtc, in_depth: inDepth.generatedAtUtc,
+  }, { before, beforeMd5: md5(resolve(portalDir, PORTAL_SOURCE.before)), bicamLines, bicamMd5: md5(resolve(portalDir, PORTAL_SOURCE.bicam)) });
+  await writeParquet(c, resolve(args.out, BICAM_DOCUMENTS_PATH), reviewer.bicamDocs, {
+    id: "VARCHAR", hgab_ids: "VARCHAR[]", key_docs: "INTEGER", docs_mask: "INTEGER", files: "INTEGER", portal_files: "INTEGER",
+    red_flag: "BOOLEAN", red_flags: "INTEGER", change: "VARCHAR", key_docs_before: "INTEGER", files_before: "INTEGER", red_flag_before: "BOOLEAN",
   });
-  const late = writeLate(args.out, L, reviewer.rowsById, reviewer.autoById);
+  // The late documents' before and after stay at the House stage (review.json as published then): the late update's own
+  // story, which the House portal's files (the bicam stage) don't rewrite.
+  const late = writeLate(args.out, L, new Map(before.rows.map((r) => [r[0], r])), new Set(Object.keys(before.auto?.rows ?? {})));
 
   const count = <T,>(xs: T[], k: (x: T) => string) => { const m: Record<string, number> = {}; for (const x of xs) m[k(x)] = (m[k(x)] ?? 0) + 1; return m; };
   const folderLinks = [...F.links.values()];
   const senateFiles = files.filter((f) => f.source === "senate");
-  const lateFiles = files.filter((f) => f.source === "late");
   const rowsWith = (pred: (f: DocumentFile) => boolean) => new Set(files.filter(pred).map((f) => f.hgab_id)).size;
   const manifest = {
     schema: DOCUMENTS_SCHEMA,
@@ -554,7 +630,7 @@ async function main(): Promise<void> {
     },
     source_generated_at: { coverage: cov.generatedAtUtc, flags: flags.generatedAtUtc, in_depth: inDepth.generatedAtUtc },
     /** MD5 of each output, for `?v=` links: R2 caches Parquet for a day and isn't purged. */
-    outputs: Object.fromEntries(["projects.parquet", "files.parquet"].map((f) => [f, { md5: md5(resolve(dir, f)), bytes: statSync(resolve(dir, f)).size }])),
+    outputs: Object.fromEntries(["projects.parquet", "files.parquet", "bicam.parquet"].map((f) => [f, { md5: md5(resolve(dir, f)), bytes: statSync(resolve(dir, f)).size }])),
     rows: projects.length,
     our_rows: new Set(projects.map((p) => p.project_id)).size,
     join_methods: count(projects, (p) => p.join_method),
@@ -578,9 +654,21 @@ async function main(): Promise<void> {
       rows_types_without_files: P.unlinked,
       paired_record_types_differ: P.typesDiffer,
       paired_but_research_lists_none: P.pairedButNotListed,
-      files: files.length - senateFiles.length - lateFiles.length,
+      files: files.filter((f) => f.source === "proposal").length,
     },
     late,
+    house_portal: {
+      index: { file: `sources/${PORTAL_SOURCE.dir}/${PORTAL_SOURCE.index}`, sha256: sha256(resolve(portalDir, PORTAL_SOURCE.index)), received: PORTAL_SOURCE.received },
+      folders: portal.folders.length, listing_without_code: portal.without_code,
+      files_listed: portal.folders.reduce((s, f) => s + f.docs.length, 0), files_failed: portal.folders.reduce((s, f) => s + f.failed, 0),
+      folders_tied: count([...PT.ties.values()], (t) => t.how), folders_untied: PT.untied.map((f) => `${f.code} ${f.title.slice(0, 60)} (₱${f.amount})`),
+      same_as_senate_copy: portalSameAsSenate, files_added: files.filter((f) => f.source === "portal").length,
+      rows_with_files: rowsWith((f) => f.source === "portal"),
+      senate_folders_tied: portalTiedSenate, senate_folders_moved: portalMoved, read_pow_overrides_portal: portalVsPow,
+      before: { file: `sources/${PORTAL_SOURCE.dir}/${PORTAL_SOURCE.before}`, md5: md5(resolve(portalDir, PORTAL_SOURCE.before)), built_at: before.built_at },
+      bicam: { file: `sources/${PORTAL_SOURCE.dir}/${PORTAL_SOURCE.bicam}`, md5: md5(resolve(portalDir, PORTAL_SOURCE.bicam)), lines: bicamLines.length },
+      stage: reviewer.stage,
+    },
     documents: {
       complete_upstream: projects.filter((p) => p.complete_upstream).length,
       complete: projects.filter((p) => p.complete).length,
@@ -600,6 +688,7 @@ async function main(): Promise<void> {
   writeFileSync(resolve(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   log(JSON.stringify({ join: manifest.join_methods, files: manifest.files, senate: manifest.senate, proposal: manifest.proposal, documents: { complete_upstream: manifest.documents.complete_upstream, complete: manifest.documents.complete } }, null, 2));
   log(`late documents: ${JSON.stringify(late)}`);
+  log(`House portal: ${JSON.stringify({ ...manifest.house_portal, senate_folders_moved: portalMoved.length, folders_untied: PT.untied.length })}`);
   log(`wrote ${dir}/projects.parquet (${projects.length}), files.parquet (${files.length}), manifest.json, late.json`);
 }
 
@@ -607,12 +696,19 @@ async function main(): Promise<void> {
 
 /** review.json (every row, compact) and detail/<NN>.json (files and flag evidence per row), for the Review screen. */
 /** A row's key documents found in each source: Senate copies (the House bill's) and DPWH Transparency (the NEP's). */
-interface NamedBySource { senate: readonly string[]; proposal: readonly string[]; late: readonly string[] }
+interface NamedBySource { senate: readonly string[]; proposal: readonly string[]; late: readonly string[]; portal: readonly string[] }
+/** The bicam stage's inputs: review.json as published at the House stage, and the bicam report's DPWH lines. */
+interface StageInput { before: ReviewIndex; beforeMd5: string; bicamLines: { id: string; move: string; bicam_php: number | null }[]; bicamMd5: string }
+/** A row of documents/bicam.parquet. */
+interface BicamDocRow {
+  id: string; hgab_ids: string[]; key_docs: number; docs_mask: number; files: number; portal_files: number; red_flag: boolean; red_flags: number;
+  change: BicamChange; key_docs_before: number; files_before: number; red_flag_before: boolean;
+}
 const namedMask = (types: readonly string[]) => NAMED_TYPES.reduce((m, t, i) => (types.includes(t) ? m | (1 << i) : m), 0);
 
 function writeReviewer(
   out: string, projects: DocumentProject[], files: DocumentFile[], joined: Map<string, { row: OurRow }>, namedBySource: ReadonlyMap<string, NamedBySource>,
-  uncovered: readonly Uncovered[], generated: Record<string, string>,
+  uncovered: readonly Uncovered[], generated: Record<string, string>, stage: StageInput,
 ) {
   const districts = readJson<{ districts: { id: string; label: string }[]; offices: Record<string, { name: string; district_ids: string[]; tier: string | null }> }>(resolve(out, "districts.json"));
   const label = new Map(districts.districts.map((d) => [d.id, d.label]));
@@ -677,13 +773,15 @@ function writeReviewer(
     uniq([...p.review_flags.map((f) => flagAt(f.code)), ...ourNep(p).map(flagAt), ...p.missing_flags.map((l) => flagAt(flagCode(l).code))]),
     namedMask(p.named_present),
     filesBy.get(p.hgab_id)?.length ?? 0,
-    (p.senate_files > 0 ? FROM_SENATE : 0) | (p.proposal_files > 0 ? FROM_PROPOSAL : 0) | (p.late_files > 0 ? FROM_LATE : 0),
+    (p.senate_files > 0 ? FROM_SENATE : 0) | (p.proposal_files > 0 ? FROM_PROPOSAL : 0) | (p.late_files > 0 ? FROM_LATE : 0) | (p.portal_files > 0 ? FROM_PORTAL : 0),
     namedMask(namedBySource.get(p.hgab_id)!.senate), namedMask(namedBySource.get(p.hgab_id)!.proposal), p.senate_files, p.proposal_files,
     // The late documents, kept apart (only the team's report says where they came from; 2026-12-06).
     namedMask(namedBySource.get(p.hgab_id)!.late), p.late_files,
+    // The House transparency portal's files beyond our Senate copies (2026-12-28).
+    namedMask(namedBySource.get(p.hgab_id)!.portal), p.portal_files,
   ] as ReviewIndexRow).concat(uncovered.map((u): ReviewIndexRow => [
     u.hgab_id, u.row.id, u.row.title, officeAt(u.row.office), regionAt(u.row.region), programAt(u.row.program), u.row.amount,
-    uncoveredNep(u).map(flagAt), 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    uncoveredNep(u).map(flagAt), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   ])).sort((a, b) => parseHgabId(a[0])!.seq - parseHgabId(b[0])!.seq);
   const unchecked = new Set(uncovered.map((u) => u.hgab_id));
   // Automatic review (AUTO_REVIEW): every rule each row meets, and its score.
@@ -694,6 +792,61 @@ function writeReviewer(
     const codes = autoRules({ docs: r[8], files: r[9] });
     if (codes.length) autoRows[r[0]] = { r: codes.map((c) => AUTO_REVIEW.rules.findIndex((x) => x.code === c)), s: autoScore(codes) };
   }
+  // The bicam stage: each row's documents and red flag at the House stage (review.json as published then), what the
+  // House portal changed (BICAM_CHANGES), and what the bicam report did to the project.
+  const beforeRows = new Map(stage.before.rows.map((r) => [r[0], r]));
+  const beforeAuto = new Set(Object.keys(stage.before.auto?.rows ?? {}));
+  const lineById = new Map(stage.bicamLines.map((l) => [l.id, l]));
+  const moves = uniq(stage.bicamLines.map((l) => l.move).filter((m) => m !== "same")).sort();
+  const changeOf = new Map<string, BicamChange>();
+  const bicamRowsOut: NonNullable<ReviewIndex["bicam"]>["rows"] = {};
+  const inBicam = new Set<string>();
+  for (const r of rows) {
+    const line = lineById.get(`dpwh:${r[1]}`);
+    ensure(line, `${r[0]} (${r[1]}) is not a bicam DPWH line`);
+    const b = beforeRows.get(r[0]);
+    ensure(b, `${r[0]} is not in review.json as published at the House stage`);
+    const bAuto = beforeAuto.has(r[0]);
+    const change: BicamChange = unchecked.has(r[0]) ? "unchecked"
+      : bicamChange({ docs: b[8], files: b[9], auto: bAuto }, { docs: r[8], files: r[9], auto: !!autoRows[r[0]] });
+    changeOf.set(r[0], change);
+    if (!OUT_OF_BICAM.has(line.move)) inBicam.add(r[0]);
+    bicamRowsOut[r[0]] = [BICAM_CHANGES.indexOf(change), b[8], b[9], bAuto ? 1 : 0, line.move === "same" ? -1 : moves.indexOf(line.move), line.bicam_php];
+  }
+  const beforeN = new Map(stage.before.flags.map((f) => [f.code, f.n]));
+  flagsIdx.forEach((f, i) => {
+    f.n_house = beforeN.get(f.code) ?? 0;
+    f.n_bicam = rows.filter((r) => inBicam.has(r[0]) && r[7].includes(i)).length;
+  });
+  // documents/bicam.parquet: every bicam DPWH line; a House project's rows (two for a merged duplicate) combined.
+  const rowsByProject = new Map<string, ReviewIndexRow[]>();
+  for (const r of rows) rowsByProject.set(r[1], [...(rowsByProject.get(r[1]) ?? []), r]);
+  const keys = (m: number) => NAMED_TYPES.reduce((n, _, i) => n + ((m >> i) & 1), 0);
+  const bicamDocs: BicamDocRow[] = stage.bicamLines.map((l) => {
+    const rs = l.id.startsWith("dpwh:") ? rowsByProject.get(l.id.slice(5)) ?? [] : [];
+    if (!rs.length) {
+      return { id: l.id, hgab_ids: [], key_docs: 0, docs_mask: 0, files: 0, portal_files: 0, red_flag: false, red_flags: 0, change: "new_in_bicam",
+        key_docs_before: 0, files_before: 0, red_flag_before: false };
+    }
+    const mask = rs.reduce((m, r) => m | r[8], 0), maskBefore = rs.reduce((m, r) => m | beforeRows.get(r[0])![8], 0);
+    const change = rs.map((r) => changeOf.get(r[0])!).sort((a, b) => BICAM_CHANGES.indexOf(a) - BICAM_CHANGES.indexOf(b))[0];
+    return {
+      id: l.id, hgab_ids: rs.map((r) => r[0]), key_docs: keys(mask), docs_mask: mask, files: rs.reduce((n, r) => n + r[9], 0),
+      portal_files: rs.reduce((n, r) => n + (r[18] ?? 0), 0), red_flag: rs.every((r) => !!autoRows[r[0]]),
+      red_flags: uniq(rs.flatMap((r) => r[7])).length, change,
+      key_docs_before: keys(maskBefore), files_before: rs.reduce((n, r) => n + beforeRows.get(r[0])![9], 0), red_flag_before: rs.every((r) => beforeAuto.has(r[0])),
+    };
+  });
+  const countBy = <T,>(xs: readonly T[], k: (x: T) => string) => { const m: Record<string, number> = {}; for (const x of xs) m[k(x)] = (m[k(x)] ?? 0) + 1; return m; };
+  const stageSummary = {
+    changes: countBy([...changeOf.values()], (c) => c),
+    changes_in_bicam: countBy([...changeOf].filter(([h]) => inBicam.has(h)).map(([, c]) => c), (c) => c),
+    rows_in_bicam: inBicam.size,
+    auto_before: beforeAuto.size, auto_after: Object.keys(autoRows).length,
+    auto_in_bicam: { before: [...inBicam].filter((h) => beforeAuto.has(h)).length, after: [...inBicam].filter((h) => autoRows[h]).length },
+    bicam_lines: bicamDocs.length, bicam_lines_by_change: countBy(bicamDocs, (d) => d.change),
+  };
+
   const index: ReviewIndex = {
     schema: DOCUMENTS_SCHEMA, built_at: new Date().toISOString(), source_generated_at: generated, named_types: NAMED_TYPES,
     flags: flagsIdx, offices, regions, programs, rows,
@@ -704,6 +857,13 @@ function writeReviewer(
     unchecked: {
       note: "Outside research.bettergov.ph's document check (foreign-assisted projects and small facility lines): nobody has looked for these projects' documents yet.",
       rows: uncovered.map((u) => u.hgab_id).sort(),
+    },
+    bicam: {
+      as_of: PORTAL_SOURCE.received,
+      note: "The bicam stage: documents as the House transparency portal lists them (received 2026-12-28), against review.json as published at the House stage.",
+      house_stage: { built_at: stage.before.built_at, md5: stage.beforeMd5 },
+      bicam_source: { file: "bicam/2027/programs/dpwh/projects.parquet", md5: stage.bicamMd5 },
+      changes: BICAM_CHANGES, moves, rows: bicamRowsOut,
     },
   };
   writeFileSync(resolve(out, REVIEW_INDEX_PATH), JSON.stringify(index));
@@ -737,7 +897,7 @@ function writeReviewer(
   const rowsById = new Map(rows.map((r) => [r[0], r]));
   const autoById = new Set(Object.keys(autoRows));
   return {
-    rowsById, autoById,
+    rowsById, autoById, bicamDocs, stage: stageSummary,
     auto_review: {
       method: AUTO_REVIEW.method,
       projects: Object.keys(index.auto!.rows).length,
@@ -764,7 +924,8 @@ function writeReviewer(
 
 /**
  * documents/late.json (LateIndex): every row of the four lists, the projects they reach, and each project's key
- * documents, files and automatic review without the late files (`before`) and with them (`after`, as review.json has it).
+ * documents, files and automatic review without the late files (`before`) and with them (`after`), at the House stage
+ * (review.json as published on 2026-12-06; `rowsById` and `autoById` are that file's since 2026-12-28).
  */
 function writeLate(out: string, L: LateRead, rowsById: ReadonlyMap<string, ReviewIndexRow>, autoById: ReadonlySet<string>) {
   const projects: LateProject[] = [];
