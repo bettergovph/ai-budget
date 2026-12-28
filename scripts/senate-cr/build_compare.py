@@ -190,14 +190,18 @@ def main(site, hgab):
                 ensure(k not in rows[ck], f"{prog} {k}: two rows for {ck}")
                 rows[ck][k] = r
             # Insertions: the same name, region and office as an earlier version's insertion, then >= 92 similar.
+            # HFEP: and the same component; a facility's infrastructure and equipment rows share a name, and without it
+            # they paired by row order, which put the committee report's infrastructure row beside the second
+            # reading's equipment row for Quezon Provincial Hospital Network (until 2026-12-28).
+            same_part = (lambda r: r["pap"] or "") if prog == "hfep" else (lambda r: "")
             open_ins = [ck for ck in order if ck.startswith("s:") and k not in rows[ck]]
             by_exact = defaultdict(list)
             for ck in open_ins:
                 b = rows[ck]["_base"]
-                by_exact[(norm(b["title"]), b["region"] or "", norm(b["office"]))].append(ck)
+                by_exact[(norm(b["title"]), b["region"] or "", norm(b["office"]), same_part(b))].append(ck)
             unmatched = []
             for r in pending:
-                c = by_exact.get((norm(r["title"]), r["region"] or "", norm(r["office"])))
+                c = by_exact.get((norm(r["title"]), r["region"] or "", norm(r["office"]), same_part(r)))
                 if c:
                     ck = c.pop(0)
                     rows[ck][k] = r
