@@ -40,6 +40,102 @@ def roman(t):
     return sum(-v[a] if i + 1 < len(t) and v[a] < v[t[i + 1]] else v[a] for i, a in enumerate(t))
 
 
+# The table of contents ("XXV. DEPARTMENT OF TOURISM ... 179 - 180"): a department heading the line-by-line pages print
+# without its numeral (the 2nd and 3rd reading's "DEPARTMENT OF TOURISM", p. 189) takes its number from here.
+TOC_LINE = re.compile(r"^([IVXL]+)\.\s+(.+?)\s+\d{1,3}(\s*-\s*\d{1,3})?$")
+
+
+def dept_key(name):
+    return re.sub(r"[^A-Z]", "", name.upper())
+
+
+# Inserted blocks. Annex A prints a line the Senate inserts with its amount at every level of its place: the project, then
+# its region, then its office ("CAMIGUIN AIRPORT 100,000 / NATIONAL CAPITAL REGION (NCR) 100,000 / CENTRAL OFFICE
+# 100,000"), or a region above its regional office (DepEd, pp. 33-53). Only the deepest is the line; the others are its
+# totals.
+PLACE_REGION = re.compile(r"^(REGION\s*[IVX\d]|NATIONAL CAPITAL REGION|CORDILLERA ADMINISTRATIVE|NEGROS ISLAND REGION|"
+                          r"BANGSAMORO AUTONOMOUS|AUTONOMOUS REGION|CARAGA\b|MIMAROPA\b)", re.I)
+PLACE_OFFICE = re.compile(r"^(CENTRAL OFFICE|REGIONAL OFFICE)\b", re.I)
+SECTION_LINE = re.compile(r"^([A-Z]\.\s*)?(PROJECT\(S\)|PROJECTS|LOCALLY-FUNDED PROJECT\(S\)|FOREIGN-ASSISTED PROJECT\(S\))$", re.I)
+
+
+def nest_inserted(recs):
+    """Nest each inserted block's place rows under the row above them that they add up to: the place rows' context
+    gains the project's name, and the rows above are marked subtotals (check_annex_a.py counts each line once)."""
+    z = lambda v: v or 0
+
+    def inserted(r):
+        return r["kind"] == "class" and not r["subtotal"] and not r["hb_line"] and not r["gab"] and r["context"]
+
+    # Groups: consecutive inserted class rows under one heading (CO, ..., TOTAL); anything else ends a run.
+    runs, run, key = [], [], None
+    for i, r in enumerate(recs):
+        if not inserted(r):
+            if run:
+                runs.append(run)
+            run, key = [], None
+            continue
+        k = (r["dept_no"], r["agency_no"], r["agency"], tuple(r["context"]), r["instruction"])
+        if run and k == key and r["label"] not in {recs[j]["label"] for j in run[-1]}:
+            run[-1].append(i)
+        else:
+            run.append([i])
+            key = k
+    if run:
+        runs.append(run)
+
+    nested = 0
+    for groups in runs:
+        info = []
+        for g in groups:
+            ctx = recs[g[0]]["context"]
+            head = " ".join(c for c in ctx if not SECTION_LINE.match(c.strip()))
+            tot = next((z(recs[j]["sv"]) for j in g if recs[j]["label"].upper() == "TOTAL"), None)
+            if tot is None:
+                tot = sum(z(recs[j]["sv"]) for j in g)
+            lvl = 2 if PLACE_REGION.match(head) else 3 if PLACE_OFFICE.match(head) else None
+            info.append({"g": g, "lvl": lvl, "tot": tot, "kids": [], "parent": None})
+        stack = []
+        for n in info:
+            if n["lvl"] is None:
+                n["lvl"] = 3 if stack and stack[-1]["lvl"] == 2 else 1
+            while stack and stack[-1]["lvl"] >= n["lvl"]:
+                stack.pop()
+            top = stack[-1] if stack else None
+            if top is not None and n["tot"] and abs(n["tot"]) <= abs(top["rem"]) and (n["tot"] > 0) == (top["rem"] > 0):
+                top["rem"] -= n["tot"]
+                top["kids"].append(n)
+                n["parent"] = top
+            else:
+                stack = []
+            n["rem"] = n["tot"]
+            stack.append(n)
+        # A row is a total when its places add up to it exactly; its places then carry its heading.
+        for n in info:
+            if n["kids"] and sum(k["tot"] for k in n["kids"]) == n["tot"]:
+                n["total"] = True
+                for j in n["g"]:
+                    recs[j]["subtotal"] = True
+                nested += 1
+        # A nested row's context is one entry per level (a name wrapped over lines joined), after any section headings
+        # ("LOCALLY-FUNDED PROJECT(S)"): ["CAMIGUIN AIRPORT", "NATIONAL CAPITAL REGION (NCR)", "CENTRAL OFFICE"].
+        own = {id(n): list(recs[n["g"][0]]["context"]) for n in info}
+
+        def level(ctx):
+            return " ".join(c.strip() for c in ctx if not SECTION_LINE.match(c.strip()))
+        for n in info:
+            chain, p = [], n["parent"]
+            while p is not None and p.get("total"):
+                chain.insert(0, p)
+                p = p["parent"]
+            if chain:
+                sections = [c for c in own[id(chain[0])] if SECTION_LINE.match(c.strip())]
+                ctx = sections + [level(own[id(p)]) for p in chain] + [level(own[id(n)])]
+                for j in n["g"]:
+                    recs[j]["context"] = [c for c in ctx if c]
+    return nested
+
+
 def columns(words):
     """Right edges of the five amount columns, read from this page's header."""
     hdr = [w for w in words if 90 < w["top"] < 140]
@@ -101,6 +197,7 @@ def main(pdf_path, out_path):
     instr_open = False
     in_note = False
     started = False
+    toc = {}          # department name (letters only) -> its numeral, from the table of contents
     for pi, page in enumerate(pdf.pages):
         words = page_words(page)
         alltext = " ".join(w["text"] for w in words[:80])
@@ -108,6 +205,10 @@ def main(pdf_path, out_path):
                 ("Line" in alltext and "Appropriations," in alltext):
             started = True
         if not started:
+            for ln in visual_lines(words):
+                m = TOC_LINE.match(" ".join(w["text"] for w in ln["words"]).strip())
+                if m:
+                    toc[dept_key(m.group(2))] = m.group(1)
             continue
         cols = columns(words)
         m = re.search(r"VOLUME (I-[A-C])", alltext)
@@ -170,6 +271,11 @@ def main(pdf_path, out_path):
                 elif x0 is not None and x0 < 60:
                     head = text
             first = head.split()[0] if head else ""
+            # A department heading printed without its numeral: the table of contents' number for that name.
+            if head and not ROMAN.match(first) and not AGENCY.match(first) and dept_key(head) in toc and \
+                    0 < roman(toc[dept_key(head)]) - (roman(dept["no"]) if dept else 0) <= 12:
+                head = f"{toc[dept_key(head)]}. {head}"
+                first = head.split()[0]
             if head and ROMAN.match(first) and 0 < roman(first) - (roman(dept["no"]) if dept else 0) <= 12:
                 dept = {"no": first.rstrip("."), "name": head[len(first):].strip()}
                 agency = None
@@ -185,12 +291,18 @@ def main(pdf_path, out_path):
             if not amts:
                 if not text and pref is None and lref is None:
                     continue
-                if text and INSTR.match(text):
+                # Instructions are in sentence case; a line in capitals is a heading even when it starts like one
+                # ("UNDERSTANDING, LEADERSHIP, AND ...", the 2nd line of a UP Diliman project, p. 42), and it ends an
+                # instruction printed without its colon ("insert the following" above "PROJECT(S)", p. 208).
+                caps = text.upper() == text and re.search(r"[A-Z]", text) is not None
+                if text and INSTR.match(text) and not caps:
                     instruction = text
                     instr_open = not text.rstrip().endswith(":")
                     if lref is None and pref is not None:
                         pass
                     continue
+                if instr_open and caps:
+                    instr_open = False
                 if instr_open and text:
                     instruction += " " + text
                     if text.rstrip().endswith((":", ".")):
@@ -233,9 +345,11 @@ def main(pdf_path, out_path):
                 item = None
                 recs.append(rec("object", dept, agency, volume, hb_page, lr, ctx_parts, name.strip("[]"), amts, pi,
                                 label, instruction, deleted or name.startswith("[")))
+    nested = nest_inserted(recs)
     json.dump(recs, open(out_path, "w"), indent=1, ensure_ascii=False)
     n = sum(1 for r in recs if r["kind"] != "section")
-    print(f"{n} amount rows -> {out_path}", file=sys.stderr)
+    print(f"{n} amount rows ({nested} inserted headings are totals of the places below them) -> {out_path}",
+          file=sys.stderr)
 
 
 def rec(kind, dept, agency, volume, hb_page, line_ref, ctx, label, amts, pi, page_label, instruction, deleted=False):

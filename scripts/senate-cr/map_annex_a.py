@@ -20,6 +20,18 @@ from collections import defaultdict
 
 CLS = {"PS": "PS", "MOOE": "MOOE", "CO": "CO", "FINEX": "FinEx", "TOTAL": "Total"}
 
+# Rows the Senate copy misprints (2026-12-28), by department, volume, House bill page and line, the label and House
+# amount (thousands) printed: what the row is.
+MISPRINTS = {
+    # DepEd, New School Personnel Positions, Regional Office - X (2nd/3rd reading p. 42): printed "MOOE", but the House
+    # bill's line 15 is PS ₱28,567,000 and every other regional office's increase on the page is PS.
+    ("VIII", "1a", 302, "15", "MOOE", 28567): {"label": "PS"},
+    # National Privacy Commission, General Management and Supervision (p. 158; committee report p. 111): the House amount
+    # printed beside "CO" (119,341) is the line's MOOE; the line has no CO. The ₱4,000,000 is a CO the Senate adds
+    # (the agency's objects: Leased Assets Improvement, new), so the row has no House amount and its Senate amount is 4,000.
+    ("XVI", "1a", 1105, "48", "CO", 119341): {"gab": None, "sv": 4000},
+}
+
 
 def nodes_of(tables):
     """Yield (kind, ctx, node, path) for every printed node."""
@@ -61,6 +73,10 @@ def main(annex, lines_dir, out):
     for r in recs:
         if r["kind"] not in ("class", "object"):
             continue
+        fix = MISPRINTS.get((r["dept_no"], r["volume"], r["hb_page"], r["hb_line"], r["label"], r["gab"]))
+        if fix:
+            r = {**r, **fix, "misprint": True}
+            stats["misprint corrected"] += 1
         lr = line_range(r["hb_line"])
         cls = CLS.get(r["label"].upper().strip())
         want = r["gab"] * 1000 if r["gab"] else None
