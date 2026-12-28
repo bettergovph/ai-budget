@@ -528,7 +528,17 @@ NEP (the President's proposal) as the default comparison:
   projects under bicam vs NEP: DPWH 11,420 → 16,272 → 13,821 → 17,442; farm-to-market roads 704 → 964 → 786 → 892; HFEP
   545 → 564 → 780 → 780; NIA 791 → 828 → 797 → 842; foreign-assisted 104 → 108 → 109 → 108 lines. `report.json`
   `programs.<key>.count` (build_report.py counts them on the program pages' lists, `programs/<key>/projects.parquet`, and
-  stops if a list's amounts differ from report.json's) and `foreign_assisted.count` (its lines).
+  stops if a list's amounts differ from report.json's) and `foreign_assisted.count` (its lines). Then (Jason: "The overview
+  would need to have the total number of lines and projects too") Total, Programmed and Unprogrammed show projects and
+  printed lines: programmed 13,460 projects and 47,535 lines in the NEP, 18,628 and 47,575 in the House bill, 16,184 and
+  48,365 in the Senate's version, 19,956 and 48,337 in the report; unprogrammed 5, 5, 55 and 5 lines (the Senate lists its
+  support to foreign-assisted projects purpose by purpose); total lines 47,540, 47,580, 48,420, 48,342. `report.json`
+  `counts` (build_report.py): a line is a department tree's `x` outside DPWH's project section (`pj: 1`); the 24 lines that
+  carry the other lists' projects (`x.pj`) count as their projects, and the bookkeeping rows (`r:`, `u:`) aren't lines. The
+  counted lines, what the project-carrying lines have beyond their projects and the bookkeeping rows make up the programmed
+  budget less the four lists to the peso in all four versions (the build stops if not). Our NEP data has no unprogrammed
+  lines; the NEP prints the House bill's five at the same amounts (Volume III, p. 966; the build checks the House bill's
+  five against those amounts, `NEP_UNPROGRAMMED_LINES`).
 - The findings put the departments against the NEP first; DPWH, the other lists and foreign-assisted quote all four
   versions. "Where the chambers differ" (whose amount) and "Put back" stay: they are what the conference decided.
 - Program cards: NEP → bicam with the change, then the House bill → bicam bars (where the bicam's projects come from),
@@ -1028,7 +1038,8 @@ lines are counted by printed line (a department tree's `x`): outside DPWH's proj
 lines that carry the other lists' projects (`x.pj`: NIA 7, farm-to-market roads 16, HFEP 1), unprogrammed appropriations
 and the 26 bookkeeping rows (`r:`, `u:`). The counted lines, what those 24 lines have beyond their projects (NIA's lines are
 ₱12.19B over its projects in the NEP) and the bookkeeping rows make up the other lines' budget to the peso in all four
-versions; the build checks it. The All row's items are projects and lines.
+versions. The count is build_report.py's (`report.json` `counts.programmed`, which the overview shows too, and which checks
+the pesos); build_insertions.py reads it. The All row's items are projects and lines.
 
 | List | NEP | Bicam report | Change (changed) | Insertions in the report | Share |
 |---|---|---|---|---|---|

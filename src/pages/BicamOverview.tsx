@@ -189,7 +189,9 @@ export default function BicamOverview() {
             {' '}Totals: NEP {fmt.php(N.total, { unit: 'full' })}, House bill {fmt.php(T.total.house, { unit: 'full' })}, Senate{' '}
             {fmt.php(T.total.senate, { unit: 'full' })}, bicam report {fmt.php(T.total.bicam, { unit: 'full' })}. The NEP’s
             {' '}{fmt.php(NEP_UNPROGRAMMED, { unit: 'full' })} unprogrammed is the amount the NEP prints (Volume III); our NEP data,
-            line by line, leaves unprogrammed appropriations out.
+            line by line, leaves unprogrammed appropriations out. Its five unprogrammed lines are the House bill’s, at the same
+            amounts (Volume III, p. 966); the Senate’s version lists its support to foreign-assisted projects one purpose at a
+            time, hence its 55. Lines are the budget’s printed lines with an amount; the four project lists count by project.
           </p>
         </section>
         <BicamNotice />
@@ -205,25 +207,30 @@ function Flow({ r }: { r: BicamFigures }) {
   const N = nepTotals(T);
   const P = r.programs;
   const fa = r.foreign_assisted;
-  // `c`: the projects (foreign-assisted: lines) with an amount in each version (Jason, 2026-12-28: "let's also add the project counts").
-  const rows: { label: ReactNode; v: [number, number, number, number]; c?: Versions; unit?: [string, string]; sub?: boolean }[] = [
-    { label: 'Total', v: [N.total, T.total.house, T.total.senate, T.total.bicam] },
-    { label: 'Programmed', v: [N.programmed, T.programmed.house, T.programmed.senate, T.programmed.bicam], sub: true },
-    { label: 'Unprogrammed', v: [N.unprogrammed, T.unprogrammed.house, T.unprogrammed.senate, T.unprogrammed.bicam], sub: true },
+  const C = r.counts;
+  // `c`: the projects and printed lines with an amount in each version, each with its word (Jason, 2026-12-28: "let's also add
+  // the project counts", then "The overview would need to have the total number of lines and projects too").
+  type Counted = { n?: Versions; one: string; many: string };
+  const projects = (n?: Versions): Counted => ({ n, one: 'project', many: 'projects' });
+  const lines = (n?: Versions): Counted => ({ n, one: 'line', many: 'lines' });
+  const rows: { label: ReactNode; v: [number, number, number, number]; c: Counted[]; sub?: boolean }[] = [
+    { label: 'Total', v: [N.total, T.total.house, T.total.senate, T.total.bicam], c: [projects(C?.total.projects), lines(C?.total.lines)] },
+    { label: 'Programmed', v: [N.programmed, T.programmed.house, T.programmed.senate, T.programmed.bicam], c: [projects(C?.programmed.projects), lines(C?.programmed.lines)], sub: true },
+    { label: 'Unprogrammed', v: [N.unprogrammed, T.unprogrammed.house, T.unprogrammed.senate, T.unprogrammed.bicam], c: [lines(C?.unprogrammed.lines)], sub: true },
     ...BICAM_PROGRAMS.map((k) => ({
       label: <Link to={bicamProgramPath(k)}>{BICAM_PROGRAM_NAME[k]}</Link>, v: [P[k].nep, P[k].house, P[k].senate, P[k].bicam] as [number, number, number, number],
-      c: P[k].count, unit: ['project', 'projects'] as [string, string],
+      c: [projects(P[k].count)],
     })),
-    { label: <Link to={BICAM_FAP_ROOT}>Foreign-assisted projects (programmed)</Link>, v: [fa.nep, fa.house, fa.senate, fa.bicam], c: fa.count, unit: ['line', 'lines'] },
+    { label: <Link to={BICAM_FAP_ROOT}>Foreign-assisted projects (programmed)</Link>, v: [fa.nep, fa.house, fa.senate, fa.bicam], c: [lines(fa.count)] },
   ];
   const counted = (x: (typeof rows)[number], k: keyof Versions) =>
-    x.c && x.unit ? <small className="bco-flow-n">{plural(x.c[k], x.unit[0], x.unit[1])}</small> : null;
+    x.c.map((c) => (c.n ? <small key={c.many} className="bco-flow-n">{plural(c.n[k], c.one, c.many)}</small> : null));
   return (
     <section className="nep-section" aria-labelledby="bicam-flow">
       <SectionHead
         eyebrow="The whole flow"
         headline={<span id="bicam-flow">From the NEP to the bicam report</span>}
-        dek="The same figures in each version, in the order the budget went: the President’s proposal, the House bill, the Senate’s version and the bicam report, the budget Congress ratified. Under each project list, its projects with an amount in that version."
+        dek="The same figures in each version, in the order the budget went: the President’s proposal, the House bill, the Senate’s version and the bicam report, the budget Congress ratified. Under each amount, its projects and printed lines with an amount in that version."
       />
       <div className="nep-table-wrap">
         <table className="nep-table bco-flow">
@@ -243,9 +250,9 @@ function Flow({ r }: { r: BicamFigures }) {
                 <td className="num nep-td-amt bco-col-bicam">{fmt.shortPhp(x.v[3])}{counted(x, 'bicam')}</td>
                 <td className="num">
                   <SignedChange v={x.v[3] - x.v[0]} base={x.v[0]} />
-                  {x.c && x.unit && x.c.bicam !== x.c.nep && (
-                    <small className="bco-flow-n">{x.c.bicam > x.c.nep ? '+' : '−'}{plural(Math.abs(x.c.bicam - x.c.nep), x.unit[0], x.unit[1])}</small>
-                  )}
+                  {x.c.map((c) => (c.n && c.n.bicam !== c.n.nep
+                    ? <small key={c.many} className="bco-flow-n">{c.n.bicam > c.n.nep ? '+' : '−'}{plural(Math.abs(c.n.bicam - c.n.nep), c.one, c.many)}</small>
+                    : null))}
                 </td>
               </tr>
             ))}

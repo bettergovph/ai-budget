@@ -90,6 +90,13 @@ type ByKind = Record<'all' | BicamProgramKey, Count>;
 export interface BicamFigures {
   built_at: string;
   totals: Record<'total' | 'programmed' | 'unprogrammed', Versions>;
+  /** Projects (the four lists) and printed lines with an amount in each version (build_report.py, 2026-12-28). The NEP's
+   *  five unprogrammed lines are the ones it prints (Volume III); our NEP data has none. */
+  counts?: {
+    programmed: { projects: Versions; lines: Versions; lines_changed: number };
+    unprogrammed: { lines: Versions };
+    total: { projects: Versions; lines: Versions };
+  };
   departments: Array<Versions & { id: string; roman: string | null; name: string }>;
   dept_followed: Record<string, Followed>;
   followed: Record<'lines' | 'activities' | BicamProgramKey, Record<Followed, { n: number; amount: number }>>;

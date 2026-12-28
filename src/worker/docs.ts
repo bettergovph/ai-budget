@@ -1020,7 +1020,10 @@ noted where a feature has them; the rest are pages and <a href="#hgab-files">dat
   <li><b>Project counts on the bicam overview</b>: "From the NEP to the bicam report" on the
       <a href="${SITE}/bicam/2027/overview">bicam overview</a> shows each project list's projects with an amount in every
       version (DPWH 11,420 in the NEP, 16,272 in the House bill, 13,821 in the Senate's version, 17,442 in the report) and
-      foreign-assisted projects' lines.</li>
+      foreign-assisted projects' lines, and the total and programmed rows show the whole budget's projects and printed lines
+      (programmed: 13,460 projects and 47,535 lines in the NEP, 19,956 and 48,337 in the report). Unprogrammed
+      appropriations have 5 lines in the NEP, the House bill and the report, and 55 in the Senate's version, which lists its
+      support to foreign-assisted projects one purpose at a time.</li>
   <li><b>Bicam DPWH department page, corrected</b>: on <a href="${SITE}/bicam/2027/d/department-of-public-works-and-highways">the
       department page</a> (and <code>d/department-of-public-works-and-highways.json</code>), DPWH's projects now sit under
       the headings the bicameral conference committee report prints them under: its seven programs (Foreign-Assisted

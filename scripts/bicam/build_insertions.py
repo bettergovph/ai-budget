@@ -318,54 +318,19 @@ for k, _ in LISTS:
     _funded = sum(r[I['bicam']] for r in rows if r[I['tab']] == k and r[I['bicam']] > 0)
     assert _funded == nep_none[k], f'{k}: insertions in the report ₱{_funded:,} against ₱{nep_none[k]:,} on projects without an NEP amount'
 _prog = report['totals']['programmed']
-_sum = lambda parts, f: sum(f(x) for x in parts)
 whole_lists = {**{v: sum(whole[k][v] for k, _ in LISTS) for v in VERSIONS},
                'count': {v: sum(whole[k]['count'][v] for k, _ in LISTS) for v in VERSIONS}, 'changed': sum(whole[k]['changed'] for k, _ in LISTS)}
-# The other lines: the rest of the programmed budget, counted by printed line (a department tree's `x`), outside DPWH's project
-# section (`pj: 1`) and the lines that carry the other lists' projects (`x.pj`: NIA's 7, farm-to-market roads' 16, HFEP's 1),
-# leaving out unprogrammed appropriations and the bookkeeping rows (`r:` the rest of the Senate's change, `u:` unitemized).
-# The counted lines, what the project-carrying lines have beyond their projects (NIA's ₱12.19B in the NEP) and the bookkeeping
-# rows make up the rest to the peso; the build checks it.
-_lines = {v: 0 for v in VERSIONS}
-_count = {v: 0 for v in VERSIONS}
-_changed = 0
-_rest = {v: 0 for v in VERSIONS}
-_C = dict(zip('nhsb', VERSIONS))
-for fn in sorted(os.listdir(os.path.join(OUT, 'd'))):
-    _d = json.load(open(os.path.join(OUT, 'd', fn)))
-    if _d['id'] == UA:
-        continue
-
-    def _walk(nodes, in_list):
-        global _changed
-        for nd in nodes:
-            here = in_list or nd.get('pj') == 1
-            for x in nd.get('x') or []:
-                if here:
-                    continue
-                a = {_C[c]: num(x.get(c)) for c in 'nhsb'}
-                if x.get('pj'):
-                    for v in VERSIONS:
-                        _rest[v] += a[v] - sum(num(p.get(c)) for p in x['pj'] for c in 'nhsb' if _C[c] == v)
-                    continue
-                if x['id'][:2] in ('r:', 'u:'):
-                    for v in VERSIONS:
-                        _rest[v] += a[v]
-                    continue
-                for v in VERSIONS:
-                    _lines[v] += a[v]
-                    _count[v] += a[v] > 0
-                _changed += a['nep'] != a['bicam']
-            _walk(nd.get('c') or [], here)
-    for _ag in _d['agencies']:
-        _walk(_ag['tree'], False)
+# The other lines: the rest of the programmed budget, counted by printed line (report.json `counts`: build_report.py counts
+# them and checks that they, with what the project-carrying lines have beyond their projects and the bookkeeping rows, make up
+# the programmed budget less the four lists to the peso).
+_pc = report['counts']['programmed']
+assert _pc['projects'] == whole_lists['count'], f'the four lists\' projects {whole_lists["count"]} against report.json {_pc["projects"]}'
+_count, _changed = _pc['lines'], _pc['lines_changed']
 whole['other'] = {**{v: _prog[v] - whole_lists[v] for v in VERSIONS}, 'count': _count, 'changed': _changed}
-for v in VERSIONS:
-    assert _lines[v] + _rest[v] == whole['other'][v], f'other lines, {v}: ₱{_lines[v]:,} + ₱{_rest[v]:,} against ₱{whole["other"][v]:,}'
 whole_all = {**{v: _prog[v] for v in VERSIONS}, 'count': {v: whole_lists['count'][v] + _count[v] for v in VERSIONS},
              'changed': whole_lists['changed'] + _changed}
 checks.append(f'Other lines: {_count["nep"]:,} printed lines with an amount in the NEP, {_count["bicam"]:,} in the report, {_changed:,} '
-              f'changed; with the project-carrying lines\' rest and the bookkeeping rows, the rest of the programmed budget to the peso')
+              f'changed (report.json counts)')
 checks.append('The whole lists, NEP to the bicam report: ' + '; '.join(
     f'{t} ₱{whole[k]["nep"]:,} ({whole[k]["count"]["nep"]:,} projects) to ₱{whole[k]["bicam"]:,} ({whole[k]["count"]["bicam"]:,})' for k, t in LISTS)
     + f'; the programmed budget ₱{_prog["nep"]:,} in the NEP and ₱{_prog["bicam"]:,} in the report (report.json), the other lines the rest')

@@ -496,7 +496,9 @@ list's whole budget and projects with an amount in the NEP and the report, and h
 `whole.{lists,all}`; the other lines are the rest of the programmed budget, ₱4,494.08B in all four versions, counted by
 printed line, checked to the peso), and its lede says what the NEP's own projects lose (₱217.71B across the four lists). The bicam overview's "From the NEP to the bicam report" shows each list's
 projects with an amount in each version (`report.json` `programs.<key>.count`, `foreign_assisted.count`, counted on the
-program pages' lists).
+program pages' lists), and Total/Programmed/Unprogrammed show projects and printed lines (`report.json` `counts`, also the
+insertions page's: a line is a tree `x` outside DPWH's `pj: 1` section, not `x.pj` project carriers or `r:`/`u:` rows;
+the NEP's five unprogrammed lines are the ones Volume III prints, p. 966).
 **Quality checks** (2026-12-24, Jason: "For the Bicam, we are missing our quality checks, sample and total checks like what
 we used to do before"): `scripts/bicam/verify_bicam.py` (last step of `run.sh`; fails the build on a total or consistency
 check) reads the report's PDFs again (pdftotext; `--src`, `BICAM_REPORT_SRC`, `/data/bicam-report-2027/src`, else R2; text
