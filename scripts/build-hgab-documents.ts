@@ -51,7 +51,7 @@ import { LATE_INDEX_PATH, LATE_LISTS, LATE_RECEIVED, LATE_SCHEMA, LATE_SOURCE, l
 import { readLate, type LateRead } from "./hgab-late-documents/late";
 import { readPortal, tiePortal } from "./hgab-house-portal/portal";
 import {
-  BICAM_CHANGES, BICAM_DOCUMENTS_PATH, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange,
+  BICAM_CHANGES, BICAM_DOCUMENTS_PATH, BICAM_UPDATE_PATH, HOUSE_SNAPSHOT_DIR, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange, type BicamUpdate,
 } from "../src/lib/hgab-house-portal";
 
 const RESEARCH = "https://research.bettergov.ph/static/nep-preview";
@@ -436,13 +436,14 @@ async function main(): Promise<void> {
     portalRow.set(t.code, read ?? row);
   }
   const portalMoved: { code: string; from: string; to: string; method: string }[] = [];
+  const portalTied: { code: string; hgab_id: string; files: number }[] = [];
   let portalTiedSenate = 0;
   for (const [code, hgabId] of portalRow) {
     if (!F.folders.has(code)) continue;
     const prior = F.links.get(code);
     if (prior?.hgabId === hgabId) continue;
     if (prior) portalMoved.push({ code, from: prior.hgabId, to: hgabId, method: prior.method });
-    else portalTiedSenate++;
+    else { portalTiedSenate++; portalTied.push({ code, hgab_id: hgabId, files: F.folders.get(code)!.length }); }
     F.links.set(code, { code, hgabId, method: "portal_listing" });
   }
 
@@ -612,6 +613,37 @@ async function main(): Promise<void> {
     id: "VARCHAR", hgab_ids: "VARCHAR[]", key_docs: "INTEGER", docs_mask: "INTEGER", files: "INTEGER", portal_files: "INTEGER",
     red_flag: "BOOLEAN", red_flags: "INTEGER", change: "VARCHAR", key_docs_before: "INTEGER", files_before: "INTEGER", red_flag_before: "BOOLEAN",
   });
+  // documents/bicam-update.json: what the House portal changed and fixed, for the report's Bicam update page.
+  const portalTitle = new Map(portal.folders.map((f) => [f.code, f]));
+  const houseRows = new Set(before.rows.map((r) => r[1]));
+  const extra = bicamLines.filter((l) => l.bicam_php != null && !(l.id.startsWith("dpwh:") && houseRows.has(l.id.slice(5))));
+  const update: BicamUpdate = {
+    schema: 1, built_at: new Date().toISOString(), as_of: PORTAL_SOURCE.received,
+    snapshot: { dir: HOUSE_SNAPSHOT_DIR, review_md5: md5(resolve(portalDir, PORTAL_SOURCE.before)), built_at: before.built_at },
+    portal: {
+      folders: portal.folders.length, listing_without_code: portal.without_code, files_listed: portal.folders.reduce((s, f) => s + f.docs.length, 0),
+      files_failed: portal.folders.reduce((s, f) => s + f.failed, 0), same_as_senate_copy: portalSameAsSenate,
+      files_added: files.filter((f) => f.source === "portal").length, rows_with_files: new Set(files.filter((f) => f.source === "portal").map((f) => f.hgab_id)).size,
+    },
+    ties: {
+      title_amount: [...PT.ties.values()].filter((t) => t.how === "title_amount").length, title: [...PT.ties.values()].filter((t) => t.how === "title").length,
+      senate_tie: [...PT.ties.values()].filter((t) => t.how === "senate_tie").length, untied: PT.untied.length,
+    },
+    moved: portalMoved.map((m) => ({ code: m.code, portal_title: portalTitle.get(m.code)?.title ?? "", files: F.folders.get(m.code)?.length ?? 0, from: m.from, to: m.to })),
+    tied: portalTied.sort((a, b) => a.code.localeCompare(b.code)),
+    kept_by_pow: portalVsPow,
+    untied: PT.untied.map((f) => ({ code: f.code, title: f.title, amount: f.amount, region: f.region, files: f.docs.length })),
+    extra_lines: {
+      lines: extra.length, amount_php: extra.reduce((s, l) => s + (l.bicam_php ?? 0), 0),
+      by_move: extra.reduce<Record<string, { lines: number; amount_php: number }>>((m, l) => {
+        const x = (m[l.move] ??= { lines: 0, amount_php: 0 });
+        x.lines++; x.amount_php += l.bicam_php ?? 0;
+        return m;
+      }, {}),
+    },
+  };
+  writeFileSync(resolve(args.out, BICAM_UPDATE_PATH), JSON.stringify(update));
+
   // The late documents' before and after stay at the House stage (review.json as published then): the late update's own
   // story, which the House portal's files (the bicam stage) don't rewrite.
   const late = writeLate(args.out, L, new Map(before.rows.map((r) => [r[0], r])), new Set(Object.keys(before.auto?.rows ?? {})));

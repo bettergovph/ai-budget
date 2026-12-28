@@ -19,7 +19,9 @@ import {
 import { LATE_INDEX_PATH, LATE_LISTS, LATE_REPORT_CHANGES, lateFileUrl, type LateIndex } from "../src/lib/hgab-late-documents";
 import { LATE_ROW_COUNTS, LATE_UPLOADS_FILE, type LateUploads } from "./hgab-late-documents/late";
 import { readPortal, tiePortal } from "./hgab-house-portal/portal";
-import { BICAM_CHANGES, BICAM_DOCUMENTS_PATH, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange } from "../src/lib/hgab-house-portal";
+import {
+  BICAM_CHANGES, BICAM_DOCUMENTS_PATH, BICAM_REPORT_CHANGES, BICAM_UPDATE_PATH, HOUSE_SNAPSHOT_DIR, OUT_OF_BICAM, PORTAL_SOURCE, bicamChange, type BicamChange, type BicamUpdate,
+} from "../src/lib/hgab-house-portal";
 import { REVIEW_DATA_CHANGES } from "../src/lib/hgab-review";
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
@@ -375,6 +377,55 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
       });
       check(`bicam.parquet: one row per bicam DPWH line (${lines.length.toLocaleString("en-US")}), a House project's documents and red flag as review.json has them`,
         bd.length === lines.length && new Set(bd.map((d) => d.id)).size === bd.length && bd.every((d) => lineBy.has(d.id)) && bdOff.length === 0, bdOff.slice(0, 3).map((d) => d.id).join(", "));
+    }
+    // documents/bicam-update.json (the report's Bicam update page): the manifest's House portal record, as lists.
+    const buPath = resolve(o.out, BICAM_UPDATE_PATH);
+    check("documents/bicam-update.json present", existsSync(buPath));
+    if (existsSync(buPath)) {
+      const bu = readJson<BicamUpdate>(buPath);
+      const hm = readJson<{ house_portal: {
+        folders: number; listing_without_code: number; files_listed: number; files_failed: number; same_as_senate_copy: number; files_added: number; rows_with_files: number;
+        folders_tied: Record<"title_amount" | "title" | "senate_tie", number>; folders_untied: string[]; senate_folders_tied: number;
+        senate_folders_moved: { code: string; from: string; to: string }[]; read_pow_overrides_portal: { code: string; portal: string; pow: string }[];
+      } }>(M).house_portal;
+      const portalSame = (["folders", "listing_without_code", "files_listed", "files_failed", "same_as_senate_copy", "files_added", "rows_with_files"] as const)
+        .every((k) => bu.portal[k] === hm[k]);
+      const tiesSame = bu.ties.title_amount === hm.folders_tied.title_amount && bu.ties.title === hm.folders_tied.title && bu.ties.senate_tie === hm.folders_tied.senate_tie
+        && bu.ties.untied === hm.folders_untied.length && bu.untied.map((x) => x.code).join() === hm.folders_untied.map((x) => x.slice(0, 5)).join();
+      const senateBy = new Map<string, typeof fRows>();
+      for (const f of fRows) if (f.source === "senate") senateBy.set(f.folder_code, [...(senateBy.get(f.folder_code) ?? []), f]);
+      const movedSame = bu.moved.length === hm.senate_folders_moved.length
+        && bu.moved.every((m, i) => m.code === hm.senate_folders_moved[i].code && m.from === hm.senate_folders_moved[i].from && m.to === hm.senate_folders_moved[i].to)
+        && bu.moved.every((m) => (senateBy.get(m.code) ?? []).every((f) => f.hgab_id === m.to));
+      const tiedSame = bu.tied.length === hm.senate_folders_tied
+        && bu.tied.every((t) => { const fs = senateBy.get(t.code) ?? []; return fs.length === t.files && fs.every((f) => f.hgab_id === t.hgab_id); });
+      const powSame = JSON.stringify(bu.kept_by_pow) === JSON.stringify(hm.read_pow_overrides_portal);
+      const houseIds = new Set(ix.rows.map((r) => r[1]));
+      const extra = lines.filter((l) => l.bicam_php != null && !(l.id.startsWith("dpwh:") && houseIds.has(l.id.slice(5))));
+      const extraAmt = extra.reduce((s, l) => s + Number(l.bicam_php), 0);
+      const byMoveOk = Object.values(bu.extra_lines.by_move).reduce((s, x) => s + x.lines, 0) === bu.extra_lines.lines
+        && Object.values(bu.extra_lines.by_move).reduce((s, x) => s + x.amount_php, 0) === bu.extra_lines.amount_php;
+      check(`bicam-update.json: the House portal's totals and ties, the ${bu.moved.length} moved and ${bu.tied.length.toLocaleString("en-US")} newly tied Senate folders (on the rows files.parquet has them), the ${bu.kept_by_pow.length} kept by our POW reading, the ${bu.untied.length} untied folders, and the ${extra.length.toLocaleString("en-US")} bicam lines outside the House bill`,
+        portalSame && tiesSame && movedSame && tiedSame && powSame && bu.extra_lines.lines === extra.length && bu.extra_lines.amount_php === extraAmt && byMoveOk,
+        JSON.stringify({ portalSame, tiesSame, movedSame, tiedSame, powSame, extra: [bu.extra_lines.lines, extra.length], byMoveOk }));
+      // The report's change note for the bicam update gives these figures in words: keep them true.
+      const kept = [...inBicam];
+      const bicamWant = [`${fmt(bu.moved.length)} Senate folders moved`, `${fmt(bu.tied.length)} tied`, `${fmt(bu.kept_by_pow.length)} kept`, `${fmt(bu.untied.length)} portal folders`,
+        `bicam version (${fmt(inBicam.size)} projects`, `${fmt(Object.keys(before.auto?.rows ?? {}).length)} projects marked then, ${fmt(Object.keys(auto?.rows ?? {}).length)} now`,
+        `(${fmt(kept.filter((h) => before.auto?.rows[h]).length)} and ${fmt(kept.filter((h) => auto?.rows[h]).length)} in the bicam version)`];
+      const bicamNote = BICAM_REPORT_CHANGES.map((x) => x.text).join(" ");
+      check("the report's change note for the bicam update (BICAM_REPORT_CHANGES) gives the build's figures", bicamWant.every((w) => bicamNote.includes(w)), bicamWant.filter((w) => !bicamNote.includes(w)).join("; "));
+      check("bicam-update.json: the snapshot it names is the House stage review.json compares with",
+        bu.snapshot.dir === HOUSE_SNAPSHOT_DIR && bu.snapshot.review_md5 === hp.before.md5 && bu.snapshot.built_at === before.built_at);
+    }
+    // The House stage snapshot, published beside the data so the report can show it: as it was on 2026-12-06.
+    const snapDir = resolve(o.out, HOUSE_SNAPSHOT_DIR);
+    if (existsSync(snapDir)) {
+      const sm = readJson<{ outputs: Record<string, { md5: string }> }>(resolve(snapDir, "manifest.json"));
+      const snapOk = md5(resolve(snapDir, "review.json")) === hp.before.md5
+        && ["projects.parquet", "files.parquet"].every((f) => md5(resolve(snapDir, f)) === sm.outputs[f]?.md5)
+        && existsSync(resolve(snapDir, "detail")) && existsSync(resolve(snapDir, "downloads/house-bill-2027-dpwh-dataset.zip"));
+      check(`the House stage snapshot (${HOUSE_SNAPSHOT_DIR}): its review.json is the House stage review.json, its Parquet files its manifest's`, snapOk);
     }
     const deo = ix.offices.filter((x) => /Engineering Office/i.test(x.name) && (!x.districts.length || x.tier !== (x.districts.length === 1 ? "A" : "B")));
     check("review.json: every DPWH engineering office names the legislative districts it serves, lone or shared", deo.length === 0, deo.map((x) => x.name).join(", "));

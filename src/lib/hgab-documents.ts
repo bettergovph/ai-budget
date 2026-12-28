@@ -363,7 +363,7 @@ export const AUTO_REVIEW = {
       label: "No key document found",
       weight: 100,
       team_flags: ["RF-033", "RF-021"],
-      note: "None of the five key documents (program of work, BP 202, development council endorsement, geotagged photos, certificate of implementability), and no other file, in the Senate copies or on DPWH Transparency.",
+      note: "None of the five key documents (program of work, BP 202, development council endorsement, geotagged photos, certificate of implementability), and no other file, in any source: the Senate copies, DPWH’s amendment documents, the House transparency portal (since 2026-12-28) or DPWH Transparency.",
     },
   ],
   /** Score bands for labels; the red-flag status starts at "High". */

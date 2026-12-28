@@ -36,6 +36,53 @@ export const PORTAL_SOURCE = {
 
 /** documents/bicam.parquet: one row per bicam DPWH line, its documents and red flag at the bicam stage. */
 export const BICAM_DOCUMENTS_PATH = 'documents/bicam.parquet';
+/** documents/bicam-update.json: what the House portal changed and fixed (BicamUpdate), for the report's Bicam update page. */
+export const BICAM_UPDATE_PATH = 'documents/bicam-update.json';
+/**
+ * The House stage, kept as it was published on 2026-12-06 (Jason, 2026-12-28: "we also need to have a snapshot so we can
+ * see what was changed and fixed"): review.json, the detail shards, the Parquet files, late.json and the dataset.
+ */
+export const HOUSE_SNAPSHOT_DIR = 'documents/snapshots/house-2026-12-06';
+export const HOUSE_SNAPSHOT_DATE = '2026-12-06';
+
+/**
+ * The team report's own change note for the bicam update (the report only: its pages aren't linked from the site). The
+ * verifier checks its figures against bicam-update.json and review.json.
+ */
+export const BICAM_REPORT_CHANGES = [
+  {
+    date: '2026-12-28',
+    text:
+      'Added: the Bicam update page. It compares the project list with a snapshot of the House bill stage (December 6, 2026) and lists what ' +
+      'the House transparency portal’s listing fixed: 70 Senate folders moved to the right project, 2,261 tied, 5 kept by our reading of ' +
+      'the POW, and 22 portal folders it doesn’t tie. The Documents page now counts the bicam version (15,864 projects, at the bicam’s ' +
+      'amounts) unless you pick the whole House bill or the House bill stage, and the Automatic red flags page gives both stages: 2,091 ' +
+      'projects marked then, 349 now (2,028 and 331 in the bicam version). Each project’s page can list its files at the House bill stage.',
+  },
+];
+
+/** documents/bicam-update.json. */
+export interface BicamUpdate {
+  schema: 1;
+  built_at: string;
+  as_of: string;
+  snapshot: { dir: string; review_md5: string; built_at: string };
+  portal: { folders: number; listing_without_code: number; files_listed: number; files_failed: number; same_as_senate_copy: number; files_added: number; rows_with_files: number };
+  ties: { title_amount: number; title: number; senate_tie: number; untied: number };
+  /** Senate folders the research site had on another project, moved to the one the portal names (fixed). */
+  moved: { code: string; portal_title: string; files: number; from: string; to: string }[];
+  /** Senate folders nobody had tied, now on the project the portal names. */
+  tied: { code: string; hgab_id: string; files: number }[];
+  /** Folders we settled by reading the POW, where the portal's label names another project: our reading stands. */
+  kept_by_pow: { code: string; portal: string; pow: string }[];
+  /** Portal folders no House bill line matches. */
+  untied: { code: string; title: string; amount: number; region: string | null; files: number }[];
+  /**
+   * The bicam's DPWH lines (with an amount) that aren't House bill rows, so the document check never covered them: NEP
+   * projects the House left out and the bicam put back, Senate and bicam additions. by_move: the bicam report's move.
+   */
+  extra_lines: { lines: number; amount_php: number; by_move: Record<string, { lines: number; amount_php: number }> };
+}
 
 /** A portal file's link: Congress's redacted copy, as the index gives it. */
 export const isPortalUrl = (url: string) => {
