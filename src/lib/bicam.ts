@@ -14,6 +14,10 @@ import { dataUrl } from './data-url';
 
 export const BICAM_FY = 2027;
 export const BICAM_ROOT = `/bicam/${BICAM_FY}`;
+/** The executive report on the committee report (BicamReport.tsx); public since 2026-12-29, linked from the House bill's review report. */
+export const BICAM_REPORT_ROOT = `${BICAM_ROOT}/report`;
+/** When both chambers ratified the bicameral conference committee report (budget-stage.ts's "Ratification"). */
+export const BICAM_RATIFIED = '2026-12-23';
 /** The encoders' own address: no site header, Clerk sign-in (Jason, 2026-12-11: "a different url"). */
 export const BICAM_EDITOR_ROOT = `${BICAM_ROOT}/editor`;
 /** "Live Bicam" while the conference sat; "Bicam" since it ended (Jason, 2026-12-15). */

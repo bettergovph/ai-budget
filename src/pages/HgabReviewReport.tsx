@@ -1,12 +1,13 @@
 /**
- * `/hgab/2027/review/report/*` — the team's report, the hand-over site: one page each (2026-11-18, until then one
+ * `/hgab/2027/review/report/*` — the project red-flag report (the hand-over site, public since 2026-12-29): one page each (2026-11-18, until then one
  * long page) for the overview, the automatic red flags, the red flags and each one's projects, the documents, the late
- * documents, the bicam update (2026-12-28: the House portal's files against the House stage's snapshot), SCICOM's flags (2026-12-28, shown here only), final status by region, the questions, every project, and each project with its red flags, documents and reviews
+ * documents, the bicam update (2026-12-28: the House portal's files against the House stage's snapshot), SCICOM's flags (2026-12-28; a filter in the reviewer too), final status by region, the questions, every project, and each project with its red flags, documents and reviews
  * (src/components/HgabReportPages.tsx). Downloads as CSV (one row per review, or per answer).
  *
- * Hidden: no menu or page links to it, it is not in the sitemap, and it is noindex. Open to anyone for now, with no
- * sign-in (Jason, 2026-11-17); the reviews come from the Worker (src/worker/hgab-reviews.ts), members by name, no
- * emails. Everything else is the public project list (documents/review.json). Logic: src/lib/hgab-review-report.ts.
+ * Public since 2026-12-29 (Jason: "We're making this page public now"): linked from the project reviewer, in the
+ * sitemap, and it links to the Bicam report. Open to anyone, with no sign-in (Jason, 2026-11-17); the reviews come from
+ * the Worker (src/worker/hgab-reviews.ts), members numbered ("Member 3"), never named (Jason: "Hide names"). Everything
+ * else is the public project list (documents/review.json). Logic: src/lib/hgab-review-report.ts.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -18,7 +19,7 @@ import { longDate } from '../lib/page-changes';
 import { PageChanges } from '../components/PageChanges';
 import { toCsv } from '../lib/hgab-redflags-team';
 import {
-  REPORT_ANSWER_COLUMNS, REPORT_API, REPORT_PAGES, REPORT_REVIEW_COLUMNS, REPORT_ROOT, REPORT_TITLE, answerRows, groupIndex, memberNames,
+  REPORT_ANSWER_COLUMNS, REPORT_API, REPORT_OWN_CHANGES, REPORT_PAGES, REPORT_REVIEW_COLUMNS, REPORT_ROOT, REPORT_TITLE, answerRows, groupIndex, memberNames,
   reportPath, reportProjects, reviewRows, stamp,
 } from '../lib/hgab-review-report';
 import { ReportDataContext, type ReportData, type ReviewsLoad, type ScicomLoad } from '../lib/hgab-report-data';
@@ -34,24 +35,16 @@ import { BICAM_REPORT_CHANGES } from '../lib/hgab-house-portal';
 import { LATE_REPORT_CHANGES } from '../lib/hgab-late-documents';
 import { SCICOM_REPORT_CHANGES, withScicom } from '../lib/hgab-scicom';
 import { loadScicom } from '../lib/hgab-scicom-load';
+import { BICAM_REPORT_ROOT } from '../lib/bicam';
 import '../hgab-review-report.css';
 
-/** The report's change log: its own (the late update, the bicam update and SCICOM's flags, named only here) and the project list's, newest first. */
-const REPORT_CHANGES = [...SCICOM_REPORT_CHANGES, ...BICAM_REPORT_CHANGES, ...LATE_REPORT_CHANGES, ...REVIEW_DATA_CHANGES].sort((a, b) => b.date.localeCompare(a.date));
+/** The report's change log: its own (going public, the late update, the bicam update and SCICOM's page) and the project list's, newest first. */
+const REPORT_CHANGES = [...REPORT_OWN_CHANGES, ...SCICOM_REPORT_CHANGES, ...BICAM_REPORT_CHANGES, ...LATE_REPORT_CHANGES, ...REVIEW_DATA_CHANGES]
+  .sort((a, b) => b.date.localeCompare(a.date));
 
 const loadIndex = () => cached('review-index', () => getJson<ReviewIndex>(dataUrl(`hgab/2027/${REVIEW_INDEX_PATH}`), 'Failed to load the project list'));
 
-/** Keeps the page out of search results, beside the Worker's X-Robots-Tag. */
-function useNoindex() {
-  useEffect(() => {
-    const m = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex, nofollow' });
-    document.head.appendChild(m);
-    return () => { m.remove(); };
-  }, []);
-}
-
 export default function HgabReviewReport() {
-  useNoindex();
   const [reviews, setReviews] = useState<ReviewsLoad>({ state: 'loading' });
   // When the figures were read: the server's time for the members' reviews, else (if they failed) when we tried.
   const [readAt, setReadAt] = useState<string | null>(null);
@@ -83,7 +76,7 @@ export default function HgabReviewReport() {
     loadIndex().then(setIndex).catch((e: unknown) => setIndexError(e instanceof Error ? e.message : String(e)));
   }, [indexTick]);
   const reload = useCallback(() => { setReviews({ state: 'loading' }); setTick((t) => t + 1); }, []);
-  // SCICOM's flags, for this report only: added to the report's own copy of the project list (the public one stays as it is).
+  // SCICOM's flags: added to the report's own copy of the project list (review.json stays as it is), as the reviewer does.
   const [scicom, setScicom] = useState<ScicomLoad>({ s: null, error: null });
   useEffect(() => {
     loadScicom().then((s) => setScicom({ s, error: null })).catch((e: unknown) => setScicom({ s: null, error: e instanceof Error ? e.message : String(e) }));
@@ -117,6 +110,7 @@ export default function HgabReviewReport() {
         </div>
         <nav className="rr-bar-links" aria-label="Report">
           <Link to={REVIEW_ROOT} className="rr-btn">Project reviewer</Link>
+          <Link to={BICAM_REPORT_ROOT} className="rr-btn">Bicam report</Link>
         </nav>
       </header>
       <div className="rr-layout">
@@ -135,8 +129,8 @@ export default function HgabReviewReport() {
               {index && <span className="rr-muted"> Projects, red flags and documents: data built {stamp(index.built_at)}.</span>}
             </p>
             <p>
-              <b>For the team. This report isn’t linked from the site; please don’t share it.</b> A red flag, automatic or from a member’s review, is a
-              candidate for follow-up, not a finding, and not evidence that anyone did anything wrong.
+              A red flag, automatic or from a member’s review, is a candidate for follow-up, not a finding, and not evidence that anyone did anything wrong.
+              Members are volunteers; they show by number, not by name.
             </p>
             {reviews.state === 'error' && (
               <span className="rr-warn"> Members’ reviews didn’t load ({reviews.message}): final statuses show the automatic review only. <button type="button" className="rr-link" onClick={reload}>Try again</button></span>
@@ -181,7 +175,7 @@ function Gate({ children }: { children: ReactNode }) {
   return <div className="rr-gate">{children}</div>;
 }
 
-/** The report's pages, then the team's downloads. */
+/** The report's pages, then the reviews downloads. */
 function ReportNav({ data, reviews }: { data: ReportData | null; reviews: ReviewsLoad }) {
   const res = reviews.state === 'ready' ? reviews.res : null;
   const stem = `bettergov-house-bill-2027-review-report-${res?.meta.generated_at.slice(0, 10) ?? ''}`;

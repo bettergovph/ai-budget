@@ -16,17 +16,17 @@ import {
   DOC_LEVEL_LABEL, DOC_STAGES, DOC_STAGE_LABEL, docTally, filesBySource, inBicam, n, projectPath, reportPath, sumAmount, type DocStage, type DocTally,
 } from '../lib/hgab-review-report';
 import { loadSnapshotShard, snapDate, snapUrl, useBicamUpdate, useHouseSnapshot } from '../lib/hgab-report-bicam';
-import { MOVE_LABEL, type BicamMove } from '../lib/bicam';
+import { BICAM_RATIFIED, BICAM_REPORT_ROOT, BICAM_ROOT, MOVE_LABEL, type BicamMove } from '../lib/bicam';
 import { longDate } from '../lib/page-changes';
 import { useReport } from '../lib/hgab-report-data';
 import { PageHead } from './HgabReportParts';
 
 /** What each stage counts, under the switch. */
-export function StageSwitch({ stage, setStage }: { stage: DocStage; setStage: (s: DocStage) => void }) {
+export function StageSwitch({ stage, setStage, only = DOC_STAGES }: { stage: DocStage; setStage: (s: DocStage) => void; only?: readonly DocStage[] }) {
   const { all, index } = useReport();
   const kept = useMemo(() => all.filter(inBicam), [all]);
   const { u } = useBicamUpdate();
-  const stages = DOC_STAGES.filter((s) => s !== 'bicam' || index.bicam);
+  const stages = only.filter((s) => s !== 'bicam' || index.bicam);
   return (
     <div className="rr-stage">
       <div className="rr-switch" role="group" aria-label="Which projects">
@@ -39,8 +39,8 @@ export function StageSwitch({ stage, setStage }: { stage: DocStage; setStage: (s
         {stage === 'bicam' && <>
           The House bill’s DPWH projects that the bicam kept: {n(kept.length)} of {n(all.length)} (the bicam report removed {n(all.length - kept.length)}). Today’s documents, with the
           House transparency portal’s ({longDate(PORTAL_SOURCE.received)}); budgets are the bicam’s amounts.
-          {u && u.extra_lines.lines > 0 && <> The bicam also has {n(u.extra_lines.lines)} DPWH lines ({pesoShort(u.extra_lines.amount_php)}) that aren’t House bill projects, so no document
-            check covered them: <Link to={`${reportPath('bicam')}#extra`}>see the Bicam update</Link>.</>}
+          {u && u.extra_lines.lines > 0 && <> The bicam also has {n(u.extra_lines.lines)} DPWH lines ({pesoShort(u.extra_lines.amount_php)}) that aren’t House bill projects, so neither the document
+            check nor members’ reviews covered them: <Link to={`${reportPath('bicam')}#extra`}>see the Bicam update</Link>.</>}
         </>}
         {stage === 'house' && <>Every DPWH line of the House bill ({n(all.length)}), with today’s documents, the House transparency portal’s included; budgets are the House bill’s.</>}
         {stage === 'snapshot' && <>
@@ -150,10 +150,11 @@ export function BicamUpdatePage() {
     <>
       <PageHead title="Bicam update">
         <p>
-          On {longDate(PORTAL_SOURCE.received)}, with the bicam version ratified, we added the House transparency portal’s index of its files for the House bill’s DPWH projects:
-          Congress’s copies, redacted by Congress. This page compares the project list with a snapshot of the House bill stage, as published on {snapDate}, and lists what the
-          portal’s listing fixed.
+          On {longDate(PORTAL_SOURCE.received)}, after both chambers ratified the bicam report ({longDate(BICAM_RATIFIED)}), we added the House transparency portal’s index of its files
+          for the House bill’s DPWH projects: Congress’s copies, redacted by Congress. This page compares the project list with a snapshot of the House bill stage, as published on{' '}
+          {snapDate}, and lists what the portal’s listing fixed.
         </p>
+        <p>What the bicam report changed across the budget, DPWH included, is in <Link to={BICAM_REPORT_ROOT}>our Bicam report</Link>.</p>
       </PageHead>
 
       <section className="rr-sec">
@@ -308,7 +309,9 @@ export function BicamUpdatePage() {
           <section className="rr-sec" id="extra">
             <h3 className="rr-h3 is-first">Bicam lines outside the House bill <span className="rr-muted">({n(u.extra_lines.lines)})</span></h3>
             <p className="rr-note">
-              The bicam’s DPWH lines with an amount that aren’t House bill projects: the document check (and so the automatic rule) never covered them. {pesoShort(u.extra_lines.amount_php)} in all.
+              The bicam’s DPWH lines with an amount that aren’t House bill projects: the document check (and so the automatic rule) never covered them, and members
+              didn’t review them. {pesoShort(u.extra_lines.amount_php)} in all. Most are the Senate’s own projects that the bicam kept; the others are NEP projects it put back and lines only the bicam report has.
+              Each is on <Link to={`${BICAM_ROOT}/dpwh`}>the bicam’s DPWH projects</Link> page, and <Link to={`${BICAM_REPORT_ROOT}/dpwh`}>our Bicam report’s DPWH page</Link> sums them up.
             </p>
             <div className="rr-table-wrap">
               <table className="rr-table rr-narrow">

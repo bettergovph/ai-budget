@@ -23,7 +23,7 @@ import {
   type ReviewIndex, type ReviewSenateIndex, type ReviewSenateVersions,
 } from '../lib/hgab-documents';
 import {
-  DETAIL_NOTE_TEXT as NOTE_TEXT, REVIEW_DATA_CHANGES, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT,
+  DETAIL_NOTE_TEXT as NOTE_TEXT, REVIEW_DATA_CHANGES, REVIEW_ROOT, FAMILY_LABEL, FAMILY_ORDER, LINK_LABEL, LINK_WEAK, NAMED_MEANING, NAMED_SHORT,
   DEFAULT_SORT, INSERTION_FLAG, PROGRESS_GROUP_LABEL, PROGRESS_GROUP_NOTE, reviewProgress, LIST_STATUS_LABEL, NOT_REVIEWED_STATUSES, PAGE_SIZE, PRESETS, REVIEW_TITLE, SORT_LABEL, SOURCE_LABEL, decodeIndex, docCount, isReviewed, listStatus, pageCount, pageOf, pageWindow, projectVerdict,
   hasDoc, pesoFull, pesoShort, readerText, runFunnel, sortProjects, stepToParam, stepsFromSearch, type ListStatus, type ProgressGroup, type ProgressRow, type ReviewProject, type ReviewStatusIndex, type SortKey, type Step, type VerdictCounts,
 } from '../lib/hgab-review';
@@ -860,6 +860,7 @@ const ICON_PATHS = {
   signIn: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 21c0-3.9 3.6-6 8-6s8 2.1 8 6'],
   reviews: ['M9 3h6a1 1 0 0 1 1 1v2H8V4a1 1 0 0 1 1-1z', 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2', 'm9 14 2 2 4-4'],
   analysis: ['M3 3v18h18', 'M8 17v-5', 'M13 17V8', 'M18 17v-8'],
+  flag: ['M5 22V3', 'M5 4h13l-2.5 4.5L18 13H5'],
   list: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
   project: ['M4 4h16v16H4z', 'M8 9h8', 'M8 13h8', 'M8 17h5'],
   docs: ['M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z', 'M14 3v6h6', 'M9 13h6', 'M9 17h4'],
@@ -1110,6 +1111,10 @@ function Reviewer() {
           {/* The guide, in words, so newcomers see it first (the maintainer, 2026-11-18; it replaced the "How it works" icon). */}
           <Link to={HOWTO_ROOT} className="rv-bar-howto" title="How to review a project, step by step with screenshots">
             <Icon name="info" /><span className="rv-howto-long">How to review a project</span><span className="rv-howto-short">How to review</span>
+          </Link>
+          {/* The report, public since 2026-12-29 (Jason: "Yes, add a link"): reviews, red flags and documents in figures. REPORT_ROOT in hgab-review-report.ts. */}
+          <Link to={`${REVIEW_ROOT}/report`} className="rv-icon rv-bar-report" aria-label="Report: final statuses, red flags and documents" title="Report: final statuses, red flags and documents">
+            <Icon name="flag" /><span className="rv-bar-report-word">Report</span>
           </Link>
           <DataDownloads />
           {opening === 'open' && member.loaded && !member.userId && (

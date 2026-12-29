@@ -2,7 +2,8 @@
  * `/bicam/2027/report/*`: an executive report on the bicameral conference committee report (the GAA as enrolled,
  * "BICAM Report (H.B. No. 10858)"), in the shape of the Senate's (SenateReport.tsx) and the House bill review report's:
  * a bar, pages on the left, cards and tables (hgab-review-report.css, senate.css). Jason, 2026-12-23: "make me the
- * bicam report page similar to our other report pages". Not in any menu or the sitemap, and noindex (seo.ts).
+ * bicam report page similar to our other report pages". Public since 2026-12-29 (Jason: "Public, linked from review
+ * report"): in the sitemap, linked from the House bill's project red-flag report (and linking to it), not in a menu.
  *
  * Every figure comes from bicam/2027/report.json (scripts/bicam/report-2027/build_report.py; the Insertions page's project
  * list from report-insertions.json, beside it), built from the reconciled
@@ -13,17 +14,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import * as fmt from '../lib/format';
-import { cached, getJson } from '../lib/hgab';
+import { HGAB_ROOT, cached, getJson } from '../lib/hgab';
 import { dataUrl } from '../lib/data-url';
-import { BICAM_ROOT, MOVE_GROUPS, MOVE_LABEL, MOVE_TITLE, STATUS_LABEL, type BicamMove } from '../lib/bicam';
+import { BICAM_REPORT_ROOT, BICAM_ROOT, MOVE_GROUPS, MOVE_LABEL, MOVE_TITLE, STATUS_LABEL, type BicamMove } from '../lib/bicam';
 import { nameCase } from '../lib/senate';
 import { downloadCsv } from '../lib/csv';
+import { longDate, type PageChange } from '../lib/page-changes';
+import { PageChanges } from '../components/PageChanges';
 import { Check, Dropdown, PanelFoot } from '../components/FilterDropdown';
 import '../hgab-review-report.css';
 import '../senate.css';
 import '../bicam-report.css';
 
-export const BICAM_REPORT_ROOT = `${BICAM_ROOT}/report`;
 
 type Followed = 'house' | 'senate' | 'between' | 'neither' | 'same' | 'both_changed';
 interface Amounts { nep: number; house: number; senate: number; bicam: number; before: number }
@@ -111,7 +113,8 @@ const PAGES: ReadonlyArray<{ slug: string; label: string; note: string }> = [
 ];
 const reportPath = (slug: string) => (slug ? `${BICAM_REPORT_ROOT}/${slug}` : BICAM_REPORT_ROOT);
 
-const php = (v: number | null | undefined) => (v == null ? '—' : fmt.shortPhp(v));
+// A true minus for the rare negative (an encoder's entry on the Our update page), as `signed` has.
+const php = (v: number | null | undefined) => (v == null ? '—' : v < 0 ? `−${fmt.shortPhp(-v)}` : fmt.shortPhp(v));
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt.shortPhp(Math.abs(v))}`;
 const trillion = (v: number) => `${(v / 1e12).toFixed(3)}T`;
 const n = (v: number) => v.toLocaleString('en-US');
@@ -128,16 +131,25 @@ const FOLLOWED_NOTE: Record<Followed, string> = {
   neither: 'more than both, or less than both', same: 'the amount both chambers had', both_changed: 'a different amount from the one both chambers had',
 };
 
-function useNoindex() {
-  useEffect(() => {
-    const m = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex, nofollow' });
-    document.head.appendChild(m);
-    return () => { m.remove(); };
-  }, []);
-}
+/** The House bill's project red-flag report (REPORT_ROOT in hgab-review-report.ts; not imported, to keep that module out of this page). */
+const REVIEW_REPORT_ROOT = `${HGAB_ROOT}/review/report`;
+/** When the figures were built, in Philippine time. */
+const builtAt = (iso: string) => new Date(iso).toLocaleString('en-PH', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Manila' });
+
+/** This report's changes, newest first. */
+const REPORT_CHANGES: readonly PageChange[] = [
+  {
+    // Jason, 2026-12-29: the House bill review report goes public and links here ("Public, linked from review report").
+    date: '2026-12-29',
+    text: 'Made public: this report is now open to everyone, and it links to and from the House bill’s project red-flag report (DPWH projects’ documents, red flags ' +
+      'and members’ reviews). Its figures, first set on 23 December 2026, now include every correction to the Bicam pages since, each logged on its page: DPWH ' +
+      'projects the report prints in other words (23 and 27 December); DPWH projects under the report’s own program headings (24 and 28 December); lines in the ' +
+      'Senate’s annexes we had counted as first in the bicam report (27 and 28 December); an expense class a version adds to an NEP line, no longer an insertion ' +
+      '(28 December); and health facilities per component (28 December).',
+  },
+];
 
 export default function BicamReport() {
-  useNoindex();
   const { pathname } = useLocation();
   const [s, setS] = useState<{ r: Report | null; err: string | null } | null>(null);
   useEffect(() => {
@@ -163,6 +175,7 @@ export default function BicamReport() {
         </div>
         <nav className="rr-bar-links" aria-label="Report">
           <Link to={BICAM_ROOT} className="rr-btn">Bicam page</Link>
+          <Link to={REVIEW_REPORT_ROOT} className="rr-btn">Project red-flag report</Link>
           <Link to={`${BICAM_ROOT}/changes`} className="rr-btn">Log</Link>
         </nav>
       </header>
@@ -179,14 +192,17 @@ export default function BicamReport() {
         </nav>
         <main className="rr-main">
           <div className="rr-notice">
-            <p className="rr-stamp"><b>Under citizen review</b> · set on 23 December 2026 (Philippine time)</p>
+            <p className="rr-stamp">
+              <b>Under citizen review</b> · figures as of {r ? <time dateTime={r.built_at}>{builtAt(r.built_at)}</time> : '…'} (Philippine time)
+              {REPORT_CHANGES[0] && <> · <a href="#changes">Updated {longDate(REPORT_CHANGES[0].date)}</a></>}
+            </p>
             <p>
               Our reading of the bicameral conference committee report: the General Appropriations Act as enrolled (House Bill 10858, Volumes I-A, I-B,
               I-C and II, and the General Summary), against the House bill and the Senate’s version ({r?.senate_version?.label.toLowerCase() ?? 'third reading'}).
               Every department adds up to the report’s General Summary to the peso. Line by line, the match between versions is ours: before you cite one,
               check it in the report.
             </p>
-            <p><b>This report isn’t linked from the site yet; please don’t share it.</b> Both chambers ratified the report on 23 December 2026; the President may veto items when he signs it.</p>
+            <p>Both chambers ratified the report on 23 December 2026; the President may veto items when he signs it.</p>
           </div>
           {s?.err ? <div className="rr-gate"><h2>We couldn’t load the report</h2><p>{s.err}</p></div>
             : !r ? <div className="rr-gate"><span role="status">Loading the report…</span></div> : (
@@ -205,6 +221,7 @@ export default function BicamReport() {
                 <Route path="*" element={<PageHead title="No such page"><p><Link to={BICAM_REPORT_ROOT}>Back to the overview</Link></p></PageHead>} />
               </Routes>
             )}
+          <PageChanges changes={REPORT_CHANGES} className="rr-changes" title="Changes to this report" />
         </main>
       </div>
     </div>
@@ -634,6 +651,10 @@ function DpwhPage({ r }: { r: Report }) {
         <p>
           DPWH ends at {php(dept.bicam)} ({signed(dept.bicam - dept.house)} from the House bill, {signed(dept.bicam - dept.senate)} from the Senate). Its project list, Volume I-C of the
           report, has {n(r.source.dpwh_projects)} projects worth {php(r.source.dpwh_total)}.
+        </p>
+        <p>
+          Each House bill DPWH project’s documents, red flags and members’ reviews, in the bicam version or the whole House bill, are in{' '}
+          <Link to={REVIEW_REPORT_ROOT}>the project red-flag report</Link>.
         </p>
       </PageHead>
       <section className="rr-sec">

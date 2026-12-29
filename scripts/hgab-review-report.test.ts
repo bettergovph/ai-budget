@@ -22,7 +22,7 @@ function review(hgabId: string, member: string, verdict: Verdict | null, at: str
   const r = newCaseReview({ caseId: `${hgabId}-${member}`, reviewer: { reviewer_id: member, display_name: "", task_id: "" }, project: project(hgabId, 1_000_000), dataBuiltAt: "d", now: at });
   r.verdict = verdict;
   extra(r);
-  return { hgab_id: hgabId, member_id: member, member_name: null, status: "in_progress", revisions: 2, created_at: at, updated_at: at, review: r };
+  return { hgab_id: hgabId, member_id: member, member_no: 0, status: "in_progress", revisions: 2, created_at: at, updated_at: at, review: r };
 }
 const listed = (hgabId: string, insertion: boolean, region = "Region IV-A"): ReviewProject => ({
   hgabId, seq: 1, page: 1, projectId: "house-reading:1", title: `Listed ${hgabId}`, region, program: "BIP", amount: 5_000_000, flags: [0, 1], docs: 0b111, files: 3,
@@ -40,14 +40,16 @@ const cases: ReportCase[] = [
   review(B, "m1", null, "2026-11-14T00:00:00Z", (r) => {
     r.flags.push({ ...emptyFlagCheck("RF-024", [], "t"), human_outcome: "verified_concern", observed_discrepancy: "Not in the NEP." });
   }),
-  { ...review(C, "m3", "needs_attention", "2026-11-17T00:00:00Z"), member_name: "Ana" },
+  review(C, "m3", "needs_attention", "2026-11-17T00:00:00Z", (r) => { r.reviewer.display_name = "Ana"; }),
 ];
 
-test("members show by name, else numbered by their first review", () => {
+test("members are numbered, never named: the Worker's number, else by their first review", () => {
   const names = memberNames(cases);
   assert.equal(names.get("m1"), "Member 1");
   assert.equal(names.get("m2"), "Member 2");
-  assert.equal(names.get("m3"), "Ana");
+  assert.equal(names.get("m3"), "Member 3", "a name left in a review isn't shown");
+  const numbered = memberNames([{ ...cases[0], member_id: "member-7", member_no: 7 }, { ...cases[1], member_id: "member-2", member_no: 2 }, { ...cases[2], member_id: "x", member_no: 0 }]);
+  assert.deepEqual([...numbered.values()].sort(), ["Member 2", "Member 7", "Member 8"]);
 });
 
 test("a project counts under its most serious final status, joined to the project list", () => {
@@ -218,7 +220,7 @@ test("the report reads every live review in pages, newest first, each once", asy
   // 1,203 reviews, many saved in the same millisecond (ties broken by case_id), as D1 would order them.
   const all: Row[] = Array.from({ length: 1203 }, (_, i) => ({
     case_id: `case-${String(i).padStart(5, "0")}`, hgab_id: "HB10858-3-0001-000001", member_id: `m${i % 7}`, status: "in_progress" as never, rev: 1,
-    created_at: "2026-11-20T00:00:00.000Z", updated_at: `2026-11-${String(20 + (i % 3)).padStart(2, "0")}T00:00:00.000Z`, payload: "{}", display_name: null,
+    created_at: "2026-11-20T00:00:00.000Z", updated_at: `2026-11-${String(20 + (i % 3)).padStart(2, "0")}T00:00:00.000Z`, payload: "{}",
   })).sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.case_id.localeCompare(a.case_id));
   const calls: number[] = [];
   const page = async (after: { updated_at: string; case_id: string } | null, limit: number) => {
@@ -235,4 +237,19 @@ test("the report reads every live review in pages, newest first, each once", asy
   const out: string[] = [];
   for await (const r of reportRows(twice, 3)) out.push(r.case_id);
   assert.deepEqual(out, [all[0].case_id, all[1].case_id]);
+});
+
+test("the public report's reviews carry no member name or id", async () => {
+  const { reportCase } = await import("../src/worker/hgab-reviews");
+  const r = cases[2].review;
+  const payload = JSON.stringify({ ...r, reviewer: { reviewer_id: "3f1c-uuid-of-the-member", display_name: "Ana Cruz", task_id: "" } });
+  const row = { case_id: "c1", hgab_id: C, member_id: "3f1c-uuid-of-the-member", status: "in_progress" as never, rev: 1, created_at: "t", updated_at: "t", payload };
+  const nos = new Map([["someone-else", 1], ["3f1c-uuid-of-the-member", 2]]);
+  const c = reportCase(row, nos);
+  assert.equal(c.member_id, "member-2");
+  assert.equal(c.member_no, 2);
+  const out = JSON.stringify(c);
+  assert.ok(!out.includes("Ana") && !out.includes("3f1c-uuid"), "no name or member id in what the Worker sends");
+  // A member who first saves while the pages are read gets the next number.
+  assert.equal(reportCase({ ...row, member_id: "new-member" }, nos).member_no, 3);
 });

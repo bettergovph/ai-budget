@@ -14,6 +14,7 @@ import {
 } from './hgab-redflags-team';
 import { COMPLETE_AT, NAMED_TYPES, type ReviewIndexFlag } from './hgab-documents';
 import { OUT_OF_BICAM } from './hgab-house-portal';
+import type { PageChange } from './page-changes';
 import {
   LIST_STATUS_LABEL, REVIEW_ROOT, REVIEW_STATUS_LABEL, SOURCE_GROUPS, docCount, hasDoc,
   type ReviewProject, type ReviewStatus, type SourceGroup,
@@ -22,6 +23,16 @@ import {
 export const REPORT_ROOT = `${REVIEW_ROOT}/report`;
 export const REPORT_TITLE = 'Project red-flag report';
 export const REPORT_API = '/api/hgab/2027/reviews/report';
+/** The report's own change log entries (besides the late update's, the bicam update's, SCICOM's and the project list's). */
+export const REPORT_OWN_CHANGES: readonly PageChange[] = [
+  {
+    // Jason, 2026-12-29: "We're making this page public now"; members: "Hide names".
+    date: '2026-12-29',
+    text: 'Made public: this report is now open to everyone, linked from the project reviewer, and it links to our Bicam report. Members show as Member 1, Member 2 ' +
+      'and so on, by when they signed up, never by name, and the review downloads carry no names. The overview and By region count the House bill’s DPWH projects ' +
+      'the bicam report kept, at its amounts, as the Documents page does; pick “Whole House bill” for every project. Members’ reviews are unchanged.',
+  },
+];
 
 /** The report's pages, in the menu's order (2026-11-18: one page each, instead of one long page). */
 export const REPORT_PAGES = [
@@ -45,11 +56,17 @@ export const projectPath = (hgabId: string) => `${REPORT_ROOT}/project/${hgabId}
 export const flagPath = (code: string) => `${REPORT_ROOT}/flags/${code}`;
 export const rulePath = (code: string) => `${REPORT_ROOT}/automatic/${code}`;
 
-/** One member's live review, as the Worker sends it. Members show by the name they gave, never by email. */
+/**
+ * One member's live review, as the Worker sends it. The report is public (Jason, 2026-12-29), so members are numbered,
+ * never named: `member_id` is "member-N" and the review's reviewer carries no name (the Worker drops it), N their place
+ * among the members with a live review, by when they signed up.
+ */
 export interface ReportCase {
   hgab_id: string;
+  /** "member-N", not the member's own id. */
   member_id: string;
-  member_name: string | null;
+  /** N: Member 1 signed up first. */
+  member_no: number;
   status: ReviewStatus;
   /** Saves so far (the case's revision number). */
   revisions: number;
@@ -119,19 +136,15 @@ export interface ReportProject {
   lastSaved: string;
 }
 
-/** "Member 3": members without a name, numbered by their first review, so the same member reads the same throughout. */
+/** "Member 3": the Worker's number for each member (by when they signed up), so the same member reads the same throughout. */
 export function memberNames(cases: readonly ReportCase[]): Map<string, string> {
   const first = new Map<string, string>();
   for (const c of cases) if (!first.has(c.member_id) || c.created_at < first.get(c.member_id)!) first.set(c.member_id, c.created_at);
-  // The name the member last gave (review_members), else the one on a review.
-  const named = new Map<string, string>();
-  for (const c of cases) {
-    const name = c.member_name?.trim() || c.review.reviewer.display_name.trim();
-    if (name && (!named.has(c.member_id) || c.member_name)) named.set(c.member_id, name);
-  }
+  // The Worker's number; else (a response without one) by first review. Never a name, even one left in a review.
   const order = [...first.entries()].sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
-  let unnamed = 0;
-  return new Map(order.map(([id]) => [id, named.get(id) ?? `Member ${++unnamed}`]));
+  const no = new Map(cases.filter((c) => c.member_no > 0).map((c) => [c.member_id, c.member_no]));
+  let next = Math.max(0, ...no.values());
+  return new Map(order.map(([id]) => [id, `Member ${no.get(id) ?? ++next}`]));
 }
 
 /**

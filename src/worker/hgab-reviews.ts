@@ -7,8 +7,8 @@
  *   GET    /api/hgab/2027/reviews/mine       the signed-in member's reviews
  *   POST   /api/hgab/2027/reviews            send a review (a CaseReview); one per member per project, kept editable
  *   DELETE /api/hgab/2027/reviews/:case_id   withdraw one of your reviews (it is kept, and comes back if you send it again)
- *   GET    /api/hgab/2027/reviews/report     every member's live reviews, for the team's report (/hgab/2027/review/report);
- *                                            open to anyone for now (Jason, 2026-11-17), but linked from nowhere; no emails
+ *   GET    /api/hgab/2027/reviews/report     every member's live reviews, for the public report (/hgab/2027/review/report);
+ *                                            open to anyone; members numbered ("member-N"), no names, ids or emails
  *
  * The status list is public so anyone can see which projects are taken; it names no one. Sign-in: the page sends the
  * Clerk session token as `Authorization: Bearer …`, checked with CLERK_SECRET_KEY (a Worker secret; `.dev.vars`
@@ -138,17 +138,21 @@ async function mine(env: ReviewEnv, memberId: string) {
   return reply({ meta: { reviews: rows.length }, member: member.results?.[0], data: rows.map((r) => upgradeCaseReview(JSON.parse(r.payload) as CaseReview)) });
 }
 
-/** One row of the report's query: a live review and the name its member gave. */
-export interface ReportRow { case_id: string; hgab_id: string; member_id: string; status: ReviewStatus; rev: number; created_at: string; updated_at: string; payload: string; display_name: string | null }
+/** One row of the report's query: a live review (no member names: the report is public). */
+export interface ReportRow { case_id: string; hgab_id: string; member_id: string; status: ReviewStatus; rev: number; created_at: string; updated_at: string; payload: string }
 /**
  * Rows per D1 read for the report. D1 refuses a result over 50 MB, and on 2026-12-06 the live reviews were 7,459 rows
  * and 59 MB of payload in one query, so the report stopped loading. Payloads run about 8 KB (the largest 21 KB): 500
  * rows is about 4 MB, well under the limit.
  */
 export const REPORT_PAGE_ROWS = 500;
-const REPORT_SELECT = `SELECT c.case_id, c.hgab_id, c.member_id, c.status, c.rev, c.created_at, c.updated_at, c.payload, m.display_name
-       FROM review_cases c JOIN review_members m ON m.member_id = c.member_id
+const REPORT_SELECT = `SELECT c.case_id, c.hgab_id, c.member_id, c.status, c.rev, c.created_at, c.updated_at, c.payload
+       FROM review_cases c
        WHERE c.kind = 'review' AND c.withdrawn_at IS NULL`;
+/** The members with a live review, by when they signed up: Member 1 first. Numbers stay as members join. */
+const REPORT_MEMBERS = `SELECT m.member_id FROM review_members m
+       WHERE EXISTS (SELECT 1 FROM review_cases c WHERE c.member_id = m.member_id AND c.kind = 'review' AND c.withdrawn_at IS NULL)
+       ORDER BY m.created_at, m.member_id`;
 /** Where the next page starts: after the last row read, newest first (updated_at, then case_id to break ties). */
 export type ReportCursor = { updated_at: string; case_id: string } | null;
 
@@ -179,14 +183,25 @@ const reportPage = (env: ReviewEnv) => async (after: ReportCursor, limit: number
     : env.DB.prepare(`${REPORT_SELECT} ORDER BY c.updated_at DESC, c.case_id DESC LIMIT ?1`).bind(limit);
   return (await q.all<ReportRow>()).results ?? [];
 };
-export const reportCase = (r: ReportRow): ReportCase => ({
-  hgab_id: r.hgab_id, member_id: r.member_id, member_name: r.display_name?.trim() || null, status: r.status, revisions: r.rev,
-  created_at: r.created_at, updated_at: r.updated_at, review: upgradeCaseReview(JSON.parse(r.payload) as CaseReview),
-});
+/**
+ * A review as the public report gets it: the member as "member-N" (N from `memberNo`), and the review's reviewer
+ * without the name the member gave or their id. A member who first saves while the pages are read gets the next number.
+ */
+export function reportCase(r: ReportRow, memberNo: Map<string, number>): ReportCase {
+  let no = memberNo.get(r.member_id);
+  if (no == null) { no = memberNo.size + 1; memberNo.set(r.member_id, no); }
+  const review = upgradeCaseReview(JSON.parse(r.payload) as CaseReview);
+  const member = `member-${no}`;
+  return {
+    hgab_id: r.hgab_id, member_id: member, member_no: no, status: r.status, revisions: r.rev, created_at: r.created_at, updated_at: r.updated_at,
+    review: { ...review, reviewer: { reviewer_id: member, display_name: "", task_id: review.reviewer?.task_id ?? "" } },
+  };
+}
 
 /**
- * Every member's live reviews, for the team's report. Open to anyone for now, with no sign-in (Jason, 2026-11-17); the
- * page is linked from nowhere and noindex. Members show by the name they gave, never by email.
+ * Every member's live reviews, for the report. Open to anyone, with no sign-in (Jason, 2026-11-17), and public since
+ * 2026-12-29 (Jason: "We're making this page public now"; members hidden: "Hide names"): members are numbered, never
+ * named, and no member id, name or email leaves here.
  *
  * Read in pages (REPORT_PAGE_ROWS) and streamed out as they come, so neither D1's 50 MB result limit nor the Worker's
  * memory holds them all at once. The body is the same JSON as before ({ data, auto, meta }), with meta last, since it
@@ -197,21 +212,22 @@ export const reportCase = (r: ReportRow): ReportCase => ({
 async function report(env: ReviewEnv) {
   const generatedAt = new Date().toISOString();
   const rows = reportRows(reportPage(env));
-  const [first, auto] = await Promise.all([rows.next(), autoReviews(env)]);
+  const [first, auto, members] = await Promise.all([rows.next(), autoReviews(env), env.DB.prepare(REPORT_MEMBERS).all<{ member_id: string }>()]);
+  const memberNo = new Map((members.results ?? []).map((m, i) => [m.member_id, i + 1]));
   const autoRows: ReportAuto[] = auto.map((a) => ({ hgab_id: a.hgab_id, score: a.score, method: a.method }));
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const out = writable.getWriter();
   const enc = new TextEncoder();
   void (async () => {
     try {
-      const members = new Set<string>();
+      const seen = new Set<string>();
       let n = 0;
       await out.write(enc.encode('{"data":['));
       for (let r = first; !r.done; r = await rows.next()) {
-        members.add(r.value.member_id);
-        await out.write(enc.encode(`${n++ ? "," : ""}${JSON.stringify(reportCase(r.value))}`));
+        seen.add(r.value.member_id);
+        await out.write(enc.encode(`${n++ ? "," : ""}${JSON.stringify(reportCase(r.value, memberNo))}`));
       }
-      const meta = { generated_at: generatedAt, reviews: n, members: members.size, auto: autoRows.length };
+      const meta = { generated_at: generatedAt, reviews: n, members: seen.size, auto: autoRows.length };
       await out.write(enc.encode(`],"auto":${JSON.stringify(autoRows)},"meta":${JSON.stringify(meta)}}`));
       await out.close();
     } catch (e) {
