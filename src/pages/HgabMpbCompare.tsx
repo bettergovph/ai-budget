@@ -1,9 +1,11 @@
 /**
  * Budgets side by side on maps, one page per topic:
- *   - `/gaa/multi-purpose/nep-vs-house-bill` (Multi-purpose buildings menu): the 2027 NEP, the House bill and the
- *     Senate committee report, three maps (the Senate since 2026-11-23, with the "Under citizen review" banner);
- *   - `/gaa/flood-control` ("Flood control projects are back"; linked from no menu yet): 2025, 2026 and 2027, three
- *     maps, the 2027 one holding the NEP and the House bill in different colours.
+ *   - `/gaa/multi-purpose/nep-vs-house-bill` (Multi-purpose buildings menu): the 2027 NEP, the House bill, the Senate
+ *     committee report and the bicam report, four maps (the Senate since 2026-11-23, with the "Under citizen review"
+ *     banner; the bicam since 2026-12-27);
+ *   - `/gaa/flood-control` ("Flood control projects are back"): 2025, 2026 and 2027, four maps, the third holding the
+ *     NEP and the House bill in different colours, the fourth the bicam report.
+ * The bicam map and columns show once its sidecar (bicam.json) loads; without it the pages are as before (topicFor).
  * One figure, built to be screenshot and published: the headline amounts, the changes, and the maps with every line as
  * a dot. Below it, the figures by region.
  *
@@ -20,7 +22,7 @@ import { REGION_LABELS, REGION_ORDER, loadFloodCompare, loadMpbCompare, type Hga
 import { HISTORY_ROOT, HISTORY_TITLE, listHref } from '../lib/hgab-history';
 import { MPB_MAP_ROOT, type MpbData } from '../lib/hgab-mpb-years';
 import {
-  COMPARE_COLORS, COMPARE_TOPICS, compareByRegion, compareCopy, compareFigures, compareFrame, dotRadius,
+  COMPARE_COLORS, COMPARE_TOPICS, topicFor, compareByRegion, compareCopy, compareFigures, compareFrame, dotRadius,
   drawCompareMap, heatColor, inView, legendWidth, matrixCopy, matrixLabel, panelDots, partyCopy, partyGrid, phpCell, pct, phpWords, placeDots, provincePaths, signed,
   type AboutData, type ComparePanelCopy, type CompareCopy, type GridSpec, type MatrixCopy, type PartyYearMatrix, type RegionRow,
   type RegionYearMatrix, type ScopeRow, type CompareFigures, type CompareInput, type CompareTopic, type CompareTopicKey,
@@ -28,6 +30,8 @@ import {
 import { PARTY_DATA_ROOT, PARTY_DATA_TITLE } from '../lib/hgab-congress-seats';
 import { SenateReviewBanner } from '../components/SenateBits';
 import { senatePdfUrl, senateProgramPath } from '../lib/senate';
+import { bicamProgramList, bicamProgramPath } from '../lib/bicam-programs';
+import { BICAM_ORIGIN_LABEL } from '../lib/hgab-mpb-years';
 import { pageMeta } from '../lib/seo';
 import '../nep2027.css';
 import '../hgab-mpb-compare.css';
@@ -39,9 +43,11 @@ const LOGO_ON_WHITE = '/brand/bettergov-horizontal-primary.png';
 const LOADERS: Record<CompareTopicKey, () => Promise<CompareInput>> = { mpb: loadMpbCompare, flood: loadFloodCompare };
 /** The DPWH project list, filtered to the Flood Management Program (as the chart by year links it). */
 const FLOOD_LIST = listHref({ dataset: 'dpwh', params: { program: 'Flood Management Program' } });
+/** The bicam report's DPWH projects, filtered to its Flood Management Program. */
+const BICAM_FLOOD_LIST = bicamProgramList('dpwh', 'program', 'Flood Management Program');
 
 export default function HgabMpbCompare({ topic: key = 'mpb' }: { topic?: CompareTopicKey }) {
-  const topic = COMPARE_TOPICS[key];
+  const base = COMPARE_TOPICS[key];
   const [params] = useSearchParams();
   const shot = params.has('shot');
   const [state, setState] = useState<CompareInput | null>(null);
@@ -51,9 +57,10 @@ export default function HgabMpbCompare({ topic: key = 'mpb' }: { topic?: Compare
     LOADERS[key]().then((x) => { if (live) setState(x); }).catch((e) => { if (live) setErr(String(e?.message || e)); });
     return () => { live = false; };
   }, [key]);
-  useEffect(() => { document.title = pageMeta(topic.root).title; }, [topic.root]);
+  useEffect(() => { document.title = pageMeta(base.root).title; }, [base.root]);
   if (err) return <HgabError message={err} />;
-  if (!state) return shot ? <main className="mpbc-shot" aria-busy="true" /> : <HgabLoading what={`the ${topic.lineWords}`} />;
+  if (!state) return shot ? <main className="mpbc-shot" aria-busy="true" /> : <HgabLoading what={`the ${base.lineWords}`} />;
+  const topic = topicFor(base, state.hasBicam);
   const figures = compareFigures(state.data);
   if (shot) {
     return (
@@ -69,13 +76,15 @@ export default function HgabMpbCompare({ topic: key = 'mpb' }: { topic?: Compare
       <HgabHero
         section="infra"
         compact
-        crumb={<>{crumbHome}<span className="hgab-crumb-here">{key === 'flood' ? topic.title : 'NEP, House bill and Senate'}</span></>}
+        crumb={<>{crumbHome}<span className="hgab-crumb-here">{key === 'flood' ? topic.title : state.hasBicam ? 'NEP, House bill, Senate and bicam' : 'NEP, House bill and Senate'}</span></>}
         title={key === 'flood'
-          ? <>Flood control: {n(figures.budgets['gaa-2025'].lines)} lines in 2025, {n(figures.budgets['gaa-2026'].lines)} in 2026, {n(figures.house.lines)} in the 2027 House bill</>
-          : <>The Senate committee report keeps {n(figures.senate.lines)} of the House bill’s {n(figures.house.lines)} {topic.lineWords}; the NEP carried {n(figures.nep.lines)}</>}
+          ? <>Flood control: {n(figures.budgets['gaa-2025'].lines)} lines in 2025, {n(figures.budgets['gaa-2026'].lines)} in 2026, {n(figures.house.lines)} in the 2027 House bill{state.hasBicam && <>, {n(figures.bicam.lines)} in the bicam report</>}</>
+          : state.hasBicam
+            ? <>The bicam report funds {n(figures.bicam.lines)} {topic.lineWords}; the House bill had {n(figures.house.lines)}, the Senate committee report {n(figures.senate.lines)}, the NEP {n(figures.nep.lines)}</>
+            : <>The Senate committee report keeps {n(figures.senate.lines)} of the House bill’s {n(figures.house.lines)} {topic.lineWords}; the NEP carried {n(figures.nep.lines)}</>}
         dek={key === 'flood'
-          ? <>The 2025 and 2026 budgets and 2027’s NEP and House bill, side by side, with every line on the map. <Link to="?shot=1">Open the figure alone</Link> for a clean screenshot.</>
-          : <>The President’s budget, the House bill and the Senate committee report, side by side, with every line on the map. <Link to="?shot=1">Open the figure alone</Link> for a clean screenshot.</>}
+          ? <>The 2025 and 2026 budgets, 2027’s NEP and House bill{state.hasBicam ? ', and the bicam report' : ''}, side by side, with every line on the map. <Link to="?shot=1">Open the figure alone</Link> for a clean screenshot.</>
+          : <>The President’s budget, the House bill{state.hasBicam ? ', the Senate committee report and the bicam report' : ' and the Senate committee report'}, side by side, with every line on the map. <Link to="?shot=1">Open the figure alone</Link> for a clean screenshot.</>}
       />
       <main className="nep-main mpbc-main">
         {topic.panels.includes('senate') && <SenateReviewBanner compact />}
@@ -87,12 +96,14 @@ export default function HgabMpbCompare({ topic: key = 'mpb' }: { topic?: Compare
         <AboutThisData topic={topic} about={state.about} />
         {key === 'flood' ? (
           <p className="mpbc-more">
-            <Link to={FLOOD_LIST}>Every 2027 flood control line in the DPWH project list →</Link>{' · '}
+            {state.hasBicam && <><Link to={BICAM_FLOOD_LIST}>The bicam report’s flood control projects →</Link>{' · '}</>}
+            <Link to={FLOOD_LIST}>{state.hasBicam ? 'The House bill’s flood control lines →' : 'Every 2027 flood control line in the DPWH project list →'}</Link>{' · '}
             <Link to={HISTORY_ROOT}>The flood control budget by year →</Link>
           </p>
         ) : (
           <p className="mpbc-more">
             <Link to={`${MPB_MAP_ROOT}?years=2027`}>Every 2027 line on the interactive map →</Link>{' · '}
+            {state.hasBicam && <><Link to={bicamProgramPath('dpwh', 'projects')}>Every DPWH project in the bicam report →</Link>{' · '}</>}
             <Link to={HISTORY_ROOT}>The multi-purpose building budget by year →</Link>
           </p>
         )}
@@ -177,7 +188,7 @@ function CompareFigure({ topic, input, f }: FigureProps) {
         <img className="mpbc-logo" src={LOGO} alt="BetterGov.ph" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
       </header>
 
-      <div className="mpbc-change" role="list" aria-label="What changed">
+      <div className={`mpbc-change${copy.cells.length > 3 ? ' is-many' : ''}`} role="list" aria-label="What changed">
         {copy.cells.map((c) => (
           <div role="listitem" key={c.span} className={c.tone === 'red' ? 'is-red' : undefined}>
             <strong>{c.strong}</strong><span>{c.span}</span>
@@ -279,12 +290,12 @@ const regionLabel = (region: RegionRow['region']) => (region ? `${REGION_LABELS[
 
 /**
  * The totals by region at each stage, with each change (multi-purpose buildings): the NEP and the House bill, then the
- * Senate committee report against the House bill. Largest at the last stage first.
+ * Senate committee report and the bicam report against the House bill. Largest at the last stage first.
  */
 function RegionTable({ topic, data }: { topic: CompareTopic; data: MpbData }) {
   const rows = useMemo(() => compareByRegion(data, topic.budgets), [data, topic.budgets]);
   const label = regionLabel;
-  const [nepKey, houseKey, senateKey] = topic.budgets;
+  const [nepKey, houseKey, senateKey, bicamKey] = topic.budgets;
   const change = (to: number, from: number) => {
     const p = pct(to, from);
     return <>{signed(to - from, phpWords)}{p != null && <span className="mpbc-sub">{p > 0 ? '+' : ''}{p}%</span>}</>;
@@ -293,7 +304,7 @@ function RegionTable({ topic, data }: { topic: CompareTopic; data: MpbData }) {
     <section className="nep-section mpbc-section" aria-labelledby="mpbc-regions-h">
       <h2 id="mpbc-regions-h" className="mpbc-h2">By region</h2>
       <p className="mpbc-dek">
-        A line’s region is the one its title or office places it in. Largest {senateKey ? 'Senate committee report' : 'House bill'} amount first.
+        A line’s region is the one its title or office places it in. Largest {bicamKey ? 'bicam report' : senateKey ? 'Senate committee report' : 'House bill'} amount first.
       </p>
       <div className="mpbc-tablewrap">
         <table className="mpbc-table">
@@ -310,12 +321,18 @@ function RegionTable({ topic, data }: { topic: CompareTopic; data: MpbData }) {
                 <th scope="col" className="is-num">Senate</th>
                 <th scope="col" className="is-num">Senate vs House</th>
               </>}
+              {bicamKey && <>
+                <th scope="col" className="is-num">Bicam lines</th>
+                <th scope="col" className="is-num">Bicam</th>
+                <th scope="col" className="is-num">Bicam vs House</th>
+              </>}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
               const [nep, house] = [r.by[nepKey], r.by[houseKey]];
               const senate = senateKey ? r.by[senateKey] : null;
+              const bicam = bicamKey ? r.by[bicamKey] : null;
               return (
                 <tr key={r.region ?? 'none'}>
                   <td>{label(r.region)}</td>
@@ -328,6 +345,11 @@ function RegionTable({ topic, data }: { topic: CompareTopic; data: MpbData }) {
                     <td className="is-num">{n(senate.lines)}</td>
                     <td className="is-num">{phpWords(senate.php)}</td>
                     <td className="is-num">{change(senate.php, house.php)}</td>
+                  </>}
+                  {bicam && <>
+                    <td className="is-num">{n(bicam.lines)}</td>
+                    <td className="is-num">{phpWords(bicam.php)}</td>
+                    <td className="is-num">{change(bicam.php, house.php)}</td>
                   </>}
                 </tr>
               );
@@ -481,12 +503,18 @@ function YearGrid({ id, heading, spec, copy, imageName, after }: {
  */
 function AboutThisData({ topic, about }: { topic: CompareTopic; about: AboutData }) {
   const flood = topic.key === 'flood';
-  const label = (r: ScopeRow) => (r.stage === 'gaa' ? `${r.fy} GAA` : r.stage === 'senate' ? `${r.fy} Senate committee report` : `${r.fy} ${r.stage === 'nep' ? 'NEP' : 'House bill'}`);
+  const label = (r: ScopeRow) => (r.stage === 'gaa' ? `${r.fy} GAA` : r.stage === 'senate' ? `${r.fy} Senate committee report`
+    : r.stage === 'bicam' ? `${r.fy} bicam report` : `${r.fy} ${r.stage === 'nep' ? 'NEP' : 'House bill'}`);
   const checked = (r: ScopeRow) => (r.check === 'chart' ? 'Our budget-by-year chart'
     : r.check === 'chart_budget_lines' ? `Our budget-by-year chart, for the budget lines (${phpWords(r.chart_php ?? 0)})`
       : r.check === 'printed_headings' ? 'The headings the document prints'
-        : r.check === 'senate_report' ? 'The report’s own totals: our reading of its DPWH projects matches them to the peso' : 'No published total');
+        : r.check === 'senate_report' ? 'The report’s own totals: our reading of its DPWH projects matches them to the peso'
+          : r.check === 'bicam_report' ? (flood
+            ? 'The report’s printed Flood Management Program, plus the foreign-assisted flood projects it prints apart'
+            : 'The report’s DPWH list: our reading matches its printed totals to the peso')
+            : 'No published total');
   const senate = about.senate;
+  const bicam = about.bicam;
   const leftOut = about.scope.some((r) => r.left_out?.lines);
   return (
     <section className="nep-section mpbc-section mpbc-about" id="about-data" aria-labelledby="mpbc-about-h">
@@ -544,6 +572,15 @@ function AboutThisData({ topic, about }: { topic: CompareTopic; about: AboutData
           <div key={f.name}><dt><code>{f.name}</code></dt><dd>{f.about}</dd></div>
         ))}
       </dl>
+      {bicam && (
+        <p className="mpbc-dek">
+          <a href={bicam.csvUrl} download={bicam.csvName}>Download the bicam report’s amounts (CSV, {(bicam.csvBytes / 1e6).toFixed(1)} MB)</a>.
+          One row per 2027 line above (the House bill’s and the NEP’s), then one per line only the bicam report has here
+          ({n(bicam.totals.extra.lines)}): <code>line_id</code>, title, office, region, its NEP, House bill, Senate (third
+          reading) and bicam amounts (<code>bicam_php</code>, blank when the report has none), the bicam’s status, where a new
+          line first appears, where it is placed, and the report’s page with a link to it.
+        </p>
+      )}
       {senate && (
         <p className="mpbc-dek">
           <a href={senate.csvUrl} download={senate.csvName}>Download the Senate committee report’s amounts (CSV, {(senate.csvBytes / 1e6).toFixed(1)} MB)</a>.
@@ -566,6 +603,7 @@ function AboutThisData({ topic, about }: { topic: CompareTopic; about: AboutData
           <li>The 2016, 2017 and 2019 files list no region for head-office lines, so those naming no place are under No region.</li>
           <li>Offices before 2020 are matched to today’s DPWH offices by name, and legislative districts are today’s.</li>
           <li>2027’s matches between the NEP and the House bill are candidates from comparing documents, not confirmed changes.</li>
+          {bicam && <BicamCaveats bicam={bicam} flood />}
           <li>Amounts are allocations in the budgets, not spending. A project funded over several years has a line in each year.</li>
         </ul>
       ) : (
@@ -597,9 +635,45 @@ function AboutThisData({ topic, about }: { topic: CompareTopic; about: AboutData
             </li>
             <li>Every DPWH project in the report: <Link to={senateProgramPath('dpwh')}>the Senate committee report, DPWH →</Link></li>
           </>}
+          {bicam && <BicamCaveats bicam={bicam} flood={false} />}
           <li>Amounts are allocations in the budgets, not spending. A building funded over several years has a line in each year.</li>
         </ul>
       )}
     </section>
+  );
+}
+
+/** The bicam report's caveats (both topics): what it is, what it funds and drops, the lines it adds, where they sit. */
+function BicamCaveats({ bicam, flood }: { bicam: NonNullable<AboutData['bicam']>; flood: boolean }) {
+  const t = bicam.totals;
+  const what = flood ? 'flood control' : 'multi-purpose building';
+  const origins = (['senate', 'report', 'nep', 'house'] as const).filter((o) => t.by_origin[o]?.lines);
+  return (
+    <>
+      <li>
+        The bicam column is the bicameral conference committee report on House Bill 10858, the text both chambers ratified on
+        23 December 2026. The President signs it into law and may veto items. Confirm a line on the report’s page, linked from
+        each line in the CSV and from <Link to={bicamProgramPath('dpwh', 'projects')}>its DPWH project list</Link>.
+      </li>
+      <li>
+        It funds {n(t.kept_house.lines)} of the House bill’s {n(t.house.lines)} {what} lines ({phpWords(t.kept_house.php)}) and
+        not {n(t.dropped_house.lines)} ({phpWords(t.dropped_house.php)} in the House bill); its map shows those in yellow.
+      </li>
+      <li>
+        {n(t.extra.lines)} of its lines ({phpWords(t.extra.php)}) are not in the House bill:{' '}
+        {origins.map((o, i) => (
+          <Fragment key={o}>{i > 0 && (i === origins.length - 1 ? ' and ' : ', ')}{n(t.by_origin[o].lines)} {BICAM_ORIGIN_LABEL[o].toLowerCase()}</Fragment>
+        ))}. They are placed as the map places every line, by GPS or the place their title names, else their DPWH office.
+        {flood ? ' One is a House bill sea wall the House bill lists under bridge repair; the report prints it under flood control.' : ''}
+      </li>
+      {flood ? (
+        <li>
+          The report prints six foreign-assisted flood projects of the House bill under its Foreign-Assisted Projects heading
+          ({phpWords(t.foreign_assisted?.php ?? 0)}). They count here, as the House bill and earlier budgets count them.
+        </li>
+      ) : (
+        <li>The Senate column is its committee report, which adds no lines. The lines the Senate added later, on second reading, are on the bicam map only, when the bicam kept them.</li>
+      )}
+    </>
   );
 }

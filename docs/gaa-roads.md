@@ -272,3 +272,35 @@ link to a contractor page.
 the regions each add up to the budget, year by year; the linked lines equal the summary's; every linked line has a
 contractor; each funded-again project has one region and two budgets or more.
 
+
+## The bicam report (`npm run build:infra-bicam`, 2026-12-28)
+
+Jason (2026-12-28): "have we done work on updating our infrastructure pages with bicam data? … /gaa/roads/leaderboards
+… The DPWH projects need to point to the bicam dpwh". The bicameral conference committee report is one more 2027 budget
+on the roads page (a **Bicam** stage beside House bill and NEP; the default since 2026-12-28, Jason: "it should default to the bicam now"; `?stage=house` for the House bill) and a **2027 bicam**
+button on the leaderboards. Built by `scripts/infra-bicam/build.py` (the roads part, after the multi-purpose building and
+flood control sidecars) from the bicam's DPWH list (`data/bicam/2027/programs/dpwh/projects.parquet`, `npm run build:bicam`)
+and the roads build's 2027 files; run it after `build:gaa-roads`, then `build:gaa-roads-boards`.
+
+- **Which lines.** Every 2027 road and bridge line (the House bill's and the NEP's files, 8,720 lines once each) at the
+  amount the report's list gives it, only those it funds (7,836); every one is a row of that list by our id (checked).
+  Then the report's road lines neither file has, by the report's own program and PAP with the 2027 rule
+  (`PROGRAM_PART`, BIP access and coastal roads, the PPP fund): 860 with an amount, 618 added by the Senate and 242 new
+  in the report. ₱401,396,096,000 in 8,696 lines, equal to the report's DPWH projects on the page or in those programs
+  (checked). 204 House bill lines (₱7.22B in the House bill) are not funded; they are in the CSV, not on the map.
+- **Where a new line sits:** the multi-purpose map's chain for a line read from text (GPS in the title, the place it
+  names, the DPWH office's district or districts, the region). Stations and length are read from its title as for every
+  line. No new line is drawn along its road yet; the others keep the House bill's (else the NEP's) drawings (399).
+- **Files** (R2 `gaa/roads/`): `lines-bicam-2027.json` (the budget files' format with `senate_php`, `bicam_php`,
+  `bicam_status`, `bicam_origin`, `bicam_page`, `bicam_doc` after the usual columns, and `statuses`, `origins`, `docs`),
+  `geom-bicam-2027.json`, `bicam.json` (the budget's figures in summary.json's shape, which the page adds to the
+  summary's budgets; what the bicam did to the House bill's lines; checks; checksums) and `bicam.csv` (every bicam road
+  line and every House bill road line it leaves out, with both amounts, the status, the place and the report's page).
+  The page treats `bicam.json` as optional: without it there is no Bicam stage.
+- **Leaderboards.** `build:gaa-roads-boards` reads `lines-bicam-2027.json` into `boards.json` `bicam`: by type (with
+  programs) and by region, as one-year tallies. Ratified but not yet signed, it is never added to "All 12 budgets", the
+  contractor board keeps FY2020–2026 (2027 has no contracts), and "Funded most often" stays the enacted budgets.
+- **Links.** Each 2027 line's title (and its bicam tag) opens its row in the bicam report's DPWH list
+  (`/bicam/2027/d/department-of-public-works-and-highways?item=dpwh:<id>`, `lineSource` in src/lib/hgab-mpb-years.ts),
+  which shows its NEP, House bill, Senate and bicam amounts and the pages of each. Every NEP and House bill DPWH project
+  is a row of that list, so a line the bicam leaves out opens there too. verify:hgab checks it for the map's lines.

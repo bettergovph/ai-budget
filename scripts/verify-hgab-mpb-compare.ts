@@ -4,7 +4,9 @@
  *   - multi-purpose buildings (/gaa/multi-purpose/nep-vs-house-bill): the map's lines, against mpb-years/summary.json,
  *     and the Senate committee report's amounts on them (mpb-years/senate.json, npm run build:mpb-senate);
  *   - flood control (/gaa/flood-control): flood-compare/, against its summary and the flood control series on the
- *     chart by year (history.json), in all four budgets.
+ *     chart by year (history.json), in all four budgets;
+ *   - on both, the bicam report from its sidecar (bicam.json, npm run build:infra-bicam): one row per 2027 line, the
+ *     lines only it has, its totals recounted from the rows, the fourth map's colours and bicam.csv.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -18,12 +20,14 @@ import {
 import type { PartiesData } from "../src/lib/hgab-parties";
 import type { HistoryData } from "../src/lib/hgab-history";
 import {
-  MPB_CSV_FIELDS, MPB_SENATE_STATUSES, applyMpbSenate, decodeMpbLines, lineAmount, senateBudgetStat, type MpbData, type MpbLinesFile, type MpbSenateFile, type MpbSummary,
+  MPB_BICAM_ORIGINS, MPB_BICAM_STATUSES, MPB_CSV_FIELDS, MPB_SENATE_STATUSES, applyMpbBicam, applyMpbSenate, bicamBudgetStat, decodeMpbLines,
+  lineAmount, senateBudgetStat, type MpbBicamFile, type MpbBudgetStat, type MpbData, type MpbLinesFile, type MpbSenateFile, type MpbSummary,
 } from "../src/lib/hgab-mpb-years";
 import {
   COMPARE_TOPICS, COMPARE_VIEW, FLOOD_CSV_FIELDS, GAA_PANEL_COLOR, budgetSource, floodDistrictMatrix, linesDistrictMatrix,
   matrixCopy, mpbScope, partyCopy, partyGrid, partyMatrix, type DistrictYearMatrix, compareByRegion, compareCopy, compareFigures, floodMatrix, foreignOnlyBudgets,
-  inView, linesMatrix, panelDots, type BudgetKey, type CompareTopic, type FloodCompareSummary, type RegionYearMatrix,
+  inView, linesMatrix, panelDots, topicFor, floodBicamScope, withLinesColumn, type BudgetKey, type CompareTopic, type FloodCompareSummary,
+  type RegionYearMatrix,
 } from "../src/lib/mpb-compare";
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
@@ -239,6 +243,14 @@ function verifyTopic(
       return c.blue === placed((l) => l.senate != null && l.cls !== "house_only") && c.red === placed((l) => l.senate != null && l.cls === "house_only")
         && c.yellow === placed((l) => l.house != null && l.senateStatus != null && l.senate == null) && c.blue + c.red === drawn("senate-2027");
     }
+    if (c.panel === "bicam") {
+      // The bicam map: the lines it funds, red when no NEP line matches (House additions, and lines only the bicam has
+      // here), blue otherwise; the House bill lines it doesn't fund, yellow.
+      const placed = (f: (l: MpbData["lines"][number]) => boolean) => data.lines.filter((l) => l.fy === 2027 && l.level !== "none" && f(l)).length;
+      const red = (l: MpbData["lines"][number]) => l.cls === "house_only" || l.cls === "bicam_only";
+      return c.blue === placed((l) => l.bicam != null && !red(l)) && c.red === placed((l) => l.bicam != null && red(l))
+        && c.yellow === placed((l) => l.house != null && l.bicamStatus != null && l.bicam == null) && c.blue + c.red === drawn("bicam-2027");
+    }
     return c.blue === drawnCls("paired", "house") && c.red === drawnCls("house_only", "house") && c.yellow === drawnCls("nep_only", "nep")
       && c.blue + c.red === drawn("house-2027");
   });
@@ -257,14 +269,19 @@ function verifyTopic(
   // Each map's colours are named on the legend (Jason, 2026-11-05: "the legend with red made it confusing for 2025 as
   // 2025 is red"): a GAA year's colour beside its year, the House bill / 2027 map's three in their own group.
   const gaaPanels = topic.panels.filter((p): p is "gaa-2025" | "gaa-2026" => p === "gaa-2025" || p === "gaa-2026");
-  const matchGroup = cp.legend[cp.legend.length - 1];
+  // With the bicam map, its own group comes last: red and yellow (flood control: blue too, as its other maps have no NEP map).
+  const bicamGroup = topic.panels.includes("bicam") ? cp.legend[cp.legend.length - 1] : null;
+  const bicamLegend = !bicamGroup || (bicamGroup.title === "On the bicam map:"
+    && bicamGroup.items.map((l) => l.color).join() === (topic.key === "flood" ? "blue,red,yellow" : "red,yellow"));
+  const legend = bicamGroup ? cp.legend.slice(0, -1) : cp.legend;
+  const matchGroup = legend[legend.length - 1];
   // With the Senate map: blue and red for every map, then yellow named for each map it means something on.
   const senateLegend = topic.panels.includes("senate")
-    && cp.legend.map((g) => `${g.title ?? ""}:${g.items.map((l) => l.color).join("+")}`).join("|") === ":blue+red|On the House bill map::yellow|On the Senate map::yellow";
+    && legend.map((g) => `${g.title ?? ""}:${g.items.map((l) => l.color).join("+")}`).join("|") === ":blue+red|On the House bill map::yellow|On the Senate map::yellow";
   check(`the legend names each map's colours (${cp.legend.map((g) => `${g.title ? `${g.title} ` : ""}${g.items.map((l) => `${l.color} ${l.label}`).join(", ")}`).join(" | ")})`,
-    senateLegend || (gaaPanels.every((p) => cp.legend.some((g) => g.title == null && g.items.some((l) => l.color === GAA_PANEL_COLOR[p] && l.label.startsWith(p.slice(4)))))
+    bicamLegend && (senateLegend || (gaaPanels.every((p) => legend.some((g) => g.title == null && g.items.some((l) => l.color === GAA_PANEL_COLOR[p] && l.label.startsWith(p.slice(4)))))
       && matchGroup.items.map((l) => l.color).join() === "blue,red,yellow"
-      && (gaaPanels.length === 0 ? cp.legend.length === 1 : cp.legend.length === 2 && /2027/.test(matchGroup.title ?? ""))));
+      && (gaaPanels.length === 0 ? legend.length === 1 : legend.length === 2 && /2027/.test(matchGroup.title ?? "")))));
   check("the figure's notes are sentences of at most 25 words", sentences(cp.notes).every((x) => o.words(x) <= 25),
     sentences(cp.notes).filter((x) => o.words(x) > 25).join(" | "));
   check("the figure's numbers compare totals only: each map's lines and amount(s), and the changes; no count by match",
@@ -278,7 +295,7 @@ function verifyTopic(
       && o.readerCopyHits(cp.disclaimer).length === 0, cp.disclaimer);
   const title = cp.title.map((line) => line.map((r) => r.text).join(""));
   check(`the large title names the subject ("${topic.subject}"), then the totals`,
-    title[0] === topic.subject && /in the (2027 )?House bill/.test(title.slice(1).join(" ")) && title.length >= 2, title.join(" / "));
+    title[0] === topic.subject && /in the (2027 )?(House bill|bicam)/.test(title.slice(1).join(" ")) && title.length >= 2, title.join(" / "));
   process.stdout.write(`  ${topic.budgets.map((k) => `${k} ${f.budgets[k].lines} lines ₱${(f.budgets[k].php / 1e9).toFixed(2)}B`).join(" · ")} · House only ${f.houseOnly.lines} · NEP only ${f.nepOnly.lines}\n`);
 }
 
@@ -347,9 +364,71 @@ function verifyMpbSenate(check: Check, data: MpbData, dir: string, S: MpbSummary
   return SN;
 }
 
+/**
+ * The bicam report on a topic's 2027 lines (Jason, 2026-12-27: "We need our infrastructure pages to now include the bicam
+ * values as well"): bicam.json has one row per 2027 line of the map, its checks passed, the lines only it has are in the
+ * map's format with no NEP or House bill amount, its totals recount from the rows once applied, and bicam.csv is the
+ * JSON's, row for row. Returns the file, applied to `data`; null when it isn't built (the pages then show three stages).
+ */
+function verifyBicamSidecar(check: Check, data: MpbData, dir: string, house27: MpbBudgetStat | null): MpbBicamFile | null {
+  const path = resolve(dir, "bicam.json");
+  check("bicam.json present (npm run build:infra-bicam)", existsSync(path), path);
+  if (!existsSync(path)) return null;
+  const BC = JSON.parse(readFileSync(path, "utf8")) as MpbBicamFile;
+  check("bicam.json: every check the build ran passed", BC.checks.length > 0 && BC.checks.every((c) => c.ok), BC.checks.filter((c) => !c.ok).map((c) => c.key).join(", "));
+  const fy27 = data.lines.filter((l) => l.fy === 2027);
+  const ids = new Set(BC.rows.map((r) => r[0]));
+  check(`bicam.json: one row per 2027 line of the map (${n(fy27.length)}), each status and origin known`,
+    BC.rows.length === fy27.length && ids.size === fy27.length && fy27.every((l) => ids.has(l.id))
+      && BC.statuses.join() === MPB_BICAM_STATUSES.join() && BC.origins.join() === MPB_BICAM_ORIGINS.join()
+      && BC.rows.every((r) => r[2] >= 0 && r[2] < BC.statuses.length) && BC.extra_rows.every((r) => r[1] >= 0 && r[1] < BC.statuses.length && r[2] >= 0 && r[2] < BC.origins.length));
+  const extra = decodeMpbLines(BC.extra);
+  check(`bicam.json: the ${n(extra.lines.length)} lines only it has are in the map's format, 2027, with no NEP or House bill amount, each funded`,
+    extra.lines.length === BC.extra_rows.length && extra.lines.length === BC.totals.extra.lines
+      && extra.lines.every((l) => l.fy === 2027 && l.nep == null && l.house == null && l.gaa == null && !ids.has(l.id))
+      && BC.extra_rows.every((r) => r[0] > 0) && BC.extra_rows.reduce((a, r) => a + r[0], 0) === BC.totals.extra.php);
+  const before = data.lines.length;
+  applyMpbBicam(data, BC);
+  const funded = data.lines.filter((l) => l.fy === 2027 && l.bicam != null);
+  const house = data.lines.filter((l) => l.fy === 2027 && l.house != null);
+  const dropped = house.filter((l) => l.bicam == null);
+  const sum = (xs: MpbData["lines"], f: (l: MpbData["lines"][number]) => number) => xs.reduce((a, l) => a + f(l), 0);
+  check(`bicam.json: its totals are its rows: ${n(funded.length)} lines (₱${n(BC.totals.bicam.php)}); ${n(dropped.length)} House bill lines not in it (₱${n(BC.totals.dropped_house.php)} in the House bill)`,
+    data.lines.length === before + extra.lines.length && data.lines.slice(before).every((l) => l.cls === "bicam_only" && l.bicamOrigin != null)
+      && funded.length === BC.totals.bicam.lines && sum(funded, (l) => l.bicam!) === BC.totals.bicam.php
+      && dropped.length === BC.totals.dropped_house.lines && sum(dropped, (l) => l.house!) === BC.totals.dropped_house.php
+      && house.length === BC.totals.house.lines && sum(house, (l) => l.house!) === BC.totals.house.php
+      && fy27.every((l) => l.bicamStatus != null) && dropped.every((l) => l.bicamStatus !== "same"));
+  if (house27) {
+    // The map's fourth 2027 stage (/multi-purpose/map): its year bar and placement row, counted from the lines.
+    const st = bicamBudgetStat(data, house27, BC);
+    check(`map: the bicam stage's bar and placement row are the sidecar's (${n(st.lines)} lines, every one placed once)`,
+      st.lines === BC.totals.bicam.lines && st.php === BC.totals.bicam.php && Object.values(st.levels).reduce((a, v) => a + v, 0) === st.lines
+        && st.listed_at_zero === BC.totals.dropped_house.lines && data.lines.filter((l) => l.fy === 2027 && lineAmount(l, "bicam") != null).length === st.lines);
+  }
+  const csvPath = resolve(dir, "bicam.csv");
+  check("bicam.csv present", existsSync(csvPath), csvPath);
+  if (existsSync(csvPath)) {
+    const buf = readFileSync(csvPath);
+    const rows = csvRows(buf.toString("utf8").replace(/^\uFEFF/, "")).filter((r) => r.length > 1);
+    const [head, ...body] = rows;
+    const col = (k: string) => head.indexOf(k);
+    const want = [
+      ...BC.rows.map((r) => [r[0], r[1] || "", BC.statuses[r[2]], "house_bill_or_nep"]),
+      ...extra.lines.map((l, k) => [l.id, BC.extra_rows[k][0], BC.statuses[BC.extra_rows[k][1]], "bicam_report"]),
+    ];
+    const off = body.filter((r, i) => !want[i] || r[col("line_id")] !== want[i][0] || r[col("bicam_php")] !== String(want[i][1])
+      || r[col("bicam_status")] !== want[i][2] || r[col("line_source")] !== want[i][3]);
+    check(`bicam.csv: one row per line (${n(body.length)}), its bicam amount, status and source the JSON's; checksum the JSON's (${head.length} columns)`,
+      body.length === want.length && off.length === 0 && createHash("sha256").update(buf).digest("hex") === BC.outputs["bicam.csv"].sha256,
+      off.slice(0, 3).map((r) => r[0]).join(", "));
+  }
+  return BC;
+}
+
 export function verifyMpbCompare(check: Check, o: Opts): void {
   const C = verifyCongressSeats(check, o);
-  process.stdout.write("\nmulti-purpose/nep-vs-house-bill (the 2027 NEP, House bill and Senate committee report side by side)\n");
+  process.stdout.write("\nmulti-purpose/nep-vs-house-bill (the 2027 NEP, House bill, Senate committee report and bicam report side by side)\n");
   const dir = resolve(o.out, "mpb-years");
   const files = ["lines.json", "summary.json"].map((f) => resolve(dir, f));
   check("the map's lines and summary present", files.every((f) => existsSync(f)), dir);
@@ -358,22 +437,32 @@ export function verifyMpbCompare(check: Check, o: Opts): void {
     const S = JSON.parse(readFileSync(files[1], "utf8")) as MpbSummary;
     const SN = verifyMpbSenate(check, data, dir, S);
     if (!SN) return;
-    const total = (key: string) => (key === "senate-2027" ? SN.totals.senate : S.budgets.find((x) => x.key === key));
-    verifyTopic(check, o, COMPARE_TOPICS.mpb, data, S.built_at, (key) => total(key)!, []);
+    const BC = verifyBicamSidecar(check, data, dir, S.budgets.find((b) => b.key === "house-2027") ?? null);
+    const topic = topicFor(COMPARE_TOPICS.mpb, !!BC);
+    const total = (key: string) => (key === "senate-2027" ? SN.totals.senate : key === "bicam-2027" ? BC?.totals.bicam : S.budgets.find((x) => x.key === key));
+    verifyTopic(check, o, topic, data, S.built_at, (key) => total(key)!, []);
     const m = linesMatrix(data, [
       ...S.budgets.map((b) => ({ key: b.key, fy: b.fy, stage: b.stage, ...(b.pap_rule ? {} : { note: "title_only" as const }) })),
       { key: "senate-2027", fy: 2027, stage: "senate" as const },
+      ...(BC ? [{ key: "bicam-2027", fy: 2027, stage: "bicam" as const }] : []),
     ]);
-    verifyMatrix(check, COMPARE_TOPICS.mpb, data, m, total, o, S.built_at);
-    if (C) verifyPartyMatrix(check, o, COMPARE_TOPICS.mpb, linesDistrictMatrix(data, m.budgets), m.totals, C, S.built_at);
+    verifyMatrix(check, topic, data, m, total, o, S.built_at);
+    if (C) verifyPartyMatrix(check, o, topic, linesDistrictMatrix(data, m.budgets), m.totals, C, S.built_at);
     // About this data (Jason, 2026-11-06: "Let's do the same for MPBs"): the grouping, the fields, the CSV.
-    const all = mpbScope(data, S, SN);
-    const senateRow = all[all.length - 1];
-    check("how we grouped them: the Senate committee report's row, last: its lines and amount, by heading, its cuts listed at ₱0",
-      all.length === S.budgets.length + 1 && senateRow.stage === "senate" && senateRow.lines === SN.totals.senate.lines
+    const all = mpbScope(data, S, SN, BC);
+    const senateRow = all[S.budgets.length];
+    check("how we grouped them: the Senate committee report's row, after the budgets: its lines and amount, by heading, its cuts listed at ₱0",
+      all.length === S.budgets.length + 1 + (BC ? 1 : 0) && senateRow.stage === "senate" && senateRow.lines === SN.totals.senate.lines
         && senateRow.php === SN.totals.senate.php && senateRow.parts.reduce((a, p) => a + p.php, 0) === SN.totals.senate.php
         && senateRow.left_out?.lines === SN.totals.cut.lines && senateRow.check === "senate_report" && senateRow.source === budgetSource(2027, "senate"));
-    const sc = all.slice(0, -1);
+    if (BC) {
+      const bicamRow = all[all.length - 1];
+      check("how we grouped them: the bicam report's row, last: its lines and amount, by heading, the House bill lines it doesn't fund listed",
+        bicamRow.stage === "bicam" && bicamRow.lines === BC.totals.bicam.lines && bicamRow.php === BC.totals.bicam.php
+          && bicamRow.parts.reduce((a, p) => a + p.php, 0) === BC.totals.bicam.php && bicamRow.parts.reduce((a, p) => a + p.lines, 0) === BC.totals.bicam.lines
+          && bicamRow.left_out?.lines === BC.totals.dropped_house.lines && bicamRow.check === "bicam_report" && bicamRow.source === budgetSource(2027, "bicam"));
+    }
+    const sc = all.slice(0, S.budgets.length);
     check(`how we grouped them: one row per budget; budget lines by heading, then lines in by title; each adds up to the map's figures (${[...new Set(sc.flatMap((r) => r.parts.map((p) => p.label)))].join(" | ")})`,
       sc.length === S.budgets.length && sc.every((r, i) => {
         const b = S.budgets[i];
@@ -430,15 +519,34 @@ function verifyFloodCompare(check: Check, o: Opts, C: CongressSeatsFile | null):
       && /candidates/.test(DISCLAIMER_FLOOD.body) && /irregularity or wrongdoing/.test(DISCLAIMER_FLOOD.body) && /not spending/.test(DISCLAIMER_FLOOD.body)
       && sentences(DISCLAIMER_FLOOD.body).every((x) => o.words(x) <= 25) && o.readerCopyHits(DISCLAIMER_FLOOD.body).length === 0,
     sentences(DISCLAIMER_FLOOD.body).map((x) => o.words(x)).join(", "));
-  verifyTopic(check, o, COMPARE_TOPICS.flood, data, S.built_at, (key) => S.budgets.find((x) => x.key === key)!, foreignOnly);
+  const BC = verifyBicamSidecar(check, data, dir, null);
+  const topic = topicFor(COMPARE_TOPICS.flood, !!BC);
+  if (BC) {
+    const fap = BC.totals.foreign_assisted ?? { lines: 0, php: 0 };
+    check(`bicam: the report's Flood Management Program (₱${n(BC.totals.program_php ?? 0)}) and the ${n(fap.lines)} foreign-assisted flood projects it prints under Foreign-Assisted Projects (₱${n(fap.php)}) make its total`,
+      BC.totals.program_php != null && BC.totals.program_php + fap.php === BC.totals.bicam.php);
+    const row = floodBicamScope(BC);
+    check("how we grouped them: the bicam report's row, its parts adding up to its total",
+      row.parts.reduce((a, p) => a + p.php, 0) === row.php && row.parts.reduce((a, p) => a + p.lines, 0) === row.lines && row.php === BC.totals.bicam.php);
+    // Its column on the region and party grids is counted from the lines (withLinesColumn): it adds up to the total.
+    const mx = withLinesColumn(floodMatrix(S), data, { key: "bicam-2027", fy: 2027, stage: "bicam" });
+    const last = mx.totals[mx.totals.length - 1];
+    check(`matrix: the bicam column adds up to the report's total (${n(last.lines)} lines, ₱${n(last.php)}); the other columns unchanged`,
+      last.php === BC.totals.bicam.php && last.lines === BC.totals.bicam.lines
+        && mx.rows.reduce((a, r) => a + r.cells[r.cells.length - 1].php, 0) === BC.totals.bicam.php
+        && floodMatrix(S).totals.every((t, i) => t.php === mx.totals[i].php && t.lines === mx.totals[i].lines));
+  }
+  const floodTotal = (key: BudgetKey) => (key === "bicam-2027" ? BC!.totals.bicam : S.budgets.find((x) => x.key === key)!);
+  verifyTopic(check, o, topic, data, S.built_at, floodTotal, foreignOnly);
   // The matrix's totals: the chart's from FY2020; before, the build's own (FY2019's lines add up to its printed headings).
-  verifyMatrix(check, COMPARE_TOPICS.flood, data, floodMatrix(S), (key) => {
+  verifyMatrix(check, topic, data, BC ? withLinesColumn(floodMatrix(S), data, { key: "bicam-2027", fy: 2027, stage: "bicam" }) : floodMatrix(S), (key) => {
+    if (key === "bicam-2027") return BC?.totals.bicam;
     const i = S.matrix.budgets.findIndex((b) => b.key === key);
     const php = col(key) >= 0 ? chart(key) : S.matrix.totals[i]?.[1];
     return i < 0 || php == null || php !== S.matrix.totals[i][1] ? undefined : { lines: S.matrix.totals[i][0], php };
   }, o, S.built_at);
   const years = Array.from({ length: 12 }, (_, i) => `gaa-${2015 + i}`).concat("nep-2027", "house-2027");
-  if (C) verifyPartyMatrix(check, o, COMPARE_TOPICS.flood, floodDistrictMatrix(S), floodMatrix(S).totals, C, S.built_at);
+  if (C) verifyPartyMatrix(check, o, topic, floodDistrictMatrix(S), floodMatrix(S).totals, C, S.built_at);
   check(`matrix: every budget we have, FY2015 GAA to the 2027 House bill; 2015 to 2017 marked as the older code set`,
     S.matrix.budgets.map((b) => b.key).join() === years.join()
       && S.matrix.budgets.every((b) => (b.note === "former_codes") === (b.stage === "gaa" && b.fy <= 2017)));

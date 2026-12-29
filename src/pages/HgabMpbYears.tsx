@@ -1,9 +1,11 @@
 /**
  * `/gaa/multi-purpose/map` (Multi-purpose buildings menu): every multi-purpose building line in every budget we hold, the
- * FY2020 to FY2026 enacted budgets and the FY2027 NEP and House bill, on one map and in one list.
+ * FY2015 to FY2026 enacted budgets and the FY2027 NEP, House bill, Senate committee report and bicam report, on one map
+ * and in one list.
  *
- * Data: `mpb-years/` (npm run build:hgab-mpb-years; contract in src/lib/hgab-mpb-years.ts). Every figure in the
- * copy is computed from it. FY2027 is shown at one stage at a time; the NEP and the House bill are never added.
+ * Data: `mpb-years/` (npm run build:hgab-mpb-years; the Senate's and the bicam's sidecars from build:mpb-senate and
+ * build:infra-bicam; contract in src/lib/hgab-mpb-years.ts). Every figure in the copy is computed from it. FY2027 is
+ * shown at one stage at a time; the stages are never added.
  *
  * One row of controls scopes everything under it: the years (the bars), the FY2027 stage, the search box, the
  * region, how a line was placed and which budget line it is on. A district or place picked on the map narrows the
@@ -30,14 +32,18 @@ import {
 import MpbContractors from '../components/MpbContractors';
 import { SenateReviewBanner } from '../components/SenateBits';
 import { senateRecordPath } from '../lib/senate';
+import { MOVE_LABEL, MOVE_TITLE } from '../lib/bicam';
+import { PROGRAM_DEPT, bicamItemPath } from '../lib/bicam-programs';
+import { bicamDistrictPath } from '../lib/bicam-districts';
+import { SENATE_DISTRICTS_ROOT } from '../lib/senate-districts';
 import DpwhContractLink from '../components/DpwhContractLink';
 import {
-  CLASS_LABELS, FLAG_TEXT, LEVEL_LABELS, LEVEL_SHORT, MPB_CSV_NAME, MPB_MAP_TITLE, MPB_YEARS, NO_FILTERS, PAP_RULE_FROM,
+  BICAM_ORIGIN_LABEL, CLASS_LABELS, FLAG_TEXT, LEVEL_LABELS, LEVEL_SHORT, MPB_CSV_NAME, MPB_MAP_TITLE, MPB_YEARS, NO_FILTERS, PAP_RULE_FROM,
   PLACED_LABELS, REPEAT_LABELS, budgetKey, districtTotals, filterLines, lineAmount, lineFlags, linesCsv, mapMarks,
   mpbCsvPath, onlyRepeats, repeatGroups,
   lineSource, officeShort, shadeBreaks, shadeClass, sortLines,
   type MpbData, type MpbFilters, type MpbGroup, type MpbLevel, type MpbLine, type MpbSelection, type MpbSort, type MpbSummary,
-  type MpbSenateStatus, type RepeatMode, type Stage2027,
+  type MpbBicamStatus, type MpbSenateStatus, type RepeatMode, type Stage2027,
 } from '../lib/hgab-mpb-years';
 import type { FeatureCollection } from 'geojson';
 import '../nep2027.css';
@@ -77,6 +83,14 @@ const PAGE = 100;
 /** Changes to this page's figures, newest first (AGENTS.md: never change a published figure silently). */
 const PAGE_CHANGES: readonly PageChange[] = [
   {
+    date: '2026-12-27',
+    text:
+      'Added the 2027 bicam report as a fourth 2027 stage, beside the NEP, the House bill and the Senate committee report. ' +
+      'It shows the lines the bicam funds, at its amounts, with the lines the Senate added and the lines new in the report ' +
+      'placed the same way as the others. Every line tells what the bicam did to it. The enacted years and the other ' +
+      '2027 stages did not change.',
+  },
+  {
     date: '2026-11-28',
     text:
       'Lines from 2016 to 2019 now show the DPWH contract we matched to them, as lines from 2020 did: DPWH’s list ' +
@@ -89,9 +103,9 @@ const CHANGES_ID = 'changes';
 const GAA_YEARS = MPB_YEARS.filter((y) => y < 2027);
 const FIRST = GAA_YEARS[0];
 const LAST_GAA = GAA_YEARS[GAA_YEARS.length - 1];
-const STAGE_NAME: Record<Stage2027, string> = { house: 'House bill', nep: 'NEP', senate: 'Senate' };
+const STAGE_NAME: Record<Stage2027, string> = { house: 'House bill', nep: 'NEP', senate: 'Senate', bicam: 'Bicam' };
 const yearLabel = (fy: number, stage: Stage2027) => (fy < 2027 ? String(fy) : `2027 ${STAGE_NAME[stage]}`);
-/** "2027 House", "2027 NEP", "2027 Senate": short, for bars and chips. */
+/** "2027 House", "2027 NEP", "2027 Senate", "2027 Bicam": short, for bars and chips. */
 const yearShort = (fy: number, stage: Stage2027) => (fy < 2027 ? String(fy) : `2027 ${stage === 'house' ? 'House' : STAGE_NAME[stage]}`);
 /** A 2027 House bill line the Senate committee report cuts to ₱0. */
 const senateCut = (l: MpbLine) => l.fy === 2027 && l.senateStatus === 'cut';
@@ -120,6 +134,37 @@ function SenateTag({ l, stage }: { l: MpbLine; stage: Stage2027 }) {
   );
 }
 
+/** A 2027 line of the NEP or the House bill that the bicam report doesn't fund. */
+const bicamOut = (l: MpbLine) => l.fy === 2027 && l.bicamStatus != null && l.bicam == null;
+/**
+ * What the bicam report did to a 2027 line, as a tag (as SenateTag). On the bicam view every line it funds says how, and
+ * a line the House bill doesn't have says where it came from; on the other views, a line it leaves out says so. Each
+ * opens the line's row in the bicam report's DPWH list.
+ */
+function bicamTagText(l: MpbLine, st: MpbBicamStatus, stage: Stage2027): { label: string; title: string } {
+  const title = st === 'same' ? 'The House bill, the Senate’s version and the bicam report give it the same amount.'
+    : st === 'nep_only' ? 'In the NEP only: neither the House bill, the Senate’s version nor the bicam report has it.'
+    : MOVE_TITLE[st];
+  if (stage !== 'bicam') return { label: 'Not in the bicam', title };
+  if (l.cls === 'bicam_only' && l.bicamOrigin) return { label: BICAM_ORIGIN_LABEL[l.bicamOrigin], title };
+  return { label: st === 'same' ? 'Same in the bicam' : st === 'nep_only' ? 'NEP only' : MOVE_LABEL[st], title };
+}
+function BicamTag({ l, stage }: { l: MpbLine; stage: Stage2027 }) {
+  const st = l.fy === 2027 ? l.bicamStatus : undefined;
+  if (!st || (stage === 'bicam' ? l.bicam == null : l.bicam != null)) return null;
+  const t = bicamTagText(l, st, stage);
+  const from = stage === 'bicam' && l.house != null && l.bicam != null && l.bicam !== l.house ? ` from ${fullPeso(l.house)}` : '';
+  return (
+    <Link
+      className={`hgab-mpbm-tag is-bicam is-bicam-${stage === 'bicam' ? (st === 'same' ? 'same' : 'changed') : 'out'}`}
+      to={bicamItemPath(PROGRAM_DEPT.dpwh, `dpwh:${l.id}`)}
+      title={`${t.title} Open its row in the bicam report’s DPWH list.`}
+    >
+      {t.label}{from}
+    </Link>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // URL state
 // ---------------------------------------------------------------------------
@@ -134,7 +179,13 @@ interface View {
 }
 type ViewPatch = Omit<Partial<View>, 'f'> & { f?: Partial<MpbFilters> };
 
-function readView(p: URLSearchParams, data: MpbData | null): View {
+/**
+ * The 2027 stage the page opens on: the bicam report's, the newest stage (Jason, 2026-12-28: "it should default to the
+ * bicam now"), else the House bill's when the bicam's sidecar is not there. A link that wants another stage says so.
+ */
+const defaultStage = (summary: MpbSummary): Stage2027 => (summary.budgets.some((b) => b.key === 'bicam-2027') ? 'bicam' : 'house');
+
+function readView(p: URLSearchParams, data: MpbData | null, fallback: Stage2027 = 'house'): View {
   const ys = (p.get('years') ?? '').split(',').map(Number).filter((y) => (MPB_YEARS as readonly number[]).includes(y));
   const district = data && p.get('district') ? data.districtIndex.get(p.get('district')!) ?? -1 : -1;
   const placeKey = p.get('place');
@@ -146,7 +197,7 @@ function readView(p: URLSearchParams, data: MpbData | null): View {
   const sort = p.get('sort') as MpbSort | null;
   return {
     years: new Set(ys.length ? ys : MPB_YEARS),
-    stage: p.get('stage') === 'nep' ? 'nep' : p.get('stage') === 'senate' ? 'senate' : 'house',
+    stage: (['house', 'nep', 'senate', 'bicam'] as const).find((x) => x === p.get('stage') && (x !== 'bicam' || fallback === 'bicam')) ?? fallback,
     f: {
       q: p.get('q') ?? '',
       region: region && REGION_ORDER.includes(region) ? region : '',
@@ -161,10 +212,10 @@ function readView(p: URLSearchParams, data: MpbData | null): View {
   };
 }
 
-function writeView(v: View, data: MpbData): URLSearchParams {
+function writeView(v: View, data: MpbData, fallback: Stage2027 = 'house'): URLSearchParams {
   const p = new URLSearchParams();
   if (v.years.size !== MPB_YEARS.length) p.set('years', [...v.years].sort().join(','));
-  if (v.stage !== 'house') p.set('stage', v.stage);
+  if (v.stage !== fallback) p.set('stage', v.stage);
   if (v.f.q) p.set('q', v.f.q);
   if (v.f.region) p.set('region', v.f.region);
   if (v.f.placed) p.set('placed', v.f.placed);
@@ -201,14 +252,15 @@ function Loaded({ data, summary, districts, contracts }: {
 }) {
   // The view lives in state (so quick clicks build on each other) and is mirrored into the URL for sharing.
   const [params, setParams] = useSearchParams();
-  const [view, setViewState] = useState<View>(() => readView(params, data));
+  const fallback = defaultStage(summary);
+  const [view, setViewState] = useState<View>(() => readView(params, data, fallback));
   const setView = useCallback((next: ViewPatch) => {
     setViewState((cur) => ({ ...cur, ...next, f: { ...cur.f, ...(next.f ?? {}) } }));
   }, []);
   useEffect(() => {
-    const next = writeView(view, data);
+    const next = writeView(view, data, fallback);
     if (next.toString() !== new URLSearchParams(window.location.search).toString()) setParams(next, { replace: true });
-  }, [view, data, setParams]);
+  }, [view, data, fallback, setParams]);
 
   // The search box commits after a pause. What is typed belongs to the committed search it started from, so
   // "Clear filters" empties the box instead of the box putting its old text back.
@@ -237,13 +289,14 @@ function Loaded({ data, summary, districts, contracts }: {
     () => (view.f.repeat ? onlyRepeats(data, baseLines, view.stage, view.f.repeat) : baseLines),
     [data, baseLines, view.stage, view.f.repeat],
   );
-  // On the Senate view, the House bill lines the report removes (cut to ₱0): not on the map, but a picked place or
-  // district lists them apart, so a kept line and a removed one at the same place read differently. Not with the
-  // repeats or contractor filters, which pick among the view's own lines.
+  // On the Senate view, the House bill lines the report removes (cut to ₱0); on the bicam view, the ones the bicam
+  // doesn't fund: not on the map, but a picked place or district lists them apart, so a kept line and a removed one at
+  // the same place read differently. Not with the repeats or contractor filters, which pick among the view's own lines.
   const removedLines = useMemo(
-    () => (view.stage !== 'senate' || !view.years.has(2027) || view.f.repeat || who
+    () => ((view.stage !== 'senate' && view.stage !== 'bicam') || !view.years.has(2027) || view.f.repeat || who
       ? []
-      : filterLines(data, { years: new Set([2027]), stage: 'house' }, { ...view.f, district: -1, place: -1 }).filter(senateCut)),
+      : filterLines(data, { years: new Set([2027]), stage: 'house' }, { ...view.f, district: -1, place: -1 })
+        .filter(view.stage === 'senate' ? senateCut : bicamOut)),
     [data, view.stage, view.years, view.f, who],
   );
   const listLines = useMemo(
@@ -283,9 +336,11 @@ function Loaded({ data, summary, districts, contracts }: {
   const gaa = GAA_YEARS.map((y) => b(`gaa-${y}`));
   const gaaLines = gaa.reduce((a, x) => a + x.lines, 0);
   const house = b('house-2027');
-  // The Senate committee report, when its sidecar loaded (loadMpbYears adds it last); the build's own figures leave it out.
+  // The Senate committee report and the bicam report, when their sidecars loaded (loadMpbYears adds them last); the
+  // build's own figures leave them out.
   const senateStat = summary.budgets.find((x) => x.key === 'senate-2027') ?? null;
-  const built = summary.budgets.filter((x) => x.stage !== 'senate');
+  const bicamStat = summary.budgets.find((x) => x.key === 'bicam-2027') ?? null;
+  const built = summary.budgets.filter((x) => x.stage !== 'senate' && x.stage !== 'bicam');
   const placedByName = built.reduce((a, x) => a + x.levels.barangay + x.levels.municipality + x.levels.city + x.levels.province, 0);
   const allLines = built.reduce((a, x) => a + x.lines, 0);
 
@@ -304,7 +359,9 @@ function Loaded({ data, summary, districts, contracts }: {
         section="infra"
         compact
         crumb={<><Link to={HISTORY_ROOT}>{HISTORY_TITLE}</Link><span className="hgab-crumb-sep" aria-hidden="true">·</span><span className="hgab-crumb-here">Map</span></>}
-        title={<>{count(gaaLines)} multi-purpose building lines in the {FIRST} to {LAST_GAA} enacted budgets, and {count(house.lines)} in the 2027 House bill{senateStat ? <>; the Senate committee report keeps {count(senateStat.lines)}</> : null}</>}
+        title={bicamStat
+          ? <>{count(gaaLines)} multi-purpose building lines in the {FIRST} to {LAST_GAA} enacted budgets, and {count(bicamStat.lines)} in the 2027 bicam report; the House bill had {count(house.lines)}{senateStat ? <>, the Senate committee report {count(senateStat.lines)}</> : null}</>
+          : <>{count(gaaLines)} multi-purpose building lines in the {FIRST} to {LAST_GAA} enacted budgets, and {count(house.lines)} in the 2027 House bill{senateStat ? <>; the Senate committee report keeps {count(senateStat.lines)}</> : null}</>}
         dek={<>Every line from {FIRST} to 2027 on one map. A blue dot is GPS published in the title; a ring is the barangay, town or province the title names.</>}
         note={
           <>
@@ -421,8 +478,12 @@ function Loaded({ data, summary, districts, contracts }: {
                 'A contract ID opens DPWH’s own record of it on DPWH’s transparency portal.',
               ] : []),
               'A line placed by its DPWH office shows the office’s area, not the building. Lines with no place in the title and no office area are listed, not mapped.',
-              'The 2027 NEP, House bill and Senate committee report are stages of one budget: pick one, never add them together.',
-              ...(senateStat ? ['The Senate committee report is the Senate Committee on Finance’s amendments to the House bill; the Senate still votes on it. It keeps House bill lines or cuts them to ₱0, and adds none.'] : []),
+              `The 2027 ${bicamStat ? 'NEP, House bill, Senate committee report and bicam report' : senateStat ? 'NEP, House bill and Senate committee report' : 'NEP and House bill'} are stages of one budget: pick one, never add them together.`,
+              ...(senateStat ? ['The Senate committee report is the Senate Committee on Finance’s amendments to the House bill. It keeps House bill lines or cuts them to ₱0, and adds none. The lines the Senate added later, on second reading, are on the bicam view only, when the bicam kept them.'] : []),
+              ...(bicamStat ? [
+                `The bicam report is the bicameral conference committee report on House Bill 10858, the text both chambers ratified on 23 December 2026; the President signs it into law and may veto items. It funds ${count(bicamStat.lines)} lines; ${count(bicamStat.listed_at_zero)} House bill lines are not in it.`,
+                `${count(data.lines.filter((l) => l.cls === 'bicam_only').length)} bicam lines are not in the House bill: lines the Senate added and lines new in the report. They are placed the same way as the others, by GPS or the place their title names, else their DPWH office.`,
+              ] : []),
               'District shading counts lines with a legislative district only. A district is where a title places a building; the documents do not say who asked for it.',
               'From 2020, the multi-purpose building lines alone equal the multi-purpose page’s chart. Buildings named “multi-purpose” on other lines make the totals here larger.',
             ]}
@@ -467,6 +528,9 @@ function YearBars({ summary, view, setView }: { summary: MpbSummary; view: View;
           <button type="button" aria-pressed={view.stage === 'nep'} onClick={() => setView({ stage: 'nep' })}>NEP</button>
           {summary.budgets.some((b) => b.key === 'senate-2027') && (
             <button type="button" aria-pressed={view.stage === 'senate'} onClick={() => setView({ stage: 'senate' })} title="The Senate committee report">Senate</button>
+          )}
+          {summary.budgets.some((b) => b.key === 'bicam-2027') && (
+            <button type="button" aria-pressed={view.stage === 'bicam'} onClick={() => setView({ stage: 'bicam' })} title="The bicameral conference committee report, ratified by both chambers">Bicam</button>
           )}
         </div>
       </div>
@@ -535,12 +599,16 @@ function MapKey({ breaks, lines, marks }: { breaks: number[]; lines: number; mar
 // What was clicked
 // ---------------------------------------------------------------------------
 
+/** The district's page in the 2027 stage on screen: the bicam's, the Senate's, else the House bill's (the NEP has none). */
+const districtPagePath = (id: string, stage: Stage2027) => (stage === 'bicam' ? bicamDistrictPath(id)
+  : stage === 'senate' ? `${SENATE_DISTRICTS_ROOT}/${encodeURIComponent(id)}` : `/hgab/2027/districts/${encodeURIComponent(id)}`);
+
 function PickPanel({ data, pick, sel, mapLines, removedLines, onClose, onList, onShow }: {
   data: MpbData;
   pick: MapPick;
   sel: MpbSelection;
   mapLines: MpbLine[];
-  /** The Senate view's removed House bill lines (empty on other views). */
+  /** The Senate view's removed House bill lines, or the bicam view's House bill lines not in it (empty on other views). */
   removedLines: MpbLine[];
   onClose: () => void;
   onList: (f: Partial<MpbFilters>) => void;
@@ -569,7 +637,7 @@ function PickPanel({ data, pick, sel, mapLines, removedLines, onClose, onList, o
         <h3>{d?.label ?? pick.id}</h3>
         <p className="hgab-mpbm-panel-note">
           Lines whose title places them here, or whose DPWH office serves only this district. The documents do not say who asked for them.{' '}
-          <Link to={`/hgab/2027/districts/${encodeURIComponent(pick.id)}`}>District page →</Link>
+          <Link to={districtPagePath(pick.id, sel.stage)}>District page →</Link>
         </p>
       </>
     );
@@ -622,10 +690,10 @@ function PickPanel({ data, pick, sel, mapLines, removedLines, onClose, onList, o
         ))}
         {removed.length > 0 && (
           <section className="hgab-mpbm-removed">
-            <h4>Removed by the Senate <span>{count(removed.length)}</span></h4>
+            <h4>{sel.stage === 'bicam' ? 'Not in the bicam' : 'Removed by the Senate'} <span>{count(removed.length)}</span></h4>
             <p className="hgab-mpbm-more">
-              2027 House bill {removed.length === 1 ? 'line' : 'lines'} here that the Senate committee report cuts to ₱0
-              ({billions(removed.reduce((a, l) => a + (l.house ?? 0), 0))} in the House bill). {removed.length === 1 ? 'It is' : 'They are'} not on the Senate map.
+              2027 House bill {removed.length === 1 ? 'line' : 'lines'} here that {sel.stage === 'bicam' ? 'the bicam report doesn’t fund' : 'the Senate committee report cuts to ₱0'}
+              ({billions(removed.reduce((a, l) => a + (l.house ?? 0), 0))} in the House bill). {removed.length === 1 ? 'It is' : 'They are'} not on the {sel.stage === 'bicam' ? 'bicam' : 'Senate'} map.
             </p>
             <ul>
               {removed.slice(0, 40).map((l) => <PanelLine key={l.i} data={data} l={l} stage="house" onShow={onShow} />)}
@@ -648,6 +716,7 @@ function PanelLine({ data, l, stage, onShow }: { data: MpbData; l: MpbLine; stag
         {l.office && <> · {officeShort(l.office)}</>}
         {l.cls && l.cls !== 'paired' && <> · {CLASS_LABELS[l.cls]}</>}
         <SenateTag l={l} stage={stage} />
+        <BicamTag l={l} stage={stage} />
         {l.pts && <> · <button type="button" className="hgab-mpbm-linkbtn" onClick={() => onShow(l)}>{l.pts[0][1].toFixed(5)}, {l.pts[0][0].toFixed(5)}</button></>}
       </p>
       {flags.length > 0 && <p className="hgab-mpbm-flag">{flags.map((f) => FLAG_TEXT[f]).join(' ')}</p>}
@@ -787,7 +856,7 @@ function GroupRow({ data, g, stage, onShow, onList }: {
                 const c = contracts?.get(l.id);
                 return (
                   <tr key={l.i}>
-                    <td className="hgab-mpbm-yr">{yearLabel(l.fy, stage)}<SenateTag l={l} stage={stage} /></td>
+                    <td className="hgab-mpbm-yr">{yearLabel(l.fy, stage)}<SenateTag l={l} stage={stage} /><BicamTag l={l} stage={stage} /></td>
                     <td><LineTitle l={l} /></td>
                     <td>{officeShort(l.office) ?? '—'}</td>
                     <td title={c ? METHOD_LABELS[c.method] : undefined}>{c ? <DpwhContractLink id={c.contractId} /> : '—'}</td>
@@ -919,6 +988,7 @@ function ListRow({ data, l, stage, onShow }: { data: MpbData; l: MpbLine; stage:
       <td className="hgab-mpbm-yr">
         {yearLabel(l.fy, stage)}{l.cls === 'house_only' && stage !== 'nep' && <span className="hgab-mpbm-tag">House bill only</span>}
         <SenateTag l={l} stage={stage} />
+        <BicamTag l={l} stage={stage} />
       </td>
       <td>
         <span className="hgab-mpbm-title"><LineTitle l={l} /></span>
@@ -971,7 +1041,7 @@ function PlacementTable({ summary }: { summary: MpbSummary }) {
         <tbody>
           {summary.budgets.map((b) => (
             <tr key={b.key}>
-              <th scope="row">{b.fy < 2027 ? `${b.fy} enacted` : b.stage === 'senate' ? '2027 Senate committee report' : b.stage === 'house' ? '2027 House bill' : '2027 NEP'}</th>
+              <th scope="row">{b.fy < 2027 ? `${b.fy} enacted` : b.stage === 'senate' ? '2027 Senate committee report' : b.stage === 'bicam' ? '2027 bicam report' : b.stage === 'house' ? '2027 House bill' : '2027 NEP'}</th>
               <td className="is-num">{count(b.lines)}</td>
               {CENSUS_COLS.map((c) => {
                 const n = c.levels.reduce((a, k) => a + b.levels[k], 0);
@@ -1014,7 +1084,7 @@ function MethodDetails({ summary, data }: { summary: MpbSummary; data: MpbData }
       <p>
         <strong>Repairs.</strong> The enacted-budget text has garbled characters (“Las Pi±as”); exact character repairs fixed{' '}
         {count(Object.values(summary.text_repairs).reduce((a, n) => a + n, 0))} of them, never a place name. Titles from before 2023 that
-        say “Maguindanao” are read as the province that holds the named town today ({count(summary.budgets.filter((b) => b.stage !== 'senate').reduce((a, b) => a + b.flags.maguindanao_successor, 0))} lines).
+        say “Maguindanao” are read as the province that holds the named town today ({count(summary.budgets.filter((b) => b.stage !== 'senate' && b.stage !== 'bicam').reduce((a, b) => a + b.flags.maguindanao_successor, 0))} lines).
       </p>
       <p>
         Source: <a href={`${summary.source.repo}/tree/${summary.source.commit}`} target="_blank" rel="noopener noreferrer">{summary.source.repo.replace('https://github.com/', '')} at {short}</a>.

@@ -76,6 +76,109 @@ export interface MpbSenateFile {
 export const mpbSenateCsvPath = (f: Pick<MpbSenateFile, 'outputs'>) => `${MPB_SENATE_CSV_PATH}?v=${f.outputs['senate.csv'].sha256.slice(0, 12)}`;
 
 /**
+ * The bicameral conference committee report for the 2027 lines (Jason, 2026-12-27: "We need our infrastructure pages to
+ * now include the bicam values as well"): a sidecar to lines.json (and to flood control's), by `npm run build:infra-bicam`
+ * (scripts/infra-bicam/build.py) from the bicam's DPWH list (data/bicam/2027/programs/dpwh/projects.parquet). One row per
+ * 2027 line of the map (the House bill's and the NEP's): its bicam amount, status and the report's page. Then the report's
+ * lines the map has none for (`extra`, in lines.json's format; the Senate's additions and the report's own), placed by
+ * the map's rule; `applyMpbBicam` adds them.
+ */
+export const MPB_BICAM_PATH = `${BASE}/bicam.json`;
+export const MPB_BICAM_CSV_PATH = `${BASE}/bicam.csv`;
+export const MPB_BICAM_CSV_NAME = 'bettergov-multi-purpose-buildings-2027-bicam.csv';
+/** The bicam's statuses (src/lib/bicam.ts MOVE_LABEL, plus `same` and `nep_only`). */
+export const MPB_BICAM_STATUSES = ['same', 'put_back', 'stays_removed', 'removed', 'new_amount', 'house_amount', 'senate_amount', 'nep_only',
+  'put_back_nep', 'kept_insertion', 'insertion_new_amount', 'added'] as const;
+export type MpbBicamStatus = (typeof MPB_BICAM_STATUSES)[number];
+/**
+ * Where a line the map has none for first appears: the Senate's version, the bicam report, the NEP (read into scope by
+ * the report's title), or the House bill under another program (flood control: a sea wall it lists under bridges).
+ */
+export const MPB_BICAM_ORIGINS = ['senate', 'report', 'nep', 'house'] as const;
+export type MpbBicamOrigin = (typeof MPB_BICAM_ORIGINS)[number];
+export const BICAM_ORIGIN_LABEL: Record<MpbBicamOrigin, string> = {
+  senate: 'Added by the Senate', report: 'New in the bicam report', nep: 'NEP line restored', house: 'House bill line under another program',
+};
+export interface MpbBicamTally { lines: number; php: number }
+export interface MpbBicamFile {
+  schema: 1;
+  built_at: string;
+  topic: 'mpb' | 'flood';
+  report: string;
+  source: { file: string; sha256: string; lines_built_at: string };
+  statuses: typeof MPB_BICAM_STATUSES;
+  origins: typeof MPB_BICAM_ORIGINS;
+  /** The report's PDF volumes the pages are in (bicam/2027/pdf/<doc>.pdf). */
+  docs: string[];
+  /** [line id, bicam amount (0: not in the report), status index, the report's page or null, its volume or null]. */
+  rows: Array<[string, number, number, number | null, number | null]>;
+  /** The report's lines the map has none for, in lines.json's format (no NEP or House bill amount). */
+  extra: MpbLinesFile;
+  /** Beside `extra.rows`, row for row: [bicam amount, status index, origin index, page or null, volume or null]. */
+  extra_rows: Array<[number, number, number, number | null, number | null]>;
+  totals: {
+    bicam: MpbBicamTally;
+    house: MpbBicamTally;
+    /** House bill lines the report funds, at its amounts; those it doesn't (at their House bill amounts). */
+    kept_house: MpbBicamTally;
+    dropped_house: MpbBicamTally;
+    /** House insertions (no matching NEP line) it drops, at their House bill amounts; those it keeps, at its amounts. */
+    dropped_inserted: MpbBicamTally;
+    kept_inserted: MpbBicamTally;
+    /** The map's lines it funds, and the lines the map has none for. */
+    map_bicam: MpbBicamTally;
+    extra: MpbBicamTally;
+    by_status: Record<MpbBicamStatus, MpbBicamTally>;
+    by_origin: Record<MpbBicamOrigin, MpbBicamTally>;
+    extra_levels: Partial<Record<MpbLevel, number>>;
+    /** Flood control: the report's printed Flood Management Program, and the foreign-assisted flood projects it prints apart. */
+    program_php?: number;
+    foreign_assisted?: MpbBicamTally;
+  };
+  checks: Array<{ key: string; ok: boolean; detail: string }>;
+  outputs: Record<'bicam.csv', { sha256: string; bytes: number }>;
+}
+export const bicamCsvPath = (path: string, f: Pick<MpbBicamFile, 'outputs'>) => `${path}?v=${f.outputs['bicam.csv'].sha256.slice(0, 12)}`;
+
+/**
+ * Put the bicam's amount, status and page on each 2027 line of the map (null when the report has none), then add the
+ * report's lines the map has none for (`cls` 'bicam_only': no NEP, House bill or Senate amount here), their places
+ * joined to the map's by key and their districts by id. Run once per decoded data.
+ */
+export function applyMpbBicam(data: MpbData, f: MpbBicamFile): void {
+  const byId = new Map(f.rows.map((r) => [r[0], r]));
+  const pageOf = (page: number | null, doc: number | null) => (page != null && doc != null ? { doc: f.docs[doc], page } : null);
+  for (const l of data.lines) {
+    if (l.fy !== 2027) continue;
+    const r = byId.get(l.id);
+    if (!r) continue;
+    l.bicam = r[1] > 0 ? r[1] : null;
+    l.bicamStatus = f.statuses[r[2]];
+    l.bicamPage = pageOf(r[3], r[4]);
+  }
+  const extra = decodeMpbLines(f.extra);
+  const placeIx = new Map(data.places.map((p) => [p.key, p.i]));
+  const placeOf = extra.places.map((p) => {
+    const have = placeIx.get(p.key);
+    if (have != null) return have;
+    const i = data.places.length;
+    data.places.push({ ...p, i, districts: p.districts.map((d) => data.districtIndex.get(extra.districts[d].id) ?? -1).filter((d) => d >= 0) });
+    placeIx.set(p.key, i);
+    return i;
+  });
+  extra.lines.forEach((l, k) => {
+    const [php, st, origin, page, doc] = f.extra_rows[k];
+    const district = l.district >= 0 ? data.districtIndex.get(extra.districts[l.district].id) ?? -1 : -1;
+    const place = l.place >= 0 ? placeOf[l.place] : -1;
+    data.lines.push({
+      ...l, i: data.lines.length, place, district, cls: 'bicam_only', bicam: php > 0 ? php : null, bicamStatus: f.statuses[st],
+      bicamOrigin: f.origins[origin], bicamPage: pageOf(page, doc),
+      tkey: `${titleKey(l.title)}|${place >= 0 ? `p${place}` : `o${l.office ?? ''}`}`,
+    });
+  });
+}
+
+/**
  * The Senate committee report as one more budget for the map's year bars and placement table, counted from the lines
  * once `applyMpbSenate` has run: the House bill lines it keeps, at its amounts, placed as they are; the ones it cuts are
  * the "listed at ₱0" (the report prints them at ₱0). Offices split across codes are the House bill's (`house`).
@@ -94,6 +197,30 @@ export function senateBudgetStat(data: MpbData, house: MpbBudgetStat, f: Pick<Mp
     key: 'senate-2027', fy: 2027, stage: 'senate', lines: kept.length, php: sum(kept),
     pap_lines: pap.length, pap_php: sum(pap), title_only_lines: title.length, title_only_php: sum(title), history_php: null,
     source: 'The Senate committee report on House Bill 10858 (Annex A-4)', pap_rule: true, listed_at_zero: f.totals.cut.lines,
+    multi_office_lines: house.multi_office_lines, levels,
+    with_district: kept.filter((l) => l.district >= 0).length,
+    districts: new Set(kept.filter((l) => l.district >= 0).map((l) => l.district)).size, flags,
+  };
+}
+
+/**
+ * The bicam report as one more budget for the map's year bars and placement table, once `applyMpbBicam` has run: the
+ * lines it funds, at its amounts, where they are placed; the House bill lines it doesn't fund are "listed at ₱0".
+ */
+export function bicamBudgetStat(data: MpbData, house: MpbBudgetStat, f: Pick<MpbBicamFile, 'totals'>): MpbBudgetStat {
+  const kept = data.lines.filter((l) => l.fy === 2027 && l.bicam != null);
+  const sum = (xs: MpbLine[]) => xs.reduce((a, l) => a + (l.bicam ?? 0), 0);
+  const pap = kept.filter((l) => l.rule !== 'title'), title = kept.filter((l) => l.rule === 'title');
+  const levels = Object.fromEntries(Object.keys(house.levels).map((k) => [k, 0])) as Record<MpbLevel, number>;
+  const flags = Object.fromEntries(Object.keys(data.flagBits).map((k) => [k, 0])) as Record<MpbFlag, number>;
+  for (const l of kept) {
+    levels[l.level]++;
+    for (const [k, bit] of Object.entries(data.flagBits) as Array<[MpbFlag, number]>) if (l.flags & bit) flags[k]++;
+  }
+  return {
+    key: 'bicam-2027', fy: 2027, stage: 'bicam', lines: kept.length, php: sum(kept),
+    pap_lines: pap.length, pap_php: sum(pap), title_only_lines: title.length, title_only_php: sum(title), history_php: null,
+    source: 'The bicameral conference committee report on House Bill 10858', pap_rule: true, listed_at_zero: f.totals.dropped_house.lines,
     multi_office_lines: house.multi_office_lines, levels,
     with_district: kept.filter((l) => l.district >= 0).length,
     districts: new Set(kept.filter((l) => l.district >= 0).map((l) => l.district)).size, flags,
@@ -152,12 +279,13 @@ export const PAP_RULE_FROM = 2018;
  * FY2027 is shown at one stage at a time; the NEP, the House bill and the Senate committee report are compared, never
  * added. The Senate needs the sidecar applied (`applyMpbSenate`); without it the stage holds no line.
  */
-export type Stage2027 = 'house' | 'nep' | 'senate';
+export type Stage2027 = 'house' | 'nep' | 'senate' | 'bicam';
 
 export type MpbLevel = 'gps' | 'barangay' | 'municipality' | 'city' | 'province' | 'deo' | 'region' | 'none';
 export type MpbBasis = 'title' | 'gps' | 'deo' | null;
 export type MpbRule = 'pap' | 'title' | 'pap+title';
-export type MpbClass = 'house_only' | 'nep_only' | 'paired' | null;
+/** `bicam_only`: a line only the bicam report has here (added by the Senate, or new in the report); applyMpbBicam adds them. */
+export type MpbClass = 'house_only' | 'nep_only' | 'paired' | 'bicam_only' | null;
 
 // ---------------------------------------------------------------------------
 // Files
@@ -192,7 +320,7 @@ export type MpbFlag =
 export interface MpbBudgetStat {
   key: string;
   fy: number;
-  stage: 'gaa' | 'nep' | 'house' | 'senate';
+  stage: 'gaa' | 'nep' | 'house' | 'senate' | 'bicam';
   lines: number;
   php: number;
   pap_lines: number;
@@ -292,6 +420,14 @@ export interface MpbLine {
   senate?: number | null;
   senateStatus?: MpbSenateStatus;
   senatePage?: number | null;
+  /**
+   * FY2027 lines, once `applyMpbBicam` has run: the bicam report's amount (null when the report has none), its status,
+   * the report's page, and (lines only the report has) where the line first appears.
+   */
+  bicam?: number | null;
+  bicamStatus?: MpbBicamStatus;
+  bicamPage?: { doc: string; page: number } | null;
+  bicamOrigin?: MpbBicamOrigin;
   /** Lower-case title, place and office, for the search box. */
   search: string;
   /** The same-title key (titleKey) with the place, or the office when the title names none. */
@@ -374,7 +510,7 @@ export interface MpbSelection {
 /** The line's amount in its year: the enacted amount, or the chosen FY2027 stage's (null when not in it). */
 export function lineAmount(l: MpbLine, stage: Stage2027): number | null {
   if (l.fy < 2027) return l.gaa;
-  return stage === 'house' ? l.house : stage === 'senate' ? l.senate ?? null : l.nep;
+  return stage === 'house' ? l.house : stage === 'senate' ? l.senate ?? null : stage === 'bicam' ? l.bicam ?? null : l.nep;
 }
 
 export const inSelection = (l: MpbLine, s: MpbSelection) => s.years.has(l.fy) && lineAmount(l, s.stage) != null;
@@ -627,6 +763,7 @@ export const CLASS_LABELS: Record<Exclude<MpbClass, null>, string> = {
   house_only: 'In the House bill only',
   nep_only: 'In the NEP only',
   paired: 'In the NEP and the House bill',
+  bicam_only: 'Not in the House bill: added by the Senate or in the bicam report',
 };
 
 /** The record page of a FY2027 line (its NEP and House bill pages, with the PDFs). */
@@ -641,14 +778,22 @@ export interface LineSource { href: string; external: boolean; label: string }
 /**
  * Where a line is printed, so a reader can check that it exists (Jason, 2026-11-06: "link them as well to prove that
  * they exist"). Each budget's line links to its source as the site holds it:
- *   - 2027: its record page (the NEP and House bill pages it is printed on);
+ *   - 2027: its row in the bicam report's DPWH list, with its NEP, House bill, Senate and bicam amounts and pages (Jason,
+ *     2026-12-28: "The DPWH projects need to point to the bicam dpwh"). Every NEP and House bill DPWH project is a row of
+ *     that list, so a line the bicam left out opens there too, marked as left out;
  *   - FY2020–FY2026: the project in the GAA browser (DBM's GAA extract; every map line is under the Office of the
  *     Secretary, agency 001, and verify:hgab checks each code is there);
  *   - FY2015–FY2018: its record in the GAA records, found by its code (DBM's spreadsheet, the file named);
  *   - FY2019: its page of DBM's technical GAA (the build checks the code is printed on it).
  */
-export function lineSource(l: Pick<MpbLine, 'fy' | 'id' | 'code' | 'gaaPage'>): LineSource | null {
-  if (l.fy === 2027) return { href: `/hgab/2027/dpwh/p/${encodeURIComponent(l.id)}`, external: false, label: 'Its record: the NEP and House bill pages' };
+export function lineSource(l: Pick<MpbLine, 'fy' | 'id' | 'code' | 'gaaPage'> & Partial<Pick<MpbLine, 'cls'>>): LineSource | null {
+  // Its row in the bicam's DPWH browser (src/lib/bicam-programs.ts bicamItemPath; no import: that module loads the bicam's).
+  if (l.fy === 2027 || l.cls === 'bicam_only') {
+    return {
+      href: `/bicam/2027/d/department-of-public-works-and-highways?item=${encodeURIComponent(`dpwh:${l.id}`)}`, external: false,
+      label: 'Its row in the bicam report’s DPWH list: its NEP, House bill, Senate and bicam amounts and pages',
+    };
+  }
   if (!l.code) return null;
   // The id as the browser keys it (a few codes carry the extract's trailing spaces, so it is encoded).
   if (l.fy >= 2020) return { href: `/gaa/${l.fy}/18/18-001/${encodeURIComponent(`18-001-${l.code}`)}`, external: false, label: `The project in the FY${l.fy} GAA browser` };
@@ -672,7 +817,8 @@ const cell = (v: unknown): string => {
 };
 
 export const MPB_CSV_COLUMNS = [
-  'fiscal_year', 'line_id', 'title', 'gaa_php', 'nep_php', 'house_bill_php', 'senate_php', 'senate_status', 'fy2027_comparison', 'uacs_code', 'pap',
+  'fiscal_year', 'line_id', 'title', 'gaa_php', 'nep_php', 'house_bill_php', 'senate_php', 'senate_status', 'bicam_php', 'bicam_status',
+  'fy2027_comparison', 'uacs_code', 'pap',
   'scope_rule', 'dpwh_office', 'region', 'placed_by', 'place', 'longitude', 'latitude', 'gps_points',
   'legislative_district', 'legislative_district_id', 'district_from', 'flags',
   'same_title_lines', 'same_barangay_lines', 'same_title_key',
@@ -698,8 +844,8 @@ export function linesCsv(
     const d = l.district >= 0 ? data.districts[l.district] : null;
     const at = l.pts?.[0] ?? (p && l.level !== 'none' ? [p.lng, p.lat] : null);
     return [
-      l.fy, l.id, l.title, l.gaa, l.nep, l.house, l.senate ?? null, l.senateStatus ?? null,
-      l.cls === 'house_only' ? 'house_bill_only' : l.cls === 'nep_only' ? 'nep_only' : l.cls === 'paired' ? 'in_both' : null,
+      l.fy, l.id, l.title, l.gaa, l.nep, l.house, l.senate ?? null, l.senateStatus ?? null, l.bicam ?? null, l.bicamStatus ?? null,
+      l.cls === 'house_only' ? 'house_bill_only' : l.cls === 'nep_only' ? 'nep_only' : l.cls === 'paired' ? 'in_both' : l.cls === 'bicam_only' ? 'bicam_only' : null,
       l.code, l.pap, l.rule, l.office, l.region, LEVEL_LABELS[l.level], p?.label ?? null, at?.[0] ?? null, at?.[1] ?? null,
       l.pts ? l.pts.map(([a, b]) => `${a},${b}`).join(';') : null,
       d?.label ?? null, d?.id ?? null, l.basis, lineFlags(l, data.flagBits).join(';') || null,

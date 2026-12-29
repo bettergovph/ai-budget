@@ -9,7 +9,7 @@
  * Pure: no runtime imports beyond types and the shared source-link helper.
  */
 import type { RegionKey } from './hgab';
-import { lineSource, type LineSource } from './hgab-mpb-years';
+import { lineSource, type LineSource, type MpbBicamOrigin, type MpbBicamStatus } from './hgab-mpb-years';
 
 export const ROADS_ROOT = '/gaa/roads';
 export const ROADS_TITLE = 'Roads and bridges';
@@ -20,6 +20,14 @@ export const roadsLinesPath = (key: string) => `${BASE}/lines-${key}.json`;
 export const roadsGeomPath = (key: string) => `${BASE}/geom-${key}.json`;
 export const ROADS_CSV_PATH = `${BASE}/lines.csv`;
 export const ROADS_CSV_NAME = 'bettergov-dpwh-roads-and-bridges-2015-2027.csv';
+/**
+ * The bicameral conference committee report's road and bridge lines (npm run build:infra-bicam, scripts/infra-bicam/build.py;
+ * Jason, 2026-12-28): one more 2027 budget file, lines-bicam-2027.json, and its figures here (RoadsBicamFile).
+ */
+export const ROADS_BICAM_PATH = `${BASE}/bicam.json`;
+export const ROADS_BICAM_CSV_PATH = `${BASE}/bicam.csv`;
+export const ROADS_BICAM_CSV_NAME = 'bettergov-dpwh-roads-and-bridges-2027-bicam.csv';
+export const roadsBicamCsvPath = (b: Pick<RoadsBicamFile, 'outputs'>) => `${ROADS_BICAM_CSV_PATH}?v=${b.outputs['bicam.csv'].sha256.slice(0, 12)}`;
 /** The full CSV's path, versioned by its checksum: the data host caches CSV for hours. */
 export const roadsCsvPath = (s: Pick<RoadsSummary, 'outputs'>) => `${ROADS_CSV_PATH}?v=${s.outputs['lines.csv'].sha256.slice(0, 12)}`;
 
@@ -73,7 +81,7 @@ export const FLAG_TEXT: Partial<Record<RoadFlag, string>> = {
 export interface RoadsBudget {
   key: string;
   fy: number;
-  stage: 'gaa' | 'nep' | 'house';
+  stage: 'gaa' | 'nep' | 'house' | 'bicam';
   note?: 'former_codes';
   lines: number;
   php: number;
@@ -95,6 +103,31 @@ export interface RoadsSummary {
   outputs: Record<string, { sha256: string; bytes: number }>;
 }
 
+export interface RoadsBicamTally { lines: number; php: number }
+/** gaa/roads/bicam.json: the bicam budget's figures (summary.json's shape), what it did to the House bill's lines, checks. */
+export interface RoadsBicamFile {
+  schema: 1;
+  built_at: string;
+  report: string;
+  source: { file: string; sha256: string; lines_built_at: string };
+  budget: RoadsBudget;
+  statuses: MpbBicamStatus[];
+  origins: MpbBicamOrigin[];
+  totals: {
+    /** House bill lines the bicam funds, NEP-only lines it restores, House bill lines it leaves out (their House amount). */
+    kept_house: RoadsBicamTally; kept_nep_only: RoadsBicamTally; dropped_house: RoadsBicamTally;
+    /** The report's road lines neither the House bill nor the NEP has (added by the Senate, or new in the report). */
+    extra: RoadsBicamTally;
+    by_status: Record<MpbBicamStatus, RoadsBicamTally>;
+    by_origin: Record<MpbBicamOrigin, RoadsBicamTally>;
+    dropped_parts: Partial<Record<RoadPart, RoadsBicamTally>>;
+    extra_levels: Partial<Record<RoadLevel, number>>;
+  };
+  draw: { key: string; drawn: number };
+  checks: Array<{ key: string; ok: boolean; detail: string }>;
+  outputs: Record<string, { sha256: string; bytes: number }>;
+}
+
 export interface RoadsDrawSummary {
   built_at: string;
   osm: { extract: string; downloaded: string; license: string; attribution: string };
@@ -104,7 +137,11 @@ export interface RoadsDrawSummary {
 export interface RoadsLinesFile {
   schema: 1;
   built_at: string;
-  budget: { key: string; fy: number; stage: 'gaa' | 'nep' | 'house' };
+  budget: { key: string; fy: number; stage: 'gaa' | 'nep' | 'house' | 'bicam' };
+  /** lines-bicam-2027.json: the bicam's statuses, where a new line first appears, and the report's volumes (its cols). */
+  statuses?: MpbBicamStatus[];
+  origins?: MpbBicamOrigin[];
+  docs?: string[];
   levels: RoadLevel[];
   bases: Array<string | null>;
   parts: RoadPart[];
@@ -163,6 +200,10 @@ export interface RoadLine {
   sections: string[] | null;
   cls: 'house_only' | 'nep_only' | 'paired' | null;
   gaaPage: number | null;
+  /** The bicam budget's lines (lines-bicam-2027.json): its House bill amount, what the bicam did, where a new line first appears. */
+  house?: number | null;
+  bicamStatus?: MpbBicamStatus;
+  bicamOrigin?: MpbBicamOrigin;
   /** Where the map draws it: the point, else the place's anchor; null when not placed. */
   at: [number, number] | null;
   search: string;
@@ -207,7 +248,8 @@ export function decodeRoadLines(f: RoadsLinesFile): RoadsData {
       district: d ? { id: d[0], label: d[1] } : null,
       region: region != null && region >= 0 ? f.regions[region] : null,
       flags: (Object.entries(f.flag_bits) as Array<[RoadFlag, number]>).filter(([, bit]) => bits & bit).map(([k]) => k),
-      amount: ((stage === 'gaa' ? at(row, 'gaa_php') : stage === 'nep' ? at(row, 'nep_php') : at(row, 'house_php')) as number | null) ?? 0,
+      amount: ((stage === 'gaa' ? at(row, 'gaa_php') : stage === 'nep' ? at(row, 'nep_php') : stage === 'bicam' ? at(row, 'bicam_php')
+        : at(row, 'house_php')) as number | null) ?? 0,
       pts,
       contract,
       contractor,
@@ -216,6 +258,11 @@ export function decodeRoadLines(f: RoadsLinesFile): RoadsData {
       sections: at(row, 'sections') as string[] | null,
       cls: cls == null ? null : (f.classes[cls] as RoadLine['cls']),
       gaaPage: at(row, 'gaa_page') as number | null,
+      ...(stage === 'bicam' ? {
+        house: at(row, 'house_php') as number | null,
+        bicamStatus: f.statuses?.[at(row, 'bicam_status') as number],
+        bicamOrigin: at(row, 'bicam_origin') == null ? undefined : f.origins?.[at(row, 'bicam_origin') as number],
+      } : {}),
       at: pts?.[0] ?? (p ? [p.lng, p.lat] : null),
       search: [title, p?.label, officeName, contract, contractor, d?.[1]].filter(Boolean).join(' ').toLowerCase(),
     };
@@ -260,13 +307,13 @@ export function decodeRoadGeom(f: RoadsGeomFile): Map<string, RoadGeom> {
 /** Where the budget prints the line: as the multi-purpose map links its lines (lineSource). */
 export const roadSource = (l: RoadLine): LineSource | null => lineSource(l);
 
-/** Every year the page offers; 2027 is the NEP or the House bill, never both. */
+/** Every year the page offers; 2027 is one of its stages (the NEP, the House bill or the bicam report), never two added. */
 export const ROADS_YEARS = Array.from({ length: 13 }, (_, k) => 2015 + k);
-export type Stage2027 = 'house' | 'nep';
+export type Stage2027 = 'house' | 'nep' | 'bicam';
 export const roadsBudgetKey = (fy: number, stage: Stage2027) => (fy < 2027 ? `gaa-${fy}` : `${stage}-2027`);
 
 export const budgetLabel = (b: { fy: number; stage: string }) =>
-  b.stage === 'gaa' ? `${b.fy} GAA` : b.stage === 'nep' ? '2027 NEP' : '2027 House bill';
+  b.stage === 'gaa' ? `${b.fy} GAA` : b.stage === 'nep' ? '2027 NEP' : b.stage === 'bicam' ? '2027 bicam report' : '2027 House bill';
 
 /** "820 m", "1.4 km", "12 km". */
 export function lengthText(m: number | null | undefined): string {
@@ -352,6 +399,22 @@ export interface RoadsBoardsFile {
      */
     rows: Array<{ name: string; key: string | null; php: ByYear; lines: ByYear; jv_php: ByYear; jv_lines: ByYear }>;
   };
+  /**
+   * The 2027 bicam report's road and bridge lines (lines-bicam-2027.json), ranked on their own: ratified by both
+   * chambers but not yet signed, so never added to the enacted budgets' figures. Its tallies are one-year ByYear arrays
+   * ([2027]), the shape the by-type and by-region boards read. Null before npm run build:infra-bicam has run.
+   */
+  bicam?: {
+    key: string;
+    label: string;
+    totals: { php: ByYear; lines: ByYear };
+    types: RoadsBoardsFile['types'];
+    regions: RoadsBoardsFile['regions'];
+    /** The House bill's road lines (its figures on the roads page), those the bicam leaves out, and its new lines. */
+    house: RoadsBicamTally;
+    dropped_house: RoadsBicamTally;
+    extra: RoadsBicamTally & { senate: number; report: number };
+  } | null;
   /** Projects funded in two budgets or more (the same title in the same region): how many, by budgets. */
   repeats: { groups: number; lines: number; php: number; by_budgets: Array<{ budgets: number; groups: number; lines: number; php: number }> };
   checks: Array<{ key: string; ok: boolean; detail: string }>;

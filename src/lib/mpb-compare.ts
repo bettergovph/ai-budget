@@ -1,10 +1,14 @@
 /**
  * Budgets side by side: the figures, and every line as a dot on maps drawn the same way. One page per topic
  * (`CompareTopic`):
- *   - multi-purpose buildings (`/gaa/multi-purpose/nep-vs-house-bill`): the 2027 NEP, the House bill and the Senate
- *     committee report, three maps (Jason, 2026-11-23: "We need to add the Senate CR on the MPB pages");
+ *   - multi-purpose buildings (`/gaa/multi-purpose/nep-vs-house-bill`): the 2027 NEP, the House bill, the Senate
+ *     committee report and the bicam report, four maps (Jason, 2026-11-23: "We need to add the Senate CR on the MPB
+ *     pages"; 2026-12-27: "We need our infrastructure pages to now include the bicam values as well");
  *   - flood control (`/gaa/flood-control`, "Flood control projects are back"): the 2025 and 2026 budgets and 2027,
- *     three maps; the 2027 map holds the NEP and the House bill together, told apart by colour.
+ *     four maps; the third holds the 2027 NEP and House bill together, told apart by colour, the fourth the bicam report.
+ *
+ * The bicam (since 2026-12-27) comes from a sidecar to each topic's lines (bicam.json, `npm run build:infra-bicam`):
+ * every 2027 line's bicam amount, and the report's lines the map has none for, placed the same way (applyMpbBicam).
  *
  * Jason (2026-11-05): "a different page side by side comparison of 2027's NEP vs HGAB for multi-purpose buildings …
  * more points visible in the philippines to demonstrate the density and intensity of the changes … numbers visible
@@ -31,31 +35,35 @@
 import type { CongressSeatsFile } from './hgab-congress-seats';
 import { COMPARE_CARD_DISCLAIMER, PARTY_CARD_DISCLAIMER } from './hgab-disclaimers';
 import { partyName } from './hgab-parties';
-import type { MpbClass, MpbData, MpbLine, MpbSenateFile, MpbSummary } from './hgab-mpb-years';
+import type { MpbBicamFile, MpbClass, MpbData, MpbLine, MpbSenateFile, MpbSummary } from './hgab-mpb-years';
 import type { HgabGeo, RegionKey } from './hgab';
 
 export const MPB_COMPARE_ROOT = '/gaa/multi-purpose/nep-vs-house-bill';
-export const MPB_COMPARE_TITLE = 'Multi-purpose buildings: NEP, House bill and Senate';
+export const MPB_COMPARE_TITLE = 'Multi-purpose buildings: NEP, House bill, Senate and bicam';
 export const FLOOD_COMPARE_ROOT = '/gaa/flood-control';
 export const FLOOD_COMPARE_TITLE = 'Flood control, 2025 to 2027';
 
 export type CompareClass = Exclude<MpbClass, null>;
-export type BudgetKey = 'gaa-2025' | 'gaa-2026' | 'nep-2027' | 'house-2027' | 'senate-2027';
-export const BUDGET_KEYS: readonly BudgetKey[] = ['gaa-2025', 'gaa-2026', 'nep-2027', 'house-2027', 'senate-2027'];
+export type BudgetKey = 'gaa-2025' | 'gaa-2026' | 'nep-2027' | 'house-2027' | 'senate-2027' | 'bicam-2027';
+export const BUDGET_KEYS: readonly BudgetKey[] = ['gaa-2025', 'gaa-2026', 'nep-2027', 'house-2027', 'senate-2027', 'bicam-2027'];
 export const BUDGET_LABELS: Record<BudgetKey, string> = {
   'gaa-2025': '2025', 'gaa-2026': '2026', 'nep-2027': '2027 NEP', 'house-2027': '2027 House bill', 'senate-2027': '2027 Senate',
+  'bicam-2027': '2027 Bicam',
 };
-/** A budget stage: an enacted budget, the President's, the House's, or the Senate committee report. */
-export type Stage = 'gaa' | 'nep' | 'house' | 'senate';
-/** A line's amount at a stage of its year (the Senate: once applyMpbSenate has run; null when the report cuts it). */
+/** A budget stage: an enacted budget, the President's, the House's, the Senate committee report, or the bicam report. */
+export type Stage = 'gaa' | 'nep' | 'house' | 'senate' | 'bicam';
+/**
+ * A line's amount at a stage of its year (the Senate: once applyMpbSenate has run; null when the report cuts it; the
+ * bicam: once applyMpbBicam has run, null when the report has none).
+ */
 export function stageAmount(l: MpbLine, stage: Stage): number | null {
-  return stage === 'gaa' ? l.gaa : stage === 'nep' ? l.nep : stage === 'house' ? l.house : l.senate ?? null;
+  return stage === 'gaa' ? l.gaa : stage === 'nep' ? l.nep : stage === 'house' ? l.house : stage === 'senate' ? l.senate ?? null : l.bicam ?? null;
 }
 /**
  * A map: one budget's lines (`nep`, `gaa-2025`, `gaa-2026`), or the House bill's with the NEP lines it lacks
  * (`house` on the multi-purpose page, `fy2027` on flood control's: the same dots, named for what the map shows).
  */
-export type PanelKey = 'nep' | 'house' | 'senate' | 'gaa-2025' | 'gaa-2026' | 'fy2027';
+export type PanelKey = 'nep' | 'house' | 'senate' | 'bicam' | 'gaa-2025' | 'gaa-2026' | 'fy2027';
 export type CompareTopicKey = 'mpb' | 'flood';
 
 /** One comparison page: its address, its maps and budgets, its words, and the legend's dot sizes. */
@@ -86,25 +94,33 @@ export interface CompareTopic {
   /** The party-by-year grid's (Jason, 2026-11-06: "map the charts based on their political party for that year"). */
   partyTitle: string;
   partyImageName: string;
+  /** The figure's source line and file name when the bicam isn't loaded (topicFor). */
+  withoutBicam: Pick<CompareTopic, 'source' | 'imageName'>;
 }
 
 export const COMPARE_TOPICS: Record<CompareTopicKey, CompareTopic> = {
   mpb: {
     key: 'mpb', root: MPB_COMPARE_ROOT, title: MPB_COMPARE_TITLE, subject: 'Multi-purpose buildings',
-    lineWords: 'multi-purpose building lines', panels: ['nep', 'house', 'senate'], budgets: ['nep-2027', 'house-2027', 'senate-2027'],
-    source: 'Source: NEP 2027 (DBM), House Bill 10858 (third reading) and the Senate committee report on it; DPWH multi-purpose building lines', scope: '',
+    lineWords: 'multi-purpose building lines', panels: ['nep', 'house', 'senate', 'bicam'],
+    budgets: ['nep-2027', 'house-2027', 'senate-2027', 'bicam-2027'],
+    source: 'Source: NEP 2027 (DBM), House Bill 10858 (third reading), its Senate committee report and the bicam report; DPWH multi-purpose building lines', scope: '',
     url: 'budget.bettergov.ph/gaa/multi-purpose/nep-vs-house-bill',
-    imageName: 'bettergov-multi-purpose-buildings-2027-nep-house-bill-senate.png', sizes: [5e6, 25e6, 100e6],
+    imageName: 'bettergov-multi-purpose-buildings-2027-nep-house-senate-bicam.png', sizes: [5e6, 25e6, 100e6],
     matrixTitle: 'Multi-purpose buildings by region and year',
     matrixImageName: 'bettergov-multi-purpose-buildings-by-region-2015-2027.png',
     partyTitle: 'Multi-purpose buildings by party and year',
     partyImageName: 'bettergov-multi-purpose-buildings-by-party-2015-2027.png',
+    withoutBicam: {
+      source: 'Source: NEP 2027 (DBM), House Bill 10858 (third reading) and the Senate committee report on it; DPWH multi-purpose building lines',
+      imageName: 'bettergov-multi-purpose-buildings-2027-nep-house-bill-senate.png',
+    },
   },
   flood: {
     // Jason, 2026-11-05: "With our title 'Flood control projects are back'".
     key: 'flood', root: FLOOD_COMPARE_ROOT, title: FLOOD_COMPARE_TITLE, subject: 'Flood control projects are back',
-    lineWords: 'flood control lines', panels: ['gaa-2025', 'gaa-2026', 'fy2027'], budgets: ['gaa-2025', 'gaa-2026', 'nep-2027', 'house-2027'],
-    source: 'Source: GAA 2025 and 2026, NEP 2027 (DBM), House Bill 10858, third reading; DPWH flood control lines',
+    lineWords: 'flood control lines', panels: ['gaa-2025', 'gaa-2026', 'fy2027', 'bicam'],
+    budgets: ['gaa-2025', 'gaa-2026', 'nep-2027', 'house-2027', 'bicam-2027'],
+    source: 'Source: GAA 2025 and 2026, NEP 2027 (DBM), House Bill 10858 (third reading), the bicameral conference committee report; DPWH flood control lines',
     scope: 'Flood control here is the DPWH Flood Management Program, with BIP and SIPAG flood mitigation in 2025, as on our budget-by-year chart.',
     url: 'budget.bettergov.ph/gaa/flood-control',
     imageName: 'bettergov-flood-control-2025-2027.png', sizes: [10e6, 50e6, 250e6],
@@ -112,8 +128,20 @@ export const COMPARE_TOPICS: Record<CompareTopicKey, CompareTopic> = {
     matrixImageName: 'bettergov-flood-control-by-region-2015-2027.png',
     partyTitle: 'Flood control by party and year',
     partyImageName: 'bettergov-flood-control-by-party-2015-2027.png',
+    withoutBicam: {
+      source: 'Source: GAA 2025 and 2026, NEP 2027 (DBM), House Bill 10858, third reading; DPWH flood control lines',
+      imageName: 'bettergov-flood-control-2025-2027.png',
+    },
   },
 };
+
+/** A topic without the bicam map and column (the page before the bicam sidecar is published, or if it fails to load). */
+export function topicFor(topic: CompareTopic, hasBicam: boolean): CompareTopic {
+  return hasBicam ? topic : {
+    ...topic, ...topic.withoutBicam,
+    panels: topic.panels.filter((p) => p !== 'bicam'), budgets: topic.budgets.filter((b) => b !== 'bicam-2027'),
+  };
+}
 
 /**
  * What a page draws from: the lines, when they were built, the province outlines, the budgets paid for wholly with
@@ -123,6 +151,8 @@ export interface CompareInput {
   data: MpbData; builtAt: string; geo: HgabGeo; foreignOnly: BudgetKey[]; matrix: RegionYearMatrix; about: AboutData;
   /** The party-by-year matrix: each budget by the party of its district's representative in the Congress that passed it. */
   parties: PartyYearMatrix;
+  /** The bicam sidecar loaded and applied (applyMpbBicam): the page adds its map and columns. */
+  hasBicam: boolean;
 }
 
 /**
@@ -141,6 +171,8 @@ export interface AboutData {
   floodWords: string | null;
   /** Multi-purpose buildings: the Senate committee report's CSV and totals (senate.json). */
   senate?: { csvUrl: string; csvBytes: number; csvName: string; totals: MpbSenateFile['totals'] };
+  /** The bicam report's CSV and totals (bicam.json), when its sidecar is there. */
+  bicam?: { csvUrl: string; csvBytes: number; csvName: string; totals: MpbBicamFile['totals'] };
 }
 
 /**
@@ -157,9 +189,10 @@ export interface ScopeRow {
   chart_php: number | null;
   /**
    * chart: the total is the chart's; chart_budget_lines: the budget-line part is (multi-purpose buildings);
-   * senate_report: every amount is the report's, and its DPWH totals reconcile with what it prints.
+   * senate_report: every amount is the report's, and its DPWH totals reconcile with what it prints; bicam_report: every
+   * amount is the bicam report's, and the lines add up to its DPWH list (flood control: its printed Flood Management Program).
    */
-  check: 'chart' | 'chart_budget_lines' | 'printed_headings' | 'senate_report' | null;
+  check: 'chart' | 'chart_budget_lines' | 'printed_headings' | 'senate_report' | 'bicam_report' | null;
   flood_titled_elsewhere?: Tally;
   left_out?: Tally;
 }
@@ -167,6 +200,7 @@ export interface ScopeRow {
 /** Where a budget's lines come from, in plain words (the flood control build writes the same). */
 export function budgetSource(fy: number, stage: Stage): string {
   if (stage === 'senate') return 'The Senate Committee on Finance’s report on House Bill 10858 (Annex A-4), as our Senate report reading maps it';
+  if (stage === 'bicam') return 'The bicameral conference committee report on House Bill 10858, as our reading of it maps each project';
   if (stage === 'nep') return 'NEP 2027 (DBM), as the source workbench reads it';
   if (stage === 'house') return 'House Bill 10858, third reading, as the source workbench reads it';
   if (fy >= 2020) return 'DBM GAA extract on this site';
@@ -185,11 +219,13 @@ function mpbPart(pap: string): string {
 
 /**
  * Multi-purpose buildings' grouping, from the map's lines and summary: budget lines by heading, then lines in by title.
- * With the Senate committee report (`senate`), a last row for it, its cut lines (listed at ₱0) in the last column.
+ * With the Senate committee report (`senate`), a row for it, its cut lines (listed at ₱0) in the last column; with the
+ * bicam report (`bicam`), a last row, the House bill lines it doesn't fund in the last column.
  */
-export function mpbScope(data: MpbData, s: MpbSummary, senate?: MpbSenateFile): ScopeRow[] {
+export function mpbScope(data: MpbData, s: MpbSummary, senate?: MpbSenateFile, bicam?: MpbBicamFile | null): ScopeRow[] {
   const budgets = [...s.budgets.map((b) => ({ ...b, stage: b.stage as Stage })),
-    ...(senate ? [{ key: 'senate-2027', fy: 2027, stage: 'senate' as Stage, lines: senate.totals.senate.lines, php: senate.totals.senate.php, history_php: null, listed_at_zero: senate.totals.cut.lines }] : [])];
+    ...(senate ? [{ key: 'senate-2027', fy: 2027, stage: 'senate' as Stage, lines: senate.totals.senate.lines, php: senate.totals.senate.php, history_php: null, listed_at_zero: senate.totals.cut.lines }] : []),
+    ...(bicam ? [{ key: 'bicam-2027', fy: 2027, stage: 'bicam' as Stage, lines: bicam.totals.bicam.lines, php: bicam.totals.bicam.php, history_php: null, listed_at_zero: bicam.totals.dropped_house.lines }] : [])];
   return budgets.map((b) => {
     const parts = new Map<string, Tally>();
     for (const l of data.lines) {
@@ -206,7 +242,7 @@ export function mpbScope(data: MpbData, s: MpbSummary, senate?: MpbSenateFile): 
       key: b.key, fy: b.fy, stage: b.stage, source: budgetSource(b.fy, b.stage),
       parts: [...parts].sort((x, y) => order(x[0]) - order(y[0]) || y[1].php - x[1].php).map(([label, t]) => ({ label, ...t })),
       lines: b.lines, php: b.php, chart_php: b.history_php,
-      check: b.stage === 'senate' ? 'senate_report' : b.history_php != null ? 'chart_budget_lines' : b.fy === 2019 ? 'printed_headings' : null,
+      check: b.stage === 'senate' ? 'senate_report' : b.stage === 'bicam' ? 'bicam_report' : b.history_php != null ? 'chart_budget_lines' : b.fy === 2019 ? 'printed_headings' : null,
       left_out: { lines: b.listed_at_zero, php: 0 },
     };
   });
@@ -259,12 +295,19 @@ export interface RegionYearMatrix {
   totals: Tally[];
 }
 
-/** "2024", "2027 NEP", "2027 House bill", "2027 Senate". */
+/** "2024", "2027 NEP", "2027 House bill", "2027 Senate", "2027 Bicam". */
 export const matrixLabel = (b: Pick<MatrixBudget, 'fy' | 'stage'>) =>
-  (b.stage === 'gaa' ? `${b.fy}` : `${b.fy} ${b.stage === 'nep' ? 'NEP' : b.stage === 'house' ? 'House bill' : 'Senate'}`);
-/** The last budget a grid runs to, in a sentence: "the 2027 House bill", "the 2027 Senate committee report". */
-const runsTo = (budgets: readonly MatrixBudget[]) => (budgets[budgets.length - 1]?.stage === 'senate' ? 'the 2027 Senate committee report' : 'the 2027 House bill');
+  (b.stage === 'gaa' ? `${b.fy}` : `${b.fy} ${b.stage === 'nep' ? 'NEP' : b.stage === 'house' ? 'House bill' : b.stage === 'senate' ? 'Senate' : 'Bicam'}`);
+/** The last budget a grid runs to, in a sentence: "the 2027 House bill", "the 2027 bicam report". */
+const runsTo = (budgets: readonly MatrixBudget[]) => {
+  const last = budgets[budgets.length - 1]?.stage;
+  return last === 'bicam' ? 'the 2027 bicam report' : last === 'senate' ? 'the 2027 Senate committee report' : 'the 2027 House bill';
+};
 const SENATE_IN = (budgets: readonly MatrixBudget[]) => budgets.some((b) => b.stage === 'senate');
+const BICAM_IN = (budgets: readonly MatrixBudget[]) => budgets.some((b) => b.stage === 'bicam');
+/** The 2027 documents a grid holds, for its source line. */
+const sources2027 = (budgets: readonly MatrixBudget[]) =>
+  `${SENATE_IN(budgets) ? ', the Senate committee report on it' : ''}${BICAM_IN(budgets) ? ', the bicameral conference committee report' : ''}`;
 
 /** The matrix of a set of lines (multi-purpose buildings: the map's lines, every budget it holds). */
 export function linesMatrix(data: MpbData, budgets: readonly MatrixBudget[]): RegionYearMatrix {
@@ -314,6 +357,10 @@ export interface MatrixCopy {
 
 /** What the 2027 columns are. */
 function twentySevenNote(budgets: readonly MatrixBudget[]): string {
+  if (BICAM_IN(budgets)) {
+    return `The 2027 columns are the NEP, the House bill${SENATE_IN(budgets) ? ', the Senate committee report' : ''} and the bicam report, `
+      + 'not yet law. Both chambers ratified the bicam report; the President still has to sign it. The rest are enacted budgets.';
+  }
   return SENATE_IN(budgets)
     ? 'The 2027 columns are the NEP, the House bill and the Senate committee report, not yet law; the rest are enacted budgets.'
     : 'The 2027 columns are the NEP and the House bill, not yet law; the rest are enacted budgets.';
@@ -346,7 +393,7 @@ export function matrixCopy(topic: CompareTopic, m: RegionYearMatrix, builtAt: st
     ],
     disclaimer: COMPARE_CARD_DISCLAIMER,
     source: [
-      `Source: GAA ${first.fy}–2026 (DBM), NEP 2027 (DBM), House Bill 10858, third reading${SENATE_IN(m.budgets) ? ', the Senate committee report on it' : ''}; DPWH ${what} lines`,
+      `Source: GAA ${first.fy}–2026 (DBM), NEP 2027 (DBM), House Bill 10858, third reading${sources2027(m.budgets)}; DPWH ${what} lines`,
       `${topic.url} · As of ${asOfDate(builtAt)}`,
     ],
   };
@@ -539,10 +586,29 @@ export function partyCopy(topic: CompareTopic, m: PartyYearMatrix, builtAt: stri
     ],
     disclaimer: PARTY_CARD_DISCLAIMER,
     source: [
-      `Source: GAA ${first.fy}–2026, NEP 2027 (DBM), House Bill 10858${SENATE_IN(m.budgets) ? ', the Senate committee report' : ''}; election results: Open Halalan, via BetterGov Dynasties`,
+      `Source: GAA ${first.fy}–2026, NEP 2027 (DBM), House Bill 10858${sources2027(m.budgets)}; election results: Open Halalan, via BetterGov Dynasties`,
       `${topic.url} · As of ${asOfDate(builtAt)}`,
     ],
   };
+}
+
+/**
+ * A matrix with one more budget column counted from the lines (flood control's bicam: its build's matrix stops at the
+ * House bill, and the lines add up to that matrix's 2027 columns, region by region and district by district).
+ */
+export function withLinesColumn(m: RegionYearMatrix, data: MpbData, budget: MatrixBudget): RegionYearMatrix {
+  const col = linesMatrix(data, [budget]);
+  const of = new Map(col.rows.map((r) => [r.region, r.cells[0]]));
+  const rows = m.rows.map((r) => ({ region: r.region, cells: [...r.cells, of.get(r.region) ?? { lines: 0, php: 0 }] }));
+  for (const r of col.rows) if (!m.rows.some((x) => x.region === r.region)) rows.push({ region: r.region, cells: [...m.budgets.map(() => ({ lines: 0, php: 0 })), r.cells[0]] });
+  return { budgets: [...m.budgets, budget], rows, totals: [...m.totals, col.totals[0]] };
+}
+export function withLinesDistrictColumn(m: DistrictYearMatrix, data: MpbData, budget: MatrixBudget): DistrictYearMatrix {
+  const col = linesDistrictMatrix(data, [budget]);
+  const of = new Map(col.rows.map((r) => [r.district, r.cells[0]]));
+  const rows = m.rows.map((r) => ({ district: r.district, cells: [...r.cells, of.get(r.district) ?? { lines: 0, php: 0 }] }));
+  for (const r of col.rows) if (!m.rows.some((x) => x.district === r.district)) rows.push({ district: r.district, cells: [...m.budgets.map(() => ({ lines: 0, php: 0 })), r.cells[0]] });
+  return { budgets: [...m.budgets, budget], rows, totals: [...m.totals, col.totals[0]] };
 }
 
 /** Flood control's matrix, as its build writes it (every GAA year from FY2015, more than the maps draw). */
@@ -557,6 +623,26 @@ export function floodMatrix(s: FloodCompareSummary): RegionYearMatrix {
 
 export const FLOOD_LINES_PATH = 'hgab/2027/flood-compare/lines.json';
 export const FLOOD_SUMMARY_PATH = 'hgab/2027/flood-compare/summary.json';
+/** The bicam report's flood control lines (scripts/infra-bicam/build.py; src/lib/hgab-mpb-years.ts MpbBicamFile). */
+export const FLOOD_BICAM_PATH = 'hgab/2027/flood-compare/bicam.json';
+export const FLOOD_BICAM_CSV_PATH = 'hgab/2027/flood-compare/bicam.csv';
+export const FLOOD_BICAM_CSV_NAME = 'bettergov-flood-control-2027-bicam.csv';
+
+/**
+ * The bicam report's row in flood control's "How we grouped them": the report's printed Flood Management Program, and the
+ * House bill's foreign-assisted flood projects it prints under Foreign-Assisted Projects (counted, as the House bill does).
+ */
+export function floodBicamScope(f: MpbBicamFile): ScopeRow {
+  const fap = f.totals.foreign_assisted ?? { lines: 0, php: 0 };
+  return {
+    key: 'bicam-2027', fy: 2027, stage: 'bicam', source: budgetSource(2027, 'bicam'),
+    parts: [
+      { label: 'Flood Management Program, as the report prints it', lines: f.totals.bicam.lines - fap.lines, php: f.totals.program_php ?? f.totals.bicam.php - fap.php },
+      ...(fap.lines ? [{ label: 'Foreign-assisted flood projects it prints under Foreign-Assisted Projects', lines: fap.lines, php: fap.php }] : []),
+    ],
+    lines: f.totals.bicam.lines, php: f.totals.bicam.php, chart_php: null, check: 'bicam_report',
+  };
+}
 
 /** flood-compare/summary.json (scripts/hgab-flood-compare/build.py). */
 export interface FloodCompareSummary {
@@ -621,6 +707,17 @@ export interface CompareFigures {
   senate: Tally;
   senateCut: Tally;
   senateCutInserted: Tally;
+  /**
+   * The bicam report, where its sidecar is there: its lines and amount; the House bill lines it doesn't fund (at their
+   * House bill amounts); the lines the House bill doesn't have (added by the Senate or in the report), by where they
+   * first appear; and the House bill lines the Senate report cut that it funds again. Zero otherwise.
+   */
+  bicam: Tally;
+  bicamDropped: Tally;
+  bicamNew: Tally;
+  bicamNewSenate: Tally;
+  bicamNewReport: Tally;
+  bicamRestored: Tally;
   /** Lines in both: their NEP and House bill amounts, and how many are higher, lower or the same in the House bill. */
   paired: { lines: number; nep_php: number; house_php: number; higher: number; lower: number; same: number };
   /** FY2027 lines with no place on the map: budgeted nationwide (flood control has a few; multi-purpose buildings none). */
@@ -635,6 +732,7 @@ export function budgetAmount(l: MpbLine, key: BudgetKey): number | null {
     case 'nep-2027': return l.fy === 2027 ? l.nep : null;
     case 'house-2027': return l.fy === 2027 ? l.house : null;
     case 'senate-2027': return l.fy === 2027 ? l.senate ?? null : null;
+    case 'bicam-2027': return l.fy === 2027 ? l.bicam ?? null : null;
   }
 }
 
@@ -645,6 +743,7 @@ export function compareFigures(data: MpbData): CompareFigures {
   const t = (): Tally => ({ lines: 0, php: 0 });
   const f: CompareFigures = {
     budgets: tallies(), undrawn: tallies(), nep: t(), house: t(), houseOnly: t(), nepOnly: t(), senate: t(), senateCut: t(), senateCutInserted: t(),
+    bicam: t(), bicamDropped: t(), bicamNew: t(), bicamNewSenate: t(), bicamNewReport: t(), bicamRestored: t(),
     paired: { lines: 0, nep_php: 0, house_php: 0, higher: 0, lower: 0, same: 0 },
     unmapped: { lines: 0, nep_php: 0, house_php: 0 },
   };
@@ -668,12 +767,22 @@ export function compareFigures(data: MpbData): CompareFigures {
       f.senateCut.lines++; f.senateCut.php += l.house;
       if (l.cls === 'house_only') { f.senateCutInserted.lines++; f.senateCutInserted.php += l.house; }
     }
+    if (l.bicam != null) {
+      f.bicam.lines++; f.bicam.php += l.bicam;
+      if (l.cls === 'bicam_only') {
+        f.bicamNew.lines++; f.bicamNew.php += l.bicam;
+        const by = l.bicamOrigin === 'senate' ? f.bicamNewSenate : f.bicamNewReport;
+        by.lines++; by.php += l.bicam;
+      }
+      if (l.house != null && l.senateStatus === 'cut') { f.bicamRestored.lines++; f.bicamRestored.php += l.bicam; }
+    }
+    if (l.house != null && l.bicamStatus != null && l.bicam == null) { f.bicamDropped.lines++; f.bicamDropped.php += l.house; }
     if (l.cls === 'paired') {
       const p = f.paired;
       p.lines++; p.nep_php += l.nep ?? 0; p.house_php += l.house ?? 0;
       if ((l.house ?? 0) > (l.nep ?? 0)) p.higher++; else if ((l.house ?? 0) < (l.nep ?? 0)) p.lower++; else p.same++;
     }
-    if (!linePoint(data, l)) {
+    if (!linePoint(data, l) && l.cls !== 'bicam_only') {
       f.unmapped.lines++; f.unmapped.nep_php += l.nep ?? 0; f.unmapped.house_php += l.house ?? 0;
     }
   }
@@ -726,7 +835,9 @@ export const GAA_PANEL_COLOR: Record<'gaa-2025' | 'gaa-2026', DotColor> = { 'gaa
  * The dots a map draws. A budget's own map: its lines, in one colour (the NEP blue; GAA_PANEL_COLOR). The House bill map (and flood control's 2027 map): the
  * House bill's lines, blue when the NEP has them too and red when added, then the NEP lines it does not have, yellow,
  * at their NEP amount (outside its total). The Senate map: the lines the committee report keeps, at its amounts, blue
- * and red as on the House bill map, then the House bill lines it cuts, yellow, at their House bill amount.
+ * and red as on the House bill map, then the House bill lines it cuts, yellow, at their House bill amount. The bicam map:
+ * the lines the report funds, at its amounts, blue when the NEP has them, red when it doesn't (House additions, and the
+ * lines the Senate or the report added), then the House bill lines it doesn't fund, yellow, at their House bill amount.
  */
 export function panelDots(data: MpbData, panel: PanelKey): CompareDot[] {
   const out: CompareDot[] = [];
@@ -749,6 +860,11 @@ export function panelDots(data: MpbData, panel: PanelKey): CompareDot[] {
   if (panel === 'senate') {
     for (const l of fy27) if (l.senate != null) push(l, l.senate, l.cls === 'house_only' ? 'red' : 'blue');
     for (const l of fy27) if (l.house != null && l.senateStatus != null && l.senate == null) push(l, l.house, 'yellow');
+    return out;
+  }
+  if (panel === 'bicam') {
+    for (const l of fy27) if (l.bicam != null) push(l, l.bicam, l.cls === 'house_only' || l.cls === 'bicam_only' ? 'red' : 'blue');
+    for (const l of fy27) if (l.house != null && l.bicamStatus != null && l.bicam == null) push(l, l.house, 'yellow');
     return out;
   }
   for (const l of fy27) if (l.house != null) push(l, l.house, l.cls === 'house_only' ? 'red' : 'blue');
@@ -958,6 +1074,27 @@ export function compareCopy(
   };
   const one = (php: number, tone: 'red' | null = null): CompareAmount[] => [{ php: phpShort(php), label: null, tone }];
 
+  const withBicam = topic.panels.includes('bicam');
+  const bicamVsHouse: CompareCell = (() => {
+    const p = pct(f.bicam.php, f.house.php) ?? 0;
+    return {
+      strong: `${signed(f.bicam.php - f.house.php, phpWords)} in the bicam`,
+      span: `${Math.abs(p)}% ${p >= 0 ? 'more' : 'less'} than the House bill (${phpShort(f.house.php)} → ${phpShort(f.bicam.php)})`,
+      tone: null,
+    };
+  })();
+  const bicamPanel: ComparePanelCopy = {
+    key: 'bicam', name: topic.key === 'flood' ? '2027 bicam' : 'Bicam', sub: 'The bicameral conference committee report',
+    amounts: one(f.bicam.php), lines: `${n(f.bicam.lines)} lines`,
+  };
+  const bicamLegend: LegendGroup = {
+    title: 'On the bicam map:',
+    items: [{ color: 'red', label: 'Also lines the Senate or the bicam added' }, { color: 'yellow', label: 'In the House bill, not funded' }],
+  };
+  const bicamNote = 'On the bicam map, red marks lines with no matching NEP line: House additions it keeps, and lines the Senate or '
+    + 'the report added. Yellow marks House bill lines it doesn’t fund, at their House bill amount. The bicam report is the text '
+    + 'both chambers ratified; the President signs it into law and may veto items. ';
+
   if (topic.key === 'flood') {
     const [g25, g26] = [B['gaa-2025'], B['gaa-2026']];
     const drop = pct(g26.php, g25.php) ?? 0;
@@ -966,12 +1103,15 @@ export function compareCopy(
       title: [
         [{ text: topic.subject }],
         [{ text: `${phpWords(g25.php)} in 2025.`, red: true }, { text: ` ${phpWords(g26.php)} in 2026.` }],
-        [{ text: phpWords(f.house.php), red: true }, { text: ' in the 2027 House bill.' }],
+        withBicam
+          ? [{ text: phpWords(f.bicam.php), red: true }, { text: ' in the 2027 bicam report.' }]
+          : [{ text: phpWords(f.house.php), red: true }, { text: ' in the 2027 House bill.' }],
       ],
       cells: [
         { strong: `${signed(g26.php - g25.php, phpWords)} in 2026`, span: `${Math.abs(drop)}% less than 2025 (${phpShort(g25.php)} → ${phpShort(g26.php)})`, tone: null },
         { strong: `${signed(f.nep.php - g26.php, phpWords)} in the 2027 NEP`, span: `${phpShort(g26.php)} in 2026 → ${phpShort(f.nep.php)} in the President’s budget`, tone: null },
         nepVsHouse,
+        ...(withBicam ? [bicamVsHouse] : []),
       ],
       panels: [
         { key: 'gaa-2025', name: '2025', sub: 'The 2025 budget (GAA)', amounts: one(g25.php, 'red'), lines: `${n(g25.lines)} lines` },
@@ -985,6 +1125,7 @@ export function compareCopy(
           amounts: [{ php: phpShort(f.nep.php), label: 'NEP', tone: null }, { php: phpShort(f.house.php), label: 'House bill', tone: 'red' }],
           lines: `${n(f.nep.lines)} → ${n(f.house.lines)} lines`,
         },
+        ...(withBicam ? [bicamPanel] : []),
       ],
       legend: [
         {
@@ -1002,53 +1143,75 @@ export function compareCopy(
             { color: 'yellow', label: 'In the NEP, not in the House bill' },
           ],
         },
+        ...(withBicam ? [{ ...bicamLegend, items: [{ color: 'blue' as const, label: 'In the NEP' }, ...bicamLegend.items] }] : []),
       ],
       notes: `${topic.scope} ${DOTS_NOTE}`
         + 'Head-office lines that name no place sit at the region the budget lists them under. '
         + 'On the 2027 map, red marks House bill lines with no matching NEP line, and yellow marks NEP lines with no '
-        + `matching House bill line. ${CANDIDATES_NOTE}${tail}`,
+        + `matching House bill line. ${CANDIDATES_NOTE}`
+        + (withBicam ? `${bicamNote}The report prints six foreign-assisted flood projects under its own heading; they count here, as in the House bill. ` : '')
+        + tail,
       ...shared,
     };
   }
 
   if (topic.panels.includes('senate')) {
-    // The Senate committee report as the third map (Jason, 2026-11-23: "We need to add the Senate CR on the MPB pages").
+    // The Senate committee report as the third map (Jason, 2026-11-23: "We need to add the Senate CR on the MPB pages"),
+    // the bicam report as the fourth (2026-12-27: "We need our infrastructure pages to now include the bicam values as well").
     const p = pct(f.senate.php, f.house.php) ?? 0;
+    const senateCell: CompareCell = {
+      strong: `${signed(f.senate.php - f.house.php, phpWords)} in the Senate`,
+      span: `${Math.abs(p)}% ${p >= 0 ? 'more' : 'less'} than the House bill (${phpShort(f.house.php)} → ${phpShort(f.senate.php)})`,
+      tone: null,
+    };
     return {
-      kicker: '2027 budget · NEP, House bill and Senate',
+      kicker: withBicam ? '2027 budget · NEP, House bill, Senate and bicam' : '2027 budget · NEP, House bill and Senate',
       title: [
         [{ text: topic.subject }],
         [{ text: `${phpWords(f.nep.php)} in the NEP. ` }, { text: phpWords(f.house.php), red: true }, { text: ' in the House bill.' }],
-        [{ text: `${phpWords(f.senate.php)} in the Senate committee report.` }],
+        withBicam
+          ? [{ text: `${phpWords(f.senate.php)} in the Senate report. ${phpWords(f.bicam.php)} in the bicam.` }]
+          : [{ text: `${phpWords(f.senate.php)} in the Senate committee report.` }],
       ],
-      cells: [
-        nepVsHouse,
-        {
-          strong: `${signed(f.senate.php - f.house.php, phpWords)} in the Senate`,
-          span: `${Math.abs(p)}% ${p >= 0 ? 'more' : 'less'} than the House bill (${phpShort(f.house.php)} → ${phpShort(f.senate.php)})`,
-          tone: null,
-        },
-        {
-          strong: `${n(f.senateCut.lines)} House bill lines cut`,
-          span: `NEP ${n(f.nep.lines)} → House bill ${n(f.house.lines)} → Senate ${n(f.senate.lines)} lines`,
-          tone: null,
-        },
-      ],
+      cells: withBicam
+        ? [
+          nepVsHouse,
+          senateCell,
+          bicamVsHouse,
+          {
+            strong: `${signed(f.bicam.lines - f.house.lines, n)} lines in the bicam`,
+            span: `House bill ${n(f.house.lines)} → Senate ${n(f.senate.lines)} → bicam ${n(f.bicam.lines)} lines`,
+            tone: null,
+          },
+        ]
+        : [
+          nepVsHouse,
+          senateCell,
+          {
+            strong: `${n(f.senateCut.lines)} House bill lines cut`,
+            span: `NEP ${n(f.nep.lines)} → House bill ${n(f.house.lines)} → Senate ${n(f.senate.lines)} lines`,
+            tone: null,
+          },
+        ],
       panels: [
         { key: 'nep', name: 'NEP', sub: 'The President’s budget', amounts: one(f.nep.php), lines: `${n(f.nep.lines)} lines` },
         { key: 'house', name: 'House bill', sub: 'House Bill 10858, third reading', amounts: one(f.house.php, 'red'), lines: `${n(f.house.lines)} lines` },
         { key: 'senate', name: 'Senate', sub: 'The Senate committee report', amounts: one(f.senate.php), lines: `${n(f.senate.lines)} lines` },
+        ...(withBicam ? [bicamPanel] : []),
       ],
       legend: [
         { title: null, items: [{ color: 'blue', label: 'In the NEP' }, { color: 'red', label: 'Added in the House bill' }] },
         { title: 'On the House bill map:', items: [{ color: 'yellow', label: 'In the NEP, not in the House bill' }] },
         { title: 'On the Senate map:', items: [{ color: 'yellow', label: 'Cut by the Senate report' }] },
+        ...(withBicam ? [bicamLegend] : []),
       ],
       notes: `${topic.scope ? `${topic.scope} ` : ''}${DOTS_NOTE}`
         + 'On the House bill map, red marks lines with no matching NEP line, and yellow marks NEP lines with no matching '
         + `House bill line. ${CANDIDATES_NOTE}`
         + 'On the Senate map, red marks House additions it keeps; yellow marks House bill lines it cuts to ₱0, at their House '
-        + 'bill amount. The report is the Senate Committee on Finance’s; the Senate still votes on it. '
+        + (withBicam
+          ? 'bill amount. The Senate map is its Committee on Finance’s report; lines the Senate added after it are on the bicam map. ' + bicamNote
+          : 'bill amount. The report is the Senate Committee on Finance’s; the Senate still votes on it. ')
         + tail,
       ...shared,
     };

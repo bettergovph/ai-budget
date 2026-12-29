@@ -88,6 +88,7 @@
 }
 .hgab-mpbm-bars .is-house .hgab-mpbm-bar { background: var(--hgab-hy-house); }
 .hgab-mpbm-bars .is-senate .hgab-mpbm-bar { background: var(--hgab-hy-senate, #c2741b); }
+.hgab-mpbm-bars .is-bicam .hgab-mpbm-bar { background: var(--hgab-hy-bicam, #d9a400); }
 .hgab-mpbm-bars .is-nep .hgab-mpbm-bar {
   background: repeating-linear-gradient(135deg, var(--hgab-hy-nep) 0 1px, transparent 1px 3px);
   box-shadow: inset 0 0 0 1px var(--hgab-hy-nep);
@@ -413,6 +414,24 @@
 .hgab-mpbm-tag.is-senate-reduced,
 .hgab-mpbm-tag.is-senate-raised { color: var(--ink); font-weight: 600; }
 .hgab-mpbm-tag.is-senate-cut { background: var(--ink, #141414); border-color: var(--ink, #141414); color: #fff; }
+/* What the bicam report did to a 2027 line (BicamTag): how, on the bicam view; "Not in the bicam" on the others. In the
+   bicam's yellow (src/bicam-insertions.css .bci-from.is-bicam). Each links to the line's row in the bicam's DPWH list. */
+.hgab-mpbm-tag.is-bicam {
+  display: table;
+  padding: 1px 5px;
+  border: 1px solid #ecd58a;
+  border-radius: 2px;
+  background: #fff3c4;
+  color: #6f4c00;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hgab-mpbm-meta .hgab-mpbm-tag.is-bicam { display: inline-block; margin: 0 0 0 6px; vertical-align: 1px; }
+.hgab-mpbm-tag.is-bicam:hover { text-decoration: underline; }
+.hgab-mpbm-tag.is-bicam-same { background: transparent; border-color: currentColor; color: var(--ink-3); }
+.hgab-mpbm-tag.is-bicam-changed { font-weight: 600; }
+.hgab-mpbm-tag.is-bicam-out { background: #6f4c00; border-color: #6f4c00; color: #fff; }
 /* The Senate view's panel: House bill lines at the picked place that the report removes. */
 .hgab-mpbm-panel-body section.hgab-mpbm-removed { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--rule); }
 

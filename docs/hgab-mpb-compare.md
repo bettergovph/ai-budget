@@ -1,11 +1,11 @@
 # Budgets side by side on maps: multi-purpose buildings and flood control
 
 Two pages, one design (`CompareTopic` in `src/lib/mpb-compare.ts`):
-- `/gaa/multi-purpose/nep-vs-house-bill`: the 2027 NEP, the House bill and (since 2026-11-23) the Senate
-  committee report, three maps. It's in the Multi-purpose buildings menu → "NEP, House bill and Senate", which is hidden
-  in the nav for now (see `NAV_HIDDEN`). See [The Senate committee report](#the-senate-committee-report).
-- `/gaa/flood-control`, "Flood control projects are back": 2025, 2026 and 2027, three maps. No menu entry yet;
-  see [Flood control](#flood-control) below.
+- `/gaa/multi-purpose/nep-vs-house-bill`: the 2027 NEP, the House bill, (since 2026-11-23) the Senate committee report
+  and (since 2026-12-27) the bicam report, four maps. It's in the Multi-purpose buildings menu → "NEP, House bill, Senate
+  and bicam". See [The Senate committee report](#the-senate-committee-report) and [The bicam report](#the-bicam-report).
+- `/gaa/flood-control`, "Flood control projects are back": 2025, 2026, 2027 (NEP and House bill) and the bicam report,
+  four maps; see [Flood control](#flood-control) below.
 
 Jason (2026-11-05): "a different page side by side comparison of 2027's NEP vs HGAB for multi-purpose buildings … more
 points visible in the philippines to demonstrate the density and intensity of the changes … numbers visible as I would
@@ -41,6 +41,61 @@ Jason (2026-11-23): "We need to add the Senate CR on the MPB pages". The Senate 
 - **verify:hgab** (`verifyMpbSenate` in `scripts/verify-hgab-mpb-compare.ts`): the sidecar's rows, totals and CSV, and
   the Senate map's dots, legend, region and grid columns, and the scope row.
 - **Upload** `mpb-years/senate.json` and `senate.csv` before the merge that ships the page.
+
+## The bicam report
+
+Jason (2026-12-27): "We need our infrastructure pages to now include the bicam values as well". The bicameral conference
+committee report on HB 10858 (ratified 2026-12-23; `docs/bicam-2027.md`) is a fourth map on both pages, beside the
+Senate committee report (MPB) and 2027's NEP and House bill (flood control). The Senate column stays the committee
+report: only 3 of the 5,807 House bill MPB lines differ between it and the Senate's third reading.
+
+- **Data:** `npm run build:infra-bicam` (`scripts/infra-bicam/build.py`, venv and upstream files as
+  `build:hgab-mpb-years`; `scripts/infra-bicam/run.sh`) joins the bicam's DPWH list
+  (`data/bicam/2027/programs/dpwh/projects.parquet`, by `dpwh:<line id>`) to each topic's 2027 lines and writes a sidecar
+  per topic, so the maps aren't rebuilt: `mpb-years/bicam.json` + `bicam.csv` and `flood-compare/bicam.json` + `bicam.csv`.
+  - `rows`: one per 2027 line of the map (the House bill's and the NEP's): bicam amount (0 when the report has none),
+    status (`same`, `put_back`, `stays_removed`, `removed`, `new_amount`, `house_amount`, `senate_amount`, `nep_only`,
+    `put_back_nep`, `kept_insertion`, `insertion_new_amount`, `added`; labels `MOVE_LABEL` in `src/lib/bicam.ts`), the
+    report's PDF page and volume.
+  - `extra`: the report's lines the map has none for, in `lines.json`'s format (only the places they use), with
+    `extra_rows` beside them (amount, status, origin: `senate` = added by the Senate on second reading, `report` = new in
+    the bicam report, `house` = a House bill line under another program). Scope: MPB = the multi-purpose building PAP or a
+    title naming one (the map's own rule); flood = the report's Flood Management Program heading.
+  - New lines are placed by the map's own chain (`build.py`'s GAA loop): GPS in the title, else the place the title
+    names (upstream Matcher with region and office hints), else the DEO's district or office group, else the region.
+    The district comes from the title's place, else GPS, else the office's single district.
+  - Checks (the build stops otherwise): every map line has a row; the map's amounts equal the parquet's; House bill
+    lines outside the topic are only the one flood sea wall (house-refiled); the House total; the report's own list
+    (MPB) or program total (flood); every new line placed.
+- **Figures (2026-12-27):**
+  - MPB: bicam ₱101,199,723,000 in 6,271 lines. It funds 5,674 of the House bill's 5,807 lines (₱82.36B) and 20 NEP
+    lines the House bill didn't have (₱564.5M); 133 House bill lines are not in it (₱4.34B at House amounts, 71 of
+    them House insertions). 577 lines are not in the House bill (₱18.28B): 384 added by the Senate (₱14.85B), 193 new
+    in the report (₱3.43B). Placed: 468 GPS, 72 barangay, 21 town, 10 city, 2 province, 4 DEO.
+  - Flood: bicam ₱89,466,546,000 in 1,483 lines = the report's Flood Management Program (₱87,849,783,000) + 6 House
+    bill foreign-assisted flood projects it prints under Foreign-Assisted Projects (₱1,616,763,000), counted as the
+    House bill and earlier budgets count them. It funds 1,427 of 1,464 House bill lines (₱85.71B); 37 are not in it
+    (₱2.53B). 49 new lines (₱2.86B): 21 Senate, 27 report, and the House sea wall (house-reading:3071, ₱5M, Barotac
+    Nuevo) the House bill lists under bridge repair.
+- **The pages** (`loadMpbCompare` / `loadFloodCompare` apply it with `applyMpbBicam`; `MpbLine.bicam`, `bicamStatus`,
+  `bicamPage`, `bicamOrigin`; lines only the bicam has get `cls: 'bicam_only'`). The sidecar is optional: without it
+  (`.catch(() => null)`, `topicFor(topic, false)`) the pages render as before, with the old source line and file name
+  (`withoutBicam`).
+  - a fourth map, **Bicam**: the lines it funds, blue (a NEP line matches) or red (House additions and lines only the
+    bicam has), and the House bill lines it doesn't fund, yellow, at their House amount; its own legend row;
+  - the figure: a headline line with the bicam total, and a fourth cell (bicam vs House bill; MPB: lines House bill →
+    Senate → bicam). Four cells wrap at a smaller size (`.mpbc-change.is-many`); the PNG wraps a cell's small line and
+    shrinks two amounts side by side to fit their column;
+  - hero and kicker name the bicam; By region gains Bicam lines / Bicam / Bicam vs House; By region and year and By
+    party and year gain a "2027 bicam" column (flood: counted from the lines, `withLinesColumn`);
+  - About this data: a "2027 bicam report" row (MPB: BIP lines and lines in by title, the 133 not funded listed; flood:
+    the program and the six foreign-assisted projects), the bicam CSV (19 columns, each line's PDF page linked), and
+    caveats (`BicamCaveats`).
+- **verify:hgab** (`verifyBicamSidecar` in `scripts/verify-hgab-mpb-compare.ts`): the sidecar's rows, extra lines,
+  totals and CSV; the bicam map's dots and legend; the scope row; flood's program + foreign-assisted = total and its grid
+  column.
+- **Upload** both sidecars (`mpb-years/bicam.{json,csv}`, `flood-compare/bicam.{json,csv}`) before the merge. Rebuild
+  them when the bicam DPWH parquet changes (`build:bicam-programs`), then re-upload.
 
 ## The figure (screenshot this)
 

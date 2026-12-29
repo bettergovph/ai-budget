@@ -2920,9 +2920,15 @@ async function verifyMpbYears(c: DuckDBConnection): Promise<void> {
   //   FY2020–FY2026: the GAA browser's project (data/18/fpaps.json, under the Office of the Secretary), amount for amount;
   //   FY2015–FY2018: the GAA records the link searches by code (its department and scope), amount for amount;
   //   FY2019: the page of the technical GAA it opens prints its code (the text keeps a form feed between pages);
-  //   FY2027: its record page.
+  //   FY2027: its row in the bicam report's DPWH list (Jason, 2026-12-28: "The DPWH projects need to point to the bicam
+  //   dpwh"), a row of that list (data/bicam/2027/programs/dpwh/projects.parquet) and of our House bill projects.
   {
     const offS: string[] = [];
+    const bicamPq = resolve(GAA, "..", "bicam/2027/programs/dpwh/projects.parquet");
+    const bicamIds = existsSync(bicamPq)
+      ? new Set((await c.runAndReadAll(`SELECT id FROM read_parquet('${q(bicamPq)}')`)).getRows().map((r) => String(r[0])))
+      : null;
+    if (!bicamIds) offS.push(`${bicamPq} not found (npm run build:bicam)`);
     const fp = new Map(readJson<{ data: Array<{ id: string; years: Record<string, { amount: number }> }> }>(resolve(GAA, "fpaps.json")).data
       .map((x) => [x.id, x.years]));
     const DEPT = "Department of Public Works and Highways (DPWH)";
@@ -2939,7 +2945,8 @@ async function verifyMpbYears(c: DuckDBConnection): Promise<void> {
       if (!s) { offS.push(`${l.id}: no link`); continue; }
       const u = new URL(s.href, "https://budget.bettergov.ph");
       if (l.fy === 2027) {
-        if (s.external || u.pathname !== `/hgab/2027/dpwh/p/${encodeURIComponent(l.id)}` || !pq.has(l.id)) offS.push(`${l.id}: record link`);
+        if (s.external || u.pathname !== "/bicam/2027/d/department-of-public-works-and-highways" || u.searchParams.get("item") !== `dpwh:${l.id}`
+          || !pq.has(l.id) || !bicamIds?.has(`dpwh:${l.id}`)) offS.push(`${l.id}: bicam row link`);
       } else if (l.fy >= 2020) {
         const m = /^\/gaa\/(\d{4})\/18\/18-001\/(18-001-[^/]+)$/.exec(u.pathname);
         if (m) m[2] = decodeURIComponent(m[2]);
@@ -2957,7 +2964,7 @@ async function verifyMpbYears(c: DuckDBConnection): Promise<void> {
     }
     const n = (f: (fy: number) => boolean) => D.lines.filter((l) => f(l.fy)).length.toLocaleString("en-US");
     check(`every line links to where it is printed: ${n((y) => y >= 2020 && y < 2027)} to the GAA browser, ${n((y) => y < 2019)} to the GAA records, `
-      + `${n((y) => y === 2019)} to their page of the FY2019 technical GAA, ${n((y) => y === 2027)} to their record; each holds its line`,
+      + `${n((y) => y === 2019)} to their page of the FY2019 technical GAA, ${n((y) => y === 2027)} to their row in the bicam report's DPWH list; each holds its line`,
       offS.length === 0 && pages19.length > 1500 && recs.size > 0, offS.slice(0, 4).join("; "));
   }
 

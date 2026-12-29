@@ -44,6 +44,7 @@ import {
 import {
   MPB_CSV_FIELDS, MPB_CSV_NAME, MPB_DISTRICTS_PATH, MPB_LINES_PATH, MPB_SENATE_CSV_NAME, MPB_SENATE_PATH, MPB_SUMMARY_PATH,
   applyMpbSenate, decodeMpbLines, mpbCsvPath, mpbSenateCsvPath, senateBudgetStat, type MpbSenateFile,
+  applyMpbBicam, bicamBudgetStat, bicamCsvPath, MPB_BICAM_CSV_NAME, MPB_BICAM_CSV_PATH, MPB_BICAM_PATH, type MpbBicamFile,
   type MpbData, type MpbLinesFile, type MpbSummary,
 } from './hgab-mpb-years';
 import { LOCATIONS_DATA_PATH, type LocationsData } from './hgab-locations';
@@ -51,11 +52,12 @@ import { CONGRESS_SEATS_PATH, type CongressSeatsFile } from './hgab-congress-sea
 import {
   FLOOD_CSV_FIELDS, FLOOD_CSV_NAME, FLOOD_CSV_PATH, FLOOD_LINES_PATH, FLOOD_SUMMARY_PATH, floodDistrictMatrix, floodMatrix,
   linesDistrictMatrix, mpbScope, partyMatrix, foreignOnlyBudgets, linesMatrix, type CompareInput, type FloodCompareSummary,
+  FLOOD_BICAM_CSV_NAME, FLOOD_BICAM_CSV_PATH, FLOOD_BICAM_PATH, floodBicamScope, withLinesColumn, withLinesDistrictColumn,
 } from './mpb-compare';
 import {
-  ROADS_BOARDS_PATH, ROADS_DRAW_SUMMARY_PATH, ROADS_REGIONS_PATH, ROADS_REPEATS_PATH, ROADS_SUMMARY_PATH, applyRegionReads,
+  ROADS_BICAM_PATH, ROADS_BOARDS_PATH, ROADS_DRAW_SUMMARY_PATH, ROADS_REGIONS_PATH, ROADS_REPEATS_PATH, ROADS_SUMMARY_PATH, applyRegionReads,
   decodeRoadGeom, decodeRoadLines, placeByStations, roadsGeomPath, roadsLinesPath,
-  type RoadsBoardsFile, type RoadsData, type RoadsDrawSummary, type RoadsGeomFile, type RoadsLinesFile, type RoadsRegionsFile,
+  type RoadsBicamFile, type RoadsBoardsFile, type RoadsData, type RoadsDrawSummary, type RoadsGeomFile, type RoadsLinesFile, type RoadsRegionsFile,
   type RoadsRepeatsFile, type RoadsSummary,
 } from './gaa-roads';
 
@@ -777,59 +779,93 @@ export function loadCongressSeats(): Promise<CongressSeatsFile> {
   return cached('congress-seats', () => getJson<CongressSeatsFile>(dataUrl(CONGRESS_SEATS_PATH), 'Failed to load the representatives by Congress'));
 }
 
+/** The bicam sidecar of a topic's lines (`npm run build:infra-bicam`), or null when it is not published or fails to load. */
+const loadBicamSidecar = (path: string) => getJson<MpbBicamFile>(dataUrl(path), 'Failed to load the bicam report’s lines').catch(() => null);
+const laterOf = (...isos: Array<string | undefined>) => isos.filter((x): x is string => !!x).sort().pop()!;
+
 /**
- * The 2027 multi-purpose building lines at every stage (NEP, House bill, and the Senate committee report from the
- * sidecar senate.json, `npm run build:mpb-senate`), and the province outlines, for the NEP vs House bill page.
+ * The 2027 multi-purpose building lines at every stage (NEP, House bill, the Senate committee report from the sidecar
+ * senate.json, `npm run build:mpb-senate`, and the bicam report from bicam.json, `npm run build:infra-bicam`, when it is
+ * there), and the province outlines, for the NEP vs House bill page.
  */
 export function loadMpbCompare(): Promise<CompareInput> {
   return cached('mpb-compare', async () => {
-    const [lines, summary, senate, geo, seats] = await Promise.all([
+    const [lines, summary, senate, bicam, geo, seats] = await Promise.all([
       getJson<MpbLinesFile>(dataUrl(MPB_LINES_PATH), 'Failed to load the multi-purpose building lines'),
       getJson<MpbSummary>(dataUrl(MPB_SUMMARY_PATH), 'Failed to load the multi-purpose building summary'),
       getJson<MpbSenateFile>(dataUrl(MPB_SENATE_PATH), 'Failed to load the Senate committee report’s multi-purpose building lines'),
+      loadBicamSidecar(MPB_BICAM_PATH),
       loadHgabGeo(),
       loadCongressSeats(),
     ]);
     const data = decodeMpbLines(lines);
     applyMpbSenate(data, senate);
+    if (bicam) applyMpbBicam(data, bicam);
     const budgets = [
       ...summary.budgets.map((b) => ({ key: b.key, fy: b.fy, stage: b.stage, ...(b.pap_rule ? {} : { note: 'title_only' as const }) })),
       { key: 'senate-2027', fy: 2027, stage: 'senate' as const },
+      ...(bicam ? [{ key: 'bicam-2027', fy: 2027, stage: 'bicam' as const }] : []),
     ];
     return {
-      data, builtAt: senate.built_at > summary.built_at ? senate.built_at : summary.built_at, geo, foreignOnly: [], matrix: linesMatrix(data, budgets),
+      data, builtAt: laterOf(summary.built_at, senate.built_at, bicam?.built_at), geo, foreignOnly: [], matrix: linesMatrix(data, budgets),
       about: {
-        scope: mpbScope(data, summary, senate), leftOutLabel: 'Listed at ₱0 (left out)', fields: MPB_CSV_FIELDS,
+        scope: mpbScope(data, summary, senate, bicam), leftOutLabel: 'Listed at ₱0 (left out)', fields: MPB_CSV_FIELDS,
         csvUrl: dataUrl(mpbCsvPath(summary)), csvBytes: summary.outputs['lines.csv'].bytes, csvName: MPB_CSV_NAME, floodWords: null,
         senate: {
           csvUrl: dataUrl(mpbSenateCsvPath(senate)), csvBytes: senate.outputs['senate.csv'].bytes, csvName: MPB_SENATE_CSV_NAME,
           totals: senate.totals,
         },
+        ...(bicam ? {
+          bicam: {
+            csvUrl: dataUrl(bicamCsvPath(MPB_BICAM_CSV_PATH, bicam)), csvBytes: bicam.outputs['bicam.csv'].bytes, csvName: MPB_BICAM_CSV_NAME,
+            totals: bicam.totals,
+          },
+        } : {}),
       },
       parties: partyMatrix(linesDistrictMatrix(data, budgets), seats),
+      hasBicam: !!bicam,
     };
   });
 }
 
-/** The flood control lines of the 2025 and 2026 budgets and the 2027 NEP and House bill (`npm run build:hgab-flood-compare`). */
+/**
+ * The flood control lines of the 2025 and 2026 budgets and the 2027 NEP and House bill (`npm run build:hgab-flood-compare`),
+ * and the bicam report from its sidecar (`npm run build:infra-bicam`) when it is there: a fourth map and a last column.
+ */
 export function loadFloodCompare(): Promise<CompareInput> {
   return cached('flood-compare', async () => {
-    const [lines, summary, geo, seats] = await Promise.all([
+    const [lines, summary, bicam, geo, seats] = await Promise.all([
       getJson<MpbLinesFile>(dataUrl(FLOOD_LINES_PATH), 'Failed to load the flood control lines'),
       getJson<FloodCompareSummary>(dataUrl(FLOOD_SUMMARY_PATH), 'Failed to load the flood control summary'),
+      loadBicamSidecar(FLOOD_BICAM_PATH),
       loadHgabGeo(),
       loadCongressSeats(),
     ]);
+    const data = decodeMpbLines(lines);
+    if (bicam) applyMpbBicam(data, bicam);
+    const bicamBudget = { key: 'bicam-2027', fy: 2027, stage: 'bicam' as const };
+    const matrix = floodMatrix(summary);
+    const districts = floodDistrictMatrix(summary);
     return {
-      data: decodeMpbLines(lines), builtAt: summary.built_at, geo, foreignOnly: foreignOnlyBudgets(summary),
-      matrix: floodMatrix(summary),
+      data, builtAt: laterOf(summary.built_at, bicam?.built_at), geo, foreignOnly: foreignOnlyBudgets(summary),
+      matrix: bicam ? withLinesColumn(matrix, data, bicamBudget) : matrix,
       about: {
-        scope: summary.scope.map((r) => ({ ...r, left_out: r.flood_titled_elsewhere })),
+        scope: [
+          ...summary.scope.map((r) => ({ ...r, left_out: r.flood_titled_elsewhere })),
+          ...(bicam ? [floodBicamScope(bicam)] : []),
+        ],
         leftOutLabel: 'Flood words, other codes (not counted)', fields: FLOOD_CSV_FIELDS, floodWords: summary.flood_words,
         csvBytes: summary.outputs['lines.csv'].bytes, csvName: FLOOD_CSV_NAME,
         csvUrl: `${dataUrl(FLOOD_CSV_PATH)}?v=${summary.outputs['lines.csv'].sha256.slice(0, 12)}`,
+        ...(bicam ? {
+          bicam: {
+            csvUrl: dataUrl(bicamCsvPath(FLOOD_BICAM_CSV_PATH, bicam)), csvBytes: bicam.outputs['bicam.csv'].bytes, csvName: FLOOD_BICAM_CSV_NAME,
+            totals: bicam.totals,
+          },
+        } : {}),
       },
-      parties: partyMatrix(floodDistrictMatrix(summary), seats),
+      parties: partyMatrix(bicam ? withLinesDistrictColumn(districts, data, bicamBudget) : districts, seats),
+      hasBicam: !!bicam,
     };
   });
 }
@@ -840,7 +876,8 @@ export function loadHgabFap(): Promise<FapData> {
 }
 
 /**
- * Every multi-purpose building line, FY2020 GAA to the 2027 House bill, for the map (`npm run build:hgab-mpb-years`),
+ * Every multi-purpose building line, FY2015 GAA to the 2027 bicam report, for the map (`npm run build:hgab-mpb-years`; the
+ * Senate's and the bicam's 2027 stages from their sidecars),
  * with the DPWH contract matched to each FY2020–FY2026 line (`npm run build:hgab-contractors`). The contracts are
  * optional: without the file the map shows no contractors. Contractor names and contract ids join the search text.
  */
@@ -848,19 +885,25 @@ export function loadMpbYears(): Promise<{
   data: MpbData; summary: MpbSummary; districts: FeatureCollection; contracts: Map<string, LineContract> | null;
 }> {
   return cached('mpb-years', async () => {
-    const [lines, summary, districts, contractsFile, senate] = await Promise.all([
+    const [lines, summary, districts, contractsFile, senate, bicam] = await Promise.all([
       getJson<MpbLinesFile>(dataUrl(MPB_LINES_PATH), 'Failed to load the multi-purpose building lines'),
       getJson<MpbSummary>(dataUrl(MPB_SUMMARY_PATH), 'Failed to load the multi-purpose building summary'),
       getJson<FeatureCollection>(dataUrl(MPB_DISTRICTS_PATH), 'Failed to load the legislative district outlines'),
       getJson<MpbContractsFile>(dataUrl(CONTRACTORS_MPB_PATH), 'Failed to load the contracts').catch(() => null),
       // The Senate committee report (2026-11-23): the third 2027 stage, when its sidecar is there.
       getJson<MpbSenateFile>(dataUrl(MPB_SENATE_PATH), 'Failed to load the Senate committee report’s lines').catch(() => null),
+      // The bicam report (2026-12-27): the fourth, with the lines only it has, when its sidecar is there.
+      loadBicamSidecar(MPB_BICAM_PATH),
     ]);
     const data = decodeMpbLines(lines);
+    const house = summary.budgets.find((b) => b.key === 'house-2027');
     if (senate) {
       applyMpbSenate(data, senate);
-      const house = summary.budgets.find((b) => b.key === 'house-2027');
       if (house) summary.budgets = [...summary.budgets, senateBudgetStat(data, house, senate)];
+    }
+    if (bicam) {
+      applyMpbBicam(data, bicam);
+      if (house) summary.budgets = [...summary.budgets, bicamBudgetStat(data, house, bicam)];
     }
     const contracts = contractsFile ? decodeMpbContracts(contractsFile) : null;
     if (contracts) {
@@ -874,13 +917,23 @@ export function loadMpbYears(): Promise<{
 }
 
 /** The roads page's totals, and the drawing step's (null before `npm run draw:gaa-roads` has run). */
-export function loadRoadsSummary(): Promise<{ summary: RoadsSummary; draw: RoadsDrawSummary | null }> {
+/**
+ * The roads summary, its drawings' summary, and the bicam report's (bicam.json, npm run build:infra-bicam): its budget is
+ * added to the summary's and its drawn count to the drawings', so the page offers it as one more 2027 stage. Without
+ * bicam.json the page has the NEP and the House bill only.
+ */
+export function loadRoadsSummary(): Promise<{ summary: RoadsSummary; draw: RoadsDrawSummary | null; bicam: RoadsBicamFile | null }> {
   return cached('roads-summary', async () => {
-    const [summary, draw] = await Promise.all([
+    const [summary, draw, bicam] = await Promise.all([
       getJson<RoadsSummary>(dataUrl(ROADS_SUMMARY_PATH), 'Failed to load the roads summary'),
       getJson<RoadsDrawSummary>(dataUrl(ROADS_DRAW_SUMMARY_PATH), 'Failed to load the roads drawing summary').catch(() => null),
+      getJson<RoadsBicamFile>(dataUrl(ROADS_BICAM_PATH), 'Failed to load the bicam report’s roads').catch(() => null),
     ]);
-    return { summary, draw };
+    if (bicam && !summary.budgets.some((b) => b.key === bicam.budget.key)) {
+      summary.budgets = [...summary.budgets, bicam.budget];
+      if (draw) draw.budgets = [...draw.budgets, bicam.draw];
+    }
+    return { summary, draw, bicam };
   });
 }
 
