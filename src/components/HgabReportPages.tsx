@@ -25,7 +25,7 @@ import { fetchSenateStatus, senatePath, type SenateCopyStatus } from '../lib/hga
 import { useReport } from '../lib/hgab-report-data';
 import { Card, GroupBar, PageHead, Pill, ProjectLinks, ProjectTable, ReviewEntry, StatusTable } from './HgabReportParts';
 import { LateNote, LateProjectBox } from './HgabReportLate';
-import { MOVE_LABEL, type BicamMove } from '../lib/bicam';
+import { BICAM_RATIFIED, BICAM_REPORT_ROOT, MOVE_LABEL, type BicamMove } from '../lib/bicam';
 import { BICAM_CHANGE_LABEL, BICAM_CHANGE_NOTE, HOUSE_SNAPSHOT_DATE, OUT_OF_BICAM, PORTAL_SOURCE, keyDelta } from '../lib/hgab-house-portal';
 import { longDate } from '../lib/page-changes';
 import { SCICOM_HOW_LABEL, SCICOM_LABEL } from '../lib/hgab-scicom';
@@ -35,12 +35,17 @@ import { filesNote, useDocStage } from '../lib/hgab-report-bicam';
 const MEMBER_GROUPS: readonly ProjectGroup[] = ['needs_immediate_attention', 'needs_attention', 'satisfactory', 'none'];
 const total = (c: GroupCounts, gs: readonly ProjectGroup[]) => gs.reduce((s, g) => s + c[g].projects, 0);
 const totalAmount = (c: GroupCounts, gs: readonly ProjectGroup[]) => gs.reduce((s, g) => s + c[g].amount, 0);
-const listLink = (gs: readonly ProjectGroup[]) => `${reportPath('projects')}?st=${gs.join(',')}`;
+/** The projects list with these final statuses; in the bicam version (`inBicam`), only its projects. */
+const listLink = (gs: readonly ProjectGroup[], inBicamOnly = false) => `${reportPath('projects')}?st=${gs.join(',')}${inBicamOnly ? '&bc=in' : ''}`;
 
 // --- Overview --------------------------------------------------------------------------------------------------------
 
 export function Overview() {
-  const { all, index, reviews, groupOf } = useReport();
+  const { all: everything, index, reviews, groupOf } = useReport();
+  // The bicam version by default (2026-12-29, as the Documents page): the House bill's projects it kept, at its amounts.
+  const { stage, projects: staged, setStage } = useDocStage({ snapshot: false });
+  const all = useMemo(() => staged ?? everything, [staged, everything]);
+  const bc = stage === 'bicam';
   const counts = useMemo(() => groupCounts(all, groupOf), [all, groupOf]);
   const flagged = useMemo(() => all.filter((p) => p.flags.length > 0).length, [all]);
   const flagsOn = useMemo(() => all.reduce((s, p) => s + p.flags.length, 0), [all]);
@@ -50,18 +55,20 @@ export function Overview() {
   return (
     <>
       <PageHead title="Overview">
-        <p>The DPWH projects in the FY2027 House bill (HB 10858): the red flags applied to every project, the documents found for each, and what members found when they reviewed them.</p>
+        <p>The DPWH projects in the FY2027 House bill (HB 10858), and the ones the bicam report kept: the red flags applied to every project, the documents found for each, and what members found when they reviewed them.</p>
         <LateNote what="overview" />
         <BicamStageNote />
       </PageHead>
+      {index.bicam && <StageSwitch stage={stage} setStage={setStage} only={['bicam', 'house']} />}
       <section className="rr-sec">
         <div className="rr-cards is-4">
-          <Card label="DPWH projects in the House bill" value={n(all.length)} note={pesoShort(budget)} to={reportPath('projects')} />
+          <Card label={bc ? 'House bill projects in the bicam version' : 'DPWH projects in the House bill'} value={n(all.length)}
+            note={bc ? `${pesoShort(budget)} at the bicam’s amounts` : pesoShort(budget)} to={`${reportPath('projects')}${bc ? '?bc=in' : ''}`} />
           <Card label="With a red flag" value={n(flagged)} note={`${n(flagsOn)} red flags, ${n(index.flags.length)} kinds`} to={reportPath('flags')} />
           <Card label="Needs attention" value={n(total(counts, ATTENTION_GROUPS))} tone="needs_attention"
-            note={`${pesoShort(totalAmount(counts, ATTENTION_GROUPS))} · members and the automatic rule`} to={listLink(ATTENTION_GROUPS)} />
-          <Card label="Reviewed by members" value={n(total(counts, MEMBER_GROUPS))} to={listLink(MEMBER_GROUPS)}
-            note={res ? `${n(res.meta.reviews)} reviews by ${n(res.meta.members)} member${res.meta.members === 1 ? '' : 's'}` : reviews.state === 'loading' ? 'Loading the reviews…' : 'The reviews didn’t load'} />
+            note={`${pesoShort(totalAmount(counts, ATTENTION_GROUPS))} · members and the automatic rule`} to={listLink(ATTENTION_GROUPS, bc)} />
+          <Card label="Reviewed by members" value={n(total(counts, MEMBER_GROUPS))} to={listLink(MEMBER_GROUPS, bc)}
+            note={res ? `${n(res.meta.reviews)} reviews by ${n(res.meta.members)} member${res.meta.members === 1 ? '' : 's'}${bc ? ' (all House bill projects)' : ''}` : reviews.state === 'loading' ? 'Loading the reviews…' : 'The reviews didn’t load'} />
         </div>
         <h3 className="rr-h3">Final status of every project</h3>
         <GroupBar counts={counts} big />
@@ -71,7 +78,7 @@ export function Overview() {
             <tbody>
               {PROJECT_GROUPS.map((g) => (
                 <tr key={g}>
-                  <th scope="row"><Link to={listLink([g])}><i className={`rr-dot is-${g}`} />{PROJECT_GROUP_LABEL[g]}</Link></th>
+                  <th scope="row"><Link to={listLink([g], bc)}><i className={`rr-dot is-${g}`} />{PROJECT_GROUP_LABEL[g]}</Link></th>
                   <td className="num">{n(counts[g].projects)}</td>
                   <td className="num">{pct(counts[g].projects, all.length)}</td>
                   <td className="num" title={pesoFull(counts[g].amount)}>{pesoShort(counts[g].amount)}</td>
@@ -84,8 +91,8 @@ export function Overview() {
         <p className="rr-note">A project counts under the most serious final status any member gave it. Until a member reviews it, a project the automatic rule marked counts as “{PROJECT_GROUP_LABEL.auto}”.</p>
         {unchecked.length > 0 && (
           <p className="rr-note">
-            Every DPWH line of the House bill is here. {n(unchecked.length)} of them ({pesoShort(sumAmount(unchecked))}), the foreign-assisted projects and small facility
-            lines, are outside research.bettergov.ph’s document check: their documents are <Link to={`${reportPath('projects')}?docs=unchecked`}>not checked yet</Link>, and the
+            {bc ? 'Of these, ' : 'Every DPWH line of the House bill is here. '}{n(unchecked.length)} ({pesoShort(sumAmount(unchecked))}), the foreign-assisted projects and small facility
+            lines, are outside research.bettergov.ph’s document check: their documents are <Link to={`${reportPath('projects')}?docs=unchecked${bc ? '&bc=in' : ''}`}>not checked yet</Link>, and the
             automatic rule leaves them out.
           </p>
         )}
@@ -608,7 +615,11 @@ function DocTable({ rows, head, link }: { rows: DocTally[]; head: string; link: 
 // --- By region -----------------------------------------------------------------------------------------------------------
 
 export function RegionsPage() {
-  const { all, groupOf } = useReport();
+  const { all: everything, groupOf, index } = useReport();
+  // The bicam version by default (2026-12-29), as the overview and the Documents page.
+  const { stage, projects: staged, setStage } = useDocStage({ snapshot: false });
+  const all = useMemo(() => staged ?? everything, [staged, everything]);
+  const bc = stage === 'bicam' ? 'bc=in&' : '';
   const projects = reportPath('projects');
   const bySource = useMemo(() => statusTallies(all, groupOf, (p) => (p.insertion ? ['insertion', 'House insertions'] : ['nep', 'NEP only'])), [all, groupOf]);
   const byRegion = useMemo(() => statusTallies(all, groupOf, (p) => [p.region, p.region]), [all, groupOf]);
@@ -618,14 +629,15 @@ export function RegionsPage() {
       <PageHead title="Final status by region">
         <p>Every project’s final status, reviewed or not: House insertions and NEP only, region, and DPWH office, each with all its projects. Members’ reviews come first, then the automatic rule’s; “Not reviewed” is the rest.</p>
       </PageHead>
+      {index.bicam && <StageSwitch stage={stage} setStage={setStage} only={['bicam', 'house']} />}
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">House insertions and NEP only</h3>
         <p className="rr-note">House insertions are projects in the House bill but not in the NEP, by our comparison.</p>
-        <StatusTable rows={bySource} head="Projects" link={(k) => `${projects}?src=${k}`} />
+        <StatusTable rows={bySource} head="Projects" link={(k) => `${projects}?${bc}src=${k}`} />
       </section>
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">By region</h3>
-        <StatusTable rows={byRegion} head="Region" link={(k) => `${projects}?region=${encodeURIComponent(k)}`} />
+        <StatusTable rows={byRegion} head="Region" link={(k) => `${projects}?${bc}region=${encodeURIComponent(k)}`} />
       </section>
       <section className="rr-sec">
         <h3 className="rr-h3 is-first">By DPWH office <span className="rr-muted">({n(byOffice.length)})</span></h3>
@@ -901,7 +913,8 @@ export function ProjectPage() {
 }
 
 /**
- * The bicam stage in a line, for the overview: the House portal's documents counted, what they changed, and where to
+ * The bicam stage in a line, for the overview: the ratified bicam report and our report on it (Jason, 2026-12-29: "We
+ * also need to link the Bicam report in there"), the House portal's documents counted, what they changed, and where to
  * see it (the projects list's Bicam filter, the red flags' two columns).
  */
 function BicamStageNote() {
@@ -917,7 +930,9 @@ function BicamStageNote() {
   const projects = reportPath('projects');
   return (
     <p className="rr-bicamnote">
-      <b>Bicam stage ({longDate(B.as_of)}).</b> The House transparency portal’s documents are counted now. The automatic red flag went from {n(before)} projects to{' '}
+      <b>Bicam stage.</b> Both chambers ratified the bicameral conference committee report on {longDate(BICAM_RATIFIED)}; <Link to={BICAM_REPORT_ROOT}>our Bicam report</Link> says
+      what it changed across the budget. Here, its DPWH projects that were in the House bill are counted unless you pick the whole House bill.
+      On {longDate(B.as_of)} we added the House transparency portal’s documents. The automatic red flag went from {n(before)} projects to{' '}
       {n(after)}: <Link to={`${projects}?bc=cleared`}>{n(c.get('cleared') ?? 0)} cleared</Link>, and{' '}
       <Link to={`${projects}?bc=key_added`}>{n(c.get('key_added') ?? 0)} more projects gained key documents</Link>. The projects list’s <b>Bicam</b> column says what changed for
       each, and the red flags compare the House bill with the bicam.

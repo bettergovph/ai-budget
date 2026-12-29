@@ -160,12 +160,12 @@ export function pageMeta(pathname: string): PageMeta {
       noindex: true,
     };
   }
-  // The executive report on the committee report (BicamReport.tsx): unlinked for now, kept out of search.
+  // The executive report on the committee report (BicamReport.tsx): public since 2026-12-29, linked from the House
+  // bill's project red-flag report and in the sitemap.
   if (p === "/bicam/2027/report" || p.startsWith("/bicam/2027/report/")) {
     return {
       title: `What the bicameral conference changed in the 2027 budget — executive report · ${SITE}`,
       description: "An executive report on the bicameral conference committee report (the GAA as enrolled): what it changed in the House bill and the Senate's version.",
-      noindex: true,
     };
   }
   // The section's pages beside the Browser (BicamBits.tsx's sub-nav, 2026-12-23).
@@ -736,12 +736,13 @@ export function pageMeta(pathname: string): PageMeta {
   // Multi-purpose buildings (the budget-history page, "Budget by year" in its menu), before the dataset pattern.
   // Foreign-assisted projects: the House bill against the NEP, and the budgets since FY2021; before the dataset pattern.
   // The project reviewer, for volunteers; before the dataset pattern. Its short address is /review (lib/short-links.ts).
-  // The team's report and its pages: hidden (no menu, not in the sitemap) and noindex.
+  // The project red-flag report and its pages: public since 2026-12-29, linked from the reviewer and in the sitemap.
   if (p === REPORT_ROOT || p.startsWith(`${REPORT_ROOT}/`)) {
     return {
-      title: `${REPORT_TITLE} · ${SITE}`,
-      description: "For the BetterGov team: red flags, documents and members' reviews of DPWH projects in the FY 2027 House bill.",
-      noindex: true,
+      title: `${REPORT_TITLE}: DPWH projects in the 2027 House bill and the bicam · ${SITE}`,
+      description:
+        "Red flags, documents and volunteer members' reviews of every DPWH project in the FY 2027 House bill and the bicameral " +
+        "conference committee report: final statuses by region and office, the automatic red flags, and each project's files.",
     };
   }
   // How to review a project: the reviewer's step-by-step guide; its link preview is the first screenshot.

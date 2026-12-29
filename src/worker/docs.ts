@@ -1009,6 +1009,17 @@ the <a href="#overview">REST API</a> returns. Invalid inputs come back as a resu
 <p>Recent additions to the site, the API and the data, newest first. Endpoints and MCP tools are
 noted where a feature has them; the rest are pages and <a href="#hgab-files">data files</a>.</p>
 
+<h3>29 December 2026</h3>
+<ul>
+  <li><b>Two reports made public</b>: the <a href="${SITE}/hgab/2027/review/report">project red-flag report</a> (every DPWH
+      project in the House bill: its red flags, documents and volunteer members' reviews, with final statuses by region and
+      office), linked from the <a href="${SITE}/hgab/2027/review">project reviewer</a>, and the
+      <a href="${SITE}/bicam/2027/report">Bicam report</a>, our executive report on the bicameral conference committee
+      report. Each links to the other. In the project red-flag report, members show as Member 1, Member 2 and so on, never by
+      name, and the overview and By region count the House bill's DPWH projects the bicam report kept, at its amounts, unless
+      you pick the whole House bill. The data files did not change.</li>
+</ul>
+
 <h3>28 December 2026</h3>
 <ul>
   <li><b>The bicam report on the infrastructure pages</b>: <a href="${SITE}/gaa/roads">roads and bridges</a> has a 2027

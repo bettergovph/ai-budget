@@ -333,12 +333,17 @@ another activity in the report (Candoni–Sipalay, Siocon–Sirawai, Tulludan): 
 so on the report page Network Development reads ₱11,995,000 more and Asset Preservation as much less than the report's
 own program totals.
 
-## Executive report (unlinked, 2026-12-23)
+## Executive report (2026-12-23; public since 2026-12-29)
 
 Jason: "can you make me the bicam report page similar to our other report pages". `/bicam/2027/report/*`
 (`src/pages/BicamReport.tsx`, `src/bicam-report.css`) in the Senate report's shell (`hgab-review-report.css`,
-`senate.css`): a bar, pages on the left, cards, findings and tables. Not in any menu or the sitemap, noindex (`seo.ts`,
-X-Robots-Tag), "Under citizen review … please don't share it". Eleven pages: Overview, The whole bill, House or Senate?,
+`senate.css`): a bar, pages on the left, cards, findings and tables. **Public since 2026-12-29** (Jason, as the House
+bill's review report went public: "Public, linked from review report"): linked to and from the project red-flag report
+(`/hgab/2027/review/report`; its header, overview, Bicam update page, and this report's header and DPWH page), in the
+sitemap, indexed, not in a menu. Until then: no menu or sitemap, noindex, "please don't share it". The stamp reads
+"Under citizen review · figures as of" report.json's `built_at` (it said "set on 23 December" while the figures kept
+following the Bicam pages' corrections), and "Changes to this report" (`REPORT_CHANGES` in the page) sits at the foot.
+Eleven pages: Overview, The whole bill, House or Senate?,
 Largest changes, Infrastructure programs, DPWH, Foreign-assisted projects, Insertions and put backs, New and dropped, Our
 update, About. Item rows
 link to the Bicam page (`/bicam/2027/d/<dept>?item=<id>`). Nothing about encoders: no names, no drafts.
@@ -484,7 +489,7 @@ conference committee report on 23 December 2026, the day it came out; it goes to
 and may veto items. `src/lib/budget-stage.ts`: Ratification done ("Dec 23, 2026"), a new Signing stage current (the
 House bill section's timeline, `.hgab-timeline-track`, now has 8 columns; the NEP notice's timeline sizes itself). The
 landing page's notice and hero (and its bicam sections), the NEP overview's notice, the Bicam disclaimer (`BicamNotice`: "ratified, not
-yet law"), the Bicam Overview, the Browser's General Summary note, the hidden report, the API's `meta.notice`
+yet law"), the Bicam Overview, the Browser's General Summary note, the executive report (public since 2026-12-29), the API's `meta.notice`
 (`BICAM_NOTICE`), the MCP tool and OpenAPI descriptions and /docs say so; /docs What's new has the entry. When the
 President signs it: Signing done, the GAA stage next, and these notices again.
 
@@ -610,7 +615,7 @@ page, the totals bar follows it. The Files button stays on phones; the editor's 
 
 The Bicam tab, the drawer, `/bicam` and the Bicameral stage (`budget-stage.ts`) open the Overview; Ratification's note
 says the report is out. The new pages are in the sitemap and have their own titles (`seo.ts`). The executive report
-(`/bicam/2027/report/*`) stays unlinked.
+(`/bicam/2027/report/*`) stayed unlinked until 2026-12-29 (see "Executive report").
 
 Double Entries is built (below, "Double Entries"). **Not yet**: Red Flags (a `bicam` key in the Senate build's
 `compare/redflags.json`), Provisions (no parse of the enrolled GAA's provisions yet; the
@@ -908,7 +913,7 @@ House line) are projects the Senate kept and the bicam removes. Now:
   `districts-bicam-removed` ("Most amounts removed in the bicam by legislative district"). Ilocos Norte 1st district's
   ₱900M, first on left out before, is all removed in the bicam; Cagayan 3rd district (₱405M) now leads left out.
 - Reader labels: Restored from House, Restored from NEP, Left out, Removed in the bicam (`MOVE_LABEL`,
-  `BICAM_STATUS_WORDS`, `PROGRAM_MOVE_SHORT`, the hidden report's "Insertions and restored projects"). Data keys and API
+  `BICAM_STATUS_WORDS`, `PROGRAM_MOVE_SHORT`, the executive report's "Insertions and restored projects"). Data keys and API
   enums keep `put_back` / `put_back_nep`.
 - "Biggest DPWH budgets" (Jason: "it's per deo and does not include the central office, perhaps let's add a subtext per
   line to include deo and central then the big number is the total"): each office group's `central` block is the House
@@ -950,7 +955,7 @@ prints it under (its amount's line on its page; each line of a relinked project)
 heading's projects add up to its printed total, whole projects included. `build_programs.py` writes that as DPWH's
 `program`; a project the report doesn't print keeps the House/Senate heading (its foreign-assisted projects under
 Foreign-Assisted Projects; Local Program and National Building Program as Locally-Funded Projects). `build_report.py`'s
-`dpwh.programs` (the hidden exec report) uses the same. The NEP, House and Senate columns move with their projects:
+`dpwh.programs` (the executive report) uses the same. The NEP, House and Senate columns move with their projects:
 Foreign-Assisted Projects reads NEP ₱117.7B, House ₱44.7B, Senate ₱70.9B, bicam ₱15.65B, as on the Foreign-assisted page.
 `pap` (activity) stays the House/Senate one; the department file's headings followed since 2026-12-28 (below, "DPWH department page under the report's headings"). verify_bicam.py's `dpwh-programs` rows now count:
 1,000 of 1,000 checks pass. Backup: `/data/bicam-report-2027/backup/bicam-data-before-programs-20261224/`.

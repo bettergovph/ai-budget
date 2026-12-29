@@ -172,6 +172,9 @@ const STATIC_SITEMAP_PATHS = [
   "/bicam/2027/sources",
   "/bicam/2027/methodology",
   "/bicam/2027/data",
+  // The executive report on the bicam report, and the House bill's project red-flag report (public since 2026-12-29).
+  "/bicam/2027/report",
+  "/hgab/2027/review/report",
   "/2027/overview",
   "/2027/browse",
   "/2027/search",

@@ -46,13 +46,18 @@ export function useBicamUpdate(): { u: BicamUpdate | null; error: string | null 
   return s;
 }
 
-/** The Documents page's stage: `?stage=` (the bicam version unless the project list predates the bicam stage). */
-export function useDocStage(): { stage: DocStage; projects: ReviewProject[] | null; error: string | null; setStage: (s: DocStage) => void } {
+/**
+ * A page's stage: `?stage=` (the bicam version unless the project list predates the bicam stage). The Documents page
+ * offers the House bill stage's snapshot too; the overview and By region (`snapshot: false`, 2026-12-29) don't: their
+ * final statuses are today's.
+ */
+export function useDocStage({ snapshot = true }: { snapshot?: boolean } = {}): { stage: DocStage; projects: ReviewProject[] | null; error: string | null; setStage: (s: DocStage) => void } {
   const { all, index } = useReport();
   const [params, setParams] = useSearchParams();
   const hasBicam = !!index.bicam;
   const raw = params.get('stage');
-  const stage: DocStage = (DOC_STAGES as readonly string[]).includes(raw ?? '') && (hasBicam || raw !== 'bicam') ? raw as DocStage : hasBicam ? 'bicam' : 'house';
+  const ok = (DOC_STAGES as readonly string[]).includes(raw ?? '') && (hasBicam || raw !== 'bicam') && (snapshot || raw !== 'snapshot');
+  const stage: DocStage = ok ? raw as DocStage : hasBicam ? 'bicam' : 'house';
   const snap = useHouseSnapshot(stage === 'snapshot');
   const projects = useMemo(() => (stage === 'bicam' ? bicamVersion(all) : stage === 'house' ? [...all] : snap.projects), [stage, all, snap.projects]);
   const setStage = (s: DocStage) => setParams((prev) => {
