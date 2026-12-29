@@ -5,8 +5,9 @@
  * final status, region, DPWH office, House insertion, question, red flag and document, and downloadable as CSV. Pure:
  * the Worker and tests use it as is.
  *
- * Open to anyone for now, with no sign-in (Jason, 2026-11-17), but linked from no menu or page, not in the sitemap,
- * and noindex. Members show by the name they gave, never by email.
+ * Public since 2026-12-29 (Jason: "We're making this page public now"), with no sign-in: members numbered, never named.
+ * The pages read a light summary of the reviews (REPORT_SUMMARY_API: statuses and answers, not what members wrote);
+ * each project's page loads its reviews in full (reportProjectApi), and the CSVs every review in full (REPORT_API).
  */
 import {
   QUESTIONS, RATINGS, TEAM_FLAGS, VERDICT_LABEL, answerText, flagCheckTouched, questionTouched, vocabLabel, worseRating,
@@ -22,9 +23,21 @@ import {
 
 export const REPORT_ROOT = `${REVIEW_ROOT}/report`;
 export const REPORT_TITLE = 'Project red-flag report';
+/** Every live review in full (what members wrote too): about 60 MB, for the CSV downloads only. */
 export const REPORT_API = '/api/hgab/2027/reviews/report';
+/** Every live review, light (ReportCaseLite): what the pages count and list, a few MB. */
+export const REPORT_SUMMARY_API = `${REPORT_API}/summary`;
+/** One project's live reviews in full, for its page. */
+export const reportProjectApi = (hgabId: string) => `${REPORT_API}/project/${encodeURIComponent(hgabId)}`;
 /** The report's own change log entries (besides the late update's, the bicam update's, SCICOM's and the project list's). */
 export const REPORT_OWN_CHANGES: readonly PageChange[] = [
+  {
+    // Jason, 2026-12-29: "Make the review report lighter."
+    date: '2026-12-29',
+    text: 'Faster: the pages now load a light summary of members’ reviews (their final statuses and answers, about 190 KB instead of 5 MB), and each project’s ' +
+      'page loads what its members wrote. The two downloads read every review in full when you click them, which takes about half a minute. The project list’s ' +
+      'search no longer looks in members’ final remarks; the Answers download has them. No figure changed.',
+  },
   {
     // Jason, 2026-12-29: "We're making this page public now"; members: "Hide names".
     date: '2026-12-29',
@@ -76,10 +89,56 @@ export interface ReportCase {
 }
 /** An automatic review (review_auto): no key documents and no files. */
 export interface ReportAuto { hgab_id: string; score: number; method: string }
+export interface ReportMeta { generated_at: string; reviews: number; members: number; auto: number }
 export interface ReportResponse {
-  meta: { generated_at: string; reviews: number; members: number; auto: number };
+  meta: ReportMeta;
   data: ReportCase[];
   auto: ReportAuto[];
+}
+
+/** A question a member answered or remarked on: its id, the rating (if any), and whether they wrote a remark. */
+export type LiteAnswer = [questionId: string, rating: Rating | null, remark: boolean];
+/** A check answered before the 16 questions (kept on older reviews): the red flag and the member's outcome. */
+export type LiteCheck = [flagId: string, outcome: string];
+/**
+ * One member's live review, light (2026-12-29, when the report went public and the full reviews, about 60 MB, took
+ * half a minute to load): what the report's counts and lists need, without what the member wrote. Each project's page
+ * loads its reviews in full; the CSVs load them all.
+ */
+export interface ReportCaseLite {
+  hgab_id: string;
+  member_id: string;
+  member_no: number;
+  status: ReviewStatus;
+  revisions: number;
+  created_at: string;
+  updated_at: string;
+  verdict: Verdict | null;
+  /** The member wrote final remarks. */
+  notes: boolean;
+  /** The questions they answered or remarked on, in the review's order. */
+  answers: LiteAnswer[];
+  checks: LiteCheck[];
+}
+export interface ReportSummary { meta: ReportMeta; data: ReportCaseLite[]; auto: ReportAuto[] }
+export interface ReportProjectResponse { meta: { generated_at: string }; data: ReportCase[] }
+
+/** A review, light: what the Worker's summary sends (built there in SQL; this is the reference it is tested against). */
+export function liteCase(c: ReportCase): ReportCaseLite {
+  const r = c.review;
+  return {
+    hgab_id: c.hgab_id, member_id: c.member_id, member_no: c.member_no, status: c.status, revisions: c.revisions, created_at: c.created_at,
+    updated_at: c.updated_at, verdict: r.verdict, notes: !!r.notes.trim(),
+    answers: r.questions.filter(questionTouched).map((q): LiteAnswer => [q.question_id, q.rating, !!q.remark.trim()]),
+    checks: r.flags.filter(flagCheckTouched).map((f): LiteCheck => [f.flag_id, f.human_outcome]),
+  };
+}
+/** A project's reviews, most serious first, then newest. */
+export const caseOrder = (a: ReportCase, b: ReportCase) => severity(b.review.verdict) - severity(a.review.verdict) || b.updated_at.localeCompare(a.updated_at);
+/** Each review in full by its project and member, to go with the light ones (one review per member per project). */
+export function fullLookup(cases: readonly ReportCase[]): (c: Pick<ReportCaseLite, 'hgab_id' | 'member_id'>) => ReportCase | undefined {
+  const m = new Map(cases.map((c) => [`${c.hgab_id}|${c.member_id}`, c]));
+  return (c) => m.get(`${c.hgab_id}|${c.member_id}`);
 }
 
 // --- Grouping ------------------------------------------------------------------------------------------------------
@@ -129,15 +188,15 @@ export interface ReportProject {
   docs: number | null;
   verdict: Verdict | null;
   group: ReportGroup;
-  /** Most serious first, then newest; empty for a project only the automatic review marked. */
-  reviews: ReportCase[];
+  /** Most serious first, then newest; empty for a project only the automatic review marked. Light: no remarks. */
+  reviews: ReportCaseLite[];
   /** The automatic review, when it marked the project (whether or not a member has reviewed it since). */
   auto: { rules: string[]; score: number } | null;
   lastSaved: string;
 }
 
 /** "Member 3": the Worker's number for each member (by when they signed up), so the same member reads the same throughout. */
-export function memberNames(cases: readonly ReportCase[]): Map<string, string> {
+export function memberNames(cases: readonly Pick<ReportCaseLite, 'member_id' | 'member_no' | 'created_at'>[]): Map<string, string> {
   const first = new Map<string, string>();
   for (const c of cases) if (!first.has(c.member_id) || c.created_at < first.get(c.member_id)!) first.set(c.member_id, c.created_at);
   // The Worker's number; else (a response without one) by first review. Never a name, even one left in a review.
@@ -151,23 +210,23 @@ export function memberNames(cases: readonly ReportCase[]): Map<string, string> {
  * The reviewed projects: members' reviews by project, and, with `withAuto`, the projects only the automatic review
  * marked (from the project list), so the report counts them too.
  */
-export function reportProjects(cases: readonly ReportCase[], projects: readonly ReviewProject[] | null, withAuto = false): ReportProject[] {
+export function reportProjects(cases: readonly ReportCaseLite[], projects: readonly ReviewProject[] | null, withAuto = false): ReportProject[] {
   const byId = new Map((projects ?? []).map((p) => [p.hgabId, p]));
-  const groups = new Map<string, ReportCase[]>();
+  const groups = new Map<string, ReportCaseLite[]>();
   for (const c of cases) groups.set(c.hgab_id, [...(groups.get(c.hgab_id) ?? []), c]);
   return [...groups.entries()].map(([hgabId, rs]): ReportProject => {
-    const reviews = [...rs].sort((a, b) => severity(b.review.verdict) - severity(a.review.verdict) || b.updated_at.localeCompare(a.updated_at));
-    const verdict = reviews.reduce<Verdict | null>((v, r) => worseRating(v, r.review.verdict), null);
+    const reviews = [...rs].sort((a, b) => severity(b.verdict) - severity(a.verdict) || b.updated_at.localeCompare(a.updated_at));
+    const verdict = reviews.reduce<Verdict | null>((v, r) => worseRating(v, r.verdict), null);
+    // Every reviewed project is in the project list (2026-12-29: all 7,635); without it, only its row id.
     const p = byId.get(hgabId);
-    const own = reviews[0].review.project;
     return {
       hgabId,
-      title: p?.title ?? own.title,
-      office: p?.office.name ?? own.office,
+      title: p?.title ?? hgabId,
+      office: p?.office.name ?? '',
       districts: p?.office.districts ?? [],
-      region: p?.region ?? own.region,
+      region: p?.region ?? '',
       program: p?.program ?? '',
-      amount: p?.amount ?? own.amount_php,
+      amount: p?.amount ?? 0,
       insertion: p ? p.insertion : null,
       flags: p ? p.flags.length : null,
       docs: p ? docCount(p.docs) : null,
@@ -219,18 +278,18 @@ export interface QuestionTally {
   /** Projects where some member answered "needs immediate attention". */
   urgentProjects: string[];
 }
-export function questionTallies(cases: readonly ReportCase[]): QuestionTally[] {
+export function questionTallies(cases: readonly ReportCaseLite[]): QuestionTally[] {
   const by = new Map(QUESTIONS.map((q) => [q.id, {
     id: q.id, title: q.title, family: q.family, answered: 0, remarks: 0, urgentProjects: [] as string[],
     ratings: Object.fromEntries(RATINGS.map((r) => [r, 0])) as Record<Rating, number>,
   }]));
   for (const c of cases) {
-    for (const a of c.review.questions) {
-      const t = by.get(a.question_id);
-      if (!t || !questionTouched(a)) continue;
-      if (a.rating) { t.answered++; t.ratings[a.rating]++; }
-      if (a.remark.trim()) t.remarks++;
-      if (a.rating === 'needs_immediate_attention' && !t.urgentProjects.includes(c.hgab_id)) t.urgentProjects.push(c.hgab_id);
+    for (const [id, rating, remark] of c.answers) {
+      const t = by.get(id);
+      if (!t) continue;
+      if (rating) { t.answered++; t.ratings[rating]++; }
+      if (remark) t.remarks++;
+      if (rating === 'needs_immediate_attention' && !t.urgentProjects.includes(c.hgab_id)) t.urgentProjects.push(c.hgab_id);
     }
   }
   return [...by.values()];
@@ -238,17 +297,16 @@ export function questionTallies(cases: readonly ReportCase[]): QuestionTally[] {
 
 /** The checks members answered before the 16 questions (kept on older reviews), by outcome. */
 export interface CheckTally { id: string; title: string; answered: number; outcomes: { label: string; count: number }[]; projects: string[] }
-export function checkTallies(cases: readonly ReportCase[]): CheckTally[] {
+export function checkTallies(cases: readonly ReportCaseLite[]): CheckTally[] {
   const by = new Map<string, { answered: number; outcomes: Map<string, number>; projects: Set<string> }>();
   for (const c of cases) {
-    for (const f of c.review.flags) {
-      if (!flagCheckTouched(f)) continue;
-      const t = by.get(f.flag_id) ?? { answered: 0, outcomes: new Map(), projects: new Set() };
+    for (const [flagId, outcome] of c.checks) {
+      const t = by.get(flagId) ?? { answered: 0, outcomes: new Map(), projects: new Set() };
       t.answered++;
-      const label = vocabLabel('human_outcome', f.human_outcome);
+      const label = vocabLabel('human_outcome', outcome);
       t.outcomes.set(label, (t.outcomes.get(label) ?? 0) + 1);
       t.projects.add(c.hgab_id);
-      by.set(f.flag_id, t);
+      by.set(flagId, t);
     }
   }
   return [...by.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([id, t]) => ({
@@ -276,29 +334,38 @@ export function answerLines(r: CaseReview): AnswerLine[] {
 const day = (iso: string) => iso.slice(0, 10);
 const reviewerLink = (origin: string, hgabId: string) => `${origin}${REVIEW_ROOT}?p=${hgabId}`;
 
+/** Each light review's full one, for the CSVs (fullLookup over the full reviews). */
+type FullOf = (c: ReportCaseLite) => ReportCase | undefined;
+
 /** One row per review. */
 export const REPORT_REVIEW_COLUMNS = [
   'House bill row', 'Project', 'DPWH office', 'Legislative districts', 'Region', 'Program', 'House bill amount (PHP)', 'House insertion',
   'Project final status', 'Reviewer', 'Final status', 'Final remarks', 'Answers', 'Review status', 'Saves', 'First saved', 'Last saved', 'Open in the reviewer',
 ] as const;
-export function reviewRows(rows: readonly ReportProject[], names: ReadonlyMap<string, string>, origin: string): string[][] {
-  return rows.flatMap((p) => p.reviews.map((c) => [
-    p.hgabId, p.title, p.office, p.districts.join('; '), p.region, p.program, String(p.amount),
-    p.insertion == null ? '' : p.insertion ? 'Yes' : 'No', REPORT_GROUP_LABEL[p.group],
-    names.get(c.member_id) ?? '', c.review.verdict ? VERDICT_LABEL[c.review.verdict] : 'Not given', c.review.notes.trim(), answerText(c.review),
-    REVIEW_STATUS_LABEL[c.status] ?? c.status, String(c.revisions), day(c.created_at), day(c.updated_at), reviewerLink(origin, p.hgabId),
-  ]));
+export function reviewRows(rows: readonly ReportProject[], names: ReadonlyMap<string, string>, origin: string, full: FullOf): string[][] {
+  return rows.flatMap((p) => p.reviews.flatMap((lite) => {
+    const c = full(lite);
+    return c ? [[
+      p.hgabId, p.title, p.office, p.districts.join('; '), p.region, p.program, String(p.amount),
+      p.insertion == null ? '' : p.insertion ? 'Yes' : 'No', REPORT_GROUP_LABEL[p.group],
+      names.get(c.member_id) ?? '', c.review.verdict ? VERDICT_LABEL[c.review.verdict] : 'Not given', c.review.notes.trim(), answerText(c.review),
+      REVIEW_STATUS_LABEL[c.status] ?? c.status, String(c.revisions), day(c.created_at), day(c.updated_at), reviewerLink(origin, p.hgabId),
+    ]] : [];
+  }));
 }
 
 /** One row per answer (and per older check answer), for counting in a spreadsheet. */
 export const REPORT_ANSWER_COLUMNS = [
   'House bill row', 'Project', 'Region', 'House insertion', 'Reviewer', 'Question or check', 'Title', 'Answer', 'Remark', 'Review final status',
 ] as const;
-export function answerRows(rows: readonly ReportProject[], names: ReadonlyMap<string, string>): string[][] {
-  return rows.flatMap((p) => p.reviews.flatMap((c) => answerLines(c.review).map((a) => [
-    p.hgabId, p.title, p.region, p.insertion == null ? '' : p.insertion ? 'Yes' : 'No', names.get(c.member_id) ?? '',
-    a.id, a.title, a.label, a.remark, c.review.verdict ? VERDICT_LABEL[c.review.verdict] : 'Not given',
-  ])));
+export function answerRows(rows: readonly ReportProject[], names: ReadonlyMap<string, string>, full: FullOf): string[][] {
+  return rows.flatMap((p) => p.reviews.flatMap((lite) => {
+    const c = full(lite);
+    return c ? answerLines(c.review).map((a) => [
+      p.hgabId, p.title, p.region, p.insertion == null ? '' : p.insertion ? 'Yes' : 'No', names.get(c.member_id) ?? '',
+      a.id, a.title, a.label, a.remark, c.review.verdict ? VERDICT_LABEL[c.review.verdict] : 'Not given',
+    ]) : [];
+  }));
 }
 
 // --- Every project: final status, red flags, documents ---------------------------------------------------------------

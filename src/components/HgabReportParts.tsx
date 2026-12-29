@@ -201,7 +201,8 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
       && (!bc || (bc === 'removed' ? OUT_OF_BICAM.has(p.bicam?.move ?? '') : bc === 'in' ? inBicam(p) : p.bicam?.change === bc))
       && (!words.length || (() => {
         const r = rowById.get(p.hgabId);
-        const t = foldText(`${p.hgabId} ${p.title} ${p.office.name} ${p.office.districts.join(' ')} ${p.program} ${r?.reviews.map((c) => `${names.get(c.member_id)} ${c.review.notes}`).join(' ') ?? ''}`);
+        // The member's number, not what they wrote: the list has the light reviews (the remarks are on each project's page and in the CSVs).
+        const t = foldText(`${p.hgabId} ${p.title} ${p.office.name} ${p.office.districts.join(' ')} ${p.program} ${r?.reviews.map((c) => names.get(c.member_id)).join(' ') ?? ''}`);
         return words.every((w) => t.includes(w));
       })()));
     const rank = (p: ReviewProject) => PROJECT_GROUPS.indexOf(groupOf(p.hgabId));
@@ -262,7 +263,7 @@ export function ProjectTable({ projects, label = 'projects' }: { projects: reado
             {bicamCounts.get('removed') ? <option value="removed">Removed in the bicam ({n(bicamCounts.get('removed') ?? 0)})</option> : null}
           </select>
         )}
-        <input className="rr-input" type="search" placeholder="Search project, office, district, program, reviewer, remarks" value={q} onChange={(e) => set({ q: e.target.value })} />
+        <input className="rr-input" type="search" placeholder="Search project, office, district, program, member" value={q} onChange={(e) => set({ q: e.target.value })} />
         <label className="rr-sort">Sort <select className="rr-select" value={sort} onChange={(e) => set({ sort: e.target.value === 'bill' ? '' : e.target.value })}>
           {(Object.keys(SORTS) as Sort[]).map((k) => <option key={k} value={k}>{SORTS[k]}</option>)}
         </select></label>

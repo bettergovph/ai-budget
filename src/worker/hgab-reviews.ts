@@ -7,8 +7,11 @@
  *   GET    /api/hgab/2027/reviews/mine       the signed-in member's reviews
  *   POST   /api/hgab/2027/reviews            send a review (a CaseReview); one per member per project, kept editable
  *   DELETE /api/hgab/2027/reviews/:case_id   withdraw one of your reviews (it is kept, and comes back if you send it again)
- *   GET    /api/hgab/2027/reviews/report     every member's live reviews, for the public report (/hgab/2027/review/report);
+ *   GET    /api/hgab/2027/reviews/report     every member's live reviews in full, for the public report's CSVs (/hgab/2027/review/report);
  *                                            open to anyone; members numbered ("member-N"), no names, ids or emails
+ *   GET    /api/hgab/2027/reviews/report/summary            the same reviews, light (statuses and answers, not what members
+ *                                                           wrote), for the report's pages; cached a minute
+ *   GET    /api/hgab/2027/reviews/report/project/:hgab_id   one project's reviews in full, for its page in the report
  *
  * The status list is public so anyone can see which projects are taken; it names no one. Sign-in: the page sends the
  * Clerk session token as `Authorization: Bearer …`, checked with CLERK_SECRET_KEY (a Worker secret; `.dev.vars`
@@ -24,9 +27,11 @@
  * Docs: docs/hgab-review-form.md.
  */
 import { createClerkClient, verifyToken } from "@clerk/backend";
-import { READY_STAGE, newId, readCaseReview, upgradeCaseReview, validateCaseReview, type CaseReview } from "../lib/hgab-redflags-team";
+import {
+  RATINGS, READY_STAGE, newId, readCaseReview, readVerdict, upgradeCaseReview, validateCaseReview, type CaseReview, type Rating,
+} from "../lib/hgab-redflags-team";
 import { buildStatusIndex, reviewStatusFromStage, withAutoReviews, type ReviewStatus } from "../lib/hgab-review";
-import type { ReportAuto, ReportCase } from "../lib/hgab-review-report";
+import type { LiteAnswer, LiteCheck, ReportAuto, ReportCase, ReportCaseLite, ReportSummary } from "../lib/hgab-review-report";
 
 export type ReviewEnv = Env & { CLERK_SECRET_KEY?: string; CLERK_AUTHORIZED_PARTIES?: string };
 interface Login { issuer: string; subject: string }
@@ -161,7 +166,9 @@ export type ReportCursor = { updated_at: string; case_id: string } | null;
  * saved while the pages are read can move to the front and be missed, or show twice; the twice is dropped here, and
  * Refresh picks up the missed one.
  */
-export async function* reportRows(page: (after: ReportCursor, limit: number) => Promise<ReportRow[]>, limit = REPORT_PAGE_ROWS): AsyncGenerator<ReportRow> {
+export async function* reportRows<R extends { case_id: string; updated_at: string }>(
+  page: (after: ReportCursor, limit: number) => Promise<R[]>, limit = REPORT_PAGE_ROWS,
+): AsyncGenerator<R> {
   const seen = new Set<string>();
   let after: ReportCursor = null;
   for (;;) {
@@ -176,20 +183,30 @@ export async function* reportRows(page: (after: ReportCursor, limit: number) => 
     after = { updated_at: last.updated_at, case_id: last.case_id };
   }
 }
-const reportPage = (env: ReviewEnv) => async (after: ReportCursor, limit: number) => {
+const reportPage = <R,>(env: ReviewEnv, select: string) => async (after: ReportCursor, limit: number) => {
   const q = after
-    ? env.DB.prepare(`${REPORT_SELECT} AND (c.updated_at < ?1 OR (c.updated_at = ?1 AND c.case_id < ?2)) ORDER BY c.updated_at DESC, c.case_id DESC LIMIT ?3`)
+    ? env.DB.prepare(`${select} AND (c.updated_at < ?1 OR (c.updated_at = ?1 AND c.case_id < ?2)) ORDER BY c.updated_at DESC, c.case_id DESC LIMIT ?3`)
       .bind(after.updated_at, after.case_id, limit)
-    : env.DB.prepare(`${REPORT_SELECT} ORDER BY c.updated_at DESC, c.case_id DESC LIMIT ?1`).bind(limit);
-  return (await q.all<ReportRow>()).results ?? [];
+    : env.DB.prepare(`${select} ORDER BY c.updated_at DESC, c.case_id DESC LIMIT ?1`).bind(limit);
+  return (await q.all<R>()).results ?? [];
 };
+/** The members' numbers: Member 1 signed up first (REPORT_MEMBERS). */
+async function memberNumbers(env: ReviewEnv): Promise<Map<string, number>> {
+  const { results } = await env.DB.prepare(REPORT_MEMBERS).all<{ member_id: string }>();
+  return new Map((results ?? []).map((m, i) => [m.member_id, i + 1]));
+}
+/** A member's number; one who first saves while the pages are read gets the next. */
+function memberNumber(memberNo: Map<string, number>, memberId: string): number {
+  let no = memberNo.get(memberId);
+  if (no == null) { no = memberNo.size + 1; memberNo.set(memberId, no); }
+  return no;
+}
 /**
  * A review as the public report gets it: the member as "member-N" (N from `memberNo`), and the review's reviewer
- * without the name the member gave or their id. A member who first saves while the pages are read gets the next number.
+ * without the name the member gave or their id.
  */
 export function reportCase(r: ReportRow, memberNo: Map<string, number>): ReportCase {
-  let no = memberNo.get(r.member_id);
-  if (no == null) { no = memberNo.size + 1; memberNo.set(r.member_id, no); }
+  const no = memberNumber(memberNo, r.member_id);
   const review = upgradeCaseReview(JSON.parse(r.payload) as CaseReview);
   const member = `member-${no}`;
   return {
@@ -211,9 +228,8 @@ export function reportCase(r: ReportRow, memberNo: Map<string, number>): ReportC
  */
 async function report(env: ReviewEnv) {
   const generatedAt = new Date().toISOString();
-  const rows = reportRows(reportPage(env));
-  const [first, auto, members] = await Promise.all([rows.next(), autoReviews(env), env.DB.prepare(REPORT_MEMBERS).all<{ member_id: string }>()]);
-  const memberNo = new Map((members.results ?? []).map((m, i) => [m.member_id, i + 1]));
+  const rows = reportRows(reportPage<ReportRow>(env, REPORT_SELECT));
+  const [first, auto, memberNo] = await Promise.all([rows.next(), autoReviews(env), memberNumbers(env)]);
   const autoRows: ReportAuto[] = auto.map((a) => ({ hgab_id: a.hgab_id, score: a.score, method: a.method }));
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const out = writable.getWriter();
@@ -235,6 +251,72 @@ async function report(env: ReviewEnv) {
     }
   })();
   return new Response(readable, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+/**
+ * The summary's query (2026-12-29): each live review's statuses and answers, read out of the payload by D1 itself, so
+ * the members' writing (about 60 MB) never leaves the database. Touched as the form counts it (questionTouched,
+ * flagCheckTouched; whitespace here is spaces, tabs and line breaks). Checked against liteCase on every live review
+ * (7,815 on 2026-12-29, no difference); it takes D1 under a second, where the full reviews take about 25.
+ */
+const WS = "char(32, 9, 10, 13)";
+const said = (path: string, v = "q") => `length(trim(coalesce(json_extract(${v}.value, '${path}'), ''), ${WS})) > 0`;
+export const REPORT_SUMMARY_SELECT = `SELECT c.case_id, c.hgab_id, c.member_id, c.status, c.rev, c.created_at, c.updated_at,
+         json_extract(c.payload, '$.verdict') AS verdict,
+         length(trim(coalesce(json_extract(c.payload, '$.notes'), ''), ${WS})) > 0 AS notes,
+         (SELECT json_group_array(json_array(json_extract(q.value, '$.question_id'), json_extract(q.value, '$.rating'), ${said("$.remark")}))
+            FROM json_each(c.payload, '$.questions') q
+            WHERE json_extract(q.value, '$.rating') IS NOT NULL OR ${said("$.remark")}) AS answers,
+         (SELECT json_group_array(json_array(json_extract(f.value, '$.flag_id'), json_extract(f.value, '$.human_outcome')))
+            FROM json_each(c.payload, '$.flags') f
+            WHERE json_extract(f.value, '$.applicability') <> 'not_assessed' OR json_extract(f.value, '$.human_outcome') <> 'not_reviewed'
+              OR ${said("$.observed_discrepancy", "f")} OR json_array_length(f.value, '$.evidence') > 0) AS checks
+       FROM review_cases c
+       WHERE c.kind = 'review' AND c.withdrawn_at IS NULL`;
+export interface SummaryRow {
+  case_id: string; hgab_id: string; member_id: string; status: ReviewStatus; rev: number; created_at: string; updated_at: string;
+  verdict: unknown; notes: number; answers: string | null; checks: string | null;
+}
+/** Light rows are about 700 bytes: 2,000 a page. */
+const SUMMARY_PAGE_ROWS = 2000;
+const rating = (v: unknown): Rating | null => ((RATINGS as readonly unknown[]).includes(v) ? (v as Rating) : null);
+/** A summary row as the report gets it: numbered like reportCase, the final status on today's scale (upgradeCaseReview). */
+export function summaryCase(r: SummaryRow, memberNo: Map<string, number>): ReportCaseLite {
+  const no = memberNumber(memberNo, r.member_id);
+  const answers = (JSON.parse(r.answers || "[]") as [unknown, unknown, unknown][]).map(([id, v, remark]): LiteAnswer => [String(id), rating(v), !!remark]);
+  const checks = (JSON.parse(r.checks || "[]") as [unknown, unknown][]).map(([id, outcome]): LiteCheck => [String(id), String(outcome)]);
+  return {
+    hgab_id: r.hgab_id, member_id: `member-${no}`, member_no: no, status: r.status, revisions: r.rev, created_at: r.created_at, updated_at: r.updated_at,
+    verdict: readVerdict(r.verdict), notes: !!r.notes, answers, checks,
+  };
+}
+/** How long the edge keeps the summary: a minute, so many readers at once don't queue on D1 ahead of members' saves. */
+const SUMMARY_TTL = 60;
+async function summary(env: ReviewEnv, url: URL) {
+  const key = new Request(`${url.origin}${REVIEWS_API}/report/summary`);
+  const cache = (globalThis as { caches?: CacheStorage & { default?: Cache } }).caches?.default;
+  const hit = await cache?.match(key);
+  if (hit) return hit;
+  const generatedAt = new Date().toISOString();
+  const [memberNo, auto] = await Promise.all([memberNumbers(env), autoReviews(env)]);
+  const data: ReportCaseLite[] = [];
+  for await (const r of reportRows(reportPage<SummaryRow>(env, REPORT_SUMMARY_SELECT), SUMMARY_PAGE_ROWS)) data.push(summaryCase(r, memberNo));
+  const body: ReportSummary = {
+    meta: { generated_at: generatedAt, reviews: data.length, members: new Set(data.map((c) => c.member_id)).size, auto: auto.length },
+    data, auto: auto.map((a) => ({ hgab_id: a.hgab_id, score: a.score, method: a.method })),
+  };
+  const res = Response.json(body, { headers: { "Cache-Control": `public, max-age=${SUMMARY_TTL}` } });
+  await cache?.put(key, res.clone()).catch(() => undefined);
+  return res;
+}
+
+/** One project's live reviews in full, for its page in the report: numbered as in the summary, no names. */
+async function reportProject(env: ReviewEnv, hgabId: string) {
+  const [memberNo, { results }] = await Promise.all([
+    memberNumbers(env),
+    env.DB.prepare(`${REPORT_SELECT} AND c.hgab_id = ?1 ORDER BY c.updated_at DESC, c.case_id DESC`).bind(hgabId).all<ReportRow>(),
+  ]);
+  return reply({ meta: { generated_at: new Date().toISOString() }, data: (results ?? []).map((r) => reportCase(r, memberNo)) });
 }
 
 interface CaseRow { case_id: string; hgab_id: string; member_id: string; kind: string; rev: number; withdrawn_at: string | null }
@@ -330,6 +412,9 @@ export async function handleReviews(request: Request, env: ReviewEnv, url: URL):
   try {
     if (path === `${REVIEWS_API}/status` && method === "GET") return env.CLERK_SECRET_KEY ? await statusList(env) : closed();
     if (path === `${REVIEWS_API}/report` && method === "GET") return env.CLERK_SECRET_KEY ? await report(env) : closed();
+    if (path === `${REVIEWS_API}/report/summary` && method === "GET") return env.CLERK_SECRET_KEY ? await summary(env, url) : closed();
+    const projectMatch = new RegExp(`^${REVIEWS_API}/report/project/(HB[0-9A-Za-z-]{4,60})$`).exec(path);
+    if (projectMatch && method === "GET") return env.CLERK_SECRET_KEY ? await reportProject(env, projectMatch[1]) : closed();
     const caseMatch = new RegExp(`^${REVIEWS_API}/([A-Za-z0-9_-]{8,64})$`).exec(path);
     const route = path === `${REVIEWS_API}/mine` && method === "GET" ? "mine"
       : path === REVIEWS_API && method === "POST" ? "send"

@@ -10,7 +10,7 @@ import { uncoveredId, type ReviewIndex } from "../src/lib/hgab-documents";
 import type { ReviewIndexFlag } from "../src/lib/hgab-documents";
 import {
   REPORT_ANSWER_COLUMNS, REPORT_PAGES, REPORT_REVIEW_COLUMNS, answerLines, answerRows, checkTallies, docLevel, docTallies, docTally, docsFrom,
-  flagPath, flagTallies, groupCounts, groupIndex, memberNames, projectPath, questionTallies, reportPath, reportProjects,
+  flagPath, flagTallies, fullLookup, groupCounts, groupIndex, liteCase, memberNames, projectPath, questionTallies, reportPath, reportProjects,
   reviewRows, stamp, statusTallies, type ReportCase,
 } from "../src/lib/hgab-review-report";
 
@@ -42,6 +42,9 @@ const cases: ReportCase[] = [
   }),
   review(C, "m3", "needs_attention", "2026-11-17T00:00:00Z", (r) => { r.reviewer.display_name = "Ana"; }),
 ];
+/** The same reviews as the report's pages get them (the summary): statuses and answers, not what members wrote. */
+const lite = cases.map(liteCase);
+const full = fullLookup(cases);
 
 test("members are numbered, never named: the Worker's number, else by their first review", () => {
   const names = memberNames(cases);
@@ -53,7 +56,7 @@ test("members are numbered, never named: the Worker's number, else by their firs
 });
 
 test("a project counts under its most serious final status, joined to the project list", () => {
-  const rows = reportProjects(cases, [listed(A, true), listed(B, false, "NCR")]);
+  const rows = reportProjects(lite, [listed(A, true), listed(B, false, "NCR")]);
   assert.deepEqual(rows.map((p) => [p.hgabId, p.group]), [[A, "needs_immediate_attention"], [C, "needs_attention"], [B, "none"]]);
   const a = rows[0];
   assert.equal(a.reviews[0].member_id, "m2", "most serious review first");
@@ -61,33 +64,35 @@ test("a project counts under its most serious final status, joined to the projec
   assert.equal(a.amount, 5_000_000);
   assert.deepEqual(a.districts, ["Cavite, 1st District"]);
   assert.equal(a.docs, 3);
-  assert.equal(rows[1].insertion, null, "not in the project list: the review's own copy");
-  assert.equal(rows[1].amount, 1_000_000);
+  assert.equal(rows[1].insertion, null, "not in the project list: only its row id");
+  assert.equal(rows[1].title, C);
+  assert.equal(rows[1].amount, 0);
 });
 
 test("question tallies, answer lines and CSV rows", () => {
-  const qs = questionTallies(cases);
+  const qs = questionTallies(lite);
   const bw16 = qs.find((q) => q.id === "BW-16")!;
   assert.equal(bw16.answered, 1);
   assert.equal(bw16.ratings.needs_immediate_attention, 1);
   assert.deepEqual(bw16.urgentProjects, [A]);
   assert.equal(qs.length, 16);
 
-  assert.deepEqual(checkTallies(cases), [{ id: "RF-024", title: checkTallies(cases)[0].title, answered: 1, outcomes: [{ label: "Verified concern", count: 1 }], projects: [B] }]);
+  assert.equal(qs.find((q) => q.id === "BW-16")!.remarks, 1);
+  assert.deepEqual(checkTallies(lite), [{ id: "RF-024", title: checkTallies(lite)[0].title, answered: 1, outcomes: [{ label: "Verified concern", count: 1 }], projects: [B] }]);
 
   const lines = answerLines(cases[1].review);
   assert.deepEqual(lines.map((l) => l.id), ["BW-16", "BW-01"], "most serious first");
   assert.equal(answerLines(cases[2].review)[0].older, true);
 
-  const rows = reportProjects(cases, [listed(A, true)]);
+  const rows = reportProjects(lite, [listed(A, true)]);
   const names = memberNames(cases);
-  const csv = reviewRows(rows, names, "https://budget.bettergov.ph");
+  const csv = reviewRows(rows, names, "https://budget.bettergov.ph", full);
   assert.equal(csv.length, 4);
   assert.ok(csv.every((r) => r.length === REPORT_REVIEW_COLUMNS.length));
   assert.equal(csv[0][REPORT_REVIEW_COLUMNS.indexOf("Final remarks")], "No POW for this line.");
   assert.equal(csv[0][REPORT_REVIEW_COLUMNS.indexOf("House insertion")], "Yes");
   assert.match(csv[0].at(-1)!, /\/hgab\/2027\/review\?p=HB10858-3-0001-000001$/);
-  const answers = answerRows(rows, names);
+  const answers = answerRows(rows, names, full);
   assert.ok(answers.every((r) => r.length === REPORT_ANSWER_COLUMNS.length));
   assert.deepEqual(answers.map((r) => r[5]), ["BW-16", "BW-01", "RF-024"]);
 });
@@ -100,8 +105,8 @@ const auto = (p: ReviewProject): ReviewProject => ({ ...p, docs: 0, files: 0, so
 test("the automatic review counts in the report until a member reviews the project", () => {
   // A: members (immediate attention); B: auto-marked but reviewed by a member; D: auto only; E: neither.
   const all = [listed(A, true), auto(listed(B, false, "NCR")), auto(listed(D, true, "NCR")), listed(E, false)];
-  assert.deepEqual(reportProjects(cases, all).map((p) => p.hgabId), [A, C, B], "without withAuto, members' reviews only");
-  const rows = reportProjects(cases, all, true);
+  assert.deepEqual(reportProjects(lite, all).map((p) => p.hgabId), [A, C, B], "without withAuto, members' reviews only");
+  const rows = reportProjects(lite, all, true);
   assert.deepEqual(rows.map((p) => [p.hgabId, p.group]), [[A, "needs_immediate_attention"], [C, "needs_attention"], [D, "auto"], [B, "none"]]);
   assert.equal(rows.find((p) => p.hgabId === B)!.auto?.score, 100, "a member's review takes over, the automatic one is kept");
   assert.deepEqual(rows.find((p) => p.hgabId === D)!.reviews, []);
@@ -112,7 +117,7 @@ test("the automatic review counts in the report until a member reviews the proje
   assert.equal(counts.auto.projects, 1);
   assert.equal(counts.not_reviewed.amount, 5_000_000);
   // Review-only CSVs leave the automatic ones out (no review to list).
-  assert.equal(reviewRows(rows, memberNames(cases), "https://x").length, 4);
+  assert.equal(reviewRows(rows, memberNames(cases), "https://x", full).length, 4);
   // Tallies count every project, reviewed or not, and put attention (the automatic review's included) first.
   const byRegion = statusTallies(all, (h) => groups.get(h)!, (p) => [p.region, p.region]);
   assert.deepEqual(byRegion.map((t) => [t.key, t.projects, t.groups.needs_immediate_attention.projects, t.groups.auto.projects, t.groups.not_reviewed.projects]),
@@ -252,4 +257,56 @@ test("the public report's reviews carry no member name or id", async () => {
   assert.ok(!out.includes("Ana") && !out.includes("3f1c-uuid"), "no name or member id in what the Worker sends");
   // A member who first saves while the pages are read gets the next number.
   assert.equal(reportCase({ ...row, member_id: "new-member" }, nos).member_no, 3);
+});
+
+// --- The light summary (2026-12-29): the pages' reviews without what members wrote --------------------------------------
+
+test("the summary keeps statuses and answers, and leaves out what members wrote", () => {
+  const a2 = liteCase(cases[1]);
+  assert.equal(a2.verdict, "needs_immediate_attention");
+  assert.equal(a2.notes, true);
+  assert.deepEqual(a2.answers, [["BW-16", "needs_immediate_attention", true], ["BW-01", "satisfactory", false]]);
+  assert.deepEqual(liteCase(cases[2]).checks, [["RF-024", "verified_concern"]]);
+  const text = JSON.stringify(lite);
+  for (const said of ["No POW", "Nothing on file", "Not in the NEP", "Ana"]) assert.ok(!text.includes(said), `no "${said}" in the summary`);
+  // A review saved after the summary was read has no full one yet: the CSVs leave it out rather than guess.
+  const rows = reportProjects([...lite, { ...lite[0], hgab_id: B, member_id: "late" }], [listed(A, true), listed(B, false)]);
+  assert.equal(reviewRows(rows, memberNames(cases), "https://x", full).length, 4);
+});
+
+test("the Worker's summary query reads the same as liteCase, in SQLite", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { readFileSync } = await import("node:fs");
+  const { REPORT_SUMMARY_SELECT, summaryCase } = await import("../src/worker/hgab-reviews");
+  type Row = import("../src/worker/hgab-reviews").SummaryRow;
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync("scripts/hgab-review/reviews-schema.sql", "utf8"));
+  const extra = review(B, "m2", "satisfactory", "2026-11-18T00:00:00Z", (r) => {
+    // Whitespace only is no remark; an older final status ("unsatisfactory") reads on today's scale.
+    r.questions.push({ ...emptyQuestionAnswer("BW-02", [], "t"), remark: " \n\t " }, { ...emptyQuestionAnswer("BW-03", [], "t"), remark: "  Checked.  " });
+    r.notes = "\n";
+    (r as { verdict: unknown }).verdict = "unsatisfactory";
+  });
+  const all = [...cases, extra];
+  const members = ["m1", "m2", "m3"];
+  for (const [i, m] of members.entries()) {
+    db.prepare("INSERT INTO review_members (member_id, email, created_at, last_seen_at) VALUES (?, ?, ?, ?)").run(m, `${m}@example.test`, `2026-11-0${i + 1}`, "x");
+  }
+  for (const c of all) {
+    db.prepare(`INSERT INTO review_cases (case_id, hgab_id, member_id, kind, status, case_stage, risk_priority, outcomes, registry_sha256, rev, payload, created_at, updated_at)
+      VALUES (?, ?, ?, 'review', ?, 'in_progress', 'not_prioritized', 0, 's', ?, ?, ?, ?)`).run(c.review.case_id, c.hgab_id, c.member_id, c.status, c.revisions, JSON.stringify(c.review), c.created_at, c.updated_at);
+  }
+  const rows = db.prepare(`${REPORT_SUMMARY_SELECT} ORDER BY c.updated_at DESC, c.case_id DESC`).all() as unknown as Row[];
+  const nos = new Map(members.map((m, i) => [m, i + 1]));
+  const got = rows.map((r) => summaryCase(r, new Map(nos)));
+  const want = all.map((c) => {
+    const l = liteCase({ ...c, review: { ...c.review, verdict: c.review.verdict === ("unsatisfactory" as never) ? "needs_attention" : c.review.verdict } });
+    return { ...l, member_id: `member-${nos.get(c.member_id)}`, member_no: nos.get(c.member_id)! };
+  }).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  assert.deepEqual(got, want);
+  const x = got.find((c) => c.hgab_id === B && c.member_no === 2)!;
+  assert.deepEqual(x.answers, [["BW-03", null, true]], "whitespace isn't a remark");
+  assert.equal(x.notes, false);
+  assert.equal(x.verdict, "needs_attention");
+  assert.ok(!JSON.stringify(got).includes("example.test"));
 });
