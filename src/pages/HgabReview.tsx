@@ -48,6 +48,8 @@ import {
 import { heldBackRegion } from '../lib/senate-copies-held-back';
 import { HOWTO_ROOT } from '../lib/hgab-review-howto';
 import { PageChanges } from '../components/PageChanges';
+import { SCICOM_FLAGS, SCICOM_HOW_LABEL, SCICOM_LABEL, withScicom, type ScicomIndex, type ScicomIndexEntry } from '../lib/hgab-scicom';
+import { loadScicom } from '../lib/hgab-scicom-load';
 import '../hgab-review.css';
 
 const HGAB_BASE = 'hgab/2027';
@@ -642,9 +644,11 @@ function SplitHandle({ width, onWidth, container }: { width: number; onWidth: (w
 /** On a phone, what the project pane shows: the bottom tabs other than Projects. */
 type PhoneSection = 'project' | 'docs' | 'review';
 
-function ProjectPane({ project, index, mine, entry, opening, profile, loadError, onSave, inlineViewer, onPrev, onNext, split, onSplit, phone, section, onSection }: {
+function ProjectPane({ project, index, scicom, mine, entry, opening, profile, loadError, onSave, inlineViewer, onPrev, onNext, split, onSplit, phone, section, onSection }: {
   project: ReviewProject;
   index: ReviewIndex;
+  /** SCICOM's entries tied to this project (documents/scicom.json). */
+  scicom: readonly ScicomIndexEntry[];
   /** The signed-in member's review of this project. */
   mine: CaseReview | undefined;
   /** Every member's reviews of this project. */
@@ -726,7 +730,9 @@ function ProjectPane({ project, index, mine, entry, opening, profile, loadError,
   // Our own NEP comparison on this project (review.json), beside the research site's flags in the detail shard.
   const ourFlags = project.flags.map((i) => index.flags[i]).filter((f) => f.source === 'bettergov' && !f.computed);
   const officeName = o.name === 'Central Office' ? 'DPWH Central Office' : `DPWH ${shortOffice(o.name)}`;
-  const nFlags = (detail?.flags.length ?? 0) + ourFlags.length;
+  // SCICOM's flags (added from scicom.json, withScicom), with its entries.
+  const scicomFlags = project.flags.map((i) => index.flags[i]).filter((f) => f.source === 'scicom');
+  const nFlags = (detail?.flags.length ?? 0) + ourFlags.length + scicomFlags.length;
   return (
     <SenateBlockContext.Provider value={blockOf}>
     <DocLinkContext.Provider value={linkOf}>
@@ -789,6 +795,22 @@ function ProjectPane({ project, index, mine, entry, opening, profile, loadError,
               <details className="rv-flags">
                 <summary>{nFlags} red {nFlags === 1 ? 'flag' : 'flags'}</summary>
                 <FlagList detail={detail} index={index} />
+                {scicomFlags.length > 0 && (
+                  <div className="rv-flaggroup rv-scicomflags">
+                    <h4>{SCICOM_LABEL}</h4>
+                    <ul>
+                      {scicom.map((x) => (
+                        <li key={`${x.code}|${x.reason}`}>
+                          <details>
+                            <summary>{SCICOM_FLAGS.find((f) => f.code === x.flag)?.label ?? x.reason}</summary>
+                            <p>SCICOM’s entry {x.code}: {x.title} ({pesoFull(x.amount)}).</p>
+                            <p>We tied it to this House bill line {x.how ? SCICOM_HOW_LABEL[x.how] : ''}{x.note ? `. ${x.note}` : '.'}</p>
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {ourFlags.length > 0 && (
                   <div className="rv-flaggroup rv-ourflags">
                     <h4>From our comparison</h4>
@@ -954,7 +976,10 @@ export default function HgabReview() {
 }
 
 function Reviewer() {
-  const [index, setIndex] = useState<ReviewIndex | null>(null);
+  const [rawIndex, setIndex] = useState<ReviewIndex | null>(null);
+  // SCICOM's flags (documents/scicom.json, since 2026-12-28): a red flag filter like the others. Undefined while loading,
+  // null if it failed (the list works without them).
+  const [scicom, setScicom] = useState<ScicomIndex | null | undefined>(undefined);
   const [senateCuts, setSenateCuts] = useState<ReviewSenateIndex | null>(null);
   const [senateVersions, setSenateVersions] = useState<ReviewSenateVersions | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -985,7 +1010,15 @@ function Reviewer() {
     // Optional: the list works without it.
     loadSenate().then(setSenateCuts).catch(() => setSenateCuts(null));
     loadSenateVersions().then(setSenateVersions).catch(() => setSenateVersions(null));
+    loadScicom().then(setScicom).catch(() => setScicom(null));
   }, []);
+  // The list waits for SCICOM's flags (or their failure), so a link with one of them keeps its step.
+  const index = useMemo(() => (rawIndex && scicom !== undefined ? (scicom ? withScicom(rawIndex, scicom) : rawIndex) : null), [rawIndex, scicom]);
+  const scicomOf = useMemo(() => {
+    const m = new Map<string, ScicomIndexEntry[]>();
+    for (const x of scicom?.entries ?? []) if (x.hgab_id) m.set(x.hgab_id, [...(m.get(x.hgab_id) ?? []), x]);
+    return m;
+  }, [scicom]);
 
   const all = useMemo(() => (index ? decodeIndex(index, senateCuts, senateVersions) : []), [index, senateCuts, senateVersions]);
   const flagIndex = useMemo(() => new Map((index?.flags ?? []).map((f, i) => [f.code, i])), [index]);
@@ -1061,7 +1094,8 @@ function Reviewer() {
   }, [next, prev]);
 
   const myList = Object.values(reviews);
-  const presets = PRESETS.filter((p) => p.steps.every((s) => s.kind !== 'flag' || flagIndex.has(s.code)));
+  // A list needs its flags; SCICOM's needs scicom.json loaded.
+  const presets = PRESETS.filter((p) => p.steps.every((s) => (s.kind !== 'flag' || flagIndex.has(s.code)) && (s.kind !== 'scicom' || !!scicom)));
 
   return (
     <DocLinkContext.Provider value={documentHref}>
@@ -1141,7 +1175,7 @@ function Reviewer() {
 
           <section className="rv-detail" aria-label="Project">
             {selected
-              ? <ProjectPane key={selected.hgabId} project={selected} index={index} mine={reviews[selected.hgabId]} profile={profile} onSave={save}
+              ? <ProjectPane key={selected.hgabId} project={selected} index={index} scicom={scicomOf.get(selected.hgabId) ?? []} mine={reviews[selected.hgabId]} profile={profile} onSave={save}
                   entry={shared?.[selected.hgabId]} opening={opening} loadError={loadError}
                   inlineViewer={inlineViewer} onPrev={prev} onNext={next} split={split} onSplit={setSplit}
                   phone={phone} section={pane === 'list' ? 'project' : pane} onSection={setPane} />

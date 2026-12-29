@@ -314,7 +314,7 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
     ];
     const sc = tieScicom(scEntries, scRows);
     const scTiedRows = new Set(sc.ties.map((t) => t.hgab_id));
-    check("SCICOM: not in the public project list (review.json has no SCICOM flag; the team's report adds them)",
+    check("SCICOM: not in review.json (the report and the reviewer add them from scicom.json)",
       ix.flags.every((f) => f.family !== "scicom" && f.source !== "scicom" && !f.code.startsWith("scicom-")));
     const scPath = resolve(o.out, SCICOM_INDEX_PATH);
     check("documents/scicom.json present", existsSync(scPath));
@@ -345,22 +345,26 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
         const got = new Set(R.rows.filter((r) => r[7].includes(i)).map((r) => r[0]));
         return rf[k]?.code !== f.code || rf[k].family !== "scicom" || rf[k].source !== "scicom" || rf[k].n !== want.size || got.size !== want.size || [...want].some((h) => !got.has(h));
       });
-      check("SCICOM: the report's project list (withScicom) has the five flags on exactly the rows tied, and leaves review.json's other rows and flags as they are",
+      check("SCICOM: the project list with SCICOM added (withScicom, as the report and the reviewer do) has the five flags on exactly the rows tied, and leaves review.json's other rows and flags as they are",
         mergeOff.length === 0 && R.rows.length === ix.rows.length && R.rows.every((r, j) => scTiedRows.has(r[0]) || r === ix.rows[j]) && ix.flags.every((f, j) => R.flags[j] === f),
         mergeOff.map((f) => f.code).join(", "));
       const ms = (man as { scicom?: { sha256: string; entries: number; tied: number; untied: number; rows: number } }).scicom;
       check("SCICOM: the manifest's record is scicom.json's", !!ms && ms.entries === S.totals.entries && ms.tied === S.totals.tied && ms.untied === S.totals.untied && ms.rows === S.totals.rows);
-      // The report's change note gives these figures in words, and a tied line by its House bill title and amount.
+      // The project list's change note (REVIEW_DATA_CHANGES, the reviewer and the report) gives these figures in words, and
+      // a tied line by its House bill title and amount; the report's own note (its SCICOM page) the untied and hand ties.
       const n0 = (v: number) => v.toLocaleString("en-US");
-      const scNote = SCICOM_REPORT_CHANGES.map((c) => c.text).join(" ");
-      const scWant = ["in this report only", `${n0(S.totals.tied)} of its ${n0(S.totals.entries)} entries`, `${n0(S.totals.rows)} House bill lines (₱${(S.totals.php / 1e9).toFixed(1)}B)`,
+      const scNote = REVIEW_DATA_CHANGES.find((c) => c.text.includes("“Flagged by SCICOM”"))?.text ?? "";
+      const scWant = [`${n0(S.totals.tied)} of its ${n0(S.totals.entries)} entries`, `${n0(S.totals.rows)} House bill lines (₱${(S.totals.php / 1e9).toFixed(1)}B)`,
         `the other ${n0(S.totals.untied)}`, ...S.reasons.map((r) => `${r.label.toLowerCase()} (${n0(r.rows)}`)];
       const scExample = S.entries.some((x) => {
         const r = x.hgab_id ? scRows.find((y) => y.hgab_id === x.hgab_id) : undefined;
         return !!r && scNote.includes(`${r.title} (₱${(r.amount / 1e6).toFixed(1)}M) is one, under ${SCICOM_FLAGS.find((f) => f.code === x.flag)!.label.toLowerCase().replace(/^calculated to have /, "")}`);
       });
-      check("SCICOM: the report's change note (SCICOM_REPORT_CHANGES) gives the build's figures, and a line it flags by its House bill title and amount",
+      check("SCICOM: the project list's change note (REVIEW_DATA_CHANGES) gives the build's figures, and a line it flags by its House bill title and amount",
         scWant.every((w) => scNote.includes(w)) && scExample, [...scWant.filter((w) => !scNote.includes(w)), ...(scExample ? [] : ["the example"])].join("; "));
+      const rpNote = SCICOM_REPORT_CHANGES.map((c) => c.text).join(" ");
+      const rpWant = [`the ${n0(S.totals.untied)} not in the House bill`, `the ${n0(S.entries.filter((x) => x.how === "reviewed").length)} we tied by hand`];
+      check("SCICOM: the report's own change note (SCICOM_REPORT_CHANGES) gives the untied and hand-tied counts", rpWant.every((w) => rpNote.includes(w)), rpWant.filter((w) => !rpNote.includes(w)).join("; "));
     }
     // Ours counts the unchecked lines too; the comparison is on the research site's rows.
     const oursUnchecked = ix.rows.filter((r) => unchecked.has(r[0]) && r[7].some((i) => ix.flags[i].code === OUR_NEP_FLAGS.houseOnly.code)).length;
@@ -416,7 +420,7 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
     const fmt = (v: number) => v.toLocaleString("en-US");
     const hpm = readJson<{ house_portal: { files_listed: number; folders: number; files_added: number; senate_folders_tied: number; senate_folders_moved: unknown[] } }>(M).house_portal;
     const pow = ix.flags.find((f) => f.code === "missing-pow");
-    const stageNote = REVIEW_DATA_CHANGES.find((c) => c.date === PORTAL_SOURCE.received)?.text ?? "";
+    const stageNote = REVIEW_DATA_CHANGES.find((c) => c.date === PORTAL_SOURCE.received && c.text.startsWith("Updated for the bicam stage"))?.text ?? "";
     const stageWant = [`${fmt(hpm.files_listed)} files`, `${fmt(hpm.folders)}`, `${fmt(hpm.files_added)} of them`, `${fmt(hpm.senate_folders_tied)} Senate folders`, `moved ${fmt(hpm.senate_folders_moved.length)}`,
       `from ${fmt(Object.keys(before.auto?.rows ?? {}).length)} projects to ${fmt(Object.keys(auto?.rows ?? {}).length)}`, `from ${fmt(pow?.n_house ?? -1)} to ${fmt(pow?.n ?? -1)}`];
     check("the project list's change note for the bicam stage (REVIEW_DATA_CHANGES) gives the build's figures", stageWant.every((w) => stageNote.includes(w)), stageWant.filter((w) => !stageNote.includes(w)).join("; "));
@@ -539,7 +543,7 @@ export async function verifyDocuments(c: DuckDBConnection, check: Check, o: Opts
         || JSON.stringify(d.flags.map(norm)) !== JSON.stringify(p.review_flags.map(norm)) || d.missing_upstream.join() !== p.missing_flags_upstream.join();
     });
     check(`detail shards (${shardCache.size}): every row in its shard with exactly its files, flags and evidence`, detOff.length === 0, detOff.slice(0, 3).map((p) => p.hgab_id).join(", "));
-    check("detail shards: no SCICOM entries (the team's report reads them from scicom.json)", [...shardCache.values()].every((sh) => Object.values(sh ?? {}).every((d) => !("scicom" in d))));
+    check("detail shards: no SCICOM entries (the report and the reviewer read them from scicom.json)", [...shardCache.values()].every((sh) => Object.values(sh ?? {}).every((d) => !("scicom" in d))));
     const uncheckedDetailOff = [...unchecked].filter((h) => {
       const d = shard(detailShardPath(parseHgabId(h)!.seq))?.[h];
       return !d || d.files.length > 0 || d.flags.length > 0 || d.join_method !== "not_covered" || !d.notes.includes("documents_not_checked");
