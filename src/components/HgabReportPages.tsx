@@ -19,9 +19,10 @@ import { QUESTION_OF_FLAG, RATINGS, TEAM_FLAGS, VERDICT_LABEL } from '../lib/hga
 import {
   ATTENTION_GROUPS, DOC_FROM, DOC_FROM_LABEL, DOC_FROM_NOTE, DOC_LEVELS, DOC_LEVEL_LABEL, PROJECT_GROUPS, PROJECT_GROUP_LABEL, REPORT_GROUP_NOTE, REPORT_PAGES,
   checkTallies, docTallies, docTally, flagPath, flagSource, flagTallies, groupCounts, n, officeLine, pct,
-  questionTallies, reportPath, rulePath, statusTallies, sumAmount, type DocFrom, type DocTally, type GroupCounts, type ProjectGroup, type ReportProject,
+  questionTallies, reportPath, reportProjectApi, rulePath, statusTallies, sumAmount, caseOrder, type DocFrom, type DocTally, type GroupCounts,
+  type ProjectGroup, type ReportCase, type ReportProject, type ReportProjectResponse,
 } from '../lib/hgab-review-report';
-import { fetchSenateStatus, senatePath, type SenateCopyStatus } from '../lib/hgab-review-api';
+import { ReviewsApiError, fetchSenateStatus, senatePath, type SenateCopyStatus } from '../lib/hgab-review-api';
 import { useReport } from '../lib/hgab-report-data';
 import { Card, GroupBar, PageHead, Pill, ProjectLinks, ProjectTable, ReviewEntry, StatusTable } from './HgabReportParts';
 import { LateNote, LateProjectBox } from './HgabReportLate';
@@ -751,10 +752,36 @@ const fileOrder = (files: readonly DetailFile[]) => {
   return [...files].sort((a, b) => rank(a[2]) - rank(b[2]) || Number(a[7]) - Number(b[7]) || a[0].localeCompare(b[0]) || a[4].localeCompare(b[4]));
 };
 
+/**
+ * One project's reviews in full (what members wrote), from the Worker: the report's summary has only their statuses and
+ * answers (2026-12-29). Read again when the summary is (Refresh), and on Try again.
+ */
+function useProjectReviews(hgabId: string, reviewed: boolean) {
+  const { reviews } = useReport();
+  const readAt = reviews.state === 'ready' ? reviews.res.meta.generated_at : '';
+  const [tick, setTick] = useState(0);
+  const [got, setGot] = useState<{ key: string; cases: ReportCase[] | null; error: string | null } | null>(null);
+  const key = `${hgabId}|${readAt}|${tick}`;
+  useEffect(() => {
+    if (!reviewed) return;
+    let live = true;
+    fetch(reportProjectApi(hgabId), { cache: 'no-store' })
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw new ReviewsApiError(res.status, body as ConstructorParameters<typeof ReviewsApiError>[1]);
+        if (live) setGot({ key, cases: [...(body as ReportProjectResponse).data].sort(caseOrder), error: null });
+      })
+      .catch((e: unknown) => { if (live) setGot({ key, cases: null, error: e instanceof Error ? e.message : String(e) }); });
+    return () => { live = false; };
+  }, [hgabId, reviewed, key]);
+  return { now: got?.key === key ? got : null, retry: () => setTick((t) => t + 1) };
+}
+
 export function ProjectPage() {
   const { hgabId = '' } = useParams();
   const { byId, rowById, index, groupOf, scicom } = useReport();
   const p = byId.get(hgabId);
+  const full = useProjectReviews(hgabId, !!rowById.get(hgabId)?.reviews.length);
   const [detail, setDetail] = useState<{ id: string; d: ReviewDetail | null; error?: string } | null>(null);
   useEffect(() => {
     if (!p) return;
@@ -821,8 +848,11 @@ export function ProjectPage() {
       {p.bicam && <BicamProjectBox p={p} houseAt={index.bicam?.house_stage.built_at ?? ''} now={d ? d.files : p.files ? null : []} />}
 
       <section className="rr-sec">
-        <h3 className="rr-h3 is-first">Members’ reviews {r?.reviews.length ? <span className="rr-muted">({n(r.reviews.length)})</span> : null}</h3>
-        {r?.reviews.length ? r.reviews.map((c) => <ReviewEntry key={c.review.case_id} c={c} />) : <p className="rr-muted">No member has reviewed this project yet.</p>}
+        <h3 className="rr-h3 is-first">Members’ reviews {r?.reviews.length ? <span className="rr-muted">({n(full.now?.cases?.length ?? r.reviews.length)})</span> : null}</h3>
+        {!r?.reviews.length ? <p className="rr-muted">No member has reviewed this project yet.</p>
+          : full.now?.cases ? full.now.cases.map((c) => <ReviewEntry key={c.review.case_id} c={c} />)
+            : full.now?.error ? <p className="rr-warn">The reviews didn’t load ({full.now.error}). <button type="button" className="rr-link" onClick={full.retry}>Try again</button></p>
+              : <p className="rr-muted" role="status">Loading the reviews…</p>}
       </section>
 
       <section className="rr-sec">

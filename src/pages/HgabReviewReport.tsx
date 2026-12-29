@@ -6,8 +6,10 @@
  *
  * Public since 2026-12-29 (Jason: "We're making this page public now"): linked from the project reviewer, in the
  * sitemap, and it links to the Bicam report. Open to anyone, with no sign-in (Jason, 2026-11-17); the reviews come from
- * the Worker (src/worker/hgab-reviews.ts), members numbered ("Member 3"), never named (Jason: "Hide names"). Everything
- * else is the public project list (documents/review.json). Logic: src/lib/hgab-review-report.ts.
+ * the Worker (src/worker/hgab-reviews.ts), members numbered ("Member 3"), never named (Jason: "Hide names"): a light
+ * summary for the pages (2026-12-29: the full reviews were about 60 MB and half a minute), each project's reviews in full
+ * on its page, and every review in full only for the CSVs. Everything else is the public project list
+ * (documents/review.json). Logic: src/lib/hgab-review-report.ts.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -19,8 +21,8 @@ import { longDate } from '../lib/page-changes';
 import { PageChanges } from '../components/PageChanges';
 import { toCsv } from '../lib/hgab-redflags-team';
 import {
-  REPORT_ANSWER_COLUMNS, REPORT_API, REPORT_OWN_CHANGES, REPORT_PAGES, REPORT_REVIEW_COLUMNS, REPORT_ROOT, REPORT_TITLE, answerRows, groupIndex, memberNames,
-  reportPath, reportProjects, reviewRows, stamp,
+  REPORT_ANSWER_COLUMNS, REPORT_API, REPORT_OWN_CHANGES, REPORT_PAGES, REPORT_REVIEW_COLUMNS, REPORT_ROOT, REPORT_SUMMARY_API, REPORT_TITLE, answerRows,
+  fullLookup, groupIndex, liteCase, memberNames, reportPath, reportProjects, reviewRows, stamp, type ReportResponse,
 } from '../lib/hgab-review-report';
 import { ReportDataContext, type ReportData, type ReviewsLoad, type ScicomLoad } from '../lib/hgab-report-data';
 import { ReviewsApiError } from '../lib/hgab-review-api';
@@ -54,7 +56,7 @@ export default function HgabReviewReport() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
-    fetch(REPORT_API, { cache: 'no-store' })
+    fetch(REPORT_SUMMARY_API, { cache: 'no-store' })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
         if (!res.ok) throw new ReviewsApiError(res.status, body as ConstructorParameters<typeof ReviewsApiError>[1]);
@@ -175,14 +177,32 @@ function Gate({ children }: { children: ReactNode }) {
   return <div className="rr-gate">{children}</div>;
 }
 
-/** The report's pages, then the reviews downloads. */
+/**
+ * The report's pages, then the reviews downloads. The downloads read every review in full (REPORT_API, about 60 MB and
+ * half a minute), only when asked; their rows, statuses and member numbers come from that one read.
+ */
 function ReportNav({ data, reviews }: { data: ReportData | null; reviews: ReviewsLoad }) {
   const res = reviews.state === 'ready' ? reviews.res : null;
-  const stem = `bettergov-house-bill-2027-review-report-${res?.meta.generated_at.slice(0, 10) ?? ''}`;
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://budget.bettergov.ph';
-  const members = data ? data.rows.filter((r) => r.reviews.length) : [];
-  const csvReviews = () => data && download(`${stem}-reviews.csv`, toCsv(REPORT_REVIEW_COLUMNS, reviewRows(members, data.names, origin)), 'text/csv;charset=utf-8');
-  const csvAnswers = () => data && download(`${stem}-answers.csv`, toCsv(REPORT_ANSWER_COLUMNS, answerRows(members, data.names)), 'text/csv;charset=utf-8');
+  const [csv, setCsv] = useState<{ busy: 'reviews' | 'answers' | null; error: string | null }>({ busy: null, error: null });
+  const make = async (kind: 'reviews' | 'answers') => {
+    if (!data || csv.busy) return;
+    setCsv({ busy: kind, error: null });
+    try {
+      const r = await fetch(REPORT_API, { cache: 'no-store' });
+      const body = await r.json().catch(() => null);
+      if (!r.ok) throw new ReviewsApiError(r.status, body as ConstructorParameters<typeof ReviewsApiError>[1]);
+      const full = (body as ReportResponse).data;
+      const rows = reportProjects(full.map(liteCase), data.all);
+      const names = memberNames(full);
+      const stem = `bettergov-house-bill-2027-review-report-${(body as ReportResponse).meta.generated_at.slice(0, 10)}`;
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://budget.bettergov.ph';
+      if (kind === 'reviews') download(`${stem}-reviews.csv`, toCsv(REPORT_REVIEW_COLUMNS, reviewRows(rows, names, origin, fullLookup(full))), 'text/csv;charset=utf-8');
+      else download(`${stem}-answers.csv`, toCsv(REPORT_ANSWER_COLUMNS, answerRows(rows, names, fullLookup(full))), 'text/csv;charset=utf-8');
+      setCsv({ busy: null, error: null });
+    } catch (e) {
+      setCsv({ busy: null, error: e instanceof Error ? e.message : String(e) });
+    }
+  };
   return (
     <nav className="rr-toc" aria-label="Report pages">
       <p className="rr-toc-h">Pages</p>
@@ -195,9 +215,13 @@ function ReportNav({ data, reviews }: { data: ReportData | null; reviews: Review
       </ol>
       <div className="rr-toc-dl">
         <p className="rr-toc-h">Members’ reviews</p>
-        <button type="button" className="rr-btn" onClick={csvReviews} disabled={!res || !data}>Reviews (CSV)</button>
-        <button type="button" className="rr-btn" onClick={csvAnswers} disabled={!res || !data}>Answers (CSV)</button>
-        <p className="rr-asof">{res ? 'As of the time at the top of the page.' : reviews.state === 'loading' ? 'Loading…' : 'Not loaded.'}</p>
+        <button type="button" className="rr-btn" onClick={() => void make('reviews')} disabled={!data || !!csv.busy}>{csv.busy === 'reviews' ? 'Preparing…' : 'Reviews (CSV)'}</button>
+        <button type="button" className="rr-btn" onClick={() => void make('answers')} disabled={!data || !!csv.busy}>{csv.busy === 'answers' ? 'Preparing…' : 'Answers (CSV)'}</button>
+        <p className="rr-asof" role="status">
+          {csv.busy ? 'Reading every review in full: about half a minute.'
+            : csv.error ? <span className="rr-warn">The download failed ({csv.error}). Try again.</span>
+              : res ? 'Every review in full, as of when you download.' : reviews.state === 'loading' ? 'Loading…' : 'Not loaded.'}
+        </p>
       </div>
     </nav>
   );

@@ -7,12 +7,13 @@ import { createContext, useContext } from 'react';
 import type { ReviewIndex } from './hgab-documents';
 import type { ScicomIndex } from './hgab-scicom';
 import type { ReviewProject } from './hgab-review';
-import type { ProjectGroup, ReportProject, ReportResponse } from './hgab-review-report';
+import type { ProjectGroup, ReportProject, ReportSummary } from './hgab-review-report';
 
 /** SCICOM's flags (documents/scicom.json), for this report only: null while loading or if it failed. */
 export interface ScicomLoad { s: ScicomIndex | null; error: string | null }
 
-export type ReviewsLoad = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; res: ReportResponse };
+/** The members' reviews, light (the Worker's summary): statuses and answers; each project's page loads its own in full. */
+export type ReviewsLoad = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; res: ReportSummary };
 
 export interface ReportData {
   /** The project list, with SCICOM's flags added once scicom.json loads (withScicom). */
